@@ -376,6 +376,14 @@ Word-timed TTML:
     <string name="ui_lyrics_settings_summary">Sources, storage, and local lyrics</string>
     <string name="ui_stopped">Stopped</string>
     <string name="ui_switch_animation">Switch animation</string>
+    <string name="ui_interlude_animation">Interlude animation</string>
+    <string name="ui_show_interlude_dots">Show interlude dots</string>
+    <string name="ui_interlude_minimum_interval">Minimum interval</string>
+    <string name="ui_interlude_low_interval_warning">With short intervals, long lines may be mistaken for interludes.</string>
+    <string name="ui_interlude_interval_value">%1$d s</string>
+    <string name="ui_interlude_decrease_interval">Decrease interval</string>
+    <string name="ui_interlude_increase_interval">Increase interval</string>
+    <string name="ui_lyrics_interlude">Interlude</string>
     <string name="ui_switch_to_dark_mode">Switch to dark mode</string>
     <string name="ui_switch_to_light_mode">Switch to light mode</string>
     <string name="ui_system">System</string>

@@ -8,6 +8,7 @@ import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
 import com.andsi.airlyrics.core.model.LyricsSettings
+import com.andsi.airlyrics.core.model.LyricsInterludeSettings
 import com.andsi.airlyrics.core.prefs.prefs
 
 object LyricsSettingsStore {
@@ -23,6 +24,8 @@ object LyricsSettingsStore {
     private const val KEY_LINE_DISPLAY_MODE = "line_display_mode"
     private const val KEY_WORD_BY_WORD_ANIMATION_MODE = "word_by_word_animation_mode"
     private const val KEY_SWITCH_ANIMATION_MODE = "switch_animation_mode"
+    private const val KEY_INTERLUDE_ANIMATION_ENABLED = "interlude_animation_enabled"
+    private const val KEY_INTERLUDE_MINIMUM_INTERVAL_SECONDS = "interlude_minimum_interval_seconds"
     // Persisted compatibility contract. Do not change the serialized value.
     private const val KEY_WORD_BY_WORD_LYRICS_ENABLED = "karaoke_lyrics_enabled"
 
@@ -146,6 +149,28 @@ object LyricsSettingsStore {
 
     fun setSwitchAnimationMode(context: Context, mode: LyricsSwitchAnimationMode) {
         store(context).setString(KEY_SWITCH_ANIMATION_MODE, mode.key)
+    }
+
+    internal fun getInterludeSettings(context: Context): LyricsInterludeSettings {
+        val preferences = store(context)
+        return LyricsInterludeSettings(
+            enabled = preferences.getBoolean(KEY_INTERLUDE_ANIMATION_ENABLED, false),
+            minimumIntervalSeconds = preferences.getInt(
+                KEY_INTERLUDE_MINIMUM_INTERVAL_SECONDS,
+                LyricsInterludeSettings.DEFAULT_INTERVAL_SECONDS
+            ).coerceAtLeast(LyricsInterludeSettings.MIN_INTERVAL_SECONDS)
+        )
+    }
+
+    internal fun setInterludeAnimationEnabled(context: Context, enabled: Boolean) {
+        store(context).setBoolean(KEY_INTERLUDE_ANIMATION_ENABLED, enabled)
+    }
+
+    internal fun setInterludeMinimumIntervalSeconds(context: Context, seconds: Int) {
+        store(context).setInt(
+            KEY_INTERLUDE_MINIMUM_INTERVAL_SECONDS,
+            seconds.coerceAtLeast(LyricsInterludeSettings.MIN_INTERVAL_SECONDS)
+        )
     }
 
     fun isWordByWordLyricsEnabled(context: Context): Boolean {

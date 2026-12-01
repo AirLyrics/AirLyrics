@@ -312,6 +312,25 @@ class LyricsSettingsStoreTest {
     }
 
     @Test
+    fun interludeSettings_persistTheSwitchAndKeepTheIntervalAtLeastFiveSeconds() {
+        assertFalse(LyricsSettingsStore.getInterludeSettings(context).enabled)
+        assertEquals(9, LyricsSettingsStore.getInterludeSettings(context).minimumIntervalSeconds)
+
+        LyricsSettingsStore.setInterludeMinimumIntervalSeconds(context, 7)
+        LyricsSettingsStore.setInterludeAnimationEnabled(context, true)
+        val enabledSettings = LyricsSettingsStore.getInterludeSettings(context)
+        assertTrue(enabledSettings.enabled)
+        assertEquals(7, enabledSettings.minimumIntervalSeconds)
+
+        LyricsSettingsStore.setInterludeMinimumIntervalSeconds(context, 4)
+        val preferences = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
+        assertEquals(5, preferences.getInt("interlude_minimum_interval_seconds", 0))
+
+        preferences.edit().putInt("interlude_minimum_interval_seconds", 2).commit()
+        assertEquals(5, LyricsSettingsStore.getInterludeSettings(context).minimumIntervalSeconds)
+    }
+
+    @Test
     fun wordByWordLyricsEnabled_usesCompatibilityPreferenceKey() {
         val preferences = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
 

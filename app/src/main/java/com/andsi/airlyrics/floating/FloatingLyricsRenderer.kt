@@ -23,6 +23,7 @@ import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
+import com.andsi.airlyrics.core.model.LyricsInterludeSettings
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.core.model.LyricsGlowStyle
@@ -47,7 +48,8 @@ internal class FloatingLyricsRenderer(
     private val noTranslationTextProvider: () -> String = { "No translation for this lyric" },
     private val wordByWordAnimationModeProvider: () -> WordByWordAnimationMode = { WordByWordAnimationMode.CLASSIC },
     private val durationMsProvider: () -> Long = { 0L },
-    private val glowStyleProvider: () -> LyricsGlowStyle = { LyricsGlowStyle() }
+    private val glowStyleProvider: () -> LyricsGlowStyle = { LyricsGlowStyle() },
+    private val interludeSettingsProvider: () -> LyricsInterludeSettings = { LyricsInterludeSettings() },
 ) {
     private var access: LyricsAccess? = null
 
@@ -83,6 +85,8 @@ internal class FloatingLyricsRenderer(
     private var currentPlainLines: List<LrcLine> = emptyList()
     private var backgroundLines: List<WordByWordLine> = emptyList()
     private var currentWordByWordLines: List<WordByWordLine> = emptyList()
+    private var interludes: List<LyricsInterlude> = emptyList()
+    private var displayedInterlude: LyricsInterlude? = null
     private var lyricsOffsetMs: Long = 0L
     private var currentMessage: (() -> String)? = null
     private var lastRenderedText: String? = null
@@ -120,29 +124,36 @@ internal class FloatingLyricsRenderer(
         if (!playbackClock.isPlaying) return maxDelayMs
         val position = getEstimatedPositionMs()
         val index = LrcParser.findCurrentIndex(currentPlainLines, position) ?: -1
-        val next = currentPlainLines.getOrNull(index + 1)?.timeMs ?: return maxDelayMs
-        return (next - position).coerceIn(1L, maxDelayMs)
+        val nextLineDelay = currentPlainLines.getOrNull(index + 1)?.let { it.timeMs - position } ?: maxDelayMs
+        val nextInterludeDelay = interludeAtPosition(position)?.let {
+            it.nextBoundaryMs(position) - position
+        } ?: maxDelayMs
+        return minOf(nextLineDelay, nextInterludeDelay).coerceIn(1L, maxDelayMs)
     }
 
     fun clear() {
         spicyTextCache.clear()
         (textViewProvider() as? FloatingLyricsTextView)?.updateSpicyPlayback(null, false)
         setLyricsAccess(null)
-        currentPlainLines = emptyList()
-        currentWordByWordLines = emptyList()
-        backgroundLines = emptyList()
+        clearTimeline()
         currentMessage = null
         lastRenderedText = null
         resetTextAnimationState()
+    }
+
+    private fun clearTimeline() {
+        currentPlainLines = emptyList()
+        currentWordByWordLines = emptyList()
+        backgroundLines = emptyList()
+        interludes = emptyList()
+        displayedInterlude = null
     }
 
     fun show(text: String) = show { text }
 
     fun show(text: () -> String) {
         setLyricsAccess(null)
-        currentPlainLines = emptyList()
-        currentWordByWordLines = emptyList()
-        backgroundLines = emptyList()
+        clearTimeline()
         currentMessage = text
         setTextImmediately(text())
     }
@@ -170,11 +181,16 @@ internal class FloatingLyricsRenderer(
         currentPlainLines = LrcParser.parseWithTranslation(plainLrc, translatedLrc)
         currentWordByWordLines = wordByWordLines.filterNot { it.isBackground }
         backgroundLines = wordByWordLines.filter { it.isBackground }
+        rebuildInterludes()
         currentMessage = emptyText
         val availability = if (hasRenderableLyrics()) {
             ParsedLyricsAvailability.AVAILABLE
         } else {
             ParsedLyricsAvailability.EMPTY
+        }
+
+        if (availability == ParsedLyricsAvailability.AVAILABLE && renderInterlude(force = true)) {
+            return availability
         }
 
         val text = if (availability == ParsedLyricsAvailability.AVAILABLE) {
@@ -193,8 +209,11 @@ internal class FloatingLyricsRenderer(
         if (expireIfNeeded()) return
         if (currentPlainLines.isEmpty() && currentWordByWordLines.isEmpty()) return
 
+        if (renderInterlude()) return
         val text = renderAtCurrentPosition()
-        if (text.isNotBlankText() || usesLineEffects()) setTextWithOptionalAnimation(text)
+        if (text.isNotBlankText() || usesLineEffects() || displayedInterlude != null) {
+            setTextWithOptionalAnimation(text)
+        }
     }
 
     fun isWordByWordActive(): Boolean {
@@ -205,7 +224,7 @@ internal class FloatingLyricsRenderer(
 
     fun refresh() {
         spicyTextCache.clear()
-        if (expireIfNeeded()) return
+        if (expireIfNeeded() || renderInterlude(force = true)) return
         val text = if (currentPlainLines.isEmpty() && currentWordByWordLines.isEmpty()) {
             currentMessage?.invoke() ?: return
         } else {
@@ -217,10 +236,99 @@ internal class FloatingLyricsRenderer(
         setTextImmediately(text)
     }
 
-    private fun hasRenderableLyrics(): Boolean {
-        val hasPlainLyrics = currentPlainLines.any { line ->
-            !line.isMetadata && (line.text.isNotBlank() || line.hasTranslation())
+    private fun rebuildInterludes() {
+        val plainLines = currentPlainLines.mapIndexedNotNull { index, line ->
+            if (line.hasTimedLyricText()) InterludeLine(index, line.timeMs) else null
         }
+        val wordOnly = currentPlainLines.isEmpty()
+        val timedLines = if (wordOnly) {
+            currentWordByWordLines.mapIndexedNotNull { index, line ->
+                if (line.startMs >= 0L && wordByWordOriginalText(line).isNotBlank()) {
+                    InterludeLine(index, line.startMs)
+                } else null
+            }
+        } else plainLines
+
+        val uniqueLines = timedLines.associateBy { it.timeMs }.values.sortedBy { it.timeMs }
+        interludes = uniqueLines.mapIndexedNotNull { index, nextLine ->
+            LyricsInterlude(uniqueLines.getOrNull(index - 1), nextLine, wordOnly).takeIf {
+                it.intervalMs >= LyricsInterludeSettings.MIN_INTERVAL_SECONDS * 1_000L
+            }
+        }
+    }
+
+    private fun interludeAtPosition(positionMs: Long): LyricsInterlude? {
+        if (interludes.isEmpty()) return null
+        val settings = interludeSettingsProvider()
+        if (!settings.enabled) return null
+
+        val index = interludes.binarySearch { it.nextLine.timeMs.compareTo(positionMs) }
+        val interlude = interludes.getOrNull(if (index < 0) -index - 1 else index + 1) ?: return null
+        return interlude.takeIf {
+            positionMs >= it.intervalStartMs &&
+                it.intervalMs >= settings.minimumIntervalSeconds * 1_000L &&
+                (!it.wordOnly || isWordByWordActive())
+        }
+    }
+
+    private fun renderInterlude(force: Boolean = false): Boolean {
+        val positionMs = getEstimatedPositionMs()
+        val interlude = interludeAtPosition(positionMs) ?: return false
+        if (positionMs < interlude.countdownStartMs) return false
+        val view = textViewProvider() ?: return false
+
+        if (!force && displayedInterlude == interlude) {
+            view.invalidate()
+            return true
+        }
+
+        val mode = lineModeProvider()
+        val text = SpannableStringBuilder()
+        val previousLine = interlude.previousLine
+        if (previousLine != null &&
+            (mode == LyricsLineDisplayMode.PREVIOUS_AND_CURRENT || mode == LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT)
+        ) {
+            val previous = interludeNeighborText(previousLine.index, interlude.wordOnly)
+            if (previous.isNotBlank()) text.append(previous).append('\n')
+        }
+        val start = text.length
+        text.append(INTERLUDE_DOTS)
+        text.setSpan(
+            InterludeDotsSpan(view, interlude, ::getEstimatedPositionMs) {
+                playbackClock.isPlaying
+            },
+            start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        if (mode == LyricsLineDisplayMode.CURRENT_AND_NEXT ||
+            mode == LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT
+        ) {
+            val next = interludeNeighborText(interlude.nextLine.index, interlude.wordOnly)
+            if (next.isNotBlank()) text.append('\n').append(next)
+        }
+        setTextImmediately(text)
+        displayedInterlude = interlude
+        return true
+    }
+
+    private fun interludeNeighborText(index: Int, wordOnly: Boolean): String {
+        val contentMode = contentModeProvider()
+        return if (wordOnly) {
+            if (contentMode == LyricsContentDisplayMode.TRANSLATION_ONLY) ""
+            else wordByWordOriginalText(currentWordByWordLines[index])
+        } else {
+            PlainLyricsDisplayFormatter.format(
+                plainLines = currentPlainLines,
+                currentIndex = index,
+                contentMode = contentMode,
+                scriptPreference = scriptPreferenceProvider(),
+                lineMode = LyricsLineDisplayMode.CURRENT_ONLY,
+                noTranslationText = ""
+            )
+        }
+    }
+
+    private fun hasRenderableLyrics(): Boolean {
+        val hasPlainLyrics = currentPlainLines.any { it.hasTimedLyricText() }
         val hasWordByWordLyrics = currentWordByWordLines.any { line ->
             line.text.isNotBlank() || line.segments.any { it.text.isNotBlank() }
         }
@@ -241,9 +349,24 @@ internal class FloatingLyricsRenderer(
         }
     }
 
+    private fun LrcLine.hasTimedLyricText(): Boolean =
+        !isMetadata && (text.isNotBlank() || hasTranslation())
+
+    private fun findCurrentPlainIndex(positionMs: Long): Int? {
+        val index = LrcParser.findCurrentIndex(currentPlainLines, positionMs) ?: return null
+        val line = currentPlainLines[index]
+        if (line.isMetadata || line.hasTimedLyricText()) return index
+        for (previous in (index - 1) downTo 0) {
+            val candidate = currentPlainLines[previous]
+            if (candidate.timeMs != line.timeMs) break
+            if (candidate.hasTimedLyricText()) return previous
+        }
+        return index
+    }
+
     private fun renderPrimaryAtCurrentPosition(): CharSequence {
         val positionMs = getEstimatedPositionMs()
-        val currentIndex = LrcParser.findCurrentIndex(currentPlainLines, positionMs)
+        val currentIndex = findCurrentPlainIndex(positionMs)
 
         if (currentIndex != null) {
             if (isWordByWordActive()) {
@@ -579,22 +702,24 @@ internal class FloatingLyricsRenderer(
         resetTextAnimationState(view)
         view.text = credited(text)
         lastRenderedText = text.toString()
+        displayedInterlude = null
         updateSpicyPlayback()
     }
 
     private fun setTextWithOptionalAnimation(text: CharSequence) {
         val textKey = text.toString()
         val isWordByWordTick = isWordByWordActive()
+        val sameLyrics = displayedInterlude == null && textKey == lastRenderedText
         if (usesSpicyLines()) {
             val view = textViewProvider()!!
-            if (textKey != lastRenderedText || !sameSpicyLineSpans(view.text, text)) setTextImmediately(text)
+            if (!sameLyrics || !sameSpicyLineSpans(view.text, text)) setTextImmediately(text)
             else updateSpicyPlayback()
             return
         }
-        if (!isWordByWordTick && textKey == lastRenderedText &&
+        if (!isWordByWordTick && sameLyrics &&
             sameSpicyLineSpans(textViewProvider()?.text ?: "", text)) return
 
-        if (usesSpicy() && textKey == lastRenderedText) {
+        if (usesSpicy() && sameLyrics) {
             val view = textViewProvider()!!
             val old = view.text as? Spanned
             val next = text as? Spanned
@@ -635,6 +760,7 @@ internal class FloatingLyricsRenderer(
         cancelTextAnimation(view)
         view.text = credited(text)
         lastRenderedText = textKey
+        displayedInterlude = null
         updateSpicyPlayback()
         setTextAnimationAlpha(view, 0f)
         animateTextToRest(view)

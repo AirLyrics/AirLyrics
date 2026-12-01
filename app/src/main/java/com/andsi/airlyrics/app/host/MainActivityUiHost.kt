@@ -449,6 +449,13 @@ internal class MainActivityUiHost(
 
     override fun lyricsLineDisplayMode(): LyricsLineDisplayMode = LyricsSettingsStore.getLineDisplayMode(this)
     override fun lyricsSwitchAnimationMode(): LyricsSwitchAnimationMode = LyricsSettingsStore.getSwitchAnimationMode(this)
+    override fun lyricsInterludeSettings() = LyricsSettingsStore.getInterludeSettings(this)
+    override fun setInterludeAnimationEnabled(enabled: Boolean) =
+        LyricsSettingsStore.setInterludeAnimationEnabled(this, enabled)
+
+    override fun setInterludeMinimumIntervalSeconds(seconds: Int) =
+        LyricsSettingsStore.setInterludeMinimumIntervalSeconds(this, seconds)
+
     override fun wordByWordAnimationMode() = LyricsSettingsStore.getWordByWordAnimationMode(this)
     override fun setWordByWordAnimationMode(mode: WordByWordAnimationMode) = LyricsSettingsStore.setWordByWordAnimationMode(this, mode)
     override fun wordByWordLyricsEnabled(): Boolean = LyricsSettingsStore.isWordByWordLyricsEnabled(this)

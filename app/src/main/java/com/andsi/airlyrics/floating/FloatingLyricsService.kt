@@ -70,7 +70,8 @@ open class FloatingLyricsService : Service() {
         },
         noTranslationTextProvider = { getString(R.string.ui_no_translation_for_this_lyric) },
         durationMsProvider = { currentMedia.durationMs },
-        glowStyleProvider = { FloatingLyricsStyleStore.getGlowStyle(this) }
+        glowStyleProvider = { FloatingLyricsStyleStore.getGlowStyle(this) },
+        interludeSettingsProvider = { LyricsSettingsStore.getInterludeSettings(this) }
     )
     internal val syncHandler = Handler(Looper.getMainLooper())
     internal val lyricsLookupRunner: LyricsLookupRunner by lazy(LazyThreadSafetyMode.NONE) {

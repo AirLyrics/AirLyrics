@@ -2,14 +2,21 @@ package com.andsi.airlyrics.ui.pages.floating.sections
 
 import com.andsi.airlyrics.ui.state.FloatingPanelId
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.view.View
+import android.view.Gravity
+import android.graphics.Typeface
 import com.andsi.airlyrics.ui.components.panelSectionLabel
 import com.andsi.airlyrics.ui.components.beginFloatingPanelChange
 import com.andsi.airlyrics.ui.components.panelSwitch
+import com.andsi.airlyrics.ui.components.horizontalButtons
+import com.andsi.airlyrics.ui.components.normalText
 import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.i18n.localizedLyricsSwitchAnimationTitle
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
+import com.andsi.airlyrics.core.model.LyricsInterludeSettings
+import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.model.KeyedOptionItem
 import com.andsi.airlyrics.ui.pages.floating.FloatingPageScope
 import com.andsi.airlyrics.ui.pages.floating.FloatingPanelNavigation
@@ -20,6 +27,10 @@ import android.graphics.Color
 import com.andsi.airlyrics.ui.pages.floating.floatingSectionTitle
 import com.andsi.airlyrics.ui.pages.floating.openPanel
 import com.andsi.airlyrics.ui.pages.floating.openStylePanel
+import com.andsi.airlyrics.ui.theme.bindAppearance
+import com.andsi.airlyrics.ui.theme.colorDanger
+
+private const val LOW_INTERVAL_WARNING_SECONDS = 7
 
 internal fun FloatingPageScope.addAnimationSection(list: LinearLayout) = with(host) {
     list.addView(floatingSectionTitle(getString(R.string.ui_animation)))
@@ -45,6 +56,17 @@ internal fun FloatingPageScope.addAnimationSection(list: LinearLayout) = with(ho
                                 )
                             }
                         ))
+                    }
+                }
+            ),
+            trackedFloatingTile(
+                id = FloatingPanelId.INTERLUDE_ANIMATION,
+                title = getString(R.string.ui_interlude_animation),
+                subtitle = interludeAnimationSubtitle(),
+                iconRes = R.drawable.ic_air_music_note,
+                onClick = { tile ->
+                    openPanel(tile, getString(R.string.ui_interlude_animation), "") {
+                        addInterludeAnimationControls(this)
                     }
                 }
             ),
@@ -143,4 +165,75 @@ internal fun FloatingPageScope.addAnimationSection(list: LinearLayout) = with(ho
             )
         )
     )
+}
+
+private fun FloatingPageScope.addInterludeAnimationControls(panel: LinearLayout) = with(host) {
+    val settings = lyricsInterludeSettings()
+    val minimumSeconds = LyricsInterludeSettings.MIN_INTERVAL_SECONDS
+    var intervalSeconds = settings.minimumIntervalSeconds
+    val intervalControls = LinearLayout(host).apply {
+        orientation = LinearLayout.VERTICAL
+        visibility = if (settings.enabled) View.VISIBLE else View.GONE
+    }
+    val intervalValue = normalText(host, interludeIntervalText(intervalSeconds)).apply {
+        gravity = Gravity.CENTER
+        typeface = Typeface.DEFAULT_BOLD
+        fontFeatureSettings = "tnum"
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    val lowIntervalWarning = TextView(host).apply {
+        text = getString(R.string.ui_interlude_low_interval_warning)
+        textSize = AirUiTokens.TextSize.BodySmall
+        setPadding(0, host.dp(AirUiTokens.Space.Lg), 0, 0)
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        host.bindAppearance(this) { setTextColor(host.colorDanger) }
+    }
+    lateinit var stepButtons: LinearLayout
+
+    fun updateIntervalControls() {
+        intervalValue.text = interludeIntervalText(intervalSeconds)
+        lowIntervalWarning.visibility =
+            if (intervalSeconds <= LOW_INTERVAL_WARNING_SECONDS) View.VISIBLE else View.GONE
+        stepButtons.getChildAt(0).apply {
+            isEnabled = intervalSeconds > minimumSeconds
+            alpha = if (isEnabled) 1f else AirUiTokens.Button.DisabledAlpha
+        }
+        stepButtons.getChildAt(1).apply {
+            isEnabled = intervalSeconds < Int.MAX_VALUE
+            alpha = if (isEnabled) 1f else AirUiTokens.Button.DisabledAlpha
+        }
+    }
+
+    fun changeInterval(delta: Int) {
+        val seconds = (intervalSeconds.toLong() + delta)
+            .coerceIn(minimumSeconds.toLong(), Int.MAX_VALUE.toLong()).toInt()
+        if (seconds == intervalSeconds) return
+        setInterludeMinimumIntervalSeconds(seconds)
+        intervalSeconds = seconds
+        updateIntervalControls()
+        refreshFloatingSettingTiles()
+        notifyFloatingTextChanged()
+    }
+
+    stepButtons = horizontalButtons(host,
+        "−" to { changeInterval(-1) },
+        "+" to { changeInterval(1) }
+    ).apply {
+        getChildAt(0).contentDescription = getString(R.string.ui_interlude_decrease_interval)
+        getChildAt(1).contentDescription = getString(R.string.ui_interlude_increase_interval)
+    }
+    updateIntervalControls()
+
+    panel.addView(panelSwitch(host, getString(R.string.ui_show_interlude_dots), settings.enabled) { enabled ->
+        setInterludeAnimationEnabled(enabled)
+        intervalControls.beginFloatingPanelChange()
+        intervalControls.visibility = if (enabled) View.VISIBLE else View.GONE
+        refreshFloatingSettingTiles()
+        notifyFloatingTextChanged()
+    })
+    intervalControls.addView(panelSectionLabel(host, getString(R.string.ui_interlude_minimum_interval)))
+    intervalControls.addView(intervalValue)
+    intervalControls.addView(stepButtons)
+    intervalControls.addView(lowIntervalWarning)
+    panel.addView(intervalControls)
 }

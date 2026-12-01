@@ -14,6 +14,7 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
+import com.andsi.airlyrics.core.model.LyricsInterludeSettings
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
 import com.andsi.airlyrics.core.text.ChineseText
 import com.andsi.airlyrics.core.model.WordByWordAnimationMode
@@ -205,6 +206,57 @@ class FloatingLyricsRendererTest {
         renderer.tick()
 
         assertEquals("first\n第一句\nsecond\n第二句\nthird\n第三句", textView.text.toString())
+    }
+
+    @Test
+    fun interludeCountdown_comparesDistinctLyricStartsAndKeepsNeighborLines() {
+        val view = TextView(context)
+        var settings = LyricsInterludeSettings(enabled = true, minimumIntervalSeconds = 7)
+        val renderer = renderer(textView = view, lineMode = LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT) { settings }
+        playbackClock.update(positionMs = 4_999L, isPlaying = false)
+        renderer.parseAndShow(
+            plainLrc = """
+                [ti:Song]
+                [00:01.000]First
+                [00:07.999]Middle
+                [00:07.999]Middle
+                [00:10.000]
+                [00:14.999]Next
+            """.trimIndent(),
+            emptyText = "empty"
+        )
+
+        assertFalse(view.text.contains("•••"))
+
+        settings = settings.copy(minimumIntervalSeconds = 5)
+        renderer.refresh()
+        assertEquals("First\n•••\nMiddle", view.text.toString())
+
+        settings = settings.copy(minimumIntervalSeconds = 7)
+        playbackClock.update(positionMs = 11_998L, isPlaying = false)
+        renderer.tick()
+        assertFalse(view.text.contains("•••"))
+
+        playbackClock.update(positionMs = 11_999L, isPlaying = false)
+        renderer.tick()
+        assertEquals("Middle\n•••\nNext", view.text.toString())
+
+        playbackClock.update(positionMs = 14_999L, isPlaying = false)
+        renderer.tick()
+        assertEquals("Next", view.text.toString())
+    }
+
+    @Test
+    fun interludeSync_usesTheSameOffsetAtEntryAndBetweenDots() {
+        val renderer = renderer { LyricsInterludeSettings(enabled = true, minimumIntervalSeconds = 7) }
+        renderer.setLyricsOffset(10L)
+        renderer.parseAndShow("[00:01.00]First\n[00:08.00]Second", emptyText = "empty")
+
+        playbackClock.update(positionMs = 4_989L, isPlaying = true)
+        assertEquals(1L, renderer.nextSyncDelayMs(300L))
+
+        playbackClock.update(positionMs = 5_989L, isPlaying = true)
+        assertEquals(1L, renderer.nextSyncDelayMs(300L))
     }
 
     @Test
@@ -548,7 +600,8 @@ class FloatingLyricsRendererTest {
         switchAnimationMode: LyricsSwitchAnimationMode = LyricsSwitchAnimationMode.NONE,
         wordByWordEnabled: Boolean = false,
         highlightColor: Int = Color.MAGENTA,
-        scriptPreference: LyricsScriptPreference = LyricsScriptPreference.SIMPLIFIED
+        scriptPreference: LyricsScriptPreference = LyricsScriptPreference.SIMPLIFIED,
+        interludeSettings: () -> LyricsInterludeSettings = { LyricsInterludeSettings() }
     ): FloatingLyricsRenderer {
         return FloatingLyricsRenderer(
             textViewProvider = { textView },
@@ -559,7 +612,8 @@ class FloatingLyricsRendererTest {
             wordByWordLyricsEnabledProvider = { wordByWordEnabled },
             wordByWordHighlightColorProvider = { highlightColor },
             scriptPreferenceProvider = { scriptPreference },
-            noTranslationTextProvider = { "no translation" }
+            noTranslationTextProvider = { "no translation" },
+            interludeSettingsProvider = interludeSettings
         )
     }
 

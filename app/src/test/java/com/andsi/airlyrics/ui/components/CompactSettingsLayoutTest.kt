@@ -17,11 +17,13 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.widget.SwitchCompat
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.app.MainActivity
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
+import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import com.andsi.airlyrics.ui.layout.WindowLayoutSpec
 import com.andsi.airlyrics.ui.model.FloatingSettingTile
 import com.andsi.airlyrics.ui.model.MainUiHost
@@ -304,6 +306,92 @@ class CompactSettingsLayoutTest {
             }
         } finally {
             app.getSharedPreferences("app_theme", Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
+    @Test fun interludeSettingsFitAndAdjustInEnglishAndChinese() {
+        for ((locale, unitLabel) in listOf("en-rUS" to "s", "zh-rCN" to "秒")) {
+            for (width in listOf(390, 320)) {
+                RuntimeEnvironment.setQualifiers("$locale-w${width}dp-h640dp-mdpi")
+                RuntimeEnvironment.setFontScale(if (width == 320) 1.35f else 1f)
+                val host = host()
+                try {
+                    LyricsSettingsStore.setInterludeAnimationEnabled(host, false)
+                    LyricsSettingsStore.setInterludeMinimumIntervalSeconds(host, 9)
+                    host.interactions.panel = null
+                    val scope = FloatingPageScope(host)
+                    val page = scope.createView()
+                    layoutPage(page, width, 640)
+                    scope.restoringPanel = true
+                    scope.panelOpeners.getValue(FloatingPanelId.INTERLUDE_ANIMATION).invoke()
+                    val panel = requireNotNull(scope.activeBubble)
+                    val toggle = descendants(panel).filterIsInstance<SwitchCompat>().single()
+                    val expectedToggle = if (locale == "zh-rCN") "显示间奏点" else "Show interlude dots"
+                    assertEquals(expectedToggle, toggle.text)
+                    val value = descendants(panel).filterIsInstance<TextView>().single {
+                        it.text.toString() == "9 $unitLabel"
+                    }
+                    val controls = value.parent as View
+                    assertFalse(toggle.isChecked)
+                    assertEquals(View.GONE, controls.visibility)
+
+                    toggle.performClick()
+                    assertTrue(toggle.isChecked)
+                    assertEquals(View.VISIBLE, controls.visibility)
+                    val decrease = descendants(controls).single {
+                        it.contentDescription == host.getText(R.string.ui_interlude_decrease_interval)
+                    }
+                    val increase = descendants(controls).single {
+                        it.contentDescription == host.getText(R.string.ui_interlude_increase_interval)
+                    }
+                    val warningText = if (locale == "zh-rCN") {
+                        "短间隔可能把长句判为间奏。"
+                    } else {
+                        "With short intervals, long lines may be mistaken for interludes."
+                    }
+                    fun warning() = descendants(controls).filterIsInstance<TextView>()
+                        .firstOrNull { it.text.toString() == warningText }
+
+                    assertNotEquals(View.VISIBLE, warning()?.visibility)
+                    decrease.performClick()
+                    assertEquals("8 $unitLabel", value.text)
+                    assertNotEquals(View.VISIBLE, warning()?.visibility)
+                    decrease.performClick()
+                    assertEquals("7 $unitLabel", value.text)
+                    assertEquals(View.VISIBLE, warning()?.visibility)
+                    increase.performClick()
+                    assertNotEquals(View.VISIBLE, warning()?.visibility)
+
+                    repeat(3) { decrease.performClick() }
+                    assertFalse(decrease.isEnabled)
+                    assertEquals("5 $unitLabel", value.text)
+                    assertEquals(View.VISIBLE, warning()?.visibility)
+                    assertEquals(5, LyricsSettingsStore.getInterludeSettings(host).minimumIntervalSeconds)
+
+                    layoutPage(page, width, 640)
+                    assertTrue(panel.width <= width)
+                    for (button in listOf(decrease, increase, toggle)) {
+                        assertTrue(button.height >= host.dp(48))
+                        assertTrue(button.width >= host.dp(48))
+                    }
+                    for (label in listOf(toggle, value, requireNotNull(warning()))) {
+                        assertTrue(label.lineCount > 0)
+                        assertTrue((0 until label.lineCount).all { label.layout.getEllipsisCount(it) == 0 })
+                    }
+                    capturePanel(page, "$locale-interlude-warning-$width")
+
+                    increase.performClick()
+                    assertTrue(decrease.isEnabled)
+                    assertEquals("6 $unitLabel", value.text)
+                    toggle.performClick()
+                    assertEquals(View.GONE, controls.visibility)
+                    assertFalse(LyricsSettingsStore.getInterludeSettings(host).enabled)
+                    assertEquals(6, LyricsSettingsStore.getInterludeSettings(host).minimumIntervalSeconds)
+                } finally {
+                    controller?.close()
+                    controller = null
+                }
+            }
         }
     }
 

@@ -374,6 +374,14 @@ TTML de tiempo por palabra:
     <string name="ui_lyrics_settings_summary">Fuentes, almacenamiento y letras locales</string>
     <string name="ui_stopped">Detenido</string>
     <string name="ui_switch_animation">Animación de cambio</string>
+    <string name="ui_interlude_animation">Animación de interludio</string>
+    <string name="ui_show_interlude_dots">Mostrar puntos de interludio</string>
+    <string name="ui_interlude_minimum_interval">Intervalo mínimo</string>
+    <string name="ui_interlude_low_interval_warning">Con intervalos cortos, algunas líneas largas pueden confundirse con interludios.</string>
+    <string name="ui_interlude_interval_value">%1$d s</string>
+    <string name="ui_interlude_decrease_interval">Acortar intervalo</string>
+    <string name="ui_interlude_increase_interval">Alargar intervalo</string>
+    <string name="ui_lyrics_interlude">Interludio</string>
     <string name="ui_switch_to_dark_mode">Cambiar a modo oscuro</string>
     <string name="ui_switch_to_light_mode">Cambiar a modo claro</string>
     <string name="ui_system">Sistema</string>

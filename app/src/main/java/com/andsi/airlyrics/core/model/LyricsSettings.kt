@@ -12,6 +12,16 @@ data class LyricsSettings(
     val wordByWordAnimationMode: WordByWordAnimationMode = WordByWordAnimationMode.CLASSIC
 )
 
+internal data class LyricsInterludeSettings(
+    val enabled: Boolean = false,
+    val minimumIntervalSeconds: Int = DEFAULT_INTERVAL_SECONDS
+) {
+    companion object {
+        const val DEFAULT_INTERVAL_SECONDS = 9
+        const val MIN_INTERVAL_SECONDS = 5
+    }
+}
+
 enum class PlainLyricsSearchSource(val key: String, val supportsWordTiming: Boolean = false) {
     /** Persisted compatibility value. New UI models local-only behavior with [LyricsSettings.autoSearchOnline]. */
     LOCAL_ONLY("local_only"),

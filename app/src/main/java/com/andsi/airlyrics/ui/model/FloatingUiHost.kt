@@ -6,6 +6,7 @@ import android.widget.TextView
 import com.andsi.airlyrics.core.model.FloatingLyricsPreset
 import com.andsi.airlyrics.core.model.FloatingLyricsStyle
 import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
+import com.andsi.airlyrics.core.model.LyricsInterludeSettings
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
@@ -107,6 +108,9 @@ internal interface FloatingUiHost {
     fun lyricsScriptPreference(): LyricsScriptPreference
     fun lyricsLineDisplayMode(): LyricsLineDisplayMode
     fun lyricsSwitchAnimationMode(): LyricsSwitchAnimationMode
+    fun lyricsInterludeSettings(): LyricsInterludeSettings
+    fun setInterludeAnimationEnabled(enabled: Boolean)
+    fun setInterludeMinimumIntervalSeconds(seconds: Int)
     fun wordByWordAnimationMode(): WordByWordAnimationMode
     fun setWordByWordAnimationMode(mode: WordByWordAnimationMode)
     fun wordByWordLyricsEnabled(): Boolean

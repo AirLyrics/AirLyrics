@@ -214,6 +214,15 @@ internal class FloatingPageScope(
 
     internal fun switchAnimationMode() = host.lyricsSwitchAnimationMode()
 
+    internal fun interludeIntervalText(seconds: Int): String =
+        host.getString(R.string.ui_interlude_interval_value, seconds)
+
+    internal fun interludeAnimationSubtitle(): String {
+        val settings = host.lyricsInterludeSettings()
+        return if (settings.enabled) interludeIntervalText(settings.minimumIntervalSeconds)
+        else host.getString(R.string.ui_off)
+    }
+
     internal fun wordByWordLyricsEnabled() = host.wordByWordLyricsEnabled()
 
     internal fun wordByWordLyricsSubtitle(): String {
@@ -368,6 +377,7 @@ internal class FloatingPageScope(
         updateFloatingTileSubtitle(host.getString(R.string.ui_text_alignment), localizedGravityTitle(latestStyle.gravity))
         updateFloatingTileSubtitle(host.getString(R.string.ui_lyrics_offset), host.uiActions.currentLyricsOffsetSummary())
         updateFloatingTileSubtitle(host.getString(R.string.ui_switch_animation), host.localizedLyricsSwitchAnimationTitle(switchAnimationMode()))
+        updateFloatingTileSubtitle(host.getString(R.string.ui_interlude_animation), interludeAnimationSubtitle())
         updateFloatingTileSubtitle(host.getString(R.string.ui_word_by_word_lyrics), wordByWordLyricsSubtitle())
         updateFloatingTileSubtitle(host.getString(R.string.ui_highlight_effects), highlightEffectsSubtitle(latestStyle))
         updateFloatingTileSubtitle(host.getString(R.string.ui_display_control), host.floatingDisplaySummary())

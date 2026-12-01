@@ -6,7 +6,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.View
+import android.view.ViewGroup
 import androidx.test.core.app.ApplicationProvider
+import com.andsi.airlyrics.core.model.LyricsInterludeSettings
+import com.andsi.airlyrics.media.PlaybackClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.After
@@ -50,15 +53,7 @@ class FloatingLyricsTextViewTest {
             measure(exactly(160), exactly(64))
             layout(0, 0, measuredWidth, measuredHeight)
         }
-        fun pixels(): IntArray {
-            val bitmap = Bitmap.createBitmap(160, 64, Bitmap.Config.ARGB_8888)
-            return try {
-                view.draw(Canvas(bitmap))
-                IntArray(160 * 64).also { bitmap.getPixels(it, 0, 160, 0, 0, 160, 64) }
-            } finally {
-                bitmap.recycle()
-            }
-        }
+        fun pixels() = renderPixels(view)
         val visible = pixels()
         assertTrue("Positive control must actually draw glyphs", visible.any { it != backgroundColor })
 
@@ -77,6 +72,101 @@ class FloatingLyricsTextViewTest {
         assertEquals(backgroundColor, middle[0])
         repeat(10) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
         org.junit.Assert.assertArrayEquals("Animation must restore the original glyph rendering", visible, pixels())
+    }
+
+    @Test
+    fun interludeDotsLightUpInSequenceWithinTheSameLayout() {
+        val view = FloatingLyricsTextView(context).apply {
+            textSize = 24f
+            setTextColor(Color.WHITE)
+            background = ColorDrawable(Color.BLACK)
+        }
+        val clock = PlaybackClock { 0L }
+        val renderer = FloatingLyricsRenderer(
+            textViewProvider = { view },
+            playbackClock = clock,
+        ) { LyricsInterludeSettings(enabled = true, minimumIntervalSeconds = 7) }
+
+        clock.update(positionMs = 5_250L, isPlaying = false)
+        renderer.parseAndShow("[00:01.00]First\n[00:08.00]Second", emptyText = "empty")
+        view.measure(exactly(160), exactly(64))
+        view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+        fun brightPixels() = renderPixels(view).count { Color.red(it) > 180 }
+        val first = brightPixels()
+
+        clock.update(positionMs = 6_250L, isPlaying = false)
+        renderer.tick()
+        val second = brightPixels()
+
+        clock.update(positionMs = 7_250L, isPlaying = false)
+        renderer.tick()
+        val third = brightPixels()
+
+        assertTrue("The first dot must render when it occupies the whole line", first > 0)
+        assertTrue(second > first)
+        assertTrue(third > second)
+        assertTrue(!view.isLayoutRequested)
+    }
+
+    @Test
+    fun introDotsStartWithPlaybackAndShareTheTimeBeforeTheFirstLyric() {
+        val view = FloatingLyricsTextView(context).apply {
+            textSize = 24f
+            setTextColor(Color.WHITE)
+            background = ColorDrawable(Color.BLACK)
+        }
+        val clock = PlaybackClock { 0L }
+        val renderer = FloatingLyricsRenderer(
+            textViewProvider = { view },
+            playbackClock = clock,
+        ) { LyricsInterludeSettings(enabled = true) }
+
+        clock.update(positionMs = 0L, isPlaying = true)
+        renderer.parseAndShow("[00:08.999]Short intro", emptyText = "empty")
+        assertEquals("Short intro", view.text.toString())
+
+        renderer.parseAndShow("[ti:Song]\n[00:01.00]\n[00:09.00]First lyric", emptyText = "empty")
+        assertEquals("•••", view.text.toString())
+        view.layoutParams = ViewGroup.LayoutParams(160, 64)
+        view.measure(exactly(160), exactly(64))
+        view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+
+        fun brightPixelsAt(positionMs: Long): Int {
+            clock.update(positionMs, isPlaying = true)
+            renderer.tick()
+            return renderPixels(view).count { Color.red(it) > 180 }
+        }
+
+        val first = brightPixelsAt(250L)
+        assertTrue(first > 0)
+        assertEquals(first, brightPixelsAt(2_999L))
+        assertEquals(1L, renderer.nextSyncDelayMs(300L))
+
+        val second = brightPixelsAt(3_250L)
+        assertTrue(second > first)
+        assertEquals(second, brightPixelsAt(5_999L))
+        assertEquals(1L, renderer.nextSyncDelayMs(300L))
+
+        val third = brightPixelsAt(6_250L)
+        assertTrue(third > second)
+        assertEquals(third, brightPixelsAt(8_999L))
+        assertEquals(1L, renderer.nextSyncDelayMs(300L))
+
+        clock.update(positionMs = 9_000L, isPlaying = true)
+        renderer.tick()
+        assertEquals("First lyric", view.text.toString())
+    }
+
+    private fun renderPixels(view: View): IntArray {
+        val width = view.width
+        val height = view.height
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        return try {
+            view.draw(Canvas(bitmap))
+            IntArray(width * height).also { bitmap.getPixels(it, 0, width, 0, 0, width, height) }
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     private fun exactly(size: Int): Int {

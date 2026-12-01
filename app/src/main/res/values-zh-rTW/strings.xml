@@ -374,6 +374,14 @@
     <string name="ui_lyrics_settings_summary">歌詞來源、儲存與本機管理</string>
     <string name="ui_stopped">已停止</string>
     <string name="ui_switch_animation">歌詞切換動畫</string>
+    <string name="ui_interlude_animation">間奏動畫</string>
+    <string name="ui_show_interlude_dots">顯示間奏點</string>
+    <string name="ui_interlude_minimum_interval">最短間隔</string>
+    <string name="ui_interlude_low_interval_warning">短間隔可能把長句判為間奏。</string>
+    <string name="ui_interlude_interval_value">%1$d 秒</string>
+    <string name="ui_interlude_decrease_interval">縮短間隔</string>
+    <string name="ui_interlude_increase_interval">延長間隔</string>
+    <string name="ui_lyrics_interlude">間奏</string>
     <string name="ui_switch_to_dark_mode">切換到深色模式</string>
     <string name="ui_switch_to_light_mode">切換到淺色模式</string>
     <string name="ui_system">系統</string>

@@ -178,6 +178,44 @@ class FloatingLyricsServiceCommandLifecycleTest {
     }
 
     @Test
+    fun interludeSettingsRefresh_updatesTheCountdownAtLyricBoundaries() {
+        MediaSourceStore.saveSelectedPackage(application, SOURCE_PACKAGE)
+        saveLocalPlainLyrics("[00:01.00]First line\n[00:10.00]Second line\n[00:10.00]")
+        val controller = Robolectric.buildService(QueuedLookupFloatingLyricsService::class.java)
+            .create()
+            .also { serviceController = it }
+        val service = controller.get()
+        send(service, FloatingServiceCommand.Show)
+        val view = requireNotNull(service.lyricsView)
+        val settings = application.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
+
+        assertTrue(service.applyCurrentMediaInfo(media().copy(positionMs = 6_999L)))
+        service.callbackDispatcher.takeDelivery().invoke()
+        assertEquals("First line", view.text.toString())
+
+        assertTrue(service.applyCurrentMediaInfo(media(sequence = 2L).copy(positionMs = 7_000L)))
+        assertEquals("First line", view.text.toString())
+
+        settings.edit().putBoolean("interlude_animation_enabled", true).commit()
+        send(service, FloatingServiceCommand.RefreshText)
+        assertEquals("•••", view.text.toString())
+
+        settings.edit().putInt("interlude_minimum_interval_seconds", 10).commit()
+        send(service, FloatingServiceCommand.RefreshText)
+        assertEquals("First line", view.text.toString())
+
+        settings.edit().putInt("interlude_minimum_interval_seconds", 9).commit()
+        send(service, FloatingServiceCommand.RefreshText)
+        assertEquals("•••", view.text.toString())
+
+        assertTrue(service.applyCurrentMediaInfo(media(sequence = 3L).copy(positionMs = 10_000L)))
+        assertEquals("Second line", view.text.toString())
+
+        assertTrue(service.applyCurrentMediaInfo(media(sequence = 4L).copy(positionMs = 6_999L)))
+        assertEquals("First line", view.text.toString())
+    }
+
+    @Test
     fun reloadLyricsCommand_usesCurrentMediaAndUpdatesActualTextView() {
         MediaSourceStore.saveSelectedPackage(application, SOURCE_PACKAGE)
         val controller = Robolectric.buildService(QueuedLookupFloatingLyricsService::class.java)
