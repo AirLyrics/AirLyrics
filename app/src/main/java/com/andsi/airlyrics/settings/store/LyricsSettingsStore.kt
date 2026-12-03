@@ -73,15 +73,14 @@ object LyricsSettingsStore {
         val persistedOrder = preferences.getString(KEY_LYRICS_SOURCE_ORDER)
         val persistedSources = deserializeLyricsSearchSources(persistedOrder)
         if (isRecognizedPersistedSourceOrder(persistedOrder, persistedSources)) {
-            return preferences.getBoolean(KEY_AUTO_SEARCH_ONLINE, true)
+            return preferences.getBoolean(KEY_AUTO_SEARCH_ONLINE, defaultValue = true)
         }
 
         val persistedSourceKey = preferences.getString(KEY_LYRICS_SOURCE)
         val persistedSource = LyricsSearchSource.fromKeyOrNull(persistedSourceKey)
-        if (persistedSourceKey != null && persistedSource !in LyricsSearchSource.onlineSources) {
-            return false
-        }
-        return preferences.getBoolean(KEY_AUTO_SEARCH_ONLINE, true)
+        val legacySourceAllowsOnlineSearch =
+            persistedSourceKey == null || (persistedSource in LyricsSearchSource.onlineSources)
+        return legacySourceAllowsOnlineSearch && preferences.getBoolean(KEY_AUTO_SEARCH_ONLINE, defaultValue = true)
     }
 
     fun setAutoSearchOnlineEnabled(context: Context, enabled: Boolean) {
