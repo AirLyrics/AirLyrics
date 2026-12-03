@@ -27,9 +27,9 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.viewpager2.widget.ViewPager2
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
-import com.andsi.airlyrics.i18n.lyrics.localizedPlainLyricsProviderName
+import com.andsi.airlyrics.i18n.lyrics.localizedLyricsProviderName
 import com.andsi.airlyrics.lyrics.LyricsLookupCancellationToken
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.providers.ManualLyricsNative
@@ -69,12 +69,12 @@ class LyricsSearchInstrumentedTest {
     private val context get() = instrumentation.targetContext
     private val access = DeviceSearchAccess()
     private val requests = ConcurrentLinkedQueue<Runnable>()
-    private lateinit var originalSources: List<PlainLyricsSearchSource>
+    private lateinit var originalSources: List<LyricsSearchSource>
 
     @Before
     fun configureSearch() {
-        originalSources = LyricsSettingsStore.getPlainLyricsSearchSources(context)
-        setSources(PlainLyricsSearchSource.NETEASE)
+        originalSources = LyricsSettingsStore.getLyricsSearchSources(context)
+        setSources(LyricsSearchSource.NETEASE)
         val dispatcher = Executor { requests.add(it) }.asCoroutineDispatcher()
         LyricsSearchActivity.dependenciesFactory = {
             LyricsSearchDependencies(access, io = dispatcher, diffExecutor = Executor { it.run() })
@@ -85,7 +85,7 @@ class LyricsSearchInstrumentedTest {
     fun restoreSearch() {
         LyricsSearchActivity.dependenciesFactory = null
         if (::originalSources.isInitialized) {
-            LyricsSettingsStore.setPlainLyricsSearchSources(context, originalSources)
+            LyricsSettingsStore.setLyricsSearchSources(context, originalSources)
         }
     }
 
@@ -177,7 +177,7 @@ class LyricsSearchInstrumentedTest {
 
     @Test
     fun appleCandidateAndWordTranslationPreviewSurviveRecreation() {
-        val source = PlainLyricsSearchSource.APPLE
+        val source = LyricsSearchSource.APPLE
         setSources(source)
         val song = SongIdentity("Apple manual preview", "Artist", "Album", 200_000)
         val candidate = LyricsCandidate(source, "42", song, 0.9, "tr")
@@ -186,7 +186,7 @@ class LyricsSearchInstrumentedTest {
             "segments":[{"text":"Hello","start_ms":1000,"end_ms":2000}]}]}"""
         access.candidates = mapOf(source to listOf(candidate))
         val search = ManualLyricsSearch(context) { _, _ -> raw }
-        access.preview = search::fetch
+        access.preview = search::fetchCandidateLyrics
 
         launchSearch(song.title, song.artist).use { scenario ->
             submitSearch(scenario)
@@ -242,8 +242,8 @@ class LyricsSearchInstrumentedTest {
 
     @Test
     fun sourcePagesAndEmptyPreviewSurviveRecreation() {
-        val first = PlainLyricsSearchSource.NETEASE
-        val second = PlainLyricsSearchSource.LRCLIB
+        val first = LyricsSearchSource.NETEASE
+        val second = LyricsSearchSource.LRCLIB
         setSources(first, second)
         val previewTitle = "LRCLIB candidate ".repeat(8).trim()
         val previewSong = SongIdentity(previewTitle, "Artist", previewTitle, 200_000)
@@ -303,7 +303,7 @@ class LyricsSearchInstrumentedTest {
 
     @Test
     fun unavailableReasonsAreDistinctAndSurviveRecreation() {
-        val source = PlainLyricsSearchSource.NETEASE
+        val source = LyricsSearchSource.NETEASE
         val candidate = candidate(source, "Candidate")
         access.candidates = mapOf(source to listOf(candidate))
         val messages = linkedMapOf(
@@ -342,7 +342,7 @@ class LyricsSearchInstrumentedTest {
 
     @Test
     fun loadingMotionReplacesTextAndClearsWhenPreviewFails() {
-        val source = PlainLyricsSearchSource.NETEASE
+        val source = LyricsSearchSource.NETEASE
         val candidate = candidate(source, "Candidate")
         access.candidates = mapOf(source to listOf(candidate))
         access.preview = { _, _, _ -> error("offline") }
@@ -368,7 +368,7 @@ class LyricsSearchInstrumentedTest {
 
     @Test
     fun backFromResultsExpandsQueryBeforeLeavingSearch() {
-        val source = PlainLyricsSearchSource.LRCLIB
+        val source = LyricsSearchSource.LRCLIB
         setSources(source)
         val candidate = candidate(source, "Candidate")
         access.candidates = mapOf(source to listOf(candidate))
@@ -402,8 +402,8 @@ class LyricsSearchInstrumentedTest {
 
     @Test
     fun sourceSheetKeepsDraftAcrossRotationAndOnlyCommitsOnConfirm() {
-        val initial = PlainLyricsSearchSource.NETEASE
-        val added = PlainLyricsSearchSource.LRCLIB
+        val initial = LyricsSearchSource.NETEASE
+        val added = LyricsSearchSource.LRCLIB
         launchSearch().use { scenario ->
             scenario.onActivity { activity ->
                 assertSourceCount(activity, 1)
@@ -454,11 +454,11 @@ class LyricsSearchInstrumentedTest {
         launchSearch().use { scenario ->
             scenario.onActivity { assertSourceCount(it, 1) }
         }
-        setSources(PlainLyricsSearchSource.SPICY)
+        setSources(LyricsSearchSource.SPICY)
         launchSearch().use { scenario ->
             scenario.onActivity { activity ->
                 openSourceSheet(activity)
-                assertTrue(sourceRow(activity, PlainLyricsSearchSource.SPICY).isSelected)
+                assertTrue(sourceRow(activity, LyricsSearchSource.SPICY).isSelected)
                 assertFalse(sourceRow(activity, initial).isSelected)
             }
         }
@@ -524,8 +524,8 @@ class LyricsSearchInstrumentedTest {
 
     @Test
     fun configuredOrderIsSharedBySourceSheetAndResultPages() {
-        val order = listOf(PlainLyricsSearchSource.SPICY, PlainLyricsSearchSource.LRCLIB, PlainLyricsSearchSource.NETEASE)
-        val all = order + PlainLyricsSearchSource.MUSIXMATCH
+        val order = listOf(LyricsSearchSource.SPICY, LyricsSearchSource.LRCLIB, LyricsSearchSource.NETEASE)
+        val all = order + LyricsSearchSource.MUSIXMATCH
         setSources(*order.toTypedArray())
         launchSearch().use { scenario ->
             scenario.onActivity { activity ->
@@ -535,7 +535,7 @@ class LyricsSearchInstrumentedTest {
             scenario.recreate()
             awaitUi("Source sheet did not restore") { sourceSheet(it)?.dialog?.isShowing == true }
             scenario.onActivity { activity ->
-                val names = all.map { activity.localizedPlainLyricsProviderName(it.key) }
+                val names = all.map { activity.localizedLyricsProviderName(it.key) }
                 val views = sheetViews(activity)
                 val shownNames = views.mapNotNull { it.contentDescription?.toString()?.takeIf { name -> name in names } }
                 assertEquals(names, shownNames)
@@ -693,22 +693,22 @@ class LyricsSearchInstrumentedTest {
         }
     }
 
-    private fun setSources(vararg sources: PlainLyricsSearchSource) =
-        LyricsSettingsStore.setPlainLyricsSearchSources(context, sources.toList())
+    private fun setSources(vararg sources: LyricsSearchSource) =
+        LyricsSettingsStore.setLyricsSearchSources(context, sources.toList())
 
-    private fun candidate(source: PlainLyricsSearchSource, title: String) =
+    private fun candidate(source: LyricsSearchSource, title: String) =
         LyricsCandidate(source, "42", SongIdentity(title, "Artist", "", 200_000), 1.0)
 
     private fun secondSourceIsSelected(activity: LyricsSearchActivity) =
         pager(activity).run { isShown && currentItem == 1 && scrollState == ViewPager2.SCROLL_STATE_IDLE }
 
-    private fun assertTabOrder(activity: LyricsSearchActivity, order: List<PlainLyricsSearchSource>) {
+    private fun assertTabOrder(activity: LyricsSearchActivity, order: List<LyricsSearchSource>) {
         val tabs = tabs(activity)
         assertEquals(order.size, tabs.tabCount)
         for ((index, source) in order.withIndex()) {
             val label = descendants(requireNotNull(tabs.getTabAt(index)?.customView))
                 .filterIsInstance<TextView>().single().text.toString()
-            assertTrue(label.startsWith(activity.localizedPlainLyricsProviderName(source.key)))
+            assertTrue(label.startsWith(activity.localizedLyricsProviderName(source.key)))
         }
     }
 
@@ -724,8 +724,8 @@ class LyricsSearchInstrumentedTest {
         return descendants(requireNotNull(dialog.window).decorView)
     }
 
-    private fun sourceRow(activity: LyricsSearchActivity, source: PlainLyricsSearchSource): View =
-        sheetViews(activity).single { it.contentDescription == activity.localizedPlainLyricsProviderName(source.key) }
+    private fun sourceRow(activity: LyricsSearchActivity, source: LyricsSearchSource): View =
+        sheetViews(activity).single { it.contentDescription == activity.localizedLyricsProviderName(source.key) }
 
     private fun confirmSourcesButton(activity: LyricsSearchActivity, count: Int): TextView =
         sheetViews(activity).filterIsInstance<TextView>().single {
@@ -759,16 +759,16 @@ class LyricsSearchInstrumentedTest {
     }
 
     private class DeviceSearchAccess : LyricsSearchAccess {
-        var candidates: Map<PlainLyricsSearchSource, List<LyricsCandidate>> = emptyMap()
+        var candidates: Map<LyricsSearchSource, List<LyricsCandidate>> = emptyMap()
         var searchFailure: Exception? = null
         var preview: (LyricsCandidate, SongIdentity, LyricsLookupCancellationToken) -> ManualLyricsFetchResult =
             { _, _, _ -> ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.UNKNOWN) }
-        val searchedQueries = mutableListOf<Pair<PlainLyricsSearchSource, String>>()
+        val searchedQueries = mutableListOf<Pair<LyricsSearchSource, String>>()
         val fetchedCandidates = mutableListOf<LyricsCandidate>()
         val appliedLyrics = mutableListOf<LyricsProviderResult>()
 
-        override fun search(
-            source: PlainLyricsSearchSource,
+        override fun searchCandidates(
+            source: LyricsSearchSource,
             query: SongIdentity,
             token: LyricsLookupCancellationToken,
         ): List<LyricsCandidate> {
@@ -777,7 +777,7 @@ class LyricsSearchInstrumentedTest {
             return candidates[source].orEmpty()
         }
 
-        override fun fetch(
+        override fun fetchCandidateLyrics(
             candidate: LyricsCandidate,
             target: SongIdentity,
             token: LyricsLookupCancellationToken,
@@ -797,7 +797,7 @@ class LyricsSearchInstrumentedTest {
         }
 
         override fun resolveInternationalTitle(query: SongIdentity, token: LyricsLookupCancellationToken) = null
-        override fun findBySpotifyId(
+        override fun fetchLyricsBySpotifyTrackId(
             id: String,
             mediaSong: SongIdentity?,
             target: SongIdentity,
@@ -812,7 +812,7 @@ class LyricsSearchInstrumentedTest {
             token: LyricsLookupCancellationToken,
         ): ManualWordPage = error("Unexpected word search")
 
-        override fun loadWordRecording(
+        override fun loadWordRecordingDetails(
             recording: ManualWordRecording,
             token: LyricsLookupCancellationToken,
         ): ManualWordDetails = error("Unexpected word recording")

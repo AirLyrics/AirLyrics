@@ -1226,8 +1226,8 @@ fn merge_lrc(original: Option<&str>, translated: Option<&str>) -> Option<String>
         return Some(original.to_string());
     }
 
-    let original_lines = lrc::parse_lrc_lines(original);
-    let translated_lines = lrc::parse_lrc_lines(translated);
+    let original_lines = lrc::parse_lrc_by_timestamp(original);
+    let translated_lines = lrc::parse_lrc_by_timestamp(translated);
 
     if original_lines.is_empty() {
         return Some(translated.to_string());

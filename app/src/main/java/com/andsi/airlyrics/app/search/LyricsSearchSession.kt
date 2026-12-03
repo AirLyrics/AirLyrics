@@ -2,7 +2,7 @@ package com.andsi.airlyrics.app.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.core.model.SpotifyTrackId
 import com.andsi.airlyrics.lyrics.search.SpotifyIdLyricsResult
@@ -31,12 +31,12 @@ internal enum class SearchQueryField {
 }
 
 internal interface LyricsSearchAccess {
-    fun search(source: PlainLyricsSearchSource, query: SongIdentity, token: LyricsLookupCancellationToken): List<LyricsCandidate>
+    fun searchCandidates(source: LyricsSearchSource, query: SongIdentity, token: LyricsLookupCancellationToken): List<LyricsCandidate>
     fun resolveInternationalTitle(query: SongIdentity, token: LyricsLookupCancellationToken): SongIdentity?
-    fun fetch(candidate: LyricsCandidate, target: SongIdentity, token: LyricsLookupCancellationToken): ManualLyricsFetchResult
-    fun findBySpotifyId(id: String, mediaSong: SongIdentity?, target: SongIdentity, token: LyricsLookupCancellationToken): SpotifyIdLyricsResult?
+    fun fetchCandidateLyrics(candidate: LyricsCandidate, target: SongIdentity, token: LyricsLookupCancellationToken): ManualLyricsFetchResult
+    fun fetchLyricsBySpotifyTrackId(id: String, mediaSong: SongIdentity?, target: SongIdentity, token: LyricsLookupCancellationToken): SpotifyIdLyricsResult?
     fun searchWordRecordings(source:ManualWordSource,query:SongIdentity,page:Int,keyword:String,token:LyricsLookupCancellationToken):ManualWordPage
-    fun loadWordRecording(recording:ManualWordRecording,token:LyricsLookupCancellationToken):ManualWordDetails
+    fun loadWordRecordingDetails(recording:ManualWordRecording,token:LyricsLookupCancellationToken):ManualWordDetails
     fun loadWordOption(option:ManualWordOption,token:LyricsLookupCancellationToken):ManualWordDetails
     fun protectedRevision(target: SongIdentity): String?
     fun apply(target: SongIdentity, result: LyricsProviderResult, token: LyricsLookupCancellationToken, approvedRevision: String?): Boolean
@@ -69,8 +69,8 @@ internal data class WordRecordingState(
 internal data class SearchPreview(val candidate: LyricsCandidate, val lyrics: LyricsProviderResult)
 internal data class LyricsSearchState(
     val target: SongIdentity, val query: SongIdentity = target,
-    val sources: Set<PlainLyricsSearchSource>,
-    val results: Map<PlainLyricsSearchSource, SourceResults> = emptyMap(),
+    val sources: Set<LyricsSearchSource>,
+    val results: Map<LyricsSearchSource, SourceResults> = emptyMap(),
     val submittedQuery: SongIdentity? = null,
     val preview: SearchPreview? = null,
     val previewCandidate: LyricsCandidate? = null,
@@ -89,13 +89,13 @@ internal data class LyricsSearchState(
 
 internal class LyricsSearchSession(
     target: SongIdentity,
-    sources: Set<PlainLyricsSearchSource>,
+    sources: Set<LyricsSearchSource>,
     private val access: LyricsSearchAccess,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     initialSpotifyTrackId: String? = null,
     private val computation: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
-    val sourceOrder = (sources.toList() + PlainLyricsSearchSource.onlineSources).distinct()
+    val sourceOrder = (sources.toList() + LyricsSearchSource.onlineSources).distinct()
     private val mutable = MutableStateFlow(LyricsSearchState(target, sources = sources,
         spotifyTrackId = SpotifyTrackId.parse(initialSpotifyTrackId)))
     val state = mutable.asStateFlow()
@@ -108,8 +108,8 @@ internal class LyricsSearchSession(
     var resultsGeneration = 0L
         private set
     var resultsScroll = 0
-    var activeSource: PlainLyricsSearchSource? = null
-    val pagePositions = mutableMapOf<PlainLyricsSearchSource, android.os.Parcelable>()
+    var activeSource: LyricsSearchSource? = null
+    val pagePositions = mutableMapOf<LyricsSearchSource, android.os.Parcelable>()
     var previewScroll = 0
 
     fun editQuery(title: String, artist: String, album: String) {
@@ -127,7 +127,7 @@ internal class LyricsSearchSession(
         }
         mutable.value = before.copy(query=restored,error=null)
     }
-    fun setSources(sources: Set<PlainLyricsSearchSource>) {
+    fun setSources(sources: Set<LyricsSearchSource>) {
         if (!state.value.applying) mutable.value = state.value.copy(sources=sourceOrder.filter { it in sources }.toSet())
     }
     fun toggleMore() { mutable.value = state.value.copy(moreConditions=!state.value.moreConditions) }
@@ -161,7 +161,7 @@ internal class LyricsSearchSession(
             )
         spotifyLyrics.clear()
         before.sources.forEach { searchSource(it,before.query) }
-        if (PlainLyricsSearchSource.SPICY in before.sources && before.query == before.target) {
+        if (LyricsSearchSource.SPICY in before.sources && before.query == before.target) {
             before.spotifyTrackId?.let { searchSpotifyTrack(it, before.target) }
         }
         launch("international-title", { access.resolveInternationalTitle(before.query,it) }, { resolved ->
@@ -170,12 +170,12 @@ internal class LyricsSearchSession(
             finishInternationalResolution(before.sources,null)
         })
     }
-    fun retry(source: PlainLyricsSearchSource) {
+    fun retry(source: LyricsSearchSource) {
         if (state.value.applying || source !in state.value.results) return
-        if (source==PlainLyricsSearchSource.NETEASE && state.value.results[source]?.wordQuery!=null) { retryWordFailures(); return }
+        if (source==LyricsSearchSource.NETEASE && state.value.results[source]?.wordQuery!=null) { retryWordFailures(); return }
         val query=state.value.results[source]?.query ?: state.value.submittedQuery ?: state.value.query
         val exactId = state.value.results[source]?.spotifyId
-        if (source == PlainLyricsSearchSource.SPICY) {
+        if (source == LyricsSearchSource.SPICY) {
             cancelSpicySearch()
             spotifyLyrics.clear()
         }
@@ -184,12 +184,12 @@ internal class LyricsSearchSession(
             searchSpotifyTrack(exactId, null)
         } else {
             searchSource(source,query)
-            if (source == PlainLyricsSearchSource.SPICY) {
+            if (source == LyricsSearchSource.SPICY) {
                 resolveSpicyTitle(query)
             } else if (query==state.value.submittedQuery) {
                 internationalQuery?.let { searchInternationalSource(source,it) }
             }
-            if (source == PlainLyricsSearchSource.SPICY && query == state.value.target) {
+            if (source == LyricsSearchSource.SPICY && query == state.value.target) {
                 state.value.spotifyTrackId?.let { searchSpotifyTrack(it, state.value.target) }
             }
         }
@@ -200,7 +200,7 @@ internal class LyricsSearchSession(
         cancelSpicySearch()
         cancel("preview")
         spotifyLyrics.clear()
-        val source = PlainLyricsSearchSource.SPICY
+        val source = LyricsSearchSource.SPICY
         activeSource = source
         pagePositions.remove(source)
         mutable.value = state.value.copy(
@@ -216,7 +216,7 @@ internal class LyricsSearchSession(
         if (state.value.applying) return
         cancelSpicySearch()
         spotifyLyrics.clear()
-        val source = PlainLyricsSearchSource.SPICY
+        val source = LyricsSearchSource.SPICY
         val query = state.value.query
         pagePositions.remove(source)
         mutable.value = state.value.copy(
@@ -227,7 +227,7 @@ internal class LyricsSearchSession(
     }
 
     private fun resolveSpicyTitle(query: SongIdentity) {
-        val source = PlainLyricsSearchSource.SPICY
+        val source = LyricsSearchSource.SPICY
         if (query == state.value.submittedQuery) {
             internationalQuery?.let { searchInternationalSource(source,it) }
             return
@@ -245,34 +245,34 @@ internal class LyricsSearchSession(
     }
 
     private fun cancelSpicySearch() {
-        cancel(PlainLyricsSearchSource.SPICY.key)
+        cancel(LyricsSearchSource.SPICY.key)
         cancel("international:spicy")
         cancel("spotify-id")
         cancel("spicy-title")
     }
 
     private fun searchSpotifyTrack(id: String, mediaSong: SongIdentity?) {
-        val source = PlainLyricsSearchSource.SPICY
+        val source = LyricsSearchSource.SPICY
         val target = state.value.target
-        launch("spotify-id", { access.findBySpotifyId(id, mediaSong, target, it) }, { found ->
+        launch("spotify-id", { access.fetchLyricsBySpotifyTrackId(id, mediaSong, target, it) }, { found ->
             if (found != null) spotifyLyrics[id] = found.lyrics
             updateSource(source, "spotify-id", listOfNotNull(found?.candidate), null, original=false)
         }, { updateSource(source, "spotify-id", emptyList(), it, original=false) })
     }
 
-    private fun searchSource(source: PlainLyricsSearchSource, query: SongIdentity) {
-        launch(source.key,{ access.search(source,query,it) }, { candidates ->
+    private fun searchSource(source: LyricsSearchSource, query: SongIdentity) {
+        launch(source.key,{ access.searchCandidates(source,query,it) }, { candidates ->
             updateSource(source, source.key, candidates, null, original=true)
         }, { error -> updateSource(source, source.key, emptyList(), error, original=true) })
     }
-    private fun finishInternationalResolution(sources: Set<PlainLyricsSearchSource>, resolved: SongIdentity?) {
+    private fun finishInternationalResolution(sources: Set<LyricsSearchSource>, resolved: SongIdentity?) {
         resolvingInternational=false
         internationalQuery=resolved
         if (resolved != null) {
             sources.forEach {
                 if (state.value.results[it]?.wordQuery==null &&
-                    (it != PlainLyricsSearchSource.SPICY || state.value.results[it]?.query == state.value.submittedQuery) &&
-                    (it != PlainLyricsSearchSource.NETEASE || state.value.results[it]?.query == state.value.submittedQuery)) {
+                    (it != LyricsSearchSource.SPICY || state.value.results[it]?.query == state.value.submittedQuery) &&
+                    (it != LyricsSearchSource.NETEASE || state.value.results[it]?.query == state.value.submittedQuery)) {
                     searchInternationalSource(it,resolved)
                 }
             }
@@ -284,15 +284,15 @@ internal class LyricsSearchSession(
             mutable.value=state.value.copy(results=results)
         }
     }
-    private fun searchInternationalSource(source: PlainLyricsSearchSource, query: SongIdentity) {
+    private fun searchInternationalSource(source: LyricsSearchSource, query: SongIdentity) {
         if (state.value.results[source]?.wordQuery!=null) return
-        if (source == PlainLyricsSearchSource.SPICY && state.value.results[source]?.spotifyId != null) return
+        if (source == LyricsSearchSource.SPICY && state.value.results[source]?.spotifyId != null) return
         val key="international:${source.key}"
-        launch(key,{ access.search(source,query,it) }, { candidates ->
+        launch(key,{ access.searchCandidates(source,query,it) }, { candidates ->
             updateSource(source,key,candidates,null,original=false)
         }, { error -> updateSource(source,key,emptyList(),error,original=false) })
     }
-    private fun updateSource(source: PlainLyricsSearchSource, completedKey: String,
+    private fun updateSource(source: LyricsSearchSource, completedKey: String,
         candidates: List<LyricsCandidate>, error: Throwable?, original: Boolean) {
         val previous=state.value.results[source] ?: return
         if (previous.wordQuery!=null) return
@@ -344,7 +344,7 @@ internal class LyricsSearchSession(
             else -> 8
         }
     }
-    private fun sourcePending(source: PlainLyricsSearchSource, completedKey: String? = null): Boolean {
+    private fun sourcePending(source: LyricsSearchSource, completedKey: String? = null): Boolean {
         val result=state.value.results[source]
         if(result?.wordQuery!=null) return result.wordResults.values.any { it.loading }
         // Callbacks run before launch removes their own request entry.
@@ -352,8 +352,8 @@ internal class LyricsSearchSession(
             state.value.results[source]?.query == state.value.submittedQuery) ||
             (listOf(source.key,"international:${source.key}") +
                 when(source) {
-                    PlainLyricsSearchSource.SPICY -> listOf("spotify-id","spicy-title")
-                    PlainLyricsSearchSource.NETEASE -> listOf("netease-title")
+                    LyricsSearchSource.SPICY -> listOf("spotify-id","spicy-title")
+                    LyricsSearchSource.NETEASE -> listOf("netease-title")
                     else -> emptyList()
                 }).any {
                 it != completedKey && it in requests
@@ -376,7 +376,7 @@ internal class LyricsSearchSession(
         }
         previewScroll=0
         mutable.value=state.value.copy(preview=null,previewUnavailableReason=null,previewCandidate=candidate,previewLoading=true,error=null)
-        launch("preview",{ access.fetch(candidate,target,it) }, { result ->
+        launch("preview",{ access.fetchCandidateLyrics(candidate,target,it) }, { result ->
             val fetched = (result as? ManualLyricsFetchResult.Available)?.lyrics
             val contentReason = fetched?.manualUnavailableReason()
             val lyrics = fetched?.takeIf { contentReason == null }
@@ -393,11 +393,11 @@ internal class LyricsSearchSession(
         cancelNeteaseSearch()
         wordDetails.clear()
         cancel("preview")
-        activeSource=PlainLyricsSearchSource.NETEASE
-        pagePositions.remove(PlainLyricsSearchSource.NETEASE)
+        activeSource=LyricsSearchSource.NETEASE
+        pagePositions.remove(LyricsSearchSource.NETEASE)
         previewScroll=0
         mutable.value=before.copy(
-            results=before.results + (PlainLyricsSearchSource.NETEASE to SourceResults(query=query,wordQuery=query)),
+            results=before.results + (LyricsSearchSource.NETEASE to SourceResults(query=query,wordQuery=query)),
             preview=null,previewCandidate=null,previewLoading=false,
             previewUnavailableReason=null,error=null,confirmationRevision=null)
         ManualWordSource.entries.forEach { searchWordSource(it,query) }
@@ -406,7 +406,7 @@ internal class LyricsSearchSession(
     fun searchNeteaseByTitle() {
         if(state.value.applying) return
         cancelNeteaseSearch()
-        val source=PlainLyricsSearchSource.NETEASE
+        val source=LyricsSearchSource.NETEASE
         val query=state.value.query
         pagePositions.remove(source)
         mutable.value=state.value.copy(results=state.value.results +
@@ -432,24 +432,24 @@ internal class LyricsSearchSession(
         ManualWordSource.entries.forEach { cancel("word-search:${it.key}") }
     }
     fun retryWordFailures() {
-        val result=state.value.results[PlainLyricsSearchSource.NETEASE] ?: return
+        val result=state.value.results[LyricsSearchSource.NETEASE] ?: return
         if(result.wordDetail!=null) { openWordRecording(result.wordDetail.recording,true); return }
         if(result.error!=null) { publishWordPage(result.copy(error=null)); return }
         ManualWordSource.entries.filter { result.wordResults[it]?.error!=null }.forEach(::retryWordFailure)
     }
     fun retryWordFailure(provider:ManualWordSource) {
-        val result=state.value.results[PlainLyricsSearchSource.NETEASE] ?: return
+        val result=state.value.results[LyricsSearchSource.NETEASE] ?: return
         val query=result.wordQuery ?: return
         val before=result.wordResults[provider] ?: return
         if(!state.value.applying && !before.loading && before.error!=null) searchWordSource(provider,query,before.page+1)
     }
     fun moreWordRecordings(provider:ManualWordSource) {
-        val result=state.value.results[PlainLyricsSearchSource.NETEASE] ?: return
+        val result=state.value.results[LyricsSearchSource.NETEASE] ?: return
         val before=result.wordResults[provider] ?: return
         if(!state.value.applying && !before.loading && before.hasMore) searchWordSource(provider,result.wordQuery ?: return,before.page+1)
     }
     private fun searchWordSource(provider:ManualWordSource,query:SongIdentity,page:Int=1) {
-        val result=state.value.results[PlainLyricsSearchSource.NETEASE] ?: return
+        val result=state.value.results[LyricsSearchSource.NETEASE] ?: return
         val existing=result.wordResults[provider] ?: WordSourceResults()
         updateWordSearch(provider,existing.copy(loading=true,error=null))
         launch("word-search:${provider.key}",{ token ->
@@ -464,11 +464,11 @@ internal class LyricsSearchSession(
         },{ updateWordSearch(provider,existing.copy(loading=false,error=it)) })
     }
     private fun updateWordSearch(provider:ManualWordSource,found:WordSourceResults) {
-        val result=state.value.results[PlainLyricsSearchSource.NETEASE] ?: return
+        val result=state.value.results[LyricsSearchSource.NETEASE] ?: return
         publishWordPage(result.copy(wordResults=result.wordResults+(provider to found)))
     }
     private fun publishWordPage(result:SourceResults) {
-        val source=PlainLyricsSearchSource.NETEASE
+        val source=LyricsSearchSource.NETEASE
         cancel("word-presentation")
         mutable.value=state.value.copy(results=state.value.results+(source to result.copy(loading=true,error=null)))
         if(result.wordDetail?.loading==true ||
@@ -496,21 +496,21 @@ internal class LyricsSearchSession(
                 .filter { seen.add("recording:${it.key}") }
                 .sortedWith(compareByDescending<ManualWordRecording> { it.related }
                     .thenBy { it.requiresConfirmation }.thenByDescending { it.score })
-                .map { LyricsCandidate(PlainLyricsSearchSource.NETEASE,"recording:${it.key}",it.song,it.score,recording=it) }
+                .map { LyricsCandidate(LyricsSearchSource.NETEASE,"recording:${it.key}",it.song,it.score,recording=it) }
             if(additions.isEmpty()) result.wordCatalogue else result.wordCatalogue+additions
         } else {
             detail.details.versions.map { wordCandidate(it) } + detail.details.options.map { option ->
                 val loaded=detail.options[option.key]?.version
-                LyricsCandidate(PlainLyricsSearchSource.NETEASE,"option:${option.key}",option.song,0.0,wordVersion=loaded,wordOption=option)
+                LyricsCandidate(LyricsSearchSource.NETEASE,"option:${option.key}",option.song,0.0,wordVersion=loaded,wordOption=option)
             }
         }
     }
-    private fun wordCandidate(version:ManualWordVersion)=LyricsCandidate(PlainLyricsSearchSource.NETEASE,
+    private fun wordCandidate(version:ManualWordVersion)=LyricsCandidate(LyricsSearchSource.NETEASE,
         "words:${version.key}",version.song,0.0,wordVersion=version)
     fun backToWordRecordings() {
         if(state.value.applying) return
         cancel("word-detail"); cancel("word-download")
-        val result=state.value.results[PlainLyricsSearchSource.NETEASE] ?: return
+        val result=state.value.results[LyricsSearchSource.NETEASE] ?: return
         result.wordDetail?.let { cacheWordDetails(it.copy(loading=false,options=it.options.mapValues { (_,s)->s.copy(loading=false) })) }
         publishWordPage(result.copy(wordDetail=null))
     }
@@ -521,16 +521,16 @@ internal class LyricsSearchSession(
             options=value.options.mapValues { (_,s)->s.copy(loading=false) }) }
         mutable.value=state.value.copy(preview=null,previewCandidate=null,previewLoading=false,
             previewUnavailableReason=null,error=null,confirmationRevision=null)
-        val result=state.value.results[PlainLyricsSearchSource.NETEASE] ?: return
+        val result=state.value.results[LyricsSearchSource.NETEASE] ?: return
         val cached=wordDetails[recording.key]
         if(cached!=null && !refresh) { publishWordPage(result.copy(wordDetail=cached)); return }
         val before=cached ?: WordRecordingState(recording)
         publishWordPage(result.copy(wordDetail=before.copy(loading=true,error=null)))
-        launch("word-detail",{ access.loadWordRecording(recording,it) },{ found ->
-            val current=state.value.results[PlainLyricsSearchSource.NETEASE]?.wordDetail ?: return@launch
+        launch("word-detail",{ access.loadWordRecordingDetails(recording,it) },{ found ->
+            val current=state.value.results[LyricsSearchSource.NETEASE]?.wordDetail ?: return@launch
             setWordDetail(current.copy(loading=false,details=found,error=found.partialError))
         },{ error ->
-            val current=state.value.results[PlainLyricsSearchSource.NETEASE]?.wordDetail ?: return@launch
+            val current=state.value.results[LyricsSearchSource.NETEASE]?.wordDetail ?: return@launch
             setWordDetail(current.copy(loading=false,error=error))
         })
     }
@@ -541,24 +541,24 @@ internal class LyricsSearchSession(
     }
     private fun setWordDetail(detail:WordRecordingState) {
         cacheWordDetails(detail)
-        val result=state.value.results[PlainLyricsSearchSource.NETEASE] ?: return
+        val result=state.value.results[LyricsSearchSource.NETEASE] ?: return
         if(result.wordDetail?.recording?.key==detail.recording.key) publishWordPage(result.copy(wordDetail=detail))
     }
     private fun loadWordOption(option:ManualWordOption) {
-        val result=state.value.results[PlainLyricsSearchSource.NETEASE] ?: return
+        val result=state.value.results[LyricsSearchSource.NETEASE] ?: return
         var detail=result.wordDetail ?: return
         if(detail.options[option.key]?.loading==true) return
         cancel("word-download")
         detail=detail.copy(options=detail.options.mapValues { (_,s)->s.copy(loading=false) })
         setWordDetail(detail.copy(options=detail.options+(option.key to WordOptionState(loading=true))))
         launch("word-download",{ access.loadWordOption(option,it) },{ found ->
-            val current=state.value.results[PlainLyricsSearchSource.NETEASE]?.wordDetail ?: return@launch
+            val current=state.value.results[LyricsSearchSource.NETEASE]?.wordDetail ?: return@launch
             val version=found.versions.firstOrNull()
             setWordDetail(current.copy(options=current.options+(option.key to WordOptionState(
                 version=version,error=found.partialError,plainTextOnly=found.plainTextOnly || version==null))))
             if(version!=null) preview(wordCandidate(version))
         },{ error ->
-            val current=state.value.results[PlainLyricsSearchSource.NETEASE]?.wordDetail ?: return@launch
+            val current=state.value.results[LyricsSearchSource.NETEASE]?.wordDetail ?: return@launch
             setWordDetail(current.copy(options=current.options+(option.key to WordOptionState(error=error))))
         })
     }

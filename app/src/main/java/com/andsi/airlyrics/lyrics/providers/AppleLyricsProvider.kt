@@ -8,7 +8,7 @@ import com.andsi.airlyrics.lyrics.LyricsLookupErrorType
 import com.andsi.airlyrics.lyrics.LyricsLookupException
 import com.andsi.airlyrics.lyrics.LyricsProvider
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
-import com.andsi.airlyrics.lyrics.PlainLyricsSearchRequest
+import com.andsi.airlyrics.lyrics.LyricsLookupRequest
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
 import com.andsi.airlyrics.lyrics.display.conversionSegments
@@ -17,7 +17,7 @@ import com.andsi.airlyrics.lyrics.parser.LrcParser
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 
-object ApplePlainLyricsProvider : LyricsProvider {
+object AppleLyricsProvider : LyricsProvider {
     override val id = "apple"
     override val name = "Apple Music"
     override val supportsWordTiming = true
@@ -29,10 +29,10 @@ object ApplePlainLyricsProvider : LyricsProvider {
             size > CACHE_LIMIT
     }
 
-    override fun cached(request: PlainLyricsSearchRequest): LyricsProviderResult? =
+    override fun cached(request: LyricsLookupRequest): LyricsProviderResult? =
         cache[key(request.title, request.artist, request.durationMs)]
 
-    override fun fetch(request: PlainLyricsSearchRequest): Result<LyricsProviderResult?> = runCatching {
+    override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> = runCatching {
         request.cancellationToken?.throwIfCancellationRequested()
         val session = AppleMusicSessionStore.load(request.context)
             ?: throw LyricsLookupException(id, name, LyricsLookupErrorType.NeedCredential, "Apple Music is not signed in")
@@ -114,9 +114,9 @@ object ApplePlainLyricsProvider : LyricsProvider {
             ?: translatedLrc(json)
             ?: return null
         return LyricsProviderResult(
-            plainProviderId = id,
-            plainProviderName = name,
-            plainLrc = lrc,
+            providerId = id,
+            providerName = name,
+            lineLrc = lrc,
             translatedLrc = translatedLrc(json),
             wordByWordLines = parseWordByWord(json, json.optString("translated_lrc").takeIf { it.isNotBlank() }),
             matchedTitle = json.optString("title", fallbackTitle),

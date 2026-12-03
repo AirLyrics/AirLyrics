@@ -1,6 +1,6 @@
 package com.andsi.airlyrics.app.search
 
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.*
 import com.andsi.airlyrics.lyrics.search.LyricsCandidate
@@ -20,7 +20,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsSearchSessionTest {
     private val song = SongIdentity("Original", "Artist", "Album", 200000)
-    private val source = PlainLyricsSearchSource.NETEASE
+    private val source = LyricsSearchSource.NETEASE
     private val candidate = LyricsCandidate(source,"42",song.copy(title="Alias"),0.9)
     private class FakeAccess: LyricsSearchAccess {
         val idQueries = mutableListOf<String>()
@@ -43,7 +43,7 @@ class LyricsSearchSessionTest {
             wordQueries+=query to source; pages+=page
             return catalogue(query,source,page,token)
         }
-        override fun loadWordRecording(recording:ManualWordRecording,token:LyricsLookupCancellationToken):ManualWordDetails {
+        override fun loadWordRecordingDetails(recording:ManualWordRecording,token:LyricsLookupCancellationToken):ManualWordDetails {
             detailLoads++
             return details(recording,token)
         }
@@ -51,11 +51,11 @@ class LyricsSearchSessionTest {
             downloads++
             return download(option,token)
         }
-        override fun findBySpotifyId(id:String,mediaSong:SongIdentity?,target:SongIdentity,token:LyricsLookupCancellationToken):SpotifyIdLyricsResult? {
+        override fun fetchLyricsBySpotifyTrackId(id:String,mediaSong:SongIdentity?,target:SongIdentity,token:LyricsLookupCancellationToken):SpotifyIdLyricsResult? {
             idQueries += id
             if (idResultMissing) return null
             return SpotifyIdLyricsResult(
-                LyricsCandidate(PlainLyricsSearchSource.SPICY,id,mediaSong ?: SongIdentity("","","",0),0.0,spotifyIdMatch=true),
+                LyricsCandidate(LyricsSearchSource.SPICY,id,mediaSong ?: SongIdentity("","","",0),0.0,spotifyIdMatch=true),
                 LyricsProviderResult("spicy","Spicy","[00:01.00]Exact ID lyrics"),
             )
         }
@@ -73,8 +73,8 @@ class LyricsSearchSessionTest {
         var emptyPreview = false
         var failPreview = false
         var previewText = "[00:01.00]Lyrics"
-        val failingSources = mutableSetOf<PlainLyricsSearchSource>()
-        override fun search(source:PlainLyricsSearchSource,query:SongIdentity,token:LyricsLookupCancellationToken):List<LyricsCandidate> {
+        val failingSources = mutableSetOf<LyricsSearchSource>()
+        override fun searchCandidates(source:LyricsSearchSource,query:SongIdentity,token:LyricsLookupCancellationToken):List<LyricsCandidate> {
             searched=query
             searchQueries += query
             if ((source in failingSources) || (query.title in failingTitles)) error("offline")
@@ -86,7 +86,7 @@ class LyricsSearchSessionTest {
             if (failResolution) error("iTunes unavailable")
             return internationalQuery
         }
-        override fun fetch(candidate:LyricsCandidate,target:SongIdentity,token:LyricsLookupCancellationToken):ManualLyricsFetchResult {
+        override fun fetchCandidateLyrics(candidate:LyricsCandidate,target:SongIdentity,token:LyricsLookupCancellationToken):ManualLyricsFetchResult {
             previewFetches++
             if (failPreview) error("offline")
             if (emptyPreview) return ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.NO_TIMELINE)
@@ -101,7 +101,7 @@ class LyricsSearchSessionTest {
             return true
         }
     }
-    private fun TestScope.withSession(sources:Set<PlainLyricsSearchSource> = setOf(source),
+    private fun TestScope.withSession(sources:Set<LyricsSearchSource> = setOf(source),
         target:SongIdentity = song, spotifyId:String? = null, computation:CoroutineDispatcher?=null,
         block: TestScope.(LyricsSearchSession,FakeAccess)->Unit) {
         val dispatcher=StandardTestDispatcher(testScheduler)
@@ -191,16 +191,16 @@ class LyricsSearchSessionTest {
         }
     }
     @Test fun catalogueSearchIsLazyAndKeepsQuerySeparateFromApplyTarget()=runTest {
-        withSession(setOf(source,PlainLyricsSearchSource.LRCLIB)) { session,access ->
+        withSession(setOf(source,LyricsSearchSource.LRCLIB)) { session,access ->
             session.search();runCurrent()
-            val other=session.state.value.results[PlainLyricsSearchSource.LRCLIB]
+            val other=session.state.value.results[LyricsSearchSource.LRCLIB]
             val edited=SongIdentity("Edited","Singer","",0)
             session.searchWordLyrics(edited);runCurrent()
             assertEquals(ManualWordSource.entries.map { edited },access.wordQueries.map { it.first })
             assertEquals(0,access.detailLoads)
             assertEquals(0,access.downloads)
             assertEquals(song,session.state.value.target)
-            assertEquals(other,session.state.value.results[PlainLyricsSearchSource.LRCLIB])
+            assertEquals(other,session.state.value.results[LyricsSearchSource.LRCLIB])
             val rows=session.state.value.results.getValue(source).candidates
             assertEquals(ManualWordSource.entries.size,rows.size)
             assertTrue(rows.all { it.wordVersion==null && it.recording!=null })
@@ -307,7 +307,7 @@ class LyricsSearchSessionTest {
             val qq=session.state.value.results.getValue(source).candidates.single { it.providerKey=="qq" }
             session.preview(qq);runCurrent()
             session.preview(session.state.value.results.getValue(source).candidates.single());runCurrent()
-            assertEquals("qq",session.state.value.preview!!.lyrics.plainProviderId)
+            assertEquals("qq",session.state.value.preview!!.lyrics.providerId)
             assertNull(access.appliedTarget)
             session.switchTarget(song.copy(title="Next"))
             assertNull(session.state.value.preview)
@@ -348,7 +348,7 @@ class LyricsSearchSessionTest {
             assertEquals("12",last.wordOption!!.id)
             session.preview(last);runCurrent()
             assertEquals(1,access.downloads)
-            assertEquals("kugou",session.state.value.preview!!.lyrics.plainProviderId)
+            assertEquals("kugou",session.state.value.preview!!.lyrics.providerId)
             session.backToResults()
             session.preview(session.state.value.results.getValue(source).candidates.last());runCurrent()
             assertEquals(1,access.downloads)
@@ -420,7 +420,7 @@ class LyricsSearchSessionTest {
     }
     @Test fun sessionIdIsPinnedAlongsideNormalResultsAndPreviewReusesLyrics()=runTest {
         val id="5l94Up12BJSjhH7Mhr2ji4"
-        val spicy=PlainLyricsSearchSource.SPICY
+        val spicy=LyricsSearchSource.SPICY
         withSession(setOf(spicy,source),spotifyId=id) { session,access ->
             session.search();runCurrent()
             val rows=session.state.value.results.getValue(spicy).candidates
@@ -437,7 +437,7 @@ class LyricsSearchSessionTest {
 
     @Test fun sameIdFromNormalSearchIsDeduplicatedAndKeepsItsBadge()=runTest {
         val id="5l94Up12BJSjhH7Mhr2ji4"
-        val spicy=PlainLyricsSearchSource.SPICY
+        val spicy=LyricsSearchSource.SPICY
         withSession(setOf(spicy),spotifyId=id) { session,access ->
             access.searchResults[song.title]=listOf(candidate.copy(id=id))
             session.search();runCurrent()
@@ -449,7 +449,7 @@ class LyricsSearchSessionTest {
 
     @Test fun explicitIdReplacesSpicyAndPendingInternationalSearchCannotMixResults()=runTest {
         val id="5l94Up12BJSjhH7Mhr2ji4"
-        val spicy=PlainLyricsSearchSource.SPICY
+        val spicy=LyricsSearchSource.SPICY
         withSession(setOf(spicy,source)) { session,access ->
             access.internationalQuery=song.copy(title="International")
             session.search()
@@ -468,7 +468,7 @@ class LyricsSearchSessionTest {
 
     @Test fun directIdWorksBeforeSongSearchAndRetriesWithoutDiscovery()=runTest {
         val id="5l94Up12BJSjhH7Mhr2ji4"
-        val spicy=PlainLyricsSearchSource.SPICY
+        val spicy=LyricsSearchSource.SPICY
         withSession(setOf(spicy)) { session,access ->
             access.idResultMissing=true
             session.searchSpotifyId(id);runCurrent()
@@ -487,7 +487,7 @@ class LyricsSearchSessionTest {
     }
 
     @Test fun returningToSongSearchUsesEditedConditionsAndLeavesOtherSourceRetryUnchanged()=runTest {
-        val spicy=PlainLyricsSearchSource.SPICY
+        val spicy=LyricsSearchSource.SPICY
         withSession(setOf(spicy,source)) { session,access ->
             session.search();runCurrent()
             val other=session.state.value.results.getValue(source)
@@ -508,7 +508,7 @@ class LyricsSearchSessionTest {
     @Test fun newIdCancelsPreviousIdAndEditedQueryDoesNotReuseSessionId()=runTest {
         val id="5l94Up12BJSjhH7Mhr2ji4"
         val next="0X5X6D3kZyDEG8Im1LQaVf"
-        val spicy=PlainLyricsSearchSource.SPICY
+        val spicy=LyricsSearchSource.SPICY
         withSession(setOf(spicy),spotifyId=id) { session,access ->
             session.searchSpotifyId(id)
             session.searchSpotifyId(next);runCurrent()
@@ -537,7 +537,7 @@ class LyricsSearchSessionTest {
     }
     @Test fun failedSourceDoesNotRemoveSuccessfulCandidatesAndCanRetry()=runTest {
         withSession { session,access ->
-            val failing=PlainLyricsSearchSource.LRCLIB
+            val failing=LyricsSearchSource.LRCLIB
             access.failingSources.add(failing)
             session.setSources(setOf(source,failing));session.search();runCurrent()
             assertEquals(1,session.state.value.results[source]?.candidates?.size)
@@ -612,7 +612,7 @@ class LyricsSearchSessionTest {
     }
 
     @Test fun internationalCandidatesMergeBySourceIdAfterOriginalRanking()=runTest {
-        withSession(setOf(source,PlainLyricsSearchSource.LRCLIB)) { session,access ->
+        withSession(setOf(source,LyricsSearchSource.LRCLIB)) { session,access ->
             val alternative=song.copy(title="International",artist="Other artist",album="Other album")
             access.internationalQuery=alternative
             access.searchResults[song.title]=(1..8).map { id ->
@@ -724,7 +724,7 @@ class LyricsSearchSessionTest {
             assertFalse(session.state.value.canApply)
             runCurrent()
             assertTrue(session.state.value.canApply)
-            assertEquals("",session.state.value.preview!!.lyrics.plainLrc)
+            assertEquals("",session.state.value.preview!!.lyrics.lineLrc)
             assertNull(session.state.value.previewUnavailableReason)
             session.apply();runCurrent()
             assertEquals(song,access.appliedTarget)
@@ -745,7 +745,7 @@ class LyricsSearchSessionTest {
     }
     @Test fun identicalIdsRemainBoundToTheirOwnSource()=runTest {
         withSession { session,_ ->
-            val second=PlainLyricsSearchSource.LRCLIB
+            val second=LyricsSearchSource.LRCLIB
             session.setSources(setOf(source,second))
             session.search();runCurrent()
             assertEquals(source,session.state.value.results[source]!!.candidates.single().source)
@@ -810,7 +810,7 @@ class LyricsSearchSessionTest {
     }
 
     @Test fun configuredOrderSurvivesSelectionCompletionAndRetry()=runTest {
-        val order=listOf(PlainLyricsSearchSource.SPICY,PlainLyricsSearchSource.LRCLIB,source)
+        val order=listOf(LyricsSearchSource.SPICY,LyricsSearchSource.LRCLIB,source)
         withSession(order.toSet()) { session,access ->
             assertEquals(order,session.state.value.sources.toList())
             session.setSources(order.asSequence().drop(1).toSet())
@@ -824,8 +824,8 @@ class LyricsSearchSessionTest {
             access.failingSources.clear()
             session.retry(order.first());runCurrent()
             assertEquals(order,session.state.value.results.keys.toList())
-            session.setSources((order.reversed()+PlainLyricsSearchSource.MUSIXMATCH).toSet())
-            assertEquals(order+PlainLyricsSearchSource.MUSIXMATCH,session.state.value.sources.toList())
+            session.setSources((order.reversed()+LyricsSearchSource.MUSIXMATCH).toSet())
+            assertEquals(order+LyricsSearchSource.MUSIXMATCH,session.state.value.sources.toList())
         }
     }
 

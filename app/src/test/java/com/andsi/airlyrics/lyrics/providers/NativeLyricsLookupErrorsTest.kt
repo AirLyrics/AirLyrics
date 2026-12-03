@@ -7,10 +7,10 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class NativePlainLyricsLookupErrorsTest {
+class NativeLyricsLookupErrorsTest {
     @Test
     fun toNativePlainLyricsLookupException_preservesStructuredErrorTypeAndMessage() {
-        val nativeResult = parseNativePlainLyricsResult(
+        val nativeResult = parseNativeLyricsResult(
             jsonText = """
             {
               "ok": false,
@@ -20,7 +20,7 @@ class NativePlainLyricsLookupErrorsTest {
             """.trimIndent()
         )
 
-        val exception = nativeResult.toNativePlainLyricsLookupException(
+        val exception = nativeResult.toNativeLyricsLookupException(
             providerId = "netease",
             providerName = "NetEase Lyrics",
             defaultMessage = "NetEase lookup failed"
@@ -34,7 +34,7 @@ class NativePlainLyricsLookupErrorsTest {
 
     @Test
     fun toNativePlainLyricsLookupException_usesDefaultMessageWhenNativeMessageIsBlank() {
-        val nativeResult = parseNativePlainLyricsResult(
+        val nativeResult = parseNativeLyricsResult(
             jsonText = """
             {
               "ok": false,
@@ -44,7 +44,7 @@ class NativePlainLyricsLookupErrorsTest {
             """.trimIndent()
         )
 
-        val exception = nativeResult.toNativePlainLyricsLookupException(
+        val exception = nativeResult.toNativeLyricsLookupException(
             providerId = "netease",
             providerName = "NetEase Lyrics",
             defaultMessage = "NetEase lookup failed"
@@ -56,7 +56,7 @@ class NativePlainLyricsLookupErrorsTest {
 
     @Test
     fun nativePlainLyricsResultParser_extractsCommonSuccessFields() {
-        val result = parseNativePlainLyricsResult(
+        val result = parseNativeLyricsResult(
             jsonText = """
             {
               "ok": true,
@@ -74,19 +74,19 @@ class NativePlainLyricsLookupErrorsTest {
         )
 
         assertTrue(result.ok)
-        assertEquals("provider-rust", result.plainSource)
+        assertEquals("provider-rust", result.providerId)
         assertEquals("42", result.id)
         assertEquals("Matched title", result.title)
         assertEquals("Matched artist", result.artist)
         assertEquals("Matched album", result.album)
         assertEquals(123000L, result.durationMs)
-        assertEquals("[00:01]line", result.primaryPlainLrc())
+        assertEquals("[00:01]line", result.primaryLineLrc())
         assertEquals("[00:01]translated", result.translatedLrc)
     }
 
     @Test
     fun primaryPlainLrc_usesMergedAndOptionalTranslationFallbacks() {
-        val mergedOnly = parseNativePlainLyricsResult(
+        val mergedOnly = parseNativeLyricsResult(
             jsonText = """
             {
               "ok": true,
@@ -94,7 +94,7 @@ class NativePlainLyricsLookupErrorsTest {
             }
             """.trimIndent()
         )
-        val translatedOnly = parseNativePlainLyricsResult(
+        val translatedOnly = parseNativeLyricsResult(
             jsonText = """
             {
               "ok": true,
@@ -103,9 +103,9 @@ class NativePlainLyricsLookupErrorsTest {
             """.trimIndent()
         )
 
-        assertEquals("[00:01]merged", mergedOnly.primaryPlainLrc())
-        assertEquals("", translatedOnly.primaryPlainLrc())
-        assertEquals("[00:01]translated", translatedOnly.primaryPlainLrc(allowTranslatedFallback = true))
+        assertEquals("[00:01]merged", mergedOnly.primaryLineLrc())
+        assertEquals("", translatedOnly.primaryLineLrc())
+        assertEquals("[00:01]translated", translatedOnly.primaryLineLrc(allowTranslatedFallback = true))
     }
 
     @Test
@@ -127,10 +127,10 @@ class NativePlainLyricsLookupErrorsTest {
         assertSame(cause, exception.cause?.cause)
     }
 
-    private fun parseNativePlainLyricsResult(jsonText: String): NativePlainLyricsJsonResult {
-        return NativePlainLyricsResultParser.parse(
+    private fun parseNativeLyricsResult(jsonText: String): NativeLyricsJsonResult {
+        return NativeLyricsResultParser.parse(
             jsonText = jsonText,
-            defaultSource = "fallback-source",
+            defaultProviderId = "fallback-source",
             fallbackTitle = "Fallback title",
             fallbackArtist = "Fallback artist",
             fallbackAlbum = "Fallback album",

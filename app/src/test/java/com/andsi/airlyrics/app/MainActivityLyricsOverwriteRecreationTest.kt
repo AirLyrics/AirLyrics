@@ -105,11 +105,11 @@ class MainActivityLyricsOverwriteRecreationTest {
         awaitCondition("Timed out waiting for overwrite import") {
             inputOpenCount.get() == 1 &&
                 newActivity.graph.state.pendingLyricsOverwrite == null &&
-                LyricsStorage.readPlainLyrics(
+                LyricsStorage.readLyricsText(
                     context = newActivity,
                     title = SONG_A.title,
                     artist = SONG_A.artist,
-                    duration = SONG_A.durationMs
+                    durationMs = SONG_A.durationMs
                 ) == "[00:10.00]new"
         }
 
@@ -117,11 +117,11 @@ class MainActivityLyricsOverwriteRecreationTest {
         assertNull(newActivity.graph.state.pendingLyricsOverwrite)
         assertEquals(
             "[00:10.00]new",
-            LyricsStorage.readPlainLyrics(
+            LyricsStorage.readLyricsText(
                 context = newActivity,
                 title = SONG_A.title,
                 artist = SONG_A.artist,
-                duration = SONG_A.durationMs
+                durationMs = SONG_A.durationMs
             )
         )
         ShadowDialog.reset()
@@ -214,7 +214,7 @@ class MainActivityLyricsOverwriteRecreationTest {
                 uri = uri,
                 title = song.title,
                 artist = song.artist,
-                duration = song.durationMs,
+                durationMs = song.durationMs,
                 album = song.album
             ) is LyricsStorage.ImportLyricsResult.Saved
         )

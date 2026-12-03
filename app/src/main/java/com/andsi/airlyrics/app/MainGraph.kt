@@ -25,7 +25,7 @@ import com.andsi.airlyrics.app.lifecycle.MainLaunchers
 import com.andsi.airlyrics.app.lifecycle.MainReceivers
 import com.andsi.airlyrics.app.platform.PermissionHelper
 import com.andsi.airlyrics.app.render.MainActivityViewRefs
-import com.andsi.airlyrics.app.render.MainHandRenderer
+import com.andsi.airlyrics.app.render.MainViewRenderer
 import com.andsi.airlyrics.app.render.UiInvalidator
 import com.andsi.airlyrics.app.viewmodel.MainScreenState
 import com.andsi.airlyrics.app.viewmodel.MainUiEffect
@@ -115,9 +115,9 @@ internal class MainGraph(
     )
 
     val uiHost: MainActivityUiHost by lazy { MainActivityUiHost(this) }
-    val mainHandRenderer: MainHandRenderer by lazy { MainHandRenderer(this) }
+    val mainViewRenderer: MainViewRenderer by lazy { MainViewRenderer(this) }
     val uiInvalidator: UiInvalidator
-        get() = mainHandRenderer
+        get() = mainViewRenderer
     val floatingController: FloatingController by lazy {
         FloatingController(
             context = activity,
@@ -128,7 +128,7 @@ internal class MainGraph(
     val mediaSourceController: MediaSourceController by lazy {
         MediaSourceController(
             context = activity,
-            floatingSourceNotifier = { floatingController.notifySourceChangedIfVisible() }
+            floatingSourceNotifier = { floatingController.syncMediaSourceIfDesiredVisible() }
         )
     }
     val uiActions: MainUiActions by lazy { createMainUiActions() }
@@ -164,7 +164,7 @@ internal class MainGraph(
         uiHost.applySystemBarsTheme()
         registerBackNavigationCallback()
         uiHost.bindAppUpdates()
-        activity.setContentView(mainHandRenderer.createMainView())
+        activity.setContentView(mainViewRenderer.createMainView())
         uiHost.applySystemBarsTheme()
         uiInvalidator.rebuildCurrentPage()
         lastRenderedState = state
@@ -210,7 +210,7 @@ internal class MainGraph(
         if (!uiStarted) return
 
         uiStarted = false
-        mainHandRenderer.finishPageTransition()
+        mainViewRenderer.finishPageTransition()
         stateObserverJob?.cancel()
         stateObserverJob = null
         effectObserverJob?.cancel()
@@ -612,7 +612,7 @@ internal class MainGraph(
 
     private fun restoreDesiredFloatingWindow() {
         if (QuickFloatingStore.isDesiredVisible(activity) && state.overlayPermissionGranted) {
-            floatingController.restoreVisibleWindowIfNeeded()
+            floatingController.restoreWindowFromDesiredState()
         }
     }
 

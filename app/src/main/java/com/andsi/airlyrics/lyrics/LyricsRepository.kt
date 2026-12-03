@@ -6,28 +6,28 @@ import android.content.Context
 import android.util.Log
 import com.andsi.airlyrics.BuildConfig
 import com.andsi.airlyrics.lyrics.providers.SpicyLyricsProvider
-import com.andsi.airlyrics.lyrics.providers.ApplePlainLyricsProvider
-import com.andsi.airlyrics.lyrics.providers.LocalPlainLyricsProvider
-import com.andsi.airlyrics.lyrics.providers.LrclibPlainLyricsProvider
-import com.andsi.airlyrics.lyrics.providers.MusixmatchPlainLyricsProvider
-import com.andsi.airlyrics.lyrics.providers.NeteasePlainLyricsProvider
+import com.andsi.airlyrics.lyrics.providers.AppleLyricsProvider
+import com.andsi.airlyrics.lyrics.providers.LocalLyricsProvider
+import com.andsi.airlyrics.lyrics.providers.LrclibLyricsProvider
+import com.andsi.airlyrics.lyrics.providers.MusixmatchLyricsProvider
+import com.andsi.airlyrics.lyrics.providers.NeteaseLyricsProvider
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.lyrics.storage.SongAliasStore
 import com.andsi.airlyrics.core.model.SongIdentity
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.LyricsSettings
 import java.util.concurrent.CancellationException
 
 object LyricsRepository {
-    private val onlinePlainLyricsProviders = mapOf(
-        PlainLyricsSearchSource.NETEASE to NeteasePlainLyricsProvider,
-        PlainLyricsSearchSource.MUSIXMATCH to MusixmatchPlainLyricsProvider,
-        PlainLyricsSearchSource.LRCLIB to LrclibPlainLyricsProvider,
-        PlainLyricsSearchSource.SPICY to SpicyLyricsProvider,
-        PlainLyricsSearchSource.APPLE to ApplePlainLyricsProvider
+    private val onlineLyricsProviders = mapOf(
+        LyricsSearchSource.NETEASE to NeteaseLyricsProvider,
+        LyricsSearchSource.MUSIXMATCH to MusixmatchLyricsProvider,
+        LyricsSearchSource.LRCLIB to LrclibLyricsProvider,
+        LyricsSearchSource.SPICY to SpicyLyricsProvider,
+        LyricsSearchSource.APPLE to AppleLyricsProvider,
     )
 
-    fun findLyrics(
+    fun lookupLyricsForPlayback(
         context: Context,
         settings: LyricsSettings,
         title: String,
@@ -37,14 +37,14 @@ object LyricsRepository {
         cancellationToken: LyricsLookupCancellationToken? = null,
         spotifyTrackId: String? = null,
         onOnlineLookup: (() -> Unit)? = null,
-    ): Result<LyricsProviderResult?> = findLyricsWithProviders(
-        context, onlinePlainLyricsProviders, settings, title, artist, album, durationMs,
+    ): Result<LyricsProviderResult?> = lookupLyricsWithProviders(
+        context, onlineLyricsProviders, settings, title, artist, album, durationMs,
         cancellationToken, spotifyTrackId, onOnlineLookup,
     )
 
-    internal fun findLyricsWithProviders(
+    internal fun lookupLyricsWithProviders(
         context: Context,
-        onlinePlainLyricsProviders: Map<PlainLyricsSearchSource, PlainLyricsProvider>,
+        onlineLyricsProviders: Map<LyricsSearchSource, LyricsProvider>,
         settings: LyricsSettings,
         title: String,
         artist: String,
@@ -61,8 +61,8 @@ object LyricsRepository {
             LyricsSearchCoordinator.begin(song, token, LyricsSearchOrigin.Automatic, LyricsSearchMode.Original).use { lease ->
                 val committer = LyricsResultCommitter(context)
                 LyricsRepositoryEngine(
-                    localPlainLyricsProvider = LocalPlainLyricsProvider,
-                    onlinePlainLyricsProviders = onlinePlainLyricsProviders,
+                    localLyricsProvider = LocalLyricsProvider,
+                    onlineLyricsProviders = onlineLyricsProviders,
                     settingsReader = { settings },
                     wordByWordLyricsReader = AndroidWordByWordLyricsReader,
                     commitOnlineResult = { request, result ->
@@ -71,12 +71,12 @@ object LyricsRepository {
                             target = song,
                             request = request,
                             result = result,
-                            savePlain = settings.autoSaveLocal,
+                            saveLyricsText = settings.autoSaveLocal,
                             wordByWordEnabled = settings.wordByWordLyricsEnabled,
                         )
                     },
                     lookupLogger = AndroidLyricsLookupLogger,
-                ).findLyrics(
+                ).lookupLyricsForPlayback(
                     context = context,
                     title = title,
                     artist = artist,
@@ -102,15 +102,15 @@ object LyricsRepository {
 }
 
 internal class LyricsRepositoryEngine(
-    private val localPlainLyricsProvider: PlainLyricsProvider,
-    private val onlinePlainLyricsProviders: Map<PlainLyricsSearchSource, PlainLyricsProvider>,
+    private val localLyricsProvider: LyricsProvider,
+    private val onlineLyricsProviders: Map<LyricsSearchSource, LyricsProvider>,
     private val settingsReader: (Context) -> LyricsSettings,
     private val wordByWordLyricsReader: WordByWordLyricsReader,
-    private val commitOnlineResult: (PlainLyricsSearchRequest, LyricsProviderResult) -> LyricsProviderResult,
-    private val cachedOnlineLyricsReader: (LyricsProvider, PlainLyricsSearchRequest) -> LyricsProviderResult? = { provider, request -> provider.cached(request) },
+    private val commitOnlineResult: (LyricsLookupRequest, LyricsProviderResult) -> LyricsProviderResult,
+    private val cachedOnlineLyricsReader: (LyricsProvider, LyricsLookupRequest) -> LyricsProviderResult? = { provider, request -> provider.cached(request) },
     private val lookupLogger: LyricsLookupLogger = LyricsLookupLogger { _, _, _, _, _, _ -> },
 ) {
-    fun findLyrics(
+    fun lookupLyricsForPlayback(
         context: Context,
         title: String,
         artist: String,
@@ -121,7 +121,7 @@ internal class LyricsRepositoryEngine(
         onOnlineLookup: (() -> Unit)? = null,
     ): Result<LyricsProviderResult?> {
         val appContext = context.applicationContext
-        val request = PlainLyricsSearchRequest(
+        val request = LyricsLookupRequest(
             context = appContext,
             title = title,
             artist = artist,
@@ -140,18 +140,18 @@ internal class LyricsRepositoryEngine(
             }
 
             val wordByWordLyricsEnabled = settings.wordByWordLyricsEnabled
-            localPlainLyricsProvider.fetch(request).getOrThrow()?.let { local ->
+            localLyricsProvider.fetch(request).getOrThrow()?.let { local ->
                 return@runCatching attachLocalWordByWordLyricsIfAvailable(
                     appContext, local, title, artist, durationMs, wordByWordLyricsEnabled
                 )
             }
 
-            val wordSources = if (wordByWordLyricsEnabled) settings.plainLyricsSearchSources.distinct().filter {
-                onlinePlainLyricsProviders[it]?.supportsWordTiming == true
+            val wordSources = if (wordByWordLyricsEnabled) settings.lyricsSearchSources.distinct().filter {
+                onlineLyricsProviders[it]?.supportsWordTiming == true
             } else emptyList()
             if (wordSources.isNotEmpty()) {
                 for (source in wordSources) {
-                    val cached = cachedOnlineLyricsReader(onlinePlainLyricsProviders.getValue(source), request)
+                    val cached = cachedOnlineLyricsReader(onlineLyricsProviders.getValue(source), request)
                     cancellationToken?.throwIfCancellationRequested()
                     if (cached?.wordByWordLines?.isNotEmpty() == true) return@runCatching cached
                 }
@@ -160,10 +160,10 @@ internal class LyricsRepositoryEngine(
             cancellationToken?.throwIfCancellationRequested()
             onOnlineLookup?.invoke()
 
-            val prefetched = mutableMapOf<PlainLyricsSearchSource, Result<LyricsProviderResult?>>()
+            val prefetched = mutableMapOf<LyricsSearchSource, Result<LyricsProviderResult?>>()
             for (source in wordSources) {
                 val result = try {
-                    onlinePlainLyricsProviders.getValue(source).fetch(request).getOrThrow()
+                    onlineLyricsProviders.getValue(source).fetch(request).getOrThrow()
                 } catch (e: Exception) {
                     cancellationToken?.throwIfCancellationRequested()
                     if (e is CancellationException) throw e
@@ -174,15 +174,15 @@ internal class LyricsRepositoryEngine(
                 prefetched[source] = Result.success(result)
                 if (result?.wordByWordLines?.isNotEmpty() == true) return@runCatching commit(result)
             }
-            val sources = settings.plainLyricsSearchSources
+            val sources = settings.lyricsSearchSources
             val prefetchedMatches = prefetched.values.mapNotNull { it.getOrNull() }
             val lineFallback = prefetchedMatches.firstOrNull { !it.isUntimed } ?: prefetchedMatches.firstOrNull()
-            val onlinePlainLyricsResult = try {
+            val onlineLyricsResult = try {
                 // Word timing is an optional capability. Once the word-capable prefetch has
                 // failed to produce timed words, resolve the ordinary result strictly in the
                 // user's configured source order; an Apple line-only hit is still a valid Apple
                 // hit and must not be silently demoted.
-                findOnlinePlainLyrics(sources, request, prefetched)
+                lookupOnlineLyrics(sources, request, prefetched)
             } catch (error: Exception) {
                 cancellationToken?.throwIfCancellationRequested()
                 if (error is CancellationException) throw error
@@ -190,24 +190,24 @@ internal class LyricsRepositoryEngine(
                 lineFallback
             }
             cancellationToken?.throwIfCancellationRequested()
-            onlinePlainLyricsResult?.let { result ->
+            onlineLyricsResult?.let { result ->
                 val committed = commit(result)
                 attachLocalWordByWordLyricsIfAvailable(appContext, committed, title, artist, durationMs, wordByWordLyricsEnabled)
             }
         }
     }
 
-    private fun findOnlinePlainLyrics(
-        sources: List<PlainLyricsSearchSource>,
-        request: PlainLyricsSearchRequest,
-        preloaded: Map<PlainLyricsSearchSource, Result<LyricsProviderResult?>> = emptyMap()
+    private fun lookupOnlineLyrics(
+        sources: List<LyricsSearchSource>,
+        request: LyricsLookupRequest,
+        preloaded: Map<LyricsSearchSource, Result<LyricsProviderResult?>> = emptyMap()
     ): LyricsProviderResult? {
         val orderedSources = sources.distinct()
         var lookupError: Throwable? = null
         var textFallback: LyricsProviderResult? = null
         for ((index, source) in orderedSources.withIndex()) {
             request.cancellationToken?.throwIfCancellationRequested()
-            val provider = checkNotNull(onlinePlainLyricsProviders[source]) {
+            val provider = checkNotNull(onlineLyricsProviders[source]) {
                 "No online lyrics provider registered for source: ${source.key}"
             }
             lookupLogger.logProviderProgress(
@@ -301,7 +301,7 @@ internal fun interface WordByWordLyricsReader {
 
 internal fun interface LyricsLookupLogger {
     fun logProviderFailure(
-        provider: PlainLyricsProvider,
+        provider: LyricsProvider,
         title: String,
         artist: String,
         durationMs: Long,
@@ -310,7 +310,7 @@ internal fun interface LyricsLookupLogger {
     )
 
     fun logProviderProgress(
-        provider: PlainLyricsProvider,
+        provider: LyricsProvider,
         priority: Int,
         total: Int,
         stage: LyricsLookupProviderStage,
@@ -330,14 +330,14 @@ private object AndroidWordByWordLyricsReader : WordByWordLyricsReader {
             context = context,
             title = title,
             artist = artist,
-            duration = durationMs
+            durationMs = durationMs
         )
     }
 }
 
 private object AndroidLyricsLookupLogger : LyricsLookupLogger {
     override fun logProviderFailure(
-        provider: PlainLyricsProvider,
+        provider: LyricsProvider,
         title: String,
         artist: String,
         durationMs: Long,
@@ -356,7 +356,7 @@ private object AndroidLyricsLookupLogger : LyricsLookupLogger {
     }
 
     override fun logProviderProgress(
-        provider: PlainLyricsProvider,
+        provider: LyricsProvider,
         priority: Int,
         total: Int,
         stage: LyricsLookupProviderStage,

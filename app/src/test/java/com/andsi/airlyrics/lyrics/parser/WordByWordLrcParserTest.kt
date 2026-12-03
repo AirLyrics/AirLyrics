@@ -42,28 +42,28 @@ class WordByWordLrcParserTest {
 
     @Test
     fun parseWordByWordImport_buildsPlainLrcWithSameTimestampTranslation() {
-        val plainLrc = WordByWordLrcParser.parseImport(
+        val lineLrc = WordByWordLrcParser.parseImport(
             """
             [00:10.00]<00:10.00>君<00:10.20>の<00:10.40>背中
             [00:10.00]你的背影
             [00:12.00]<00:12.00>next
             [00:12.00]下一句
             """.trimIndent()
-        ).plainLrc
+        ).lineLrc
 
-        assertEquals("[00:10.00]君の背中 / 你的背影\n[00:12.00]next / 下一句", plainLrc)
+        assertEquals("[00:10.00]君の背中 / 你的背影\n[00:12.00]next / 下一句", lineLrc)
     }
 
     @Test
     fun parseWordByWordImport_ignoresUnmatchedTranslationLine() {
-        val plainLrc = WordByWordLrcParser.parseImport(
+        val lineLrc = WordByWordLrcParser.parseImport(
             """
             [00:10.00]<00:10.00>君<00:10.20>の<00:10.40>背中
             [00:11.00]不会被误合并的翻译
             """.trimIndent()
-        ).plainLrc
+        ).lineLrc
 
-        assertEquals("[00:10.00]君の背中", plainLrc)
+        assertEquals("[00:10.00]君の背中", lineLrc)
     }
 
     @Test
@@ -92,13 +92,13 @@ class WordByWordLrcParserTest {
         assertEquals(listOf("[ar:Artist]", "[ti:Title]"), parsedWordByWordLyrics.metadataLines)
         assertEquals(
             "[ar:Artist]\n[ti:Title]\n[00:10.00]君の背中 / 你的背影",
-            parsedWordByWordLyrics.plainLrc
+            parsedWordByWordLyrics.lineLrc
         )
     }
 
     @Test
     fun wordByWordLinesToPlainLrc_preservesLineTextAndTiming() {
-        val plainLrc = WordByWordLrcParser.wordByWordLinesToPlainLrc(
+        val lineLrc = WordByWordLrcParser.wordByWordLinesToLineLrc(
             listOf(
                 WordByWordLine(
                     startMs = 1_230L,
@@ -115,7 +115,7 @@ class WordByWordLrcParserTest {
             )
         )
 
-        assertEquals("[00:01.23]hello\n[01:02.345]world", plainLrc)
+        assertEquals("[00:01.23]hello\n[01:02.345]world", lineLrc)
     }
 
     @Test
@@ -202,7 +202,7 @@ class WordByWordLrcParserTest {
             assertTrue(WordByWordLrcParser.validateForStorage(text).isValid)
             val parsed = WordByWordLrcParser.parseImport(text)
             assertEquals(1, parsed.wordByWordLines.size)
-            assertEquals("[00:01.00]你好 / hello / ni hao", parsed.plainLrc)
+            assertEquals("[00:01.00]你好 / hello / ni hao", parsed.lineLrc)
         }
     }
 

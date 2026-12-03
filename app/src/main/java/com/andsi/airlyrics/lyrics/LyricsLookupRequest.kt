@@ -4,7 +4,7 @@ import com.andsi.airlyrics.core.model.LyricsSearchMode
 import com.andsi.airlyrics.core.model.SongIdentity
 import android.content.Context
 
-data class PlainLyricsSearchRequest(
+data class LyricsLookupRequest(
     val context: Context,
     val title: String,
     val artist: String,

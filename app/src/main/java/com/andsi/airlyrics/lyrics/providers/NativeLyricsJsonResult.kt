@@ -3,12 +3,12 @@ package com.andsi.airlyrics.lyrics.providers
 import com.andsi.airlyrics.lyrics.LyricsLookupErrorType
 import org.json.JSONObject
 
-internal data class NativePlainLyricsJsonResult(
+internal data class NativeLyricsJsonResult(
     val ok: Boolean,
     val errorType: LyricsLookupErrorType,
     val errorTypeName: String?,
     val errorMessage: String?,
-    val plainSource: String,
+    val providerId: String,
     val id: String,
     val title: String,
     val artist: String,
@@ -19,30 +19,30 @@ internal data class NativePlainLyricsJsonResult(
     val translatedLrc: String?,
     val untimedText: String? = null
 ) {
-    fun primaryPlainLrc(allowTranslatedFallback: Boolean = false): String {
+    fun primaryLineLrc(allowTranslatedFallback: Boolean = false): String {
         return lrc
             .ifBlank { mergedLrc }
             .ifBlank { if (allowTranslatedFallback) translatedLrc.orEmpty() else "" }
     }
 }
 
-internal object NativePlainLyricsResultParser {
+internal object NativeLyricsResultParser {
     fun parse(
         jsonText: String,
-        defaultSource: String,
+        defaultProviderId: String,
         fallbackTitle: String,
         fallbackArtist: String,
         fallbackAlbum: String,
         fallbackDurationMs: Long
-    ): NativePlainLyricsJsonResult {
+    ): NativeLyricsJsonResult {
         val json = JSONObject(jsonText)
         val nativeErrorTypeName = json.optStringOrDefault("error_type", "").ifBlank { null }
-        return NativePlainLyricsJsonResult(
+        return NativeLyricsJsonResult(
             ok = json.optBoolean("ok", false),
             errorType = LyricsLookupErrorType.fromNativeName(nativeErrorTypeName),
             errorTypeName = nativeErrorTypeName,
             errorMessage = json.optStringOrDefault("error", "").ifBlank { null },
-            plainSource = json.optStringOrDefault("source", defaultSource),
+            providerId = json.optStringOrDefault("source", defaultProviderId),
             id = json.optStringOrDefault("id", ""),
             title = json.optStringOrDefault("title", fallbackTitle),
             artist = json.optStringOrDefault("artist", fallbackArtist),

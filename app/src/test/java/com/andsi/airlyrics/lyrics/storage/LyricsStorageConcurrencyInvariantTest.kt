@@ -43,12 +43,12 @@ class LyricsStorageConcurrencyInvariantTest {
 
         try {
             val plainFuture = executor.submit<LyricsStorage.ImportLyricsResult> {
-                LyricsStorage.importPlainLyricsFromUriWithResult(
+                LyricsStorage.importLyricsTextFromUriWithResult(
                     context = context,
                     uri = plainUri,
                     title = TITLE,
                     artist = ARTIST,
-                    duration = DURATION_MS
+                    durationMs = DURATION_MS
                 )
             }
 
@@ -62,7 +62,7 @@ class LyricsStorageConcurrencyInvariantTest {
                 uri = writeImportFile(),
                 title = TITLE,
                 artist = ARTIST,
-                duration = DURATION_MS
+                durationMs = DURATION_MS
             )
             assertTrue(
                 "Word-by-word import should win while the earlier plain import is paused",
@@ -79,19 +79,19 @@ class LyricsStorageConcurrencyInvariantTest {
             assertTrue(LyricsStorage.hasWordByWordLyrics(context, TITLE, ARTIST, DURATION_MS))
             assertEquals(
                 "[00:10.00]karaoke",
-                LyricsStorage.readPlainLyrics(context, TITLE, ARTIST, DURATION_MS)
+                LyricsStorage.readLyricsText(context, TITLE, ARTIST, DURATION_MS)
             )
 
             val matchingEntries = LyricsIndexStore.read(context)
                 .filter { it.title == TITLE && it.artist == ARTIST }
             assertEquals("Exactly one index entry must own both generated files", 1, matchingEntries.size)
             val entry = matchingEntries.single()
-            assertEquals(LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK, entry.plainSource)
-            assertTrue(entry.plainFile.isNotBlank())
+            assertEquals(LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK, entry.provenance)
+            assertTrue(entry.lyricsTextFile.isNotBlank())
             assertTrue(entry.wordByWordFile.isNotBlank())
             assertEquals(
                 "[00:10.00]karaoke",
-                LyricsFileStore.readManagedLyrics(context, entry.plainFile)
+                LyricsFileStore.readManagedLyrics(context, entry.lyricsTextFile)
             )
             assertTrue(
                 LyricsFileStore.readManagedLyrics(context, entry.wordByWordFile)

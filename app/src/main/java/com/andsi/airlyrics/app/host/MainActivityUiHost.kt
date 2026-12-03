@@ -44,7 +44,7 @@ import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.ThemeAccent
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.displayscope.DisplayScopeCapability
@@ -52,7 +52,7 @@ import com.andsi.airlyrics.i18n.LanguageSettingsStore
 import com.andsi.airlyrics.i18n.lyrics.localizedLocalLyricsMeta
 import com.andsi.airlyrics.i18n.lyrics.localizedLocalLyricsSubtitle
 import com.andsi.airlyrics.i18n.lyrics.localizedLocalLyricsType
-import com.andsi.airlyrics.i18n.lyrics.localizedLocalPlainLyricsSource
+import com.andsi.airlyrics.i18n.lyrics.localizedLyricsProvenance
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.media.CurrentMediaReader
 import com.andsi.airlyrics.media.MediaArtwork
@@ -523,7 +523,7 @@ internal class MainActivityUiHost(
             deliver(
                 CurrentLyricsUiState(
                     media?.toUiInfo(),
-                    info?.let { localizedLocalPlainLyricsSource(it) },
+                    info?.let { localizedLyricsProvenance(it) },
                     info?.friendlyTitle,
                     deletable.all,
                     wordByWord,
@@ -549,11 +549,11 @@ internal class MainActivityUiHost(
         val media = graph.viewModel.currentMediaInfo()
         val offsetMs = media?.let { LyricsOffsetStore.getOffsetMs(this, it.toSongIdentity()) } ?: 0L
         val localInfo = media?.let {
-            LyricsStorage.getLocalPlainLyricsInfo(
+            LyricsStorage.readLyricsTextInfo(
                 context = this,
                 title = it.title,
                 artist = it.artist,
-                duration = it.durationMs
+                durationMs = it.durationMs
             )
         }
         val hasLocalWordByWordLyrics = media?.let {
@@ -561,7 +561,7 @@ internal class MainActivityUiHost(
                 context = this,
                 title = it.title,
                 artist = it.artist,
-                duration = it.durationMs
+                durationMs = it.durationMs
             )
         } == true
         val deletable = media?.let {
@@ -569,7 +569,7 @@ internal class MainActivityUiHost(
         } ?: LyricsStorage.DeletableLyrics()
         return CurrentLyricsUiState(
             media = media?.toUiInfo(),
-            localSourceText = localInfo?.let { localizedLocalPlainLyricsSource(it) },
+            localSourceText = localInfo?.let { localizedLyricsProvenance(it) },
             plainLyricsTitle = localInfo?.friendlyTitle,
             canRemoveAllLyrics = deletable.all,
             canRemovePlainLyrics = deletable.plain,
@@ -598,8 +598,8 @@ internal class MainActivityUiHost(
 
     override fun lyricsSettingsState(): LyricsSettingsUiState {
         return LyricsSettingsUiState(
-            selectedPlainLyricsSources = LyricsSettingsStore.getPlainLyricsSearchSources(this),
-            plainLyricsSourceOptions = PlainLyricsSearchSource.onlineSources,
+            selectedLyricsSources = LyricsSettingsStore.getLyricsSearchSources(this),
+            lyricsSourceOptions = LyricsSearchSource.onlineSources,
             autoSearchOnline = LyricsSettingsStore.isAutoSearchOnlineEnabled(this),
             autoSaveLocal = LyricsSettingsStore.isAutoSaveLocalEnabled(this),
             lyricsDirectoryPath = LyricsStorage.getLyricsDirRawPath(this)
@@ -722,31 +722,31 @@ internal class MainActivityUiHost(
 
 private fun MainActivityUiHost.currentLocalLyricsItem(media: com.andsi.airlyrics.media.model.CurrentMediaInfo?): LocalLyricsUiItem? {
     media ?: return null
-    val info = LyricsStorage.getLocalPlainLyricsInfo(
+    val info = LyricsStorage.readLyricsTextInfo(
         context = this,
         title = media.title,
         artist = media.artist,
-        duration = media.durationMs
+        durationMs = media.durationMs
     ) ?: return null
     val hasWordByWordLyrics = LyricsStorage.hasWordByWordLyrics(
         context = this,
         title = media.title,
         artist = media.artist,
-        duration = media.durationMs
+        durationMs = media.durationMs
     )
     return toUiItem(
         LyricsStorage.LocalLyricsItem(
-            name = info.plainFileName,
+            name = info.lyricsTextFileName,
             modifiedTimeMillis = info.updatedAt,
-            sizeBytes = LyricsStorage.localLyricsFileSize(this, info.plainFileName),
+            sizeBytes = LyricsStorage.localLyricsFileSize(this, info.lyricsTextFileName),
             title = info.title,
             artist = info.artist,
             album = info.album,
             durationMs = info.durationMs,
             indexKey = info.indexKey,
-            source = info.plainSource,
-            provider = info.plainProvider,
-            hasPlainLyrics = true,
+            provenance = info.provenance,
+            providerId = info.providerId,
+            hasLyricsText = true,
             hasWordByWordLyrics = hasWordByWordLyrics,
             isUntimed = info.isUntimed,
         ),
@@ -763,9 +763,9 @@ private fun MainActivityUiHost.toUiItem(item: LyricsStorage.LocalLyricsItem): Lo
         album = item.album,
         durationMs = item.durationMs,
         indexKey = item.indexKey,
-        source = item.source,
-        provider = item.provider,
-        hasPlainLyrics = item.hasPlainLyrics,
+        provenance = item.provenance,
+        providerId = item.providerId,
+        hasLyricsText = item.hasLyricsText,
         hasWordByWordLyrics = item.hasWordByWordLyrics,
         isUntimed = item.isUntimed,
         canDelete = item.canDelete,
@@ -786,9 +786,9 @@ internal fun LocalLyricsUiItem.toStorageItem(): LyricsStorage.LocalLyricsItem {
         album = album,
         durationMs = durationMs,
         indexKey = indexKey,
-        source = source.ifBlank { LyricsStorage.SOURCE_LEGACY },
-        provider = provider,
-        hasPlainLyrics = hasPlainLyrics,
+        provenance = provenance.ifBlank { LyricsStorage.PROVENANCE_LEGACY },
+        providerId = providerId,
+        hasLyricsText = hasLyricsText,
         hasWordByWordLyrics = hasWordByWordLyrics,
         isUntimed = isUntimed
     )

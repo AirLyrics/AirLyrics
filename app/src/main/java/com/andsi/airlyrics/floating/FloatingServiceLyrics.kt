@@ -69,14 +69,14 @@ internal fun FloatingLyricsService.reloadCurrentLyrics() {
 
 internal fun FloatingLyricsService.handleLyricsChanged(change: LyricsChange) {
     if (currentMedia.isEmpty) return
-    if (change.target?.let { !currentMedia.toSongIdentity().isSameSong(it) } == true) return
+    if (change.target?.let { !currentMedia.toSongIdentity().matchesTitleAndArtist(it) } == true) return
 
     val currentSong = currentMedia.toSongIdentity()
     automaticOnlineLookupSuppressedSong = when (change.kind) {
         LyricsChangeKind.LIBRARY_CHANGED -> return
         LyricsChangeKind.DELETED -> currentSong
         LyricsChangeKind.UPDATED -> automaticOnlineLookupSuppressedSong
-            ?.takeUnless(currentSong::isSameSong)
+            ?.takeUnless(currentSong::matchesTitleAndArtist)
     }
     reloadCurrentLyrics()
 }
@@ -134,13 +134,13 @@ internal fun FloatingLyricsService.applyLyricsResult(
         showUntimedLyricsStatus(media, lyricsResult.access)
         return
     }
-    val plainLrc = lyricsResult?.plainLrc
+    val lineLrc = lyricsResult?.lineLrc
     renderer.setLyricsAccess(lyricsResult?.access)
 
-    if (plainLrc != null) {
+    if (lineLrc != null) {
         renderer.setLyricsOffset(LyricsOffsetStore.getOffsetMs(this, media.toSongIdentity()))
         val availability = renderer.parseAndShow(
-            plainLrc = plainLrc,
+            lineLrc = lineLrc,
             translatedLrc = lyricsResult.translatedLrc,
             wordByWordLines = lyricsResult.wordByWordLines,
             emptyText = { getString(R.string.ui_parsed_lyrics_are_empty) + "\n" + media.displayText }
@@ -193,7 +193,7 @@ internal fun FloatingLyricsService.isAutomaticOnlineLookupSuppressed(
     media: CurrentMediaInfo
 ): Boolean {
     return automaticOnlineLookupSuppressedSong
-        ?.isSameSong(media.toSongIdentity()) == true
+        ?.matchesTitleAndArtist(media.toSongIdentity()) == true
 }
 
 internal fun FloatingLyricsService.showManualLyricsSearch(song: SongIdentity) {

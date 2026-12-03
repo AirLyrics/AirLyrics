@@ -5,7 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,7 +29,7 @@ class LyricsSettingsStoreTest {
     fun getSettings_returnsDefaultsWhenNothingWasSaved() {
         val settings = LyricsSettingsStore.getSettings(context)
 
-        assertEquals(emptyList<PlainLyricsSearchSource>(), settings.plainLyricsSearchSources)
+        assertEquals(emptyList<LyricsSearchSource>(), settings.lyricsSearchSources)
         assertTrue(settings.autoSearchOnline)
         assertTrue(settings.autoSaveLocal)
         assertEquals(LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION, settings.contentDisplayMode)
@@ -51,84 +51,84 @@ class LyricsSettingsStoreTest {
     }
 
     @Test
-    fun setPlainLyricsSearchSources_roundTripsInExactOrderAndMirrorsFirstSource() {
+    fun setLyricsSearchSources_roundTripsInExactOrderAndMirrorsFirstSource() {
         val sources = listOf(
-            PlainLyricsSearchSource.LRCLIB,
-            PlainLyricsSearchSource.NETEASE,
-            PlainLyricsSearchSource.MUSIXMATCH
+            LyricsSearchSource.LRCLIB,
+            LyricsSearchSource.NETEASE,
+            LyricsSearchSource.MUSIXMATCH
         )
 
-        LyricsSettingsStore.setPlainLyricsSearchSources(context, sources)
+        LyricsSettingsStore.setLyricsSearchSources(context, sources)
 
-        assertEquals(sources, LyricsSettingsStore.getPlainLyricsSearchSources(context))
+        assertEquals(sources, LyricsSettingsStore.getLyricsSearchSources(context))
         val preferences = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
         assertEquals("lrclib,netease,musixmatch", preferences.getString("lyrics_source_order", null))
         assertEquals("lrclib", preferences.getString("lyrics_source", null))
     }
 
     @Test
-    fun setPlainLyricsSearchSources_filtersCompatibilityValuesAndDuplicates() {
-        LyricsSettingsStore.setPlainLyricsSearchSources(
+    fun setLyricsSearchSources_filtersCompatibilityValuesAndDuplicates() {
+        LyricsSettingsStore.setLyricsSearchSources(
             context,
             listOf(
-                PlainLyricsSearchSource.LOCAL_ONLY,
-                PlainLyricsSearchSource.LRCLIB,
-                PlainLyricsSearchSource.NETEASE,
-                PlainLyricsSearchSource.LRCLIB
+                LyricsSearchSource.LOCAL_ONLY,
+                LyricsSearchSource.LRCLIB,
+                LyricsSearchSource.NETEASE,
+                LyricsSearchSource.LRCLIB
             )
         )
 
         assertEquals(
-            listOf(PlainLyricsSearchSource.LRCLIB, PlainLyricsSearchSource.NETEASE),
-            LyricsSettingsStore.getPlainLyricsSearchSources(context)
+            listOf(LyricsSearchSource.LRCLIB, LyricsSearchSource.NETEASE),
+            LyricsSettingsStore.getLyricsSearchSources(context)
         )
     }
 
     @Test
-    fun setPlainLyricsSearchSources_roundTripsExplicitEmptySelection() {
-        LyricsSettingsStore.setPlainLyricsSearchSources(context, emptyList())
+    fun setLyricsSearchSources_roundTripsExplicitEmptySelection() {
+        LyricsSettingsStore.setLyricsSearchSources(context, emptyList())
 
         assertEquals(
-            emptyList<PlainLyricsSearchSource>(),
-            LyricsSettingsStore.getPlainLyricsSearchSources(context)
+            emptyList<LyricsSearchSource>(),
+            LyricsSettingsStore.getLyricsSearchSources(context)
         )
         val preferences = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
         assertEquals("", preferences.getString("lyrics_source_order", null))
         assertEquals(
-            PlainLyricsSearchSource.LOCAL_ONLY.key,
+            LyricsSearchSource.LOCAL_ONLY.key,
             preferences.getString("lyrics_source", null)
         )
     }
 
     @Test
-    fun setPlainLyricsSearchSources_normalizesLegacyLocalOnlyToExplicitEmptySelection() {
-        LyricsSettingsStore.setPlainLyricsSearchSources(
+    fun setLyricsSearchSources_normalizesLegacyLocalOnlyToExplicitEmptySelection() {
+        LyricsSettingsStore.setLyricsSearchSources(
             context,
-            listOf(PlainLyricsSearchSource.LOCAL_ONLY)
+            listOf(LyricsSearchSource.LOCAL_ONLY)
         )
 
         assertEquals(
-            emptyList<PlainLyricsSearchSource>(),
-            LyricsSettingsStore.getPlainLyricsSearchSources(context)
+            emptyList<LyricsSearchSource>(),
+            LyricsSettingsStore.getLyricsSearchSources(context)
         )
         val preferences = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
         assertEquals("", preferences.getString("lyrics_source_order", null))
         assertEquals(
-            PlainLyricsSearchSource.LOCAL_ONLY.key,
+            LyricsSearchSource.LOCAL_ONLY.key,
             preferences.getString("lyrics_source", null)
         )
     }
 
     @Test
-    fun getPlainLyricsSearchSources_readsEveryLegacyOnlineSourceAsSingleton() {
+    fun getLyricsSearchSources_readsEveryLegacyOnlineSourceAsSingleton() {
         val preferences = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
 
-        PlainLyricsSearchSource.onlineSources.forEach { source ->
+        LyricsSearchSource.onlineSources.forEach { source ->
             preferences.edit().clear().putString("lyrics_source", source.key).commit()
 
             assertEquals(
                 listOf(source),
-                LyricsSettingsStore.getPlainLyricsSearchSources(context)
+                LyricsSettingsStore.getLyricsSearchSources(context)
             )
         }
     }
@@ -136,13 +136,13 @@ class LyricsSettingsStoreTest {
     @Test
     fun getSettings_readsLegacyLocalOnlyAsEmptySelectionWithAutomaticSearchOff() {
         context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE).edit()
-            .putString("lyrics_source", PlainLyricsSearchSource.LOCAL_ONLY.key)
+            .putString("lyrics_source", LyricsSearchSource.LOCAL_ONLY.key)
             .putBoolean("auto_search_online", true)
             .commit()
 
         val settings = LyricsSettingsStore.getSettings(context)
 
-        assertEquals(emptyList<PlainLyricsSearchSource>(), settings.plainLyricsSearchSources)
+        assertEquals(emptyList<LyricsSearchSource>(), settings.lyricsSearchSources)
         assertFalse(settings.autoSearchOnline)
     }
 
@@ -155,92 +155,92 @@ class LyricsSettingsStoreTest {
 
         val settings = LyricsSettingsStore.getSettings(context)
 
-        assertEquals(emptyList<PlainLyricsSearchSource>(), settings.plainLyricsSearchSources)
+        assertEquals(emptyList<LyricsSearchSource>(), settings.lyricsSearchSources)
         assertFalse(settings.autoSearchOnline)
     }
 
     @Test
-    fun getPlainLyricsSearchSources_normalizesPersistedOrderAndPrefersItOverLegacySource() {
+    fun getLyricsSearchSources_normalizesPersistedOrderAndPrefersItOverLegacySource() {
         context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE).edit()
             .putString(
                 "lyrics_source_order",
                 "lrclib,unknown-provider,lrclib,local_only,,musixmatch"
             )
-            .putString("lyrics_source", PlainLyricsSearchSource.LOCAL_ONLY.key)
+            .putString("lyrics_source", LyricsSearchSource.LOCAL_ONLY.key)
             .commit()
 
         assertEquals(
-            listOf(PlainLyricsSearchSource.LRCLIB, PlainLyricsSearchSource.MUSIXMATCH),
-            LyricsSettingsStore.getPlainLyricsSearchSources(context)
+            listOf(LyricsSearchSource.LRCLIB, LyricsSearchSource.MUSIXMATCH),
+            LyricsSettingsStore.getLyricsSearchSources(context)
         )
         assertTrue(LyricsSettingsStore.isAutoSearchOnlineEnabled(context))
     }
 
     @Test
-    fun getPlainLyricsSearchSources_invalidPersistedOrderFallsBackToLegacySource() {
+    fun getLyricsSearchSources_invalidPersistedOrderFallsBackToLegacySource() {
         context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE).edit()
             .putString("lyrics_source_order", "unknown-provider,local_only")
-            .putString("lyrics_source", PlainLyricsSearchSource.LRCLIB.key)
+            .putString("lyrics_source", LyricsSearchSource.LRCLIB.key)
             .commit()
 
         assertEquals(
-            listOf(PlainLyricsSearchSource.LRCLIB),
-            LyricsSettingsStore.getPlainLyricsSearchSources(context)
+            listOf(LyricsSearchSource.LRCLIB),
+            LyricsSettingsStore.getLyricsSearchSources(context)
         )
     }
 
     @Test
-    fun getPlainLyricsSearchSources_explicitEmptyOrderOverridesLegacyOnlineSource() {
+    fun getLyricsSearchSources_explicitEmptyOrderOverridesLegacyOnlineSource() {
         context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE).edit()
             .putString("lyrics_source_order", "")
-            .putString("lyrics_source", PlainLyricsSearchSource.LRCLIB.key)
+            .putString("lyrics_source", LyricsSearchSource.LRCLIB.key)
             .commit()
 
         assertEquals(
-            emptyList<PlainLyricsSearchSource>(),
-            LyricsSettingsStore.getPlainLyricsSearchSources(context)
+            emptyList<LyricsSearchSource>(),
+            LyricsSettingsStore.getLyricsSearchSources(context)
         )
     }
 
     @Test
     fun setAutoSearchOnlineEnabled_falsePreservesOrderForManualSearch() {
-        val sources = listOf(PlainLyricsSearchSource.MUSIXMATCH, PlainLyricsSearchSource.LRCLIB)
-        LyricsSettingsStore.setPlainLyricsSearchSources(context, sources)
+        val sources = listOf(LyricsSearchSource.MUSIXMATCH, LyricsSearchSource.LRCLIB)
+        LyricsSettingsStore.setLyricsSearchSources(context, sources)
         LyricsSettingsStore.setAutoSearchOnlineEnabled(context, false)
 
         val settings = LyricsSettingsStore.getSettings(context)
-        assertEquals(sources, settings.plainLyricsSearchSources)
+        assertEquals(sources, settings.lyricsSearchSources)
         assertFalse(settings.autoSearchOnline)
     }
 
     @Test
     fun setAutoSearchOnlineEnabled_truePreservesExistingOrder() {
-        val sources = listOf(PlainLyricsSearchSource.LRCLIB, PlainLyricsSearchSource.MUSIXMATCH)
-        LyricsSettingsStore.setPlainLyricsSearchSources(context, sources)
+        val sources = listOf(LyricsSearchSource.LRCLIB, LyricsSearchSource.MUSIXMATCH)
+        LyricsSettingsStore.setLyricsSearchSources(context, sources)
         LyricsSettingsStore.setAutoSearchOnlineEnabled(context, false)
 
         LyricsSettingsStore.setAutoSearchOnlineEnabled(context, true)
 
-        assertEquals(sources, LyricsSettingsStore.getPlainLyricsSearchSources(context))
+        assertEquals(sources, LyricsSettingsStore.getLyricsSearchSources(context))
         assertTrue(LyricsSettingsStore.isAutoSearchOnlineEnabled(context))
     }
 
     @Test
     fun setAutoSearchOnlineEnabled_trueDoesNotReplaceExplicitEmptySelection() {
-        LyricsSettingsStore.setPlainLyricsSearchSources(context, emptyList())
+        LyricsSettingsStore.setLyricsSearchSources(context, emptyList())
         LyricsSettingsStore.setAutoSearchOnlineEnabled(context, false)
 
         LyricsSettingsStore.setAutoSearchOnlineEnabled(context, true)
 
         assertEquals(
-            emptyList<PlainLyricsSearchSource>(),
-            LyricsSettingsStore.getPlainLyricsSearchSources(context)
+            emptyList<LyricsSearchSource>(),
+            LyricsSettingsStore.getLyricsSearchSources(context)
         )
         assertTrue(LyricsSettingsStore.isAutoSearchOnlineEnabled(context))
         val preferences = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
         assertEquals("", preferences.getString("lyrics_source_order", null))
         assertEquals(
-            PlainLyricsSearchSource.LOCAL_ONLY.key,
+            LyricsSearchSource.LOCAL_ONLY.key,
             preferences.getString("lyrics_source", null)
         )
     }
@@ -251,16 +251,16 @@ class LyricsSettingsStoreTest {
         LyricsSettingsStore.setAutoSearchOnlineEnabled(context, true)
 
         val settings = LyricsSettingsStore.getSettings(context)
-        assertEquals(emptyList<PlainLyricsSearchSource>(), settings.plainLyricsSearchSources)
+        assertEquals(emptyList<LyricsSearchSource>(), settings.lyricsSearchSources)
         assertTrue(settings.autoSearchOnline)
     }
 
     @Test
     fun selectingSourcesDoesNotChangeAutomaticSearchPreference() {
         LyricsSettingsStore.setAutoSearchOnlineEnabled(context, false)
-        LyricsSettingsStore.setPlainLyricsSearchSources(
+        LyricsSettingsStore.setLyricsSearchSources(
             context,
-            listOf(PlainLyricsSearchSource.MUSIXMATCH, PlainLyricsSearchSource.LRCLIB)
+            listOf(LyricsSearchSource.MUSIXMATCH, LyricsSearchSource.LRCLIB)
         )
 
         assertFalse(LyricsSettingsStore.isAutoSearchOnlineEnabled(context))
@@ -270,15 +270,15 @@ class LyricsSettingsStoreTest {
     fun enablingAutomaticSearchMigratesPersistedLegacyLocalOnlySource() {
         val preferences = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
         preferences.edit()
-            .putString("lyrics_source", PlainLyricsSearchSource.LOCAL_ONLY.key)
+            .putString("lyrics_source", LyricsSearchSource.LOCAL_ONLY.key)
             .putBoolean("auto_search_online", false)
             .commit()
 
         LyricsSettingsStore.setAutoSearchOnlineEnabled(context, true)
 
         assertEquals(
-            emptyList<PlainLyricsSearchSource>(),
-            LyricsSettingsStore.getPlainLyricsSearchSources(context)
+            emptyList<LyricsSearchSource>(),
+            LyricsSettingsStore.getLyricsSearchSources(context)
         )
         assertEquals("", preferences.getString("lyrics_source_order", null))
         assertEquals("local_only", preferences.getString("lyrics_source", null))

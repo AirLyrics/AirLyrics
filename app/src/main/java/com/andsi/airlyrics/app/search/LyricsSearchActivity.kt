@@ -42,7 +42,7 @@ import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.*
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.i18n.lyrics.localizedLyricsLookupMessage
-import com.andsi.airlyrics.i18n.lyrics.localizedPlainLyricsProviderName
+import com.andsi.airlyrics.i18n.lyrics.localizedLyricsProviderName
 import com.andsi.airlyrics.lyrics.*
 import com.andsi.airlyrics.lyrics.search.*
 import com.andsi.airlyrics.media.CurrentMediaReader
@@ -77,25 +77,25 @@ internal class LyricsSearchDependencies(
 private fun manualSearchAccess(context: Context): LyricsSearchAccess {
     val service = ManualLyricsSearch(context)
     return object : LyricsSearchAccess {
-        override fun search(source: PlainLyricsSearchSource, query: SongIdentity, token: LyricsLookupCancellationToken) =
-            service.search(source, query, token)
+        override fun searchCandidates(source: LyricsSearchSource, query: SongIdentity, token: LyricsLookupCancellationToken) =
+            service.searchCandidates(source, query, token)
 
         override fun resolveInternationalTitle(query: SongIdentity, token: LyricsLookupCancellationToken) =
             service.resolveInternationalTitle(query, token)
 
-        override fun fetch(candidate: LyricsCandidate, target: SongIdentity, token: LyricsLookupCancellationToken) =
-            service.fetch(candidate, target, token)
+        override fun fetchCandidateLyrics(candidate: LyricsCandidate, target: SongIdentity, token: LyricsLookupCancellationToken) =
+            service.fetchCandidateLyrics(candidate, target, token)
 
-        override fun findBySpotifyId(
+        override fun fetchLyricsBySpotifyTrackId(
             id: String, mediaSong: SongIdentity?, target: SongIdentity, token: LyricsLookupCancellationToken
-        ) = service.findBySpotifyId(id, mediaSong, target, token)
+        ) = service.fetchLyricsBySpotifyTrackId(id, mediaSong, target, token)
 
         override fun searchWordRecordings(
             source: ManualWordSource, query: SongIdentity, page: Int, keyword: String, token: LyricsLookupCancellationToken
         ) = service.searchWordRecordings(source, query, page, keyword, token)
 
-        override fun loadWordRecording(recording: ManualWordRecording, token: LyricsLookupCancellationToken) =
-            service.loadWordRecording(recording, token)
+        override fun loadWordRecordingDetails(recording: ManualWordRecording, token: LyricsLookupCancellationToken) =
+            service.loadWordRecordingDetails(recording, token)
 
         override fun loadWordOption(option: ManualWordOption, token: LyricsLookupCancellationToken) =
             service.loadWordOption(option, token)
@@ -144,7 +144,7 @@ class LyricsSearchActivity : AppCompatActivity() {
     private val resetVisible = mutableMapOf<SearchQueryField,Boolean>()
     private lateinit var applyButton: MaterialButton
     private var updating=false
-    private var shownResults: Map<PlainLyricsSearchSource,SourceResults>?=null
+    private var shownResults: Map<LyricsSearchSource,SourceResults>?=null
     private var shownPreview: SearchPreview?=null
     private var shownMore: Boolean?=null
     private var shownBusy: Boolean?=null
@@ -178,7 +178,7 @@ class LyricsSearchActivity : AppCompatActivity() {
                 @Suppress("UNCHECKED_CAST")
                 return LyricsSearchSession(
                     target = initial,
-                    sources = LyricsSettingsStore.getPlainLyricsSearchSources(app).toSet(),
+                    sources = LyricsSettingsStore.getLyricsSearchSources(app).toSet(),
                     access = dependencies?.access ?: manualSearchAccess(app),
                     io = dependencies?.io ?: Dispatchers.IO,
                     initialSpotifyTrackId = (savedInstanceState ?: intent.extras)?.getString("search.spotifyId"),
@@ -188,8 +188,8 @@ class LyricsSearchActivity : AppCompatActivity() {
         })[LyricsSearchSession::class.java]
         supportFragmentManager.setFragmentResultListener(LyricsSourcesSheet.RESULT,this) { _,result ->
             val selected=result.getStringArrayList(LyricsSourcesSheet.KEYS).orEmpty()
-                .mapNotNull(PlainLyricsSearchSource::fromKeyOrNull)
-                .filter { it in PlainLyricsSearchSource.onlineSources }.toSet()
+                .mapNotNull(LyricsSearchSource::fromKeyOrNull)
+                .filter { it in LyricsSearchSource.onlineSources }.toSet()
             if(selected.isNotEmpty()) {
                 session.setSources(selected)
             }
@@ -260,7 +260,7 @@ class LyricsSearchActivity : AppCompatActivity() {
         }
         if (state.previewCandidate != null || state.preview != null || state.previewLoading) {
             session.backToResults()
-        } else if (state.results[PlainLyricsSearchSource.NETEASE]?.wordDetail!=null) {
+        } else if (state.results[LyricsSearchSource.NETEASE]?.wordDetail!=null) {
             session.backToWordRecordings()
         } else if (state.results.isNotEmpty() && (pendingSourceFocus || session.resultsScroll > 0 || appBar.top < 0)) {
             pendingSourceFocus=false
@@ -551,7 +551,7 @@ class LyricsSearchActivity : AppCompatActivity() {
                 })
                 val content = when (p.lyrics.precision) {
                     LyricsPrecision.TEXT -> p.lyrics.untimedLyrics!!.text
-                    LyricsPrecision.LINE -> p.lyrics.plainLrc
+                    LyricsPrecision.LINE -> p.lyrics.lineLrc
                     LyricsPrecision.WORD -> com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
                         .wordByWordLinesToWordByWordLrc(p.lyrics.wordByWordLines)
                 }
@@ -615,14 +615,14 @@ class LyricsSearchActivity : AppCompatActivity() {
 
     private fun showSpotifyIdSearch() {
         if (supportFragmentManager.findFragmentByTag(SpotifyIdSearchDialog.TAG) != null) return
-        SpotifyIdSearchDialog.create(session.state.value.results[PlainLyricsSearchSource.SPICY]?.spotifyId)
+        SpotifyIdSearchDialog.create(session.state.value.results[LyricsSearchSource.SPICY]?.spotifyId)
             .show(supportFragmentManager,SpotifyIdSearchDialog.TAG)
     }
 
     private fun showWordLyricsSearch() {
         if(supportFragmentManager.findFragmentByTag(WordLyricsSearchDialog.TAG)!=null) return
         val state=session.state.value
-        val query=state.results[PlainLyricsSearchSource.NETEASE]?.wordQuery ?: state.query
+        val query=state.results[LyricsSearchSource.NETEASE]?.wordQuery ?: state.query
         WordLyricsSearchDialog.create(query,state.target.storageKey())
             .show(supportFragmentManager,WordLyricsSearchDialog.TAG)
     }
@@ -642,7 +642,7 @@ class LyricsSearchActivity : AppCompatActivity() {
     }
 
     private fun renderTarget(state:LyricsSearchState) {
-        val changed=currentSong?.let { !it.isStrongSameSong(state.target) }==true
+        val changed=currentSong?.let { !it.matchesTitleArtistAndDurationIfKnown(state.target) }==true
         targetText.text = listOfNotNull(
             listOf(state.target.title, state.target.artist).filter { it.isNotBlank() }.joinToString(" · "),
             getString(R.string.search_previous_song).takeIf { changed }
@@ -658,7 +658,7 @@ class LyricsSearchActivity : AppCompatActivity() {
         val album=song.album.takeUnless { it.trim().equals(song.title.trim(),ignoreCase=true) }.orEmpty()
         return listOf(
             listOf(song.artist,album).filter { it.isNotBlank() }.joinToString(" · "),
-            listOfNotNull(duration,localizedPlainLyricsProviderName(provider),
+            listOfNotNull(duration,localizedLyricsProviderName(provider),
                 candidate.id.takeIf { candidate.spotifyIdMatch }).filter { it.isNotBlank() }.joinToString(" · ")
         ).filter { it.isNotBlank() }.joinToString("\n")
     }

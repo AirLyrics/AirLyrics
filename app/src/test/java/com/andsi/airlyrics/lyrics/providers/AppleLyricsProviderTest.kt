@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ApplePlainLyricsProviderTest {
+class AppleLyricsProviderTest {
     @After
     fun resetDictionaries() = ChineseText.resetForTest()
 
@@ -17,7 +17,7 @@ class ApplePlainLyricsProviderTest {
         ChineseText.resetForTest()
         ChineseText.loadFromDirectory(File("src/main/assets/opencc"))
         val json = requireNotNull(javaClass.getResource("/apple/rainbow-native.json")).readText()
-        val lines = requireNotNull(ApplePlainLyricsProvider.parse(json, "", "", "", 0L)).wordByWordLines
+        val lines = requireNotNull(AppleLyricsProvider.parse(json, "", "", "", 0L)).wordByWordLines
 
         assertEquals(39, lines.size)
         for ((startMs, _, _, _, _, translatedText, translatedSegments) in lines) {
@@ -62,7 +62,7 @@ class ApplePlainLyricsProviderTest {
         }
         val json = org.json.JSONObject().put("ok", true).put("lrc", originalLrc)
             .put("translated_lrc", translatedLrc).put("word_by_word", org.json.JSONArray("[$words]"))
-        return ApplePlainLyricsProvider.parse(json.toString(), "", "", "", 0)!!
+        return AppleLyricsProvider.parse(json.toString(), "", "", "", 0)!!
             .wordByWordLines.map { it.translatedText }
     }
 
@@ -105,7 +105,7 @@ class ApplePlainLyricsProviderTest {
         for (nativeType in listOf("NotFound", "NetworkError", "ParseError", "NativeError", "NeedCredential", "RateLimited", "Unexpected", "")) {
             val response = org.json.JSONObject().put("ok", false).put("error", "original message")
             if (nativeType.isNotEmpty()) response.put("error_type", nativeType)
-            val parsed = runCatching { ApplePlainLyricsProvider.parse(response.toString(), "", "", "", 0) }
+            val parsed = runCatching { AppleLyricsProvider.parse(response.toString(), "", "", "", 0) }
             if (nativeType == "NotFound") {
                 assertTrue(parsed.isSuccess)
                 assertEquals(null, parsed.getOrThrow())
@@ -137,7 +137,7 @@ class ApplePlainLyricsProviderTest {
             }
         """.trimIndent()
 
-        val result = ApplePlainLyricsProvider.parse(json, "苏三说", "陶喆", "", 261826)
+        val result = AppleLyricsProvider.parse(json, "苏三说", "陶喆", "", 261826)
 
         assertEquals("苏三说", result?.wordByWordLines?.single()?.translatedText)
         val segments = result?.wordByWordLines?.single()?.translatedSegments.orEmpty()
@@ -165,7 +165,7 @@ class ApplePlainLyricsProviderTest {
             }
         """.trimIndent()
 
-        val line = ApplePlainLyricsProvider.parse(json, "被動", "伍佰", "", 240000)
+        val line = AppleLyricsProvider.parse(json, "被動", "伍佰", "", 240000)
             ?.wordByWordLines?.single()
 
         assertEquals("", line?.translatedText)
@@ -190,7 +190,7 @@ class ApplePlainLyricsProviderTest {
             }
         """.trimIndent()
 
-        val line = ApplePlainLyricsProvider.parse(json, "被動", "伍佰", "", 240000)
+        val line = AppleLyricsProvider.parse(json, "被動", "伍佰", "", 240000)
             ?.wordByWordLines?.single()
 
         assertEquals("爱你越久我越被动", line?.translatedSegments?.joinToString("") { it.text })
@@ -214,7 +214,7 @@ class ApplePlainLyricsProviderTest {
             .put("lrc", "[00:01.00]original\n[00:05.00]original")
             .put("translated_lrc", "[00:01.00]你说依赖是我们的阻碍")
             .put("word_by_word", org.json.JSONArray(words))
-        val lines = ApplePlainLyricsProvider.parse(json.toString(), "", "", "", 0)!!.wordByWordLines
+        val lines = AppleLyricsProvider.parse(json.toString(), "", "", "", 0)!!.wordByWordLines
         assertEquals("你说依赖是我们的阻碍", lines[1].translatedText)
         assertTrue(lines[1].translatedSegments.isNotEmpty())
     }

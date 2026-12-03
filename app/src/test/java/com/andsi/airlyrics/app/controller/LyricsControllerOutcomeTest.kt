@@ -86,7 +86,7 @@ class LyricsControllerOutcomeTest {
                 )
             } else {
                 assertTrue(
-                    LyricsStorage.hasPlainLyrics(
+                    LyricsStorage.hasLyricsText(
                         context,
                         case.target.title,
                         case.target.artist,
@@ -106,8 +106,8 @@ class LyricsControllerOutcomeTest {
                 title = target.title,
                 artist = target.artist,
                 album = target.album,
-                duration = target.durationMs,
-                plainLrc = "[00:01.00]existing"
+                durationMs = target.durationMs,
+                lineLrc = "[00:01.00]existing"
             )
         )
         val uri = Uri.parse("content://lyrics/new-file.lrc")
@@ -165,9 +165,9 @@ class LyricsControllerOutcomeTest {
                 context = context,
                 title = media.title,
                 artist = media.artist,
-                duration = media.durationMs,
+                durationMs = media.durationMs,
                 album = media.album,
-                plainLrc = "[00:01.00]delete me"
+                lineLrc = "[00:01.00]delete me"
             )
         )
         val publisher = RecordingLyricsChangedPublisher()
@@ -182,7 +182,7 @@ class LyricsControllerOutcomeTest {
             outcome
         )
         assertFalse(
-            LyricsStorage.hasPlainLyrics(context, media.title, media.artist, media.durationMs)
+            LyricsStorage.hasLyricsText(context, media.title, media.artist, media.durationMs)
         )
         assertEquals(listOf(LyricsChange.deleted(media.toSongIdentity())), publisher.changes)
     }
@@ -195,9 +195,9 @@ class LyricsControllerOutcomeTest {
                 context = context,
                 title = media.title,
                 artist = media.artist,
-                duration = media.durationMs,
+                durationMs = media.durationMs,
                 album = media.album,
-                plainLrc = "[00:01.00]delete everything"
+                lineLrc = "[00:01.00]delete everything"
             )
         )
         val publisher = RecordingLyricsChangedPublisher()

@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class WordLyricsBulkTextTest {
+class WordByWordBulkTextTest {
     @Test fun rangeFormatPreservesGapsOverlapsBackgroundAndTranslations() {
         val foreground = WordByWordLine(
             startMs = 900,
@@ -25,21 +25,21 @@ class WordLyricsBulkTextTest {
             segments = listOf(WordByWordSegment("Ah", 950, 2100)),
             isBackground = true,
         )
-        val document = WordLyricsDocument(
+        val document = EditableWordByWordDocument(
             listOf(foreground, background),
             listOf("[ar:Artist]", "[al:A\\B]"),
             "[00:00.900]Separate translation\r\n[00:04.200]次の行",
         )
 
-        assertEquals(document, WordLyricsBulkText.parse(WordLyricsBulkText.format(document)).document)
+        assertEquals(document, WordByWordBulkText.parse(WordByWordBulkText.format(document)).document)
     }
 
     @Test fun legacyLineCanBePastedAndMalformedNativeLineIsReportedAtItsSourcePosition() {
         val legacy = "[ar:Artist]\n[00:01.000]<00:01.000>Hello <00:02.000>world<00:03.000>"
-        assertEquals("Hello world", WordLyricsBulkText.parse(legacy).document?.lines?.single()?.text)
+        assertEquals("Hello world", WordByWordBulkText.parse(legacy).document?.lines?.single()?.text)
 
         val malformed = "[ar:Artist]\n\n[00:01.000-00:03.000]<00:01.000-00:04.000>overruns"
-        val (document, invalidLines) = WordLyricsBulkText.parse(malformed)
+        val (document, invalidLines) = WordByWordBulkText.parse(malformed)
         assertNull(document)
         assertEquals(listOf(3), invalidLines)
     }

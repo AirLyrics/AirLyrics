@@ -111,13 +111,13 @@ internal object LyricsFileStore {
         )
     }
 
-    fun readRootPlainLyricsFileByName(context: Context, plainFileName: String): String? {
-        if (!LyricsFileNaming.isSafePlainLyricsBaseName(plainFileName)) return null
+    fun readRootLyricsTextFileByName(context: Context, lyricsTextFileName: String): String? {
+        if (!LyricsFileNaming.isSafeLyricsTextBaseName(lyricsTextFileName)) return null
         val treeUri = LyricsStoragePaths.getLyricsDirUri(context)
 
         if (treeUri != null) {
             val root = DocumentFile.fromTreeUri(context, treeUri) ?: return null
-            root.findFile(plainFileName)?.let { file ->
+            root.findFile(lyricsTextFileName)?.let { file ->
                 return context.contentResolver.openInputStream(file.uri)
                     ?.bufferedReader()
                     ?.use { it.readText() }
@@ -125,31 +125,31 @@ internal object LyricsFileStore {
             return null
         }
 
-        val rootFile = File(LyricsStoragePaths.fallbackLyricsDir(context), plainFileName)
+        val rootFile = File(LyricsStoragePaths.fallbackLyricsDir(context), lyricsTextFileName)
         if (rootFile.isFile) return rootFile.readText()
 
         return null
     }
 
-    fun writeRootPlainLyricsFileByName(context: Context, plainFileName: String, plainLrc: String): Boolean {
+    fun writeRootPlainLyricsFileByName(context: Context, lyricsTextFileName: String, lineLrc: String): Boolean {
         return runCatching {
-            if (!LyricsFileNaming.isSafePlainLyricsBaseName(plainFileName)) return false
+            if (!LyricsFileNaming.isSafeLyricsTextBaseName(lyricsTextFileName)) return false
             val treeUri = LyricsStoragePaths.getLyricsDirUri(context)
 
             if (treeUri != null) {
                 val root = DocumentFile.fromTreeUri(context, treeUri) ?: return false
-                val rootFile = root.findFile(plainFileName)?.takeIf { it.isFile } ?: return false
+                val rootFile = root.findFile(lyricsTextFileName)?.takeIf { it.isFile } ?: return false
                 context.contentResolver.openOutputStream(rootFile.uri, "wt")
                     ?.bufferedWriter()
-                    ?.use { it.write(plainLrc) }
+                    ?.use { it.write(lineLrc) }
                     ?: return false
                 return true
             }
 
-            val rootFile = File(LyricsStoragePaths.fallbackLyricsDir(context), plainFileName)
+            val rootFile = File(LyricsStoragePaths.fallbackLyricsDir(context), lyricsTextFileName)
                 .takeIf { it.isFile }
                 ?: return false
-            rootFile.writeText(plainLrc)
+            rootFile.writeText(lineLrc)
             true
         }.getOrDefault(false)
     }
@@ -229,9 +229,9 @@ internal object LyricsFileStore {
         return file.exists() && file.delete()
     }
 
-    fun readLegacyPlainLyrics(context: Context, title: String, artist: String, duration: Long): String? {
+    fun readLegacyPlainLyrics(context: Context, title: String, artist: String, durationMs: Long): String? {
         val treeUri = LyricsStoragePaths.getLyricsDirUri(context)
-        val fileName = LyricsFileNaming.legacyPlainFileName(title, artist, duration)
+        val fileName = LyricsFileNaming.legacyPlainFileName(title, artist, durationMs)
 
         if (treeUri != null) {
             val dir = DocumentFile.fromTreeUri(context, treeUri) ?: return null
@@ -247,23 +247,23 @@ internal object LyricsFileStore {
         return file.readText()
     }
 
-    fun deleteLegacyPlainLyrics(context: Context, plainFileName: String): Boolean {
+    fun deleteLegacyPlainLyrics(context: Context, lyricsTextFileName: String): Boolean {
         val treeUri = LyricsStoragePaths.getLyricsDirUri(context)
 
         if (treeUri != null) {
-            return DocumentFile.fromTreeUri(context, treeUri)?.findFile(plainFileName)?.delete() == true
+            return DocumentFile.fromTreeUri(context, treeUri)?.findFile(lyricsTextFileName)?.delete() == true
         }
 
-        val file = File(LyricsStoragePaths.fallbackLyricsDir(context), plainFileName)
+        val file = File(LyricsStoragePaths.fallbackLyricsDir(context), lyricsTextFileName)
         return file.exists() && file.delete()
     }
 
-    fun legacyPlainLyricsExists(context: Context, plainFileName: String): Boolean {
+    fun legacyPlainLyricsExists(context: Context, lyricsTextFileName: String): Boolean {
         val treeUri = LyricsStoragePaths.getLyricsDirUri(context)
         return if (treeUri != null) {
-            DocumentFile.fromTreeUri(context, treeUri)?.findFile(plainFileName)?.isFile == true
+            DocumentFile.fromTreeUri(context, treeUri)?.findFile(lyricsTextFileName)?.isFile == true
         } else {
-            File(LyricsStoragePaths.fallbackLyricsDir(context), plainFileName).isFile
+            File(LyricsStoragePaths.fallbackLyricsDir(context), lyricsTextFileName).isFile
         }
     }
 
@@ -336,7 +336,7 @@ internal object LyricsFileStore {
 
     private fun isManagedLyricsCandidate(fileName: String?, indexedFileNames: Set<String>): Boolean {
         return (fileName != null && fileName in indexedFileNames) ||
-            LyricsFileNaming.isPlainLyricsFile(fileName) ||
+            LyricsFileNaming.isLineLrcFile(fileName) ||
             LyricsFileNaming.isWordByWordLyricsFile(fileName)
     }
 }

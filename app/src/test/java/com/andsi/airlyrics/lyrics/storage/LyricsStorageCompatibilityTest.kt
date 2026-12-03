@@ -15,8 +15,8 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
     @Test
-    fun readPlainLyrics_usesLegacyIndexPathAfterStorageKeyBecomesRootStable() {
-        val plainLrc = "[00:01.00]legacy locale path"
+    fun readLyricsText_usesLegacyIndexPathAfterStorageKeyBecomesRootStable() {
+        val lineLrc = "[00:01.00]legacy locale path"
         val identity = SongIdentity(
             title = "INDIGO",
             artist = "ARTIST",
@@ -31,7 +31,7 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
             identity.storageKey()
         )
         assertFalse(identity.storageKey() == legacyKey)
-        assertTrue(LyricsFileStore.writeManagedLyrics(context, legacyFileName, plainLrc))
+        assertTrue(LyricsFileStore.writeManagedLyrics(context, legacyFileName, lineLrc))
         assertTrue(
             LyricsIndexStore.write(
                 context,
@@ -42,9 +42,9 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
                         artist = identity.artist,
                         album = "",
                         durationMs = identity.durationMs,
-                        plainFile = legacyRelativePath,
-                        plainSource = LyricsStorage.SOURCE_DOWNLOADED,
-                        plainProvider = "legacy-locale-test",
+                        lyricsTextFile = legacyRelativePath,
+                        provenance = LyricsStorage.PROVENANCE_DOWNLOADED,
+                        providerId = "legacy-locale-test",
                         createdAt = 1L,
                         updatedAt = 2L
                     )
@@ -53,8 +53,8 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
         )
 
         assertEquals(
-            plainLrc,
-            LyricsStorage.readPlainLyrics(
+            lineLrc,
+            LyricsStorage.readLyricsText(
                 context,
                 identity.title,
                 identity.artist,
@@ -64,9 +64,9 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
     }
 
     @Test
-    fun readPlainLyrics_matchesStoredIdentityCaseUnderTurkishLocale() {
+    fun readLyricsText_matchesStoredIdentityCaseUnderTurkishLocale() {
         val originalLocale = Locale.getDefault()
-        val plainLrc = "[00:01.00]locale-independent match"
+        val lineLrc = "[00:01.00]locale-independent match"
 
         try {
             Locale.setDefault(Locale.forLanguageTag("tr-TR"))
@@ -75,18 +75,18 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
                     context = context,
                     title = "INDIGO",
                     artist = "ARTIST",
-                    duration = 180_000L,
-                    plainLrc = plainLrc
+                    durationMs = 180_000L,
+                    lineLrc = lineLrc
                 )
             )
 
             assertEquals(
-                plainLrc,
-                LyricsStorage.readPlainLyrics(
+                lineLrc,
+                LyricsStorage.readLyricsText(
                     context = context,
                     title = "indigo",
                     artist = "artist",
-                    duration = 180_000L
+                    durationMs = 180_000L
                 )
             )
         } finally {
@@ -119,11 +119,11 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
 
         val entry = LyricsIndexStore.read(context).single()
 
-        assertEquals("lyrics/legacy.lrc", entry.plainFile)
-        assertEquals("local", entry.plainSource)
-        assertEquals("local", entry.plainProvider)
+        assertEquals("lyrics/legacy.lrc", entry.lyricsTextFile)
+        assertEquals("local", entry.provenance)
+        assertEquals("local", entry.providerId)
         assertEquals("lyrics/legacy.karaoke.json", entry.wordByWordFile)
-        assertEquals("legacy-provider", entry.wordByWordProvider)
+        assertEquals("legacy-provider", entry.wordByWordProviderId)
     }
 
     @Test
@@ -134,11 +134,11 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
             artist = "Artist",
             album = "Album",
             durationMs = 185_000L,
-            plainFile = "lyrics/current.lrc",
+            lyricsTextFile = "lyrics/current.lrc",
             wordByWordFile = "lyrics/current.karaoke.json",
-            plainSource = "downloaded",
-            plainProvider = "plain-provider",
-            wordByWordProvider = "current-provider",
+            provenance = "downloaded",
+            providerId = "plain-provider",
+            wordByWordProviderId = "current-provider",
             createdAt = 30L,
             updatedAt = 40L
         )

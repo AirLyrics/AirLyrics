@@ -2,8 +2,8 @@ package com.andsi.airlyrics.lyrics
 
 import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
 
-internal object WordLyricsBulkText {
-    data class Result(val document: WordLyricsDocument?, val invalidLines: List<Int> = emptyList())
+internal object WordByWordBulkText {
+    data class Result(val document: EditableWordByWordDocument?, val invalidLines: List<Int> = emptyList())
 
     private const val TIME_PATTERN = "\\d{2,}:\\d{2}\\.\\d{3}"
     private val rowTag = Regex("^\\[(bg )?($TIME_PATTERN)-($TIME_PATTERN)]")
@@ -11,7 +11,7 @@ internal object WordLyricsBulkText {
     private val metadataTag = Regex("^\\[[A-Za-z][A-Za-z0-9_-]*:.*]$")
     private val nativeTags = listOf("[text]", "[tr]", "[tr-words]", "[tr-lrc]", "[meta]", "[bg ")
 
-    fun format(document: WordLyricsDocument): String = buildList {
+    fun format(document: EditableWordByWordDocument): String = buildList {
         document.metadata.forEach { tag ->
             val canUseTag = metadataTag.matches(tag) && ('\\' !in tag) && ('\r' !in tag) && ('\n' !in tag)
             add(if (canUseTag) tag else "[meta]" + escape(tag))
@@ -32,7 +32,7 @@ internal object WordLyricsBulkText {
         if (!native && source.any { it.isNotBlank() && !metadataTag.matches(it.trim()) }) {
             val validation = WordByWordLrcParser.validateForStorage(text)
             if (!validation.isValid) return Result(null, validation.invalidLineNumbers)
-            val document = WordLyricsDocument.parse(text)
+            val document = EditableWordByWordDocument.parse(text)
             return if (document.lines.isNotEmpty() && document.invalidLines().isEmpty()) Result(document)
                 else Result(null, document.invalidLines())
         }
@@ -106,7 +106,7 @@ internal object WordLyricsBulkText {
             }
         }
 
-        val document = WordLyricsDocument(rows, metadata, translatedLrc)
+        val document = EditableWordByWordDocument(rows, metadata, translatedLrc)
         document.invalidLines().forEach { invalid += rowNumbers[it - 1] }
         return if (invalid.isEmpty()) Result(document.copy(lines = rows.sortedBy { it.startMs })) else Result(null, invalid.sorted())
     }
@@ -115,7 +115,7 @@ internal object WordLyricsBulkText {
         segments.joinToString("") { "<${range(it.startMs, it.endMs)}>${escape(it.text)}" }
 
     private fun range(start: Long, end: Long): String =
-        "${WordLyricsDocument.time(start)}-${WordLyricsDocument.time(end)}"
+        "${EditableWordByWordDocument.formatTime(start)}-${EditableWordByWordDocument.formatTime(end)}"
 
     private fun parseTime(value: String): Long? {
         val minutes = value.substringBefore(':').toLongOrNull() ?: return null

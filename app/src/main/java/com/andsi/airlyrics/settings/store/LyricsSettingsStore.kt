@@ -6,17 +6,17 @@ import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.LyricsSettings
 import com.andsi.airlyrics.core.model.LyricsInterludeSettings
 import com.andsi.airlyrics.core.prefs.prefs
 
 object LyricsSettingsStore {
     private const val PREFS_NAME = "lyrics_settings"
-    private const val KEY_PLAIN_LYRICS_SOURCE_ORDER = "lyrics_source_order"
+    private const val KEY_LYRICS_SOURCE_ORDER = "lyrics_source_order"
     // Legacy single-source key. Keep it as a migration input and downgrade-compatible mirror.
-    private const val KEY_PLAIN_LYRICS_SOURCE = "lyrics_source"
-    private const val PLAIN_LYRICS_SOURCE_SEPARATOR = ","
+    private const val KEY_LYRICS_SOURCE = "lyrics_source"
+    private const val LYRICS_SOURCE_SEPARATOR = ","
     private const val KEY_AUTO_SEARCH_ONLINE = "auto_search_online"
     private const val KEY_AUTO_SAVE_LOCAL = "auto_save_local"
     private const val KEY_CONTENT_DISPLAY_MODE = "content_display_mode"
@@ -31,54 +31,54 @@ object LyricsSettingsStore {
 
     private fun store(context: Context) = prefs(context, PREFS_NAME)
 
-    fun getPlainLyricsSearchSources(context: Context): List<PlainLyricsSearchSource> {
+    fun getLyricsSearchSources(context: Context): List<LyricsSearchSource> {
         val preferences = store(context)
-        val persistedOrder = preferences.getString(KEY_PLAIN_LYRICS_SOURCE_ORDER)
-        val persistedSources = deserializePlainLyricsSearchSources(persistedOrder)
+        val persistedOrder = preferences.getString(KEY_LYRICS_SOURCE_ORDER)
+        val persistedSources = deserializeLyricsSearchSources(persistedOrder)
         if (isRecognizedPersistedSourceOrder(persistedOrder, persistedSources)) {
             return persistedSources
         }
 
-        val legacySource = PlainLyricsSearchSource.fromKeyOrNull(
-            preferences.getString(KEY_PLAIN_LYRICS_SOURCE)
+        val legacySource = LyricsSearchSource.fromKeyOrNull(
+            preferences.getString(KEY_LYRICS_SOURCE)
         )
         return legacySource
-            ?.takeIf { it in PlainLyricsSearchSource.onlineSources }
+            ?.takeIf { it in LyricsSearchSource.onlineSources }
             ?.let(::listOf)
             ?: emptyList()
     }
 
-    fun setPlainLyricsSearchSources(
+    fun setLyricsSearchSources(
         context: Context,
-        plainLyricsSearchSources: List<PlainLyricsSearchSource>
+        lyricsSearchSources: List<LyricsSearchSource>
     ) {
-        val normalizedSources = plainLyricsSearchSources
-            .filter { it in PlainLyricsSearchSource.onlineSources }
+        val normalizedSources = lyricsSearchSources
+            .filter { it in LyricsSearchSource.onlineSources }
             .distinct()
 
         store(context).edit {
             putString(
-                KEY_PLAIN_LYRICS_SOURCE_ORDER,
-                normalizedSources.joinToString(PLAIN_LYRICS_SOURCE_SEPARATOR) { it.key }
+                KEY_LYRICS_SOURCE_ORDER,
+                normalizedSources.joinToString(LYRICS_SOURCE_SEPARATOR) { it.key }
             )
             putString(
-                KEY_PLAIN_LYRICS_SOURCE,
-                normalizedSources.firstOrNull()?.key ?: PlainLyricsSearchSource.LOCAL_ONLY.key
+                KEY_LYRICS_SOURCE,
+                normalizedSources.firstOrNull()?.key ?: LyricsSearchSource.LOCAL_ONLY.key
             )
         }
     }
 
     fun isAutoSearchOnlineEnabled(context: Context): Boolean {
         val preferences = store(context)
-        val persistedOrder = preferences.getString(KEY_PLAIN_LYRICS_SOURCE_ORDER)
-        val persistedSources = deserializePlainLyricsSearchSources(persistedOrder)
+        val persistedOrder = preferences.getString(KEY_LYRICS_SOURCE_ORDER)
+        val persistedSources = deserializeLyricsSearchSources(persistedOrder)
         if (isRecognizedPersistedSourceOrder(persistedOrder, persistedSources)) {
             return preferences.getBoolean(KEY_AUTO_SEARCH_ONLINE, true)
         }
 
-        val persistedSourceKey = preferences.getString(KEY_PLAIN_LYRICS_SOURCE)
-        val persistedSource = PlainLyricsSearchSource.fromKeyOrNull(persistedSourceKey)
-        if (persistedSourceKey != null && persistedSource !in PlainLyricsSearchSource.onlineSources) {
+        val persistedSourceKey = preferences.getString(KEY_LYRICS_SOURCE)
+        val persistedSource = LyricsSearchSource.fromKeyOrNull(persistedSourceKey)
+        if (persistedSourceKey != null && persistedSource !in LyricsSearchSource.onlineSources) {
             return false
         }
         return preferences.getBoolean(KEY_AUTO_SEARCH_ONLINE, true)
@@ -86,20 +86,20 @@ object LyricsSettingsStore {
 
     fun setAutoSearchOnlineEnabled(context: Context, enabled: Boolean) {
         val preferences = store(context)
-        val persistedOrder = preferences.getString(KEY_PLAIN_LYRICS_SOURCE_ORDER)
-        val persistedSources = deserializePlainLyricsSearchSources(persistedOrder)
-        val legacySource = PlainLyricsSearchSource.fromKeyOrNull(
-            preferences.getString(KEY_PLAIN_LYRICS_SOURCE)
+        val persistedOrder = preferences.getString(KEY_LYRICS_SOURCE_ORDER)
+        val persistedSources = deserializeLyricsSearchSources(persistedOrder)
+        val legacySource = LyricsSearchSource.fromKeyOrNull(
+            preferences.getString(KEY_LYRICS_SOURCE)
         )
         val hasPersistedSourceSelection =
             isRecognizedPersistedSourceOrder(persistedOrder, persistedSources) ||
-            legacySource in PlainLyricsSearchSource.onlineSources
+            legacySource in LyricsSearchSource.onlineSources
 
         preferences.edit {
             putBoolean(KEY_AUTO_SEARCH_ONLINE, enabled)
             if (enabled && !hasPersistedSourceSelection) {
-                putString(KEY_PLAIN_LYRICS_SOURCE_ORDER, "")
-                putString(KEY_PLAIN_LYRICS_SOURCE, PlainLyricsSearchSource.LOCAL_ONLY.key)
+                putString(KEY_LYRICS_SOURCE_ORDER, "")
+                putString(KEY_LYRICS_SOURCE, LyricsSearchSource.LOCAL_ONLY.key)
             }
         }
     }
@@ -190,7 +190,7 @@ object LyricsSettingsStore {
 
     fun getSettings(context: Context): LyricsSettings {
         return LyricsSettings(
-            plainLyricsSearchSources = getPlainLyricsSearchSources(context),
+            lyricsSearchSources = getLyricsSearchSources(context),
             autoSearchOnline = isAutoSearchOnlineEnabled(context),
             autoSaveLocal = isAutoSaveLocalEnabled(context),
             contentDisplayMode = getContentDisplayMode(context),
@@ -202,18 +202,18 @@ object LyricsSettingsStore {
         )
     }
 
-    private fun deserializePlainLyricsSearchSources(value: String?): List<PlainLyricsSearchSource> {
+    private fun deserializeLyricsSearchSources(value: String?): List<LyricsSearchSource> {
         return value
-            ?.split(PLAIN_LYRICS_SOURCE_SEPARATOR)
+            ?.split(LYRICS_SOURCE_SEPARATOR)
             .orEmpty()
             .map { it.trim() }
-            .mapNotNull(PlainLyricsSearchSource::fromKeyOrNull)
-            .filter { it in PlainLyricsSearchSource.onlineSources }
+            .mapNotNull(LyricsSearchSource::fromKeyOrNull)
+            .filter { it in LyricsSearchSource.onlineSources }
             .distinct()
     }
 
     private fun isRecognizedPersistedSourceOrder(
         value: String?,
-        sources: List<PlainLyricsSearchSource>
+        sources: List<LyricsSearchSource>
     ): Boolean = sources.isNotEmpty() || value?.isEmpty() == true
 }

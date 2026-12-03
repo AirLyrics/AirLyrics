@@ -7,7 +7,7 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.andsi.airlyrics.core.model.*
 import com.andsi.airlyrics.lyrics.*
-import com.andsi.airlyrics.lyrics.providers.LocalPlainLyricsProvider
+import com.andsi.airlyrics.lyrics.providers.LocalLyricsProvider
 import com.andsi.airlyrics.lyrics.providers.spicyFixture
 import com.andsi.airlyrics.lyrics.storage.*
 import org.json.JSONObject
@@ -20,10 +20,10 @@ import org.robolectric.shadows.ShadowLooper
 @RunWith(RobolectricTestRunner::class)
 class ManualLyricsSearchTest: LyricsStorageTestBase() {
     private val target=SongIdentity("Original","Artist","Album",200000)
-    private val candidate=LyricsCandidate(PlainLyricsSearchSource.NETEASE,"123",target.copy(title="Alias"),0.9)
+    private val candidate=LyricsCandidate(LyricsSearchSource.NETEASE,"123",target.copy(title="Alias"),0.9)
     private fun token()=LyricsLookupCancellationToken(target.storageKey(),1)
     private fun lyrics()=LyricsProviderResult("netease","NetEase","[00:01.00]Chosen lyrics",matchedTitle="Alias")
-    private fun saveLocal(source:String=LyricsStorage.SOURCE_MANUAL_IMPORT) {
+    private fun saveLocal(source:String=LyricsStorage.PROVENANCE_MANUAL_IMPORT) {
         assertTrue(seedPlainLyrics(context,target.title,target.artist,target.durationMs,
             "[00:01.00]Existing lyrics",target.album,source,"local"))
     }
@@ -37,11 +37,11 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
                 getJSONObject("response").getJSONObject("Body").put("id",id)
             }.toString()
         }
-        val found=service.findBySpotifyId(id,null,target,token())!!
+        val found=service.fetchLyricsBySpotifyTrackId(id,null,target,token())!!
         assertTrue(found.candidate.spotifyIdMatch)
         assertEquals("",found.candidate.song.title)
         assertEquals(0L,found.candidate.song.durationMs)
-        assertTrue(found.lyrics.plainLrc.isNotBlank())
+        assertTrue(found.lyrics.lineLrc.isNotBlank())
         assertEquals("fetch",requests.single().getString("operation"))
         assertEquals(id,requests.single().getJSONObject("track").getString("id"))
         assertEquals("",requests.single().getJSONObject("track").getString("title"))
@@ -60,7 +60,7 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
                     getJSONObject("response").getJSONObject("Body").put("id", id)
                 }.toString()
             }
-            val found = service.findBySpotifyId(id, null, target, token())!!
+            val found = service.fetchLyricsBySpotifyTrackId(id, null, target, token())!!
             assertEquals(song, found.candidate.song)
             assertEquals(id, found.candidate.id)
             assertTrue(found.candidate.spotifyIdMatch)
@@ -78,18 +78,18 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
             """{"ok":true,"id":"123","lrc":"[00:01.00]Chosen lyrics"}"""
         }
         saveLocal()
-        val preview=service.fetch(candidate,target,token())
-        assertEquals("Chosen lyrics",(preview as ManualLyricsFetchResult.Available).lyrics.plainLrc.substringAfter(']'))
+        val preview=service.fetchCandidateLyrics(candidate,target,token())
+        assertEquals("Chosen lyrics",(preview as ManualLyricsFetchResult.Available).lyrics.lineLrc.substringAfter(']'))
         assertEquals(1,requests.size)
         assertEquals("fetch",requests.single().getString("operation"))
         assertEquals("123",requests.single().getJSONObject("track").getString("id"))
-        assertTrue(LyricsStorage.readPlainLyrics(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
+        assertTrue(LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
     }
     @Test fun wrongIdIsRejectedWithoutReplacingSavedLyrics() {
         saveLocal()
         val service=ManualLyricsSearch(context) { _,_-> """{"ok":true,"id":"other","lrc":"[00:01.00]Wrong"}""" }
-        assertTrue(runCatching { service.fetch(candidate,target,token()) }.isFailure)
-        assertTrue(LyricsStorage.readPlainLyrics(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
+        assertTrue(runCatching { service.fetchCandidateLyrics(candidate,target,token()) }.isFailure)
+        assertTrue(LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
     }
     @Test fun protectedFileRequiresApprovalAndSelectionSurvivesNewReader() = observeCommits { changes ->
         saveLocal()
@@ -102,12 +102,12 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         assertNotNull(revision)
         assertTrue(service.apply(target,lyrics(),token(),revision))
         ShadowLooper.idleMainLooper()
-        assertEquals(listOf(LyricsChange.updated(target) to lyrics().plainLrc), changes)
+        assertEquals(listOf(LyricsChange.updated(target) to lyrics().lineLrc), changes)
         val selected=ManualLyricsSelectionStore.read(context,target)
         assertNotNull(selected)
         assertTrue(selected!!.result.selectedManually)
         assertEquals(target.title,selected.result.matchedTitle)
-        assertTrue(selected.result.plainLrc.contains("Chosen lyrics"))
+        assertTrue(selected.result.lineLrc.contains("Chosen lyrics"))
         assertNull(ManualLyricsSelectionStore.read(context,candidate.song))
     }
     @Test fun selectingPlainLyricsPreservesWordFileAndAvoidsMixing() {
@@ -123,37 +123,37 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         assertTrue(selected.wordByWordLines.isEmpty())
     }
     @Test fun cancelledApplyLeavesExistingFileAndSelectionUntouched() = observeCommits { changes ->
-        saveLocal(LyricsStorage.SOURCE_DOWNLOADED)
+        saveLocal(LyricsStorage.PROVENANCE_DOWNLOADED)
         val service=ManualLyricsSearch(context)
         assertTrue(service.apply(target,lyrics(),token(),null))
         ShadowLooper.idleMainLooper()
-        val previous=LyricsStorage.readPlainLyrics(context,target.title,target.artist,target.durationMs)
+        val previous=LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs)
         val cancelled=token().apply { cancel() }
-        assertTrue(runCatching { service.apply(target,lyrics().copy(plainLrc="[00:01.00]New"),cancelled,null) }.isFailure)
+        assertTrue(runCatching { service.apply(target,lyrics().copy(lineLrc="[00:01.00]New"),cancelled,null) }.isFailure)
         ShadowLooper.idleMainLooper()
-        assertEquals(listOf(LyricsChange.updated(target) to lyrics().plainLrc), changes)
-        assertEquals(previous,LyricsStorage.readPlainLyrics(context,target.title,target.artist,target.durationMs))
+        assertEquals(listOf(LyricsChange.updated(target) to lyrics().lineLrc), changes)
+        assertEquals(previous,LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs))
         assertNotNull(ManualLyricsSelectionStore.read(context,target))
     }
     @Test fun failedSelectionCommitRollsBackPreviouslyWrittenLyrics() = observeCommits { changes ->
-        saveLocal(LyricsStorage.SOURCE_DOWNLOADED)
+        saveLocal(LyricsStorage.PROVENANCE_DOWNLOADED)
         val service = ManualLyricsSearch(context)
         assertTrue(service.apply(target, lyrics(), token(), null))
         ShadowLooper.idleMainLooper()
-        val previous = LyricsStorage.readPlainLyrics(context, target.title, target.artist, target.durationMs)
+        val previous = LyricsStorage.readLyricsText(context, target.title, target.artist, target.durationMs)
         val blocker = java.io.File(context.noBackupFilesDir,
             "lyrics-selections/" + target.copy(durationMs = 0).storageKey() + ".json.new")
         assertTrue(blocker.mkdirs())
         java.io.File(blocker, "block").writeText("force AtomicFile.startWrite failure")
         try {
             val result = runCatching {
-                service.apply(target, lyrics().copy(plainLrc = "[00:01.00]Replacement"), token(), null)
+                service.apply(target, lyrics().copy(lineLrc = "[00:01.00]Replacement"), token(), null)
             }
             assertTrue(result.isFailure)
             ShadowLooper.idleMainLooper()
-            assertEquals(listOf(LyricsChange.updated(target) to lyrics().plainLrc), changes)
-            assertEquals(previous, LyricsStorage.readPlainLyrics(context, target.title, target.artist, target.durationMs))
-            assertTrue(ManualLyricsSelectionStore.read(context, target)!!.result.plainLrc.contains("Chosen lyrics"))
+            assertEquals(listOf(LyricsChange.updated(target) to lyrics().lineLrc), changes)
+            assertEquals(previous, LyricsStorage.readLyricsText(context, target.title, target.artist, target.durationMs))
+            assertTrue(ManualLyricsSelectionStore.read(context, target)!!.result.lineLrc.contains("Chosen lyrics"))
         } finally {
             blocker.deleteRecursively()
         }
@@ -167,13 +167,13 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
             """{"ok":false,"error_type":"NotFound"}"""
         )) {
             val service=ManualLyricsSearch(context) { _,_ -> response }
-            assertTrue(service.fetch(candidate,target,token()) is ManualLyricsFetchResult.Unavailable)
+            assertTrue(service.fetchCandidateLyrics(candidate,target,token()) is ManualLyricsFetchResult.Unavailable)
         }
-        assertTrue(LyricsStorage.readPlainLyrics(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
+        assertTrue(LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
     }
     @Test fun musixmatchMissingSubtitleAppliesEmptyLyricsToOriginalSong() {
         saveLocal()
-        val selected=candidate.copy(source=PlainLyricsSearchSource.MUSIXMATCH,
+        val selected=candidate.copy(source=LyricsSearchSource.MUSIXMATCH,
             song=target.copy(title="Last Dance"))
         val service=ManualLyricsSearch(context) { request,_ ->
             val json=JSONObject(request)
@@ -181,11 +181,11 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
             assertEquals(selected.id,json.getJSONObject("track").getString("id"))
             """{"ok":true,"content_state":"empty","reason":"source_empty"}"""
         }
-        val preview=service.fetch(selected,target,token()) as ManualLyricsFetchResult.Available
-        assertEquals("",preview.lyrics.plainLrc)
+        val preview=service.fetchCandidateLyrics(selected,target,token()) as ManualLyricsFetchResult.Available
+        assertEquals("",preview.lyrics.lineLrc)
         assertEquals("Last Dance",preview.lyrics.matchedTitle)
         assertTrue(service.apply(target,preview.lyrics,token(),service.protectedRevision(target)))
-        assertEquals("",ManualLyricsSelectionStore.read(context,target)!!.result.plainLrc)
+        assertEquals("",ManualLyricsSelectionStore.read(context,target)!!.result.lineLrc)
         assertNull(ManualLyricsSelectionStore.read(context,selected.song))
     }
 
@@ -194,19 +194,19 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
             val service=ManualLyricsSearch(context) { _,_ ->
                 """{"ok":false,"error_type":"$type"}"""
             }
-            assertTrue(runCatching { service.fetch(candidate,target,token()) }.exceptionOrNull() is LyricsLookupException)
+            assertTrue(runCatching { service.fetchCandidateLyrics(candidate,target,token()) }.exceptionOrNull() is LyricsLookupException)
         }
     }
     @Test fun emptyChoiceReplacesExistingLyricsAndSurvivesReload() {
         saveLocal()
         val service=ManualLyricsSearch(context)
-        val empty=lyrics().copy(plainLrc="")
+        val empty=lyrics().copy(lineLrc="")
         assertFalse(service.apply(target,empty,token(),null))
         assertTrue(service.apply(target,empty,token(),service.protectedRevision(target)))
-        assertEquals("",LyricsStorage.readPlainLyrics(context,target.title,target.artist,target.durationMs))
+        assertEquals("",LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs))
         repeat(2) {
             val selected=ManualLyricsSelectionStore.read(context,target)!!.result
-            assertEquals("",selected.plainLrc)
+            assertEquals("",selected.lineLrc)
             assertTrue(selected.selectedManually)
             assertTrue(selected.manualLocal)
             assertTrue(selected.wordByWordLines.isEmpty())
@@ -220,9 +220,9 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
             """{"ok":true,"id":"123","lrc":"   "}"""
         )) {
             val service=ManualLyricsSearch(context) { _,_ -> response }
-            val fetched=service.fetch(candidate,target,token()) as ManualLyricsFetchResult.Available
-            assertTrue(fetched.lyrics.plainLrc.isBlank())
-            assertTrue(LyricsStorage.readPlainLyrics(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
+            val fetched=service.fetchCandidateLyrics(candidate,target,token()) as ManualLyricsFetchResult.Available
+            assertTrue(fetched.lyrics.lineLrc.isBlank())
+            assertTrue(LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
         }
     }
     @Test fun nonEmptyUnusablePayloadCannotReplaceExistingLyrics() {
@@ -231,20 +231,20 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
             val service=ManualLyricsSearch(context) { _,_ ->
                 JSONObject().put("ok",true).put("id","123").put("lrc",content).toString()
             }
-            assertTrue(service.fetch(candidate,target,token()) is ManualLyricsFetchResult.Unavailable)
+            assertTrue(service.fetchCandidateLyrics(candidate,target,token()) is ManualLyricsFetchResult.Unavailable)
             assertTrue(runCatching {
-                service.apply(target,lyrics().copy(plainLrc=content),token(),service.protectedRevision(target))
+                service.apply(target,lyrics().copy(lineLrc=content),token(),service.protectedRevision(target))
             }.isFailure)
-            assertTrue(LyricsStorage.readPlainLyrics(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
+            assertTrue(LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
             assertNull(ManualLyricsSelectionStore.read(context,target))
         }
     }
     @Test fun realLyricsAndTranslationOnlyContentRemainApplicable() {
         val service=ManualLyricsSearch(context)
         for (result in listOf(
-            lyrics().copy(plainLrc="[00:01.00]暂无歌词\n[00:02.00]Actual lyric"),
-            lyrics().copy(plainLrc="[00:01.00]纯音乐，请欣赏"),
-            lyrics().copy(plainLrc="",translatedLrc="[00:01.00]Translated lyric")
+            lyrics().copy(lineLrc="[00:01.00]暂无歌词\n[00:02.00]Actual lyric"),
+            lyrics().copy(lineLrc="[00:01.00]纯音乐，请欣赏"),
+            lyrics().copy(lineLrc="",translatedLrc="[00:01.00]Translated lyric")
         )) {
             assertTrue(service.apply(target,result,token(),null))
             assertNotNull(ManualLyricsSelectionStore.read(context,target))
@@ -255,27 +255,27 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
             val service=ManualLyricsSearch(context) { _,_ ->
                 """{"ok":true,"content_state":"empty","reason":"${reason.wireName}"}"""
             }
-            val result=service.fetch(candidate,target,token())
+            val result=service.fetchCandidateLyrics(candidate,target,token())
             if (reason in setOf(LyricsUnavailableReason.SOURCE_EMPTY,LyricsUnavailableReason.INSTRUMENTAL)) {
-                assertEquals("",(result as ManualLyricsFetchResult.Available).lyrics.plainLrc)
+                assertEquals("",(result as ManualLyricsFetchResult.Available).lyrics.lineLrc)
             } else assertEquals(ManualLyricsFetchResult.Unavailable(reason),result)
         }
         for (field in listOf("", ",\"reason\":\"future_reason\"")) {
             val service=ManualLyricsSearch(context) { _,_ -> """{"ok":true,"content_state":"empty"$field}""" }
-            assertEquals(ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.UNKNOWN),service.fetch(candidate,target,token()))
+            assertEquals(ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.UNKNOWN),service.fetchCandidateLyrics(candidate,target,token()))
         }
     }
     @Test fun malformedSpicyContentIsAnErrorButUnsupportedAndEmptyContentHaveReasons() {
-        val spicy=candidate.copy(source=PlainLyricsSearchSource.SPICY)
+        val spicy=candidate.copy(source=LyricsSearchSource.SPICY)
         fun fetch(body:String)=ManualLyricsSearch(context) { _,_ ->
             """{"ok":true,"track":{"id":"123"},"response":{"Status":200,"Body":$body}}"""
-        }.fetch(spicy,target,token())
+        }.fetchCandidateLyrics(spicy,target,token())
         assertEquals(ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.UNSUPPORTED_FORMAT),
             fetch("""{"id":"123","Type":"Future"}"""))
         for (body in listOf(
             """{"id":"123","Type":"Line","Content":[]}""",
             """{"id":"123","Type":"Line","Content":[{"Type":"Instrumental"}]}"""
-        )) assertEquals("",(fetch(body) as ManualLyricsFetchResult.Available).lyrics.plainLrc)
+        )) assertEquals("",(fetch(body) as ManualLyricsFetchResult.Available).lyrics.lineLrc)
         for (content in listOf("{}", "[42]", "[{}]", "[{\"Type\":\"Vocal\"}]")) {
             val error=runCatching { fetch("""{"id":"123","Type":"Line","Content":$content}""") }.exceptionOrNull()
             assertEquals(LyricsLookupErrorType.ParseError,(error as LyricsLookupException).errorType)
@@ -287,7 +287,7 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         val songToken = LyricsLookupCancellationToken(blossom.storageKey(), 1)
         val trackId = "2OgQsOSI0UJKhAktzQ95MP"
         assertTrue(seedPlainLyrics(context, blossom.title, blossom.artist, blossom.durationMs,
-            "[00:01.00]Old lyrics", blossom.album, LyricsStorage.SOURCE_DOWNLOADED, "old"))
+            "[00:01.00]Old lyrics", blossom.album, LyricsStorage.PROVENANCE_DOWNLOADED, "old"))
         val service = ManualLyricsSearch(context) { raw, _ ->
             val request = JSONObject(raw)
             assertEquals("spicy", request.getString("provider"))
@@ -300,35 +300,35 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
                 else -> error("Unexpected operation")
             }
         }
-        val candidate = service.search(PlainLyricsSearchSource.SPICY, blossom, songToken).single()
+        val candidate = service.searchCandidates(LyricsSearchSource.SPICY, blossom, songToken).single()
         assertEquals(trackId, candidate.id)
         assertEquals(blossom, candidate.song)
         assertEquals(1.0, candidate.score, 0.0)
-        val preview = (service.fetch(candidate, blossom, songToken) as ManualLyricsFetchResult.Available).lyrics
-        assertEquals("", preview.plainLrc)
+        val preview = (service.fetchCandidateLyrics(candidate, blossom, songToken) as ManualLyricsFetchResult.Available).lyrics
+        assertEquals("", preview.lineLrc)
         assertEquals("Blossom", preview.matchedTitle)
         assertNull(preview.manualUnavailableReason())
-        assertTrue(LyricsStorage.readPlainLyrics(context, blossom.title, blossom.artist, blossom.durationMs)!!.contains("Old lyrics"))
+        assertTrue(LyricsStorage.readLyricsText(context, blossom.title, blossom.artist, blossom.durationMs)!!.contains("Old lyrics"))
 
         assertTrue(service.apply(blossom, preview, songToken, null))
-        assertEquals("", LyricsStorage.readPlainLyrics(context, blossom.title, blossom.artist, blossom.durationMs))
-        val current = LocalPlainLyricsProvider.fetch(PlainLyricsSearchRequest(context,
+        assertEquals("", LyricsStorage.readLyricsText(context, blossom.title, blossom.artist, blossom.durationMs))
+        val current = LocalLyricsProvider.fetch(LyricsLookupRequest(context,
             blossom.title, blossom.artist, blossom.album, blossom.durationMs)).getOrThrow()!!
-        assertEquals("", current.plainLrc)
+        assertEquals("", current.lineLrc)
         assertTrue(current.wordByWordLines.isEmpty())
         assertTrue(current.selectedManually)
     }
 
     @Test fun spicyMissingCandidateAndErrorsDoNotClearOldLyrics() {
-        saveLocal(LyricsStorage.SOURCE_DOWNLOADED)
-        val spicy = candidate.copy(source = PlainLyricsSearchSource.SPICY)
+        saveLocal(LyricsStorage.PROVENANCE_DOWNLOADED)
+        val spicy = candidate.copy(source = LyricsSearchSource.SPICY)
         val noCandidates = ManualLyricsSearch(context) { _, _ -> """{"ok":true,"candidates":[]}""" }
-        assertTrue(noCandidates.search(PlainLyricsSearchSource.SPICY, target, token()).isEmpty())
+        assertTrue(noCandidates.searchCandidates(LyricsSearchSource.SPICY, target, token()).isEmpty())
         val unavailable = ManualLyricsSearch(context) { _, _ ->
             """{"ok":true,"content_state":"empty","reason":"unknown"}"""
         }
         assertEquals(ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.UNKNOWN),
-            unavailable.fetch(spicy, target, token()))
+            unavailable.fetchCandidateLyrics(spicy, target, token()))
         for ((type, expected) in listOf(
             "NetworkError" to LyricsLookupErrorType.NetworkError,
             "RateLimited" to LyricsLookupErrorType.RateLimited,
@@ -336,10 +336,10 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         )) {
             val response = """{"ok":false,"error_type":"$type"}"""
             val service = ManualLyricsSearch(context) { _, _ -> response }
-            val error = runCatching { service.fetch(spicy, target, token()) }.exceptionOrNull()
+            val error = runCatching { service.fetchCandidateLyrics(spicy, target, token()) }.exceptionOrNull()
             assertEquals(expected, (error as LyricsLookupException).errorType)
             assertNull(ManualLyricsSelectionStore.read(context, target))
-            assertTrue(LyricsStorage.readPlainLyrics(context, target.title, target.artist, target.durationMs)!!.contains("Existing lyrics"))
+            assertTrue(LyricsStorage.readLyricsText(context, target.title, target.artist, target.durationMs)!!.contains("Existing lyrics"))
         }
     }
 
@@ -348,7 +348,7 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val change = LyricsChangedBroadcast.readChange(intent) ?: return
-                val committedLyrics = ManualLyricsSelectionStore.read(context, target)?.result?.plainLrc
+                val committedLyrics = ManualLyricsSelectionStore.read(context, target)?.result?.lineLrc
                 changes += change to committedLyrics
             }
         }
@@ -363,20 +363,20 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
     }
 
     @Test fun normalSpicyLyricsStillApply() {
-        val spicy = candidate.copy(source = PlainLyricsSearchSource.SPICY)
+        val spicy = candidate.copy(source = LyricsSearchSource.SPICY)
         val service = ManualLyricsSearch(context) { _, _ -> spicyFixture().replace("synthetic", spicy.id) }
-        val preview = (service.fetch(spicy, target, token()) as ManualLyricsFetchResult.Available).lyrics
-        assertEquals("[00:01.001]Hello world", preview.plainLrc)
+        val preview = (service.fetchCandidateLyrics(spicy, target, token()) as ManualLyricsFetchResult.Available).lyrics
+        assertEquals("[00:01.001]Hello world", preview.lineLrc)
         val revision = LyricsStorage.currentRevision()
         assertTrue(service.apply(target, preview, token(), null))
         assertEquals(1L, LyricsStorage.currentRevision() - revision)
-        assertEquals(preview.plainLrc, ManualLyricsSelectionStore.read(context, target)!!.result.plainLrc)
+        assertEquals(preview.lineLrc, ManualLyricsSelectionStore.read(context, target)!!.result.lineLrc)
     }
 
     @Test fun failedSpicySelectionDoesNotAdvanceTheCommittedRevision() = observeCommits { changes ->
-        val spicy = candidate.copy(source = PlainLyricsSearchSource.SPICY)
+        val spicy = candidate.copy(source = LyricsSearchSource.SPICY)
         val service = ManualLyricsSearch(context) { _, _ -> spicyFixture().replace("synthetic", spicy.id) }
-        val preview = (service.fetch(spicy, target, token()) as ManualLyricsFetchResult.Available).lyrics
+        val preview = (service.fetchCandidateLyrics(spicy, target, token()) as ManualLyricsFetchResult.Available).lyrics
         val revision = LyricsStorage.currentRevision()
         ManualLyricsSelectionStore.beforeCommitStep = { if (it == "selection") error("Selection write failed") }
         try {

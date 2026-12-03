@@ -7,7 +7,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.LyricsSettings
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import com.andsi.airlyrics.core.model.SongIdentity
@@ -52,18 +52,18 @@ class LyricsRepositoryPersistenceTest {
     @Test
     fun onlineResult_autoSave_persistsMergedPlainLrcAndIndexUnlessWordByWordExists() {
         val storedSongResult = providerResult(
-            plainLrc = "[00:01.00]hello",
+            lineLrc = "[00:01.00]hello",
             translatedLrc = "[00:01.00]你好"
         )
         val wordByWordProtectedResult = providerResult(
-            plainLrc = "[00:10.00]online replacement",
+            lineLrc = "[00:10.00]online replacement",
             translatedLrc = "[00:10.00]线上替换"
         )
-        val provider = object : PlainLyricsProvider {
+        val provider = object : LyricsProvider {
             override val id: String = "netease"
             override val name: String = "NetEase Lyrics"
 
-            override fun fetch(request: PlainLyricsSearchRequest): Result<LyricsProviderResult?> {
+            override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> {
                 return Result.success(
                     if (request.title == STORED_TITLE) storedSongResult else wordByWordProtectedResult
                 )
@@ -71,8 +71,8 @@ class LyricsRepositoryPersistenceTest {
         }
 
         run {
-            val found = LyricsRepository.findLyricsWithProviders(
-                onlinePlainLyricsProviders = mapOf(PlainLyricsSearchSource.NETEASE to provider),
+            val found = LyricsRepository.lookupLyricsWithProviders(
+                onlineLyricsProviders = mapOf(LyricsSearchSource.NETEASE to provider),
                 context = context,
                 settings = onlineAutoSaveSettings(),
                 title = STORED_TITLE,
@@ -84,7 +84,7 @@ class LyricsRepositoryPersistenceTest {
             assertEquals(storedSongResult, found)
             assertEquals(
                 "[00:01.00]hello / 你好",
-                LyricsStorage.readPlainLyrics(
+                LyricsStorage.readLyricsText(
                     context,
                     STORED_TITLE,
                     ARTIST,
@@ -101,12 +101,12 @@ class LyricsRepositoryPersistenceTest {
             assertNotNull("Auto-save must create a managed index entry", storedEntry)
             storedEntry!!
             assertEquals(ALBUM, storedEntry.album)
-            assertEquals(LyricsStorage.SOURCE_DOWNLOADED, storedEntry.plainSource)
-            assertEquals("netease", storedEntry.plainProvider)
-            assertTrue(storedEntry.plainFile.isNotBlank())
+            assertEquals(LyricsStorage.PROVENANCE_DOWNLOADED, storedEntry.provenance)
+            assertEquals("netease", storedEntry.providerId)
+            assertTrue(storedEntry.lyricsTextFile.isNotBlank())
             assertEquals(
                 "[00:01.00]hello / 你好",
-                LyricsFileStore.readManagedLyrics(context, storedEntry.plainFile)
+                LyricsFileStore.readManagedLyrics(context, storedEntry.lyricsTextFile)
             )
 
             val wordByWordLines = listOf(
@@ -128,15 +128,15 @@ class LyricsRepositoryPersistenceTest {
                     context = context,
                     title = WORD_BY_WORD_TITLE,
                     artist = ARTIST,
-                    duration = WORD_BY_WORD_DURATION_MS,
+                    durationMs = WORD_BY_WORD_DURATION_MS,
                     wordByWordLines = wordByWordLines,
                     album = ALBUM,
-                    wordByWordProvider = "local-karaoke"
+                    wordByWordProviderId = "local-karaoke"
                 )
             )
 
-            val protectedFound = LyricsRepository.findLyricsWithProviders(
-                onlinePlainLyricsProviders = mapOf(PlainLyricsSearchSource.NETEASE to provider),
+            val protectedFound = LyricsRepository.lookupLyricsWithProviders(
+                onlineLyricsProviders = mapOf(LyricsSearchSource.NETEASE to provider),
                 context = context,
                 settings = onlineAutoSaveSettings(),
                 title = WORD_BY_WORD_TITLE,
@@ -148,7 +148,7 @@ class LyricsRepositoryPersistenceTest {
             assertEquals(wordByWordProtectedResult, protectedFound)
             assertNull(
                 "Online auto-save must not add or replace plain lyrics when word-by-word lyrics exist",
-                LyricsStorage.readPlainLyrics(
+                LyricsStorage.readLyricsText(
                     context,
                     WORD_BY_WORD_TITLE,
                     ARTIST,
@@ -171,9 +171,9 @@ class LyricsRepositoryPersistenceTest {
                 WORD_BY_WORD_DURATION_MS
             )
             assertNotNull(protectedEntry)
-            assertTrue(protectedEntry!!.plainFile.isBlank())
+            assertTrue(protectedEntry!!.lyricsTextFile.isBlank())
             assertTrue(protectedEntry.wordByWordFile.isNotBlank())
-            assertEquals("local-karaoke", protectedEntry.wordByWordProvider)
+            assertEquals("local-karaoke", protectedEntry.wordByWordProviderId)
         }
     }
 
@@ -193,14 +193,14 @@ class LyricsRepositoryPersistenceTest {
             override val id = "spicy"
             override val name = "Spicy Lyrics"
             override val supportsWordTiming = true
-            override fun fetch(request: PlainLyricsSearchRequest): Result<LyricsProviderResult?> = Result.success(result)
+            override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> = Result.success(result)
         }
         try {
-            val found = LyricsRepository.findLyricsWithProviders(
+            val found = LyricsRepository.lookupLyricsWithProviders(
                 context = context,
-                onlinePlainLyricsProviders = mapOf(PlainLyricsSearchSource.SPICY to provider),
+                onlineLyricsProviders = mapOf(LyricsSearchSource.SPICY to provider),
                 settings = onlineAutoSaveSettings().copy(
-                    plainLyricsSearchSources = listOf(PlainLyricsSearchSource.SPICY),
+                    lyricsSearchSources = listOf(LyricsSearchSource.SPICY),
                     wordByWordLyricsEnabled = true,
                 ),
                 title = song.title,
@@ -227,17 +227,17 @@ class LyricsRepositoryPersistenceTest {
         enabled: Boolean = true,
         beforeFetch: (() -> Unit)? = null,
     ): Result<LyricsProviderResult?> {
-        val provider = object : PlainLyricsProvider {
+        val provider = object : LyricsProvider {
             override val id = "apple"
             override val name = "Apple"
             override val supportsWordTiming = true
-            override fun fetch(request: PlainLyricsSearchRequest): Result<LyricsProviderResult?> {
+            override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> {
                 beforeFetch?.invoke()
                 return Result.success(result)
             }
         }
-        return LyricsRepository.findLyricsWithProviders(
-            context, mapOf(PlainLyricsSearchSource.NETEASE to provider),
+        return LyricsRepository.lookupLyricsWithProviders(
+            context, mapOf(LyricsSearchSource.NETEASE to provider),
             onlineAutoSaveSettings().copy(autoSaveLocal = auto, wordByWordLyricsEnabled = enabled),
             STORED_TITLE, ARTIST, ALBUM, STORED_DURATION_MS,
         )
@@ -298,13 +298,13 @@ class LyricsRepositoryPersistenceTest {
             assertEquals(appleWords, lookupApple(auto = auto).getOrThrow()!!.wordByWordLines)
             if (!auto) assertEquals(before, durableState())
             else {
-                assertNotNull(LyricsStorage.readPlainLyrics(context, STORED_TITLE, ARTIST, STORED_DURATION_MS))
+                assertNotNull(LyricsStorage.readLyricsText(context, STORED_TITLE, ARTIST, STORED_DURATION_MS))
                 assertEquals(appleWords, LyricsStorage.readWordByWordLyrics(context, STORED_TITLE, ARTIST, STORED_DURATION_MS))
             }
         }
         resetLyricsStorage(context)
         assertTrue(applyApple())
-        assertNotNull(LyricsStorage.readPlainLyrics(context, STORED_TITLE, ARTIST, STORED_DURATION_MS))
+        assertNotNull(LyricsStorage.readLyricsText(context, STORED_TITLE, ARTIST, STORED_DURATION_MS))
         assertTrue(lookupApple(enabled = false).getOrThrow()!!.wordByWordLines.isEmpty())
         assertEquals(appleWords, lookupApple().getOrThrow()!!.wordByWordLines)
     }
@@ -315,10 +315,10 @@ class LyricsRepositoryPersistenceTest {
         var expected: Map<String, List<Byte>>? = null
         val found = lookupApple(auto = true, beforeFetch = {
             seedPlainLyrics(context, STORED_TITLE, ARTIST, STORED_DURATION_MS,
-                old.plainLrc, plainSource = LyricsStorage.SOURCE_MANUAL_IMPORT)
+                old.lineLrc, provenance = LyricsStorage.PROVENANCE_MANUAL_IMPORT)
             expected = durableState()
         }).getOrThrow()!!
-        assertEquals(old.plainLrc, found.plainLrc)
+        assertEquals(old.lineLrc, found.lineLrc)
         assertEquals(expected, durableState())
         assertTrue(found.wordByWordLines.isEmpty())
     }
@@ -353,16 +353,16 @@ class LyricsRepositoryPersistenceTest {
             assertEquals(committedFiles, durableState())
 
             val entry = requireNotNull(LyricsIndexStore.find(context, song.title, song.artist, song.durationMs))
-            assertEquals("apple", entry.plainProvider)
-            assertEquals("apple", entry.wordByWordProvider)
-            assertEquals("[00:01.00]manual winner / 你好", LyricsFileStore.readManagedLyrics(context, entry.plainFile))
+            assertEquals("apple", entry.providerId)
+            assertEquals("apple", entry.wordByWordProviderId)
+            assertEquals("[00:01.00]manual winner / 你好", LyricsFileStore.readManagedLyrics(context, entry.lyricsTextFile))
             val selected = requireNotNull(ManualLyricsSelectionStore.read(context, song)).result
             assertTrue(selected.selectedManually)
-            assertEquals(chosen.plainLrc, selected.plainLrc)
+            assertEquals(chosen.lineLrc, selected.lineLrc)
             assertEquals(chosen.wordByWordLines, selected.wordByWordLines)
-            assertEquals(selected, LyricsRepository.findLyricsWithProviders(
+            assertEquals(selected, LyricsRepository.lookupLyricsWithProviders(
                 context = context,
-                onlinePlainLyricsProviders = emptyMap(),
+                onlineLyricsProviders = emptyMap(),
                 settings = onlineAutoSaveSettings().copy(autoSearchOnline = false, wordByWordLyricsEnabled = true),
                 title = song.title,
                 artist = song.artist,
@@ -378,7 +378,7 @@ class LyricsRepositoryPersistenceTest {
 
     private fun onlineAutoSaveSettings(): LyricsSettings {
         return LyricsSettings(
-            plainLyricsSearchSources = listOf(PlainLyricsSearchSource.NETEASE),
+            lyricsSearchSources = listOf(LyricsSearchSource.NETEASE),
             autoSearchOnline = true,
             autoSaveLocal = true,
             contentDisplayMode = LyricsContentDisplayMode.default,
@@ -389,13 +389,13 @@ class LyricsRepositoryPersistenceTest {
     }
 
     private fun providerResult(
-        plainLrc: String,
+        lineLrc: String,
         translatedLrc: String
     ): LyricsProviderResult {
         return LyricsProviderResult(
-            plainProviderId = "netease",
-            plainProviderName = "NetEase Lyrics",
-            plainLrc = plainLrc,
+            providerId = "netease",
+            providerName = "NetEase Lyrics",
+            lineLrc = lineLrc,
             translatedLrc = translatedLrc,
             matchedTitle = "matched title",
             matchedArtist = "matched artist",

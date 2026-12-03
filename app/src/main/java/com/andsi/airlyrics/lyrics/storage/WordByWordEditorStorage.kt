@@ -2,27 +2,27 @@ package com.andsi.airlyrics.lyrics.storage
 
 import android.content.Context
 import com.andsi.airlyrics.core.model.SongIdentity
-import com.andsi.airlyrics.lyrics.WordLyricsDocument
+import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
 import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
 
-internal object WordLyricsEditorStorage {
+internal object WordByWordEditorStorage {
     fun read(context: Context, item: LyricsStorage.LocalLyricsItem): String? = LyricsStorage.withStorageLock {
         if (item.indexKey.startsWith(SpicyLyricsCache.PREFIX)) {
             val result = SpicyLyricsCache.forContext(context).read(item.indexKey.removePrefix(SpicyLyricsCache.PREFIX))
                 ?: return@withStorageLock null
-            return@withStorageLock WordLyricsDocument(result.wordByWordLines, translatedLrc = result.translatedLrc)
+            return@withStorageLock EditableWordByWordDocument(result.wordByWordLines, translatedLrc = result.translatedLrc)
                 .takeIf { it.lines.isNotEmpty() }?.serialize()
         }
         val entry = LyricsIndexStore.read(context).singleOrNull { it.key == item.indexKey }
             ?: return@withStorageLock null
         val text = LyricsFileStore.readManagedLyrics(context, entry.wordByWordFile)
             ?: return@withStorageLock null
-        WordLyricsDocument.parse(text).takeIf { it.lines.isNotEmpty() }?.serialize()
+        EditableWordByWordDocument.parse(text).takeIf { it.lines.isNotEmpty() }?.serialize()
     }
 
     fun save(context: Context, item: LyricsStorage.LocalLyricsItem, text: String): LyricsStorage.LocalLyricsUpdateResult {
-        val document = WordLyricsDocument.parse(text)
+        val document = EditableWordByWordDocument.parse(text)
         val invalid = document.invalidLines()
         if (document.lines.isEmpty() || invalid.isNotEmpty())
             return LyricsStorage.LocalLyricsUpdateResult(false, invalid)
@@ -34,12 +34,12 @@ internal object WordLyricsEditorStorage {
                 ?: return@withStorageLock LyricsStorage.LocalLyricsUpdateResult(false)
             val oldWords = LyricsFileStore.readManagedLyrics(context, entry.wordByWordFile)
                 ?: return@withStorageLock LyricsStorage.LocalLyricsUpdateResult(false)
-            if (WordLyricsDocument.parse(oldWords) == document)
+            if (EditableWordByWordDocument.parse(oldWords) == document)
                 return@withStorageLock LyricsStorage.LocalLyricsUpdateResult(true)
-            val plainName = entry.plainFile.substringAfterLast('/').ifBlank {
-                LyricsFileNaming.managedPlainFileName(SongIdentity(entry.title, entry.artist, entry.album, entry.durationMs))
+            val plainName = entry.lyricsTextFile.substringAfterLast('/').ifBlank {
+                LyricsFileNaming.managedLyricsTextFileName(SongIdentity(entry.title, entry.artist, entry.album, entry.durationMs))
             }
-            val plainPath = entry.plainFile.ifBlank { LyricsFileNaming.managedRelativePath(plainName) }
+            val plainPath = entry.lyricsTextFile.ifBlank { LyricsFileNaming.managedRelativePath(plainName) }
             val oldPlain = LyricsFileStore.readManagedLyrics(context, plainPath)
             if (oldPlain == null && LyricsFileStore.managedLyricsExists(context, plainPath))
                 return@withStorageLock LyricsStorage.LocalLyricsUpdateResult(false)
@@ -49,7 +49,7 @@ internal object WordLyricsEditorStorage {
             val vocal = document.lines.filterNot { it.isBackground }
             val translations = vocal.filter { it.translatedText.isNotBlank() }
                 .associate { it.startMs to it.translatedText.lines() }
-            val generated = WordByWordLrcParser.wordByWordLinesToPlainLrc(vocal, document.metadata, translations)
+            val generated = WordByWordLrcParser.wordByWordLinesToLineLrc(vocal, document.metadata, translations)
             val plain = if (!document.translatedLrc.isNullOrBlank()) {
                 LrcParser.mergeOriginalAndTranslationForStorage(generated, document.translatedLrc)
             } else if (translations.isNotEmpty()) generated
@@ -60,8 +60,8 @@ internal object WordLyricsEditorStorage {
                 check(LyricsFileStore.writeManagedLyrics(context, entry.wordByWordFile.substringAfterLast('/'), document.serialize()))
                 check(LyricsFileStore.writeManagedLyrics(context, plainName, plain))
                 check(LyricsIndexStore.write(context, LyricsIndexStore.read(context).map {
-                    if (it.key == entry.key) it.copy(plainFile = plainPath,
-                        plainSource = LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK, plainProvider = "local",
+                    if (it.key == entry.key) it.copy(lyricsTextFile = plainPath,
+                        provenance = LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK, providerId = "local",
                         updatedAt = System.currentTimeMillis()) else it
                 }))
                 committed = true

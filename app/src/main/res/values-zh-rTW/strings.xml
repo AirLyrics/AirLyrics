@@ -132,7 +132,7 @@
     <string name="ui_word_by_word_lyrics">逐字歌詞</string>
     <string name="ui_word_by_word_lyrics_import_success">逐字歌詞已匯入</string>
     <string name="ui_word_by_word_lyrics_lrc_file">逐字歌詞（.lrc / .ttml）</string>
-    <string name="ui_word_by_word_lyrics_local_only">支援匯入及部分線上來源</string>
+    <string name="ui_word_by_word_lyrics_availability">支援匯入及部分線上來源</string>
     <string name="ui_word_by_word_blocked_by_plain_lrc">請先移除一般歌詞</string>
     <string name="ui_plain_lrc_blocked_by_word_by_word">請先移除逐字歌詞</string>
     <string name="ui_word_by_word_lyrics_removed">逐字歌詞已移除</string>
@@ -284,7 +284,7 @@
     <string name="ui_plain_lrc_import_success">一般歌詞已匯入</string>
     <string name="ui_plain_lrc_removed_for_this_song">一般歌詞已移除</string>
     <string name="ui_plain_lyrics">一般歌詞</string>
-    <string name="ui_plain_lyrics_lrc">一般歌詞（.lrc / .ttml / .txt）</string>
+    <string name="ui_lyrics_import_formats">一般歌詞（.lrc / .ttml / .txt）</string>
     <string name="ui_lyrics_format_lrc_guide_body">一般 LRC：
 [00:12.34]原文歌詞 / 翻譯歌詞
 [00:12.34]原文歌詞

@@ -26,8 +26,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
-import com.andsi.airlyrics.i18n.lyrics.localizedPlainLyricsProviderName
+import com.andsi.airlyrics.core.model.LyricsSearchSource
+import com.andsi.airlyrics.i18n.lyrics.localizedLyricsProviderName
 import com.andsi.airlyrics.lyrics.search.LyricsCandidate
 import com.andsi.airlyrics.lyrics.search.ManualWordSource
 import com.andsi.airlyrics.ui.components.styleAirTextButton
@@ -52,8 +52,8 @@ internal class LyricsSourcePages(
         }
     }
     private val pager = ViewPager2(context)
-    private var sources = emptyList<PlainLyricsSearchSource>()
-    private var results = emptyMap<PlainLyricsSearchSource, SourceResults>()
+    private var sources = emptyList<LyricsSearchSource>()
+    private var results = emptyMap<LyricsSearchSource, SourceResults>()
     private val pages = PageAdapter()
     private val mountedPages = mutableSetOf<Page>()
     private var disposed = false
@@ -115,7 +115,7 @@ internal class LyricsSourcePages(
 
     fun capturePositions() = mountedPages.forEach(Page::save)
 
-    fun render(next: Map<PlainLyricsSearchSource, SourceResults>) {
+    fun render(next: Map<LyricsSearchSource, SourceResults>) {
         val keys = next.keys.toList()
         val previous = results
         results = next
@@ -164,7 +164,7 @@ internal class LyricsSourcePages(
         tabs.setScrollPosition(tab.position, 0f, true)
     }
 
-    private fun label(source: PlainLyricsSearchSource): String {
+    private fun label(source: LyricsSearchSource): String {
         val result = results[source]
         val suffix = when {
             result?.candidates?.isNotEmpty() == true -> result.candidates.size.toString()
@@ -173,14 +173,14 @@ internal class LyricsSourcePages(
             else -> result?.candidates?.size?.toString().orEmpty()
         }
         val name = if(result?.wordQuery!=null) context.getString(R.string.search_word_results)
-            else context.localizedPlainLyricsProviderName(source.key)
+            else context.localizedLyricsProviderName(source.key)
         return if (suffix.isEmpty()) name else "$name  ·  $suffix"
     }
 
-    private fun tabDescription(source: PlainLyricsSearchSource): String =
+    private fun tabDescription(source: LyricsSearchSource): String =
         if (results[source]?.loading == true) "${label(source)} · ${context.getString(R.string.ui_loading)}" else label(source)
 
-    private fun sourceTab(source: PlainLyricsSearchSource): View = LinearLayout(context).apply {
+    private fun sourceTab(source: LyricsSearchSource): View = LinearLayout(context).apply {
         gravity=Gravity.CENTER_VERTICAL
         minimumHeight=dp(48)
         setPadding(dp(4),0,dp(4),0)
@@ -237,7 +237,7 @@ internal class LyricsSourcePages(
             stateListAnimator = null
             setOnClickListener {
                 if(!blocksInteraction) {
-                    if(source==PlainLyricsSearchSource.NETEASE) {
+                    if(source==LyricsSearchSource.NETEASE) {
                         if(shownResult?.wordDetail!=null) session.backToWordRecordings() else session.searchNeteaseByTitle()
                     }
                     else session.searchSpicyByTitle()
@@ -295,14 +295,14 @@ internal class LyricsSourcePages(
             }
             if(detail!=null) {
                 if(detail.error!=null) row(context.getString(R.string.search_source_retry,
-                    context.localizedPlainLyricsProviderName(detail.recording.source.key),
+                    context.localizedLyricsProviderName(detail.recording.source.key),
                     context.getString(R.string.search_retry))) { session.openWordRecording(detail.recording,true) }
             } else {
                 if(result.error!=null) row(context.getString(R.string.search_failed)) { session.retryWordFailures() }
                 ManualWordSource.entries.forEach { provider ->
                     val state=result.wordResults[provider] ?: return@forEach
                     if(state.error!=null && !state.loading) row(context.getString(R.string.search_source_retry,
-                        context.localizedPlainLyricsProviderName(provider.key),context.getString(R.string.search_retry))) {
+                        context.localizedLyricsProviderName(provider.key),context.getString(R.string.search_retry))) {
                         session.retryWordFailure(provider)
                     }
                 }
@@ -367,7 +367,7 @@ internal class LyricsSourcePages(
             }, FrameLayout.LayoutParams(-1, -2))
             visibility = GONE
         }
-        var source: PlainLyricsSearchSource? = null
+        var source: LyricsSearchSource? = null
         var generation = -1L
         private var shownResult: SourceResults? = null
         private var visual = SourceVisual.RESULTS
@@ -404,7 +404,7 @@ internal class LyricsSourcePages(
             }
         }
 
-        fun bind(key: PlainLyricsSearchSource) {
+        fun bind(key: LyricsSearchSource) {
             val sameSource = source == key
             val samePage = sameSource && generation == session.resultsGeneration
             if (!samePage) save()
@@ -426,9 +426,9 @@ internal class LyricsSourcePages(
             if(!samePage) restorePageOnCommit=true
             if(openingDetail || (result.loading && result.candidates.isEmpty())) resetScrollOnResult=true
             if(returningToSongs) restoreCatalogueOnCommit=true
-            tools.visibility = if (key==PlainLyricsSearchSource.NETEASE || key==PlainLyricsSearchSource.SPICY) VISIBLE else GONE
-            idSearch.visibility=if(key==PlainLyricsSearchSource.SPICY) VISIBLE else GONE
-            wordSearch.visibility=if(key==PlainLyricsSearchSource.NETEASE) VISIBLE else GONE
+            tools.visibility = if (key==LyricsSearchSource.NETEASE || key==LyricsSearchSource.SPICY) VISIBLE else GONE
+            idSearch.visibility=if(key==LyricsSearchSource.SPICY) VISIBLE else GONE
+            wordSearch.visibility=if(key==LyricsSearchSource.NETEASE) VISIBLE else GONE
             wordSearch.text=result.wordQuery?.title
                 ?: context.getString(R.string.search_try_word_search)
             wordSearch.maxLines=1
@@ -443,7 +443,7 @@ internal class LyricsSourcePages(
             val showFooter=result.wordQuery!=null &&
                 (result.wordDetail==null || result.candidates.isEmpty() || result.wordDetail.error!=null)
             byTitle.visibility = if (result.spotifyId!=null || result.wordQuery!=null) VISIBLE else GONE
-            byTitle.setText(if(result.wordDetail!=null) R.string.search_back_recordings else if(key==PlainLyricsSearchSource.NETEASE) R.string.search_regular_search else R.string.search_by_title)
+            byTitle.setText(if(result.wordDetail!=null) R.string.search_back_recordings else if(key==LyricsSearchSource.NETEASE) R.string.search_regular_search else R.string.search_by_title)
             idSearch.text = result.spotifyId?.let { context.getString(R.string.search_spotify_id_active, it) }
                 ?: context.getString(R.string.search_try_spotify_id)
             idSearch.contentDescription = context.getString(R.string.search_try_spotify_id)
@@ -731,7 +731,7 @@ internal class LyricsSourcePages(
                     oldItem == newItem
             }).apply { diffExecutor?.let(::setBackgroundThreadExecutor) }.build()
         )
-        private var committedSource:PlainLyricsSearchSource?=null
+        private var committedSource:LyricsSearchSource?=null
         private var committedList:List<LyricsCandidate>?=null
         var canOpen = false
         init { setHasStableIds(true) }
@@ -742,10 +742,10 @@ internal class LyricsSourcePages(
             candidate.id.forEach { hash = (hash xor it.code.toLong()) * 1099511628211L }
             return hash xor (candidate.source.ordinal.toLong() shl 56)
         }
-        fun isCurrentList(key:PlainLyricsSearchSource,next:List<LyricsCandidate>)=
+        fun isCurrentList(key:LyricsSearchSource,next:List<LyricsCandidate>)=
             committedSource==key && committedList===next
 
-        fun submit(key:PlainLyricsSearchSource,next:List<LyricsCandidate>,onCommitted:()->Unit) {
+        fun submit(key:LyricsSearchSource,next:List<LyricsCandidate>,onCommitted:()->Unit) {
             differ.submitList(next.takeIf { it.isNotEmpty() }) {
                 committedSource=key
                 committedList=next
@@ -764,7 +764,7 @@ internal class LyricsSourcePages(
             holder.idBadge.visibility = if (candidate.spotifyIdMatch) VISIBLE else GONE
             val parent=results[candidate.source]?.wordDetail
             val wordMode=candidate.recording!=null || candidate.wordOption!=null || candidate.wordVersion!=null
-            val provider=context.localizedPlainLyricsProviderName(candidate.providerKey)
+            val provider=context.localizedLyricsProviderName(candidate.providerKey)
             val option=candidate.wordOption
             val optionState=option?.let { results[candidate.source]?.wordDetail?.options?.get(it.key) }
             val version=candidate.wordVersion

@@ -14,7 +14,7 @@ internal object LyricsFileNaming {
     private val legacyHashSuffix = Regex("\\s*\\[[0-9a-fA-F]{8}]$")
     private val legacyPlainFileName = Regex(".*\\s\\[[0-9a-fA-F]{8}]\\.lrc$", RegexOption.IGNORE_CASE)
 
-    fun managedPlainFileName(identity: SongIdentity, isUntimed: Boolean = false): String {
+    fun managedLyricsTextFileName(identity: SongIdentity, isUntimed: Boolean = false): String {
         return managedFileName(identity.storageKey(), if (isUntimed) TEXT_LYRICS_EXTENSION else PLAIN_LYRICS_EXTENSION)
     }
 
@@ -22,7 +22,7 @@ internal object LyricsFileNaming {
         return managedFileName(identity.storageKey(), WORD_BY_WORD_LYRICS_EXTENSION)
     }
 
-    fun legacyPlainFileName(title: String, artist: String, duration: Long): String {
+    fun legacyPlainFileName(title: String, artist: String, durationMs: Long): String {
         val safeTitle = title
             .trim()
             .ifBlank { "Unknown Title" }
@@ -33,7 +33,7 @@ internal object LyricsFileNaming {
             .ifBlank { "Unknown Artist" }
             .replace(invalidFileNameChars, "_")
 
-        val key = md5("${title.trim().lowercase()}|${artist.trim().lowercase()}|${duration / 1000L}")
+        val key = md5("${title.trim().lowercase()}|${artist.trim().lowercase()}|${durationMs / 1000L}")
             .take(8)
         return "$safeTitle - $safeArtist [$key]$PLAIN_LYRICS_EXTENSION"
     }
@@ -46,15 +46,15 @@ internal object LyricsFileNaming {
         return fileName.substringAfterLast('/')
     }
 
-    fun isPlainLyricsFile(fileName: String?): Boolean {
+    fun isLineLrcFile(fileName: String?): Boolean {
         return fileName?.endsWith(PLAIN_LYRICS_EXTENSION, ignoreCase = true) == true
     }
 
-    fun isReadableLyricsFile(fileName: String?): Boolean = isPlainLyricsFile(fileName) || isUntimedFile(fileName)
+    fun isReadableLyricsFile(fileName: String?): Boolean = isLineLrcFile(fileName) || isUntimedFile(fileName)
 
     fun isUntimedFile(fileName: String?): Boolean = fileName?.endsWith(TEXT_LYRICS_EXTENSION, ignoreCase = true) == true
 
-    fun isSafePlainLyricsBaseName(fileName: String): Boolean {
+    fun isSafeLyricsTextBaseName(fileName: String): Boolean {
         return fileName.isNotBlank() &&
             '/' !in fileName &&
             '\\' !in fileName &&

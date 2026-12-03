@@ -195,19 +195,19 @@ class MainActivityInteractionRecreationTest {
                 context = context,
                 title = "Song ${index + 1}",
                 artist = "Artist",
-                duration = 180_000L,
-                plainLrc = "[00:01.00]original"
+                durationMs = 180_000L,
+                lineLrc = "[00:01.00]original"
             ))
         }
         val graph = activity.graph
         val host = graph.uiHost
         assertTrue((host.tabViews.getValue(Page.SETTINGS).parent as View).performClick())
         settle()
-        graph.mainHandRenderer.finishPageTransition()
+        graph.mainViewRenderer.finishPageTransition()
         val content = requireNotNull(host.contentContainer)
         assertTrue(visibleAction(content, R.string.ui_lyrics).performClick())
         settle()
-        graph.mainHandRenderer.finishPageTransition()
+        graph.mainViewRenderer.finishPageTransition()
         val overview = content.getChildAt(0)
         await { descendants(overview).filterIsInstance<LocalLyricsRowView>().size >= 8 }
         return overview
@@ -417,8 +417,8 @@ class MainActivityInteractionRecreationTest {
         assertEquals(setOf("previous.selection"), DisplayScopeStore.selectedPackages(context))
     }
 
-    private fun openEditor(plainLrc: String = "[00:01.00]original") {
-        assertTrue(seedPlainLyrics(context = context, title = "Song", artist = "Artist", duration = 180000L, album = "Album", plainLrc = plainLrc))
+    private fun openEditor(lineLrc: String = "[00:01.00]original") {
+        assertTrue(seedPlainLyrics(context = context, title = "Song", artist = "Artist", durationMs = 180000L, album = "Album", lineLrc = lineLrc))
         val host = activity.graph.uiHost
         host.localLyricsRow(host.savedLyricsState().lyrics.single()).performClick()
         await { latestDialogOrNull() is BottomSheetDialog && editorRowOrNull() != null }

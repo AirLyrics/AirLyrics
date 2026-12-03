@@ -132,7 +132,7 @@
     <string name="ui_word_by_word_lyrics">Word-by-word lyrics</string>
     <string name="ui_word_by_word_lyrics_import_success">Word-by-word lyrics imported</string>
     <string name="ui_word_by_word_lyrics_lrc_file">Word-by-word lyrics (.lrc / .ttml)</string>
-    <string name="ui_word_by_word_lyrics_local_only">Available from imports and supported online sources</string>
+    <string name="ui_word_by_word_lyrics_availability">Available from imports and supported online sources</string>
     <string name="ui_word_by_word_blocked_by_plain_lrc">Remove plain lyrics first</string>
     <string name="ui_plain_lrc_blocked_by_word_by_word">Remove word-by-word lyrics first</string>
     <string name="ui_word_by_word_lyrics_removed">Word-by-word lyrics removed for this song</string>
@@ -285,7 +285,7 @@
     <string name="ui_plain_lrc_import_success">Plain lyrics imported</string>
     <string name="ui_plain_lrc_removed_for_this_song">Plain lyrics removed for this song</string>
     <string name="ui_plain_lyrics">Plain lyrics</string>
-    <string name="ui_plain_lyrics_lrc">Lyrics (.lrc / .ttml / .txt)</string>
+    <string name="ui_lyrics_import_formats">Lyrics (.lrc / .ttml / .txt)</string>
     <string name="ui_lyrics_format_lrc_guide_body">Plain LRC:
 [00:12.34]Original lyric / Translation
 [00:12.34]Original lyric

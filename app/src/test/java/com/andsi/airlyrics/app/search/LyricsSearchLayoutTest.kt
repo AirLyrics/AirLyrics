@@ -18,9 +18,9 @@ import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
-import com.andsi.airlyrics.i18n.lyrics.localizedPlainLyricsProviderName
+import com.andsi.airlyrics.i18n.lyrics.localizedLyricsProviderName
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.UntimedLyrics
 import com.andsi.airlyrics.lyrics.WordByWordLine
@@ -61,8 +61,8 @@ class LyricsSearchLayoutTest {
     @get:Rule val searchUi = fixture.rule
 
     private val target = SongIdentity("8bit Voyager", "Lime", durationMs = 0)
-    private val netease = PlainLyricsSearchSource.NETEASE
-    private val spicy = PlainLyricsSearchSource.SPICY
+    private val netease = LyricsSearchSource.NETEASE
+    private val spicy = LyricsSearchSource.SPICY
     private val supplier = ManualWordSource.NETEASE
     private val spotifyId = "5l94Up12BJSjhH7Mhr2ji4"
     private val words = listOf(
@@ -148,12 +148,12 @@ class LyricsSearchLayoutTest {
 
     @Config(qualifiers = "en-rUS-w1240dp-h775dp-land-mdpi")
     @Test fun previewBackRestoresTheQuerySourceAndReadingPositionAfterResize() {
-        val lrclib = PlainLyricsSearchSource.LRCLIB
+        val lrclib = LyricsSearchSource.LRCLIB
         fixture.access.candidates = (1..24).map { index ->
             LyricsCandidate(lrclib, index.toString(), target.copy(title = "Match $index"), 1.0)
         }
         fixture.access.fetchResult = ManualLyricsFetchResult.Available(
-            LyricsProviderResult(plainProviderId = lrclib.key, plainProviderName = "LRCLIB", plainLrc = "[00:01.000]Preview lyric")
+            LyricsProviderResult(providerId = lrclib.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric")
         )
         fixture.launch(listOf(netease, lrclib), fixture.intent(target)).use { controller ->
             val activity = controller.get()
@@ -258,7 +258,7 @@ class LyricsSearchLayoutTest {
             val sheet = fixture.showSources(activity)
             val picker = descendants(sheet.requireDialog().window!!.decorView)
             val sourceChoice = picker.single {
-                it.contentDescription == activity.localizedPlainLyricsProviderName(spicy.key)
+                it.contentDescription == activity.localizedLyricsProviderName(spicy.key)
             }
             assertTrue(sourceChoice.performClick())
             assertTrue(picker.filterIsInstance<MaterialButton>()
@@ -347,7 +347,7 @@ class LyricsSearchLayoutTest {
                 assertTrue(texts.contains(activity.getString(label)))
                 val lyricText = visible.single { it.isTextSelectable }.text.toString()
                 if (type == "Line") {
-                    assertEquals(lyrics.plainLrc, lyricText)
+                    assertEquals(lyrics.lineLrc, lyricText)
                     assertFalse(lyricText.contains('<'))
                     assertFalse(texts.contains(activity.getString(R.string.search_word_lyrics)))
                 } else {
@@ -359,7 +359,7 @@ class LyricsSearchLayoutTest {
     }
 
     @Test fun untimedPreviewShowsParagraphsTranslationAndAnEnabledApplyAction() {
-        val source = PlainLyricsSearchSource.LRCLIB
+        val source = LyricsSearchSource.LRCLIB
         val song = target.copy(title = "Untimed candidate")
         val untimed = UntimedLyrics("First line\n\n第二段", "Translation\n\n译文")
         val lyrics = LyricsProviderResult("lrclib", "LRCLIB", "", untimedLyrics = untimed)
@@ -662,7 +662,7 @@ class LyricsSearchLayoutTest {
         fixture.layout(fixture.content(activity), width = width)
     }
 
-    private fun setPreview(source: PlainLyricsSearchSource, song: SongIdentity, lyrics: LyricsProviderResult) {
+    private fun setPreview(source: LyricsSearchSource, song: SongIdentity, lyrics: LyricsProviderResult) {
         fixture.access.candidates = listOf(LyricsCandidate(source, "42", song, 1.0))
         fixture.access.fetchResult = ManualLyricsFetchResult.Available(lyrics)
     }

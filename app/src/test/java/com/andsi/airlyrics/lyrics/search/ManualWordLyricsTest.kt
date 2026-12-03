@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ManualWordLyricsTest : LyricsStorageTestBase() {
     private val target=SongIdentity("Playing","Artist","Album",200000)
-    private val candidate=LyricsCandidate(PlainLyricsSearchSource.NETEASE,"123",
+    private val candidate=LyricsCandidate(LyricsSearchSource.NETEASE,"123",
         target.copy(title="Chosen version"),0.9)
     private fun token()=LyricsLookupCancellationToken(target.storageKey(),1)
     private fun payload(source:String,id:String="123") = JSONObject("""
@@ -52,46 +52,46 @@ class ManualWordLyricsTest : LyricsStorageTestBase() {
             payload(request.getString("provider")).toString()
         }
         for(source in ManualWordSource.entries) {
-            val version=service.loadWordRecording(recording(source),token()).versions.single()
+            val version=service.loadWordRecordingDetails(recording(source),token()).versions.single()
             val request=requests.last()
             assertEquals("word_options",request.getString("operation"))
             assertEquals(source.key,request.getString("provider"))
             assertEquals("123",request.getJSONObject("track").getString("id"))
             assertEquals("Chosen version",request.getJSONObject("track").getString("title"))
-            assertEquals(source.key,version.lyrics.plainProviderId)
+            assertEquals(source.key,version.lyrics.providerId)
             assertEquals(LyricsPrecision.WORD,version.lyrics.precision)
             assertNull(ManualLyricsSelectionStore.read(context,target))
-            assertNull(LyricsStorage.readPlainLyrics(context,target.title,target.artist,target.durationMs))
+            assertNull(LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs))
         }
     }
     @Test fun appliedWordTimelineAndActualProviderSurviveANewReaderForEitherSource() {
         for(source in ManualWordSource.entries) {
             val service=ManualLyricsSearch(context) { _,_->payload(source.key).toString() }
-            val chosen=service.loadWordRecording(recording(source),token()).versions.single().lyrics
+            val chosen=service.loadWordRecordingDetails(recording(source),token()).versions.single().lyrics
             assertTrue(service.apply(target,chosen,token(),service.protectedRevision(target)))
             val stored=ManualLyricsSelectionStore.read(context,target)!!
             assertEquals(chosen.wordByWordLines,stored.result.wordByWordLines)
-            assertEquals(chosen.plainLrc,stored.result.plainLrc)
+            assertEquals(chosen.lineLrc,stored.result.lineLrc)
             assertEquals(chosen.translatedLrc,stored.result.translatedLrc)
-            assertEquals(source.key,stored.info.plainProvider)
+            assertEquals(source.key,stored.info.providerId)
             assertTrue(stored.result.selectedManually)
         }
     }
     @Test fun plainChoiceAfterWordsDoesNotResurrectTheOldWordTimeline() {
         val service=ManualLyricsSearch(context) { _,_->payload("kugou").toString() }
-        val words=service.loadWordRecording(recording(ManualWordSource.KUGOU),token()).versions.single().lyrics
+        val words=service.loadWordRecordingDetails(recording(ManualWordSource.KUGOU),token()).versions.single().lyrics
         assertTrue(service.apply(target,words,token(),null))
         val line=LyricsProviderResult("netease","NetEase","[00:01.000]Other line")
         assertTrue(service.apply(target,line,token(),service.protectedRevision(target)))
         val stored=ManualLyricsSelectionStore.read(context,target)!!
         assertTrue(stored.result.wordByWordLines.isEmpty())
-        assertEquals("netease",stored.info.plainProvider)
+        assertEquals("netease",stored.info.providerId)
     }
     @Test fun emptyIsDifferentFromFailureAndMalformedTimingNeverGetsAWordLabel() {
         val empty=ManualLyricsSearch(context) { _,_->"""{"ok":true,"versions":[]}""" }
-        assertTrue(empty.loadWordRecording(recording(ManualWordSource.NETEASE),token()).versions.isEmpty())
+        assertTrue(empty.loadWordRecordingDetails(recording(ManualWordSource.NETEASE),token()).versions.isEmpty())
         val offline=ManualLyricsSearch(context) { _,_->"""{"ok":false,"error_type":"NetworkError"}""" }
-        val failure=runCatching { offline.loadWordRecording(recording(ManualWordSource.KUGOU),token()) }.exceptionOrNull()
+        val failure=runCatching { offline.loadWordRecordingDetails(recording(ManualWordSource.KUGOU),token()) }.exceptionOrNull()
         assertEquals("kugou",(failure as LyricsLookupException).providerId)
         assertEquals(LyricsLookupErrorType.NetworkError,failure.errorType)
         for((source,bad) in listOf(
@@ -101,7 +101,7 @@ class ManualWordLyricsTest : LyricsStorageTestBase() {
                 .getJSONObject(0).put("tokens",org.json.JSONArray()) }
         )) {
             val service=ManualLyricsSearch(context) { _,_->bad.toString() }
-            assertTrue(runCatching { service.loadWordRecording(recording(source),token()) }.isFailure)
+            assertTrue(runCatching { service.loadWordRecordingDetails(recording(source),token()) }.isFailure)
         }
         assertNull(ManualLyricsSelectionStore.read(context,target))
     }

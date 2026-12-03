@@ -112,7 +112,7 @@ class ServiceLocaleTest {
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(traditionalStatus, service.lyricsView?.text.toString())
 
-            service.renderer.parseAndShow(plainLrc = "", emptyText = {
+            service.renderer.parseAndShow(lineLrc = "", emptyText = {
                 service.getString(R.string.ui_parsed_lyrics_are_empty)
             })
             LanguageSettingsStore.setMode(application, "en")

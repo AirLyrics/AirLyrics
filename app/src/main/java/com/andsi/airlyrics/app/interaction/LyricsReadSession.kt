@@ -28,7 +28,7 @@ internal data class LyricsReadRequest(
 )
 internal data class LyricsReadSnapshot(
     val media: CurrentMediaInfo?,
-    val info: LyricsStorage.LocalPlainLyricsInfo?,
+    val info: LyricsStorage.StoredLyricsTextInfo?,
     val wordByWord: Boolean,
     val wordEnabled: Boolean,
     val offset: Long,
@@ -53,7 +53,7 @@ internal class LyricsReadSession(
         val target = media?.takeUnless { it.isEmpty || kind == LyricsReadKind.SAVED }
         val offset = target?.let { LyricsOffsetStore.getOffsetMs(context, it.toSongIdentity()) } ?: 0L
         val word = LyricsSettingsStore.isWordByWordLyricsEnabled(context)
-        val onlineWords = word && LyricsSettingsStore.getPlainLyricsSearchSources(context).any { it.supportsWordTiming }
+        val onlineWords = word && LyricsSettingsStore.getLyricsSearchSources(context).any { it.supportsWordTiming }
         val key = Key(target?.toSongIdentity(), LyricsStorage.currentRevision(), LyricsStorage.getLyricsDirRawPath(context), offset, word, limit, onlineWords)
         val old = entries[kind]
         if (!force && old?.key == key && !old.task.isCancelled && (!old.task.isCompleted || old.task.getCompleted().isSuccess)) return old.task
@@ -79,12 +79,12 @@ private fun defaultReader(context: Context): suspend (LyricsReadRequest) -> Lyri
     val preferred = target?.takeIf { request.preferOnlineWords }?.let {
         LyricsStorage.preferredOnlineWordItem(context, it.title, it.artist, it.durationMs)
     }
-    val info = preferred?.let { LyricsStorage.LocalPlainLyricsInfo(it.title, it.artist, it.durationMs, it.name, it.source, it.provider, it.modifiedTimeMillis, it.indexKey, it.album) } ?: target?.let { LyricsStorage.getLocalPlainLyricsInfo(context, it.title, it.artist, it.durationMs) }
+    val info = preferred?.let { LyricsStorage.StoredLyricsTextInfo(it.title, it.artist, it.durationMs, it.name, it.provenance, it.providerId, it.modifiedTimeMillis, it.indexKey, it.album) } ?: target?.let { LyricsStorage.readLyricsTextInfo(context, it.title, it.artist, it.durationMs) }
     val hasWord = preferred?.hasWordByWordLyrics ?: (target?.let { LyricsStorage.hasWordByWordLyrics(context, it.title, it.artist, it.durationMs) } == true)
     val current = preferred ?: info?.let {
-        LyricsStorage.LocalLyricsItem(it.plainFileName, it.updatedAt,
-            LyricsStorage.localLyricsFileSize(context, it.plainFileName), it.title, it.artist, it.album,
-            it.durationMs, it.indexKey, it.plainSource, it.plainProvider, true, hasWord, it.isUntimed)
+        LyricsStorage.LocalLyricsItem(it.lyricsTextFileName, it.updatedAt,
+            LyricsStorage.localLyricsFileSize(context, it.lyricsTextFileName), it.title, it.artist, it.album,
+            it.durationMs, it.indexKey, it.provenance, it.providerId, true, hasWord, it.isUntimed)
     }
     val items = when (request.kind) {
         LyricsReadKind.CURRENT -> emptyList()

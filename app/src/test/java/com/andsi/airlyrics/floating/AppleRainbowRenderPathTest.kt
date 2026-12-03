@@ -7,15 +7,15 @@ import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
 import com.andsi.airlyrics.core.model.LyricsSettings
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.core.text.ChineseText
 import com.andsi.airlyrics.lyrics.LyricsLookupCancellationToken
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.LyricsRepository
-import com.andsi.airlyrics.lyrics.PlainLyricsProvider
-import com.andsi.airlyrics.lyrics.PlainLyricsSearchRequest
-import com.andsi.airlyrics.lyrics.providers.ApplePlainLyricsProvider
+import com.andsi.airlyrics.lyrics.LyricsProvider
+import com.andsi.airlyrics.lyrics.LyricsLookupRequest
+import com.andsi.airlyrics.lyrics.providers.AppleLyricsProvider
 import com.andsi.airlyrics.lyrics.search.ManualLyricsSearch
 import com.andsi.airlyrics.lyrics.storage.LyricsStorageTestBase
 import com.andsi.airlyrics.media.PlaybackClock
@@ -39,7 +39,7 @@ class AppleRainbowRenderPathTest : LyricsStorageTestBase() {
         val song = SongIdentity("彩虹", "周杰伦", durationMs = 263_787)
         val json = requireNotNull(javaClass.getResource("/apple/rainbow-native.json")).readText()
         val nativeLyrics = requireNotNull(
-            ApplePlainLyricsProvider.parse(json, song.title, song.artist, song.album, song.durationMs),
+            AppleLyricsProvider.parse(json, song.title, song.artist, song.album, song.durationMs),
         )
         assertTrue(
             ManualLyricsSearch(context).apply(
@@ -51,25 +51,25 @@ class AppleRainbowRenderPathTest : LyricsStorageTestBase() {
         )
 
         var onlineCalls = 0
-        val provider = object : PlainLyricsProvider {
+        val provider = object : LyricsProvider {
             override val id = "apple"
             override val name = "Apple Music"
             override val supportsWordTiming = true
-            override fun cached(request: PlainLyricsSearchRequest): LyricsProviderResult? {
+            override fun cached(request: LyricsLookupRequest): LyricsProviderResult? {
                 onlineCalls++
                 return null
             }
-            override fun fetch(request: PlainLyricsSearchRequest): Result<LyricsProviderResult?> {
+            override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> {
                 onlineCalls++
                 return Result.success(null)
             }
         }
         val result = requireNotNull(
-            LyricsRepository.findLyricsWithProviders(
+            LyricsRepository.lookupLyricsWithProviders(
                 context = context,
-                onlinePlainLyricsProviders = mapOf(PlainLyricsSearchSource.APPLE to provider),
+                onlineLyricsProviders = mapOf(LyricsSearchSource.APPLE to provider),
                 settings = LyricsSettings(
-                    listOf(PlainLyricsSearchSource.APPLE),
+                    listOf(LyricsSearchSource.APPLE),
                     autoSearchOnline = true,
                     autoSaveLocal = true,
                     wordByWordLyricsEnabled = true,
@@ -105,7 +105,7 @@ class AppleRainbowRenderPathTest : LyricsStorageTestBase() {
                 lineModeProvider = { LyricsLineDisplayMode.CURRENT_ONLY },
                 wordByWordLyricsEnabledProvider = { true },
             )
-            renderer.parseAndShow(result.plainLrc, result.translatedLrc, result.wordByWordLines, "empty")
+            renderer.parseAndShow(result.lineLrc, result.translatedLrc, result.wordByWordLines, "empty")
 
             val text = view.text as Spanned
             assertEquals(script.name, expectedLines.joinToString("\n"), text.toString())

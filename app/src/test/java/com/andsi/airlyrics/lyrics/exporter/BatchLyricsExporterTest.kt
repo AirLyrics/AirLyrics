@@ -56,7 +56,7 @@ class BatchLyricsExporterTest {
                 val text = zip.getInputStream(entry).bufferedReader().use { it.readText() }.replace("old", "edited")
                 val parsed = BatchLyricsDocumentReader.parse(entry.name, text, LyricsDocumentFormat.LRC)
                 assertNull(parsed.failure)
-                assertFalse(parsed.document!!.plainLrc.contains("airlyrics-key"))
+                assertFalse(parsed.document!!.lineLrc.contains("airlyrics-key"))
                 parsed.document
             }
         }

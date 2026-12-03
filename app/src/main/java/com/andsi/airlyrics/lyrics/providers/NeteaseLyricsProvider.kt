@@ -5,48 +5,49 @@ import com.andsi.airlyrics.BuildConfig
 import com.andsi.airlyrics.lyrics.LyricsLookupCancellationToken
 import com.andsi.airlyrics.lyrics.LyricsLookupErrorType
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
-import com.andsi.airlyrics.lyrics.PlainLyricsProvider
-import com.andsi.airlyrics.lyrics.PlainLyricsSearchRequest
+import com.andsi.airlyrics.lyrics.LyricsProvider
+import com.andsi.airlyrics.lyrics.LyricsLookupRequest
 
-data class LrclibPlainLyricsResult(
-    val plainSource: String,
-    val trackId: String,
+data class NeteaseLyricsResult(
+    val providerId: String,
+    val songId: String,
     val title: String,
     val artist: String,
     val album: String,
     val durationMs: Long,
     val lrc: String,
-    val translatedLrc: String?,
-    val untimedText: String? = null
+    val translatedLrc: String?
 )
 
-object LrclibPlainLyricsProvider : PlainLyricsProvider {
-    override val id: String = "lrclib"
-    override val name: String = "LRCLIB"
+object NeteaseLyricsProvider : LyricsProvider {
+    override val id: String = "netease"
+    override val name: String = "NetEase Lyrics"
 
-    override fun fetch(request: PlainLyricsSearchRequest): Result<LyricsProviderResult?> {
-        return fetchBestPlainLyrics(
+    override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> {
+        return fetchBestLyrics(
             title = request.title,
             artist = request.artist,
             album = request.album,
             durationMs = request.durationMs,
             cancellationToken = request.cancellationToken
-        ).map(::toProviderResult)
+        ).map { result ->
+            toProviderResult(result)
+        }
     }
 
-    fun fetchBestPlainLyrics(
+    fun fetchBestLyrics(
         title: String,
         artist: String,
         album: String = "",
         durationMs: Long,
         cancellationToken: LyricsLookupCancellationToken? = null
-    ): Result<LrclibPlainLyricsResult?> {
+    ): Result<NeteaseLyricsResult?> {
         return runCatching {
             cancellationToken?.throwIfCancellationRequested()
             if (BuildConfig.DEBUG) {
                 Log.d(
                     "AirLyricsLyrics",
-                    "source=lrclib stage=lookup_input title=${title.debugLogValue()} " +
+                    "source=netease stage=lookup_input title=${title.debugLogValue()} " +
                         "artist=${artist.debugLogValue()} album=${album.debugLogValue()} " +
                         "durationMs=$durationMs",
                 )
@@ -54,7 +55,7 @@ object LrclibPlainLyricsProvider : PlainLyricsProvider {
             val jsonText = withNativeLyricsCancellation(
                 token = cancellationToken
             ) { lookupId ->
-                LrclibLyricsNative.fetchBestLyricsJson(
+                NeteaseLyricsNative.fetchBestLyricsJson(
                     title = title,
                     artist = artist,
                     album = album,
@@ -64,11 +65,10 @@ object LrclibPlainLyricsProvider : PlainLyricsProvider {
             }
             cancellationToken?.throwIfCancellationRequested()
 
-            mapNativePlainLyricsResultJson(
+            mapNativeLyricsResultJson(
                 jsonText = jsonText,
                 fallbackTitle = title,
                 fallbackArtist = artist,
-                fallbackAlbum = album,
                 fallbackDurationMs = durationMs,
             )
         }.recoverNativeLoadFailure(
@@ -77,19 +77,18 @@ object LrclibPlainLyricsProvider : PlainLyricsProvider {
         )
     }
 
-    internal fun mapNativePlainLyricsResultJson(
+    internal fun mapNativeLyricsResultJson(
         jsonText: String,
         fallbackTitle: String,
         fallbackArtist: String,
-        fallbackAlbum: String,
         fallbackDurationMs: Long,
-    ): LrclibPlainLyricsResult? {
-        val nativeResult = NativePlainLyricsResultParser.parse(
+    ): NeteaseLyricsResult? {
+        val nativeResult = NativeLyricsResultParser.parse(
             jsonText = jsonText,
-            defaultSource = "lrclib-rust",
+            defaultProviderId = "netease-rust",
             fallbackTitle = fallbackTitle,
             fallbackArtist = fallbackArtist,
-            fallbackAlbum = fallbackAlbum,
+            fallbackAlbum = "",
             fallbackDurationMs = fallbackDurationMs,
         )
         if (!nativeResult.ok) {
@@ -97,47 +96,45 @@ object LrclibPlainLyricsProvider : PlainLyricsProvider {
                 return null
             }
 
-            throw nativeResult.toNativePlainLyricsLookupException(
+            throw nativeResult.toNativeLyricsLookupException(
                 providerId = id,
                 providerName = name,
-                defaultMessage = "LRCLIB lookup failed",
+                defaultMessage = "NetEase lookup failed",
             )
         }
 
-        val lrc = nativeResult.primaryPlainLrc()
-        if (lrc.isBlank() && nativeResult.untimedText == null) return null
-        val lyricsTracks = nativeResult.translatedLrc?.let { translatedLrc ->
-            LrclibEmbeddedLyricsTracks(
-                originalLrc = lrc,
-                translatedLrc = translatedLrc
-            )
-        } ?: splitLrclibEmbeddedTranslations(lrc)
+        val translatedLrc = nativeResult.translatedLrc
+        val originalLrc = nativeResult.lrc.ifBlank {
+            // A legacy native payload may expose only merged_lrc. When translated_lrc is present,
+            // however, merged_lrc can itself be the translation-only fallback and must not be
+            // relabeled as original lyrics.
+            nativeResult.mergedLrc.takeIf { translatedLrc.isNullOrBlank() }.orEmpty()
+        }
+        if (originalLrc.isBlank() && translatedLrc.isNullOrBlank()) return null
 
-        return LrclibPlainLyricsResult(
-            plainSource = nativeResult.plainSource,
-            trackId = nativeResult.id,
+        return NeteaseLyricsResult(
+            providerId = nativeResult.providerId,
+            songId = nativeResult.id,
             title = nativeResult.title,
             artist = nativeResult.artist,
             album = nativeResult.album,
             durationMs = nativeResult.durationMs,
-            lrc = lyricsTracks.originalLrc,
-            translatedLrc = lyricsTracks.translatedLrc,
-            untimedText = nativeResult.untimedText,
+            lrc = originalLrc,
+            translatedLrc = translatedLrc,
         )
     }
 
-    internal fun toProviderResult(result: LrclibPlainLyricsResult?): LyricsProviderResult? {
+    internal fun toProviderResult(result: NeteaseLyricsResult?): LyricsProviderResult? {
         return result?.let {
             LyricsProviderResult(
-                plainProviderId = id,
-                plainProviderName = name,
-                plainLrc = it.lrc,
+                providerId = id,
+                providerName = name,
+                lineLrc = it.lrc,
                 translatedLrc = it.translatedLrc,
                 matchedTitle = it.title,
                 matchedArtist = it.artist,
                 matchedAlbum = it.album,
                 matchedDurationMs = it.durationMs,
-                untimedLyrics = it.untimedText?.let { text -> com.andsi.airlyrics.lyrics.UntimedLyrics(text) },
             )
         }
     }

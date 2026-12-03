@@ -14,7 +14,7 @@ import com.andsi.airlyrics.lyrics.storage.LyricsFileStore
 
 internal data class BatchLyricsDocument(
     val name: String,
-    val plainLrc: String,
+    val lineLrc: String,
     val words: List<WordByWordLine> = emptyList(),
     val metadata: List<String> = emptyList(),
     val title: String = "",
@@ -58,28 +58,28 @@ internal object BatchLyricsDocumentReader {
                 if (ttml.timingMode == TtmlTimingMode.WORD && lyrics.wordByWordLines.isEmpty()) {
                     return Result(name, failure = Failure.INVALID)
                 }
-                BatchLyricsDocument(name, lyrics.plainLrc, lyrics.wordByWordLines)
+                BatchLyricsDocument(name, lyrics.lineLrc, lyrics.wordByWordLines)
             }
             LyricsDocumentFormat.LRC -> {
                 val hasWordTags = WordByWordLrcParser.hasWordTiming(content)
                 if (hasWordTags) {
                     val words = (LyricsImportParsers.parseWordByWord(format, content) as? LyricsTextParseResult.Success)?.value
                         ?: return Result(name, failure = Failure.INVALID)
-                    BatchLyricsDocument(name, words.plainLrc, words.wordByWordLines, words.metadataLines)
+                    BatchLyricsDocument(name, words.lineLrc, words.wordByWordLines, words.metadataLines)
                 } else {
-                    val plain = (LyricsImportParsers.parsePlain(format, content) as? LyricsTextParseResult.Success)?.value
+                    val plain = (LyricsImportParsers.parseLyricsText(format, content) as? LyricsTextParseResult.Success)?.value
                         ?: return Result(name, failure = Failure.INVALID)
                     BatchLyricsDocument(name, plain)
                 }
             }
             LyricsDocumentFormat.TXT -> {
-                val plain = (LyricsImportParsers.parsePlain(format, text) as? LyricsTextParseResult.Success)?.value
+                val plain = (LyricsImportParsers.parseLyricsText(format, text) as? LyricsTextParseResult.Success)?.value
                     ?: return Result(name, failure = Failure.INVALID)
                 BatchLyricsDocument(name, plain, isUntimed = true)
             }
             LyricsDocumentFormat.UNKNOWN -> return Result(name, failure = Failure.INVALID)
         }
-        if (parsed.plainLrc.isBlank()) return Result(name, failure = Failure.INVALID)
+        if (parsed.lineLrc.isBlank()) return Result(name, failure = Failure.INVALID)
         fun tag(key: String): String = if (format == LyricsDocumentFormat.LRC) {
             Regex("(?im)^\\s*\\[$key:([^]\\r\\n]*)]\\s*$").find(text)?.groupValues?.get(1)?.trim().orEmpty()
         } else ""

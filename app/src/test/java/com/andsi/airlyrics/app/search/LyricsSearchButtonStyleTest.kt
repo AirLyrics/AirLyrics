@@ -8,7 +8,7 @@ import android.graphics.Color
 import android.view.View
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.ButtonStyle
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.testutil.descendants
@@ -74,7 +74,7 @@ class LyricsSearchButtonStyleTest {
                     check(missing.findViewById(android.R.id.button1), AirTonalButtonTone.PRIMARY)
                     missing.dismiss()
 
-                    val sources = LyricsSourcesSheet.create(setOf(PlainLyricsSearchSource.NETEASE))
+                    val sources = LyricsSourcesSheet.create(setOf(LyricsSearchSource.NETEASE))
                     sources.showNow(activity.supportFragmentManager, LyricsSourcesSheet.TAG)
                     val decor = sources.requireDialog().window!!.decorView
                     val apply = button(decor, R.string.search_sources_use)

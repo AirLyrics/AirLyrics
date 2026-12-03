@@ -41,7 +41,7 @@ internal class MediaSourceController(
 
     fun selectSource(packageName: String?) {
         MediaSourceStore.saveSelectedPackage(context, packageName)
-        floatingSourceNotifier.notifySourceChangedIfVisible()
+        floatingSourceNotifier.syncMediaSourceIfDesiredVisible()
     }
 
     fun getAppName(packageName: String): String {

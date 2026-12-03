@@ -1,8 +1,8 @@
 package com.andsi.airlyrics.lyrics.storage
 
 import com.andsi.airlyrics.lyrics.WordByWordSegment
-import com.andsi.airlyrics.lyrics.WordLyricsDocument
-import com.andsi.airlyrics.lyrics.WordLyricsTextEditor
+import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
+import com.andsi.airlyrics.lyrics.WordByWordTextEditor
 import com.andsi.airlyrics.lyrics.providers.SpicyLyricsParser
 import com.andsi.airlyrics.lyrics.providers.spicyFixture
 import java.io.File
@@ -33,17 +33,17 @@ class SpicyLyricsCacheTest {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val title = "Sized Spicy Lyrics"
         val artist = "AndSi"
-        val duration = 184_000L
-        val cacheKey = SpicyLyricsCache.key(title, artist, duration)
+        val durationMs = 184_000L
+        val cacheKey = SpicyLyricsCache.key(title, artist, durationMs)
         val cache = SpicyLyricsCache.forContext(context)
         try {
-            assertNotNull(cache.save(cacheKey, title, artist, "", duration, spicyFixture()))
-            val info = LyricsStorage.getLocalPlainLyricsInfo(context, title, artist, duration)!!
+            assertNotNull(cache.save(cacheKey, title, artist, "", durationMs, spicyFixture()))
+            val info = LyricsStorage.readLyricsTextInfo(context, title, artist, durationMs)!!
             val cacheFile = File(context.noBackupFilesDir, "spicy-lyrics/$cacheKey.json")
 
-            assertEquals("spicy:$cacheKey", info.plainFileName)
+            assertEquals("spicy:$cacheKey", info.lyricsTextFileName)
             assertTrue(cacheFile.length() > 0L)
-            assertEquals(cacheFile.length(), LyricsStorage.localLyricsFileSize(context, info.plainFileName))
+            assertEquals(cacheFile.length(), LyricsStorage.localLyricsFileSize(context, info.lyricsTextFileName))
         } finally {
             cache.delete(cacheKey)
         }
@@ -52,20 +52,20 @@ class SpicyLyricsCacheTest {
     @Test fun editsPreserveRawMarksPreciseTimingsAndOriginalDeadline() {
         val cache = cache()
         val original = cache.save(key, "Test", "Artist", "", 10000, spicyFixture())!!
-        val draft = WordLyricsDocument(original.wordByWordLines, translatedLrc = original.translatedLrc)
+        val draft = EditableWordByWordDocument(original.wordByWordLines, translatedLrc = original.translatedLrc)
         now += 100
         assertTrue(cache.editWords(key, draft).saved)
         assertEquals(original, cache.read(key))
 
         val line = draft.lines.single()
         val segments = line.segments.map { it.copy(text = it.text.replace("world", "earth")) }
-        val updated = draft.copy(lines = listOf(WordLyricsTextEditor.withSegments(line, segments)))
+        val updated = draft.copy(lines = listOf(WordByWordTextEditor.withSegments(line, segments)))
         assertTrue(cache.editWords(key, updated).saved)
         val edited = cache.read(key)!!
         assertEquals(original.access, edited.access)
         assertEquals(original.wordByWordLines.single().endMs, edited.wordByWordLines.single().endMs)
         assertEquals(original.wordByWordLines.single().segments.first(), edited.wordByWordLines.single().segments.first())
-        assertTrue(edited.plainLrc.contains("earth"))
+        assertTrue(edited.lineLrc.contains("earth"))
         assertEquals(spicyFixture(), JSONObject(folder.root.resolve("$key.json").readText()).getString("raw"))
         val access = requireNotNull(original.access)
         val revision = LyricsStorage.currentRevision()
@@ -91,7 +91,7 @@ class SpicyLyricsCacheTest {
         cacheFile.writeText(legacy.toString())
 
         val restored = requireNotNull(cache.read(key))
-        assertEquals("[00:01.001]Edited", restored.plainLrc)
+        assertEquals("[00:01.001]Edited", restored.lineLrc)
         assertEquals(
             WordByWordSegment("Edited", 1001L, 3789L),
             restored.wordByWordLines.single().segments.single()
@@ -104,7 +104,7 @@ class SpicyLyricsCacheTest {
         cache.save(key, "Test", "Artist", "", 10000, spicyFixture("Line", "spotify"))
         now += SpicyLyricsParser.RETENTION_MS - 1
         assertTrue(cache.editPlain(key, "[00:01.00]Correction").saved)
-        assertTrue(cache.read(key)!!.plainLrc.contains("Correction"))
+        assertTrue(cache.read(key)!!.lineLrc.contains("Correction"))
         now++
         assertFalse(cache.editPlain(key, "[00:01.00]Extend").saved)
         assertTrue(cache.list().isEmpty())
@@ -114,19 +114,19 @@ class SpicyLyricsCacheTest {
         val cache = SpicyLyricsCache.forContext(context)
         try {
             cache.save(key, "Test", "Artist", "", 10000, spicyFixture())
-            assertEquals(LyricsStorage.SOURCE_PROVIDER_CACHE, LyricsStorage.getLocalPlainLyricsInfo(context, "Test", "Artist", 10000)!!.plainSource)
+            assertEquals(LyricsStorage.PROVENANCE_PROVIDER_CACHE, LyricsStorage.readLyricsTextInfo(context, "Test", "Artist", 10000)!!.provenance)
             assertTrue(LyricsIndexStore.read(context).isEmpty())
             assertFalse(requireNotNull(LyricsStorage.restrictedLyricsAccess(context, "spicy:$key")).allowExport)
             val imported = folder.root.resolve("manual.lrc").apply { writeText("[00:01.00]Manual") }
             assertEquals(
                 LyricsStorage.ImportLyricsResult.Saved,
-                LyricsStorage.importPlainLyricsFromUriWithResult(
+                LyricsStorage.importLyricsTextFromUriWithResult(
                     context, android.net.Uri.fromFile(imported), "Test", "Artist", 10000
                 )
             )
-            assertEquals(LyricsStorage.SOURCE_MANUAL_IMPORT, LyricsStorage.getLocalPlainLyricsInfo(context, "Test", "Artist", 10000)!!.plainSource)
+            assertEquals(LyricsStorage.PROVENANCE_MANUAL_IMPORT, LyricsStorage.readLyricsTextInfo(context, "Test", "Artist", 10000)!!.provenance)
             assertFalse(LyricsStorage.hasWordByWordLyrics(context, "Test", "Artist", 10000))
-            assertTrue(LyricsStorage.readPlainLyrics(context, "Test", "Artist", 10000)!!.contains("Manual"))
+            assertTrue(LyricsStorage.readLyricsText(context, "Test", "Artist", 10000)!!.contains("Manual"))
         } finally {
             LyricsStorage.deleteLocalLyrics(context, "Test", "Artist", 10000)
             cache.clear()

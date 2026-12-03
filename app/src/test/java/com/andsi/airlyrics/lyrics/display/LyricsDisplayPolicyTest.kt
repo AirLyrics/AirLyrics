@@ -153,7 +153,7 @@ class LyricsDisplayPolicyTest {
             LrcLine(timeMs = 0, text = "我喜歡你", translation = "我喜欢你"),
             LrcLine(timeMs = 5_000, text = "這樣說", translation = "这样说")
         )
-        val text = PlainLyricsDisplayFormatter.format(
+        val text = LineLyricsDisplayFormatter.format(
             plainLines = lines,
             currentIndex = 0,
             contentMode = LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
@@ -166,7 +166,7 @@ class LyricsDisplayPolicyTest {
     @Test
     fun `the formatter keeps both lines for a translated english lyric`() {
         val lines = listOf(LrcLine(timeMs = 0, text = "Hello", translation = "你好"))
-        val text = PlainLyricsDisplayFormatter.format(
+        val text = LineLyricsDisplayFormatter.format(
             plainLines = lines,
             currentIndex = 0,
             contentMode = LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,

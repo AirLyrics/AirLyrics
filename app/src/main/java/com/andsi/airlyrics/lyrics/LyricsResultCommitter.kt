@@ -3,10 +3,10 @@ package com.andsi.airlyrics.lyrics
 import android.content.Context
 import com.andsi.airlyrics.core.model.LyricsSearchMode
 import com.andsi.airlyrics.core.model.SongIdentity
-import com.andsi.airlyrics.lyrics.providers.LocalPlainLyricsProvider
+import com.andsi.airlyrics.lyrics.providers.LocalLyricsProvider
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.lyrics.storage.ManualLyricsSelectionStore
-import com.andsi.airlyrics.lyrics.storage.PlainLyricsStorageOps
+import com.andsi.airlyrics.lyrics.storage.LyricsTextStorageOps
 
 internal class LyricsResultCommitter(context: Context) {
     private val context = context.applicationContext
@@ -15,9 +15,9 @@ internal class LyricsResultCommitter(context: Context) {
     fun commitLookup(
         lease: LyricsSearchCoordinator.Lease,
         target: SongIdentity,
-        request: PlainLyricsSearchRequest,
+        request: LyricsLookupRequest,
         result: LyricsProviderResult,
-        savePlain: Boolean,
+        saveLyricsText: Boolean,
         wordByWordEnabled: Boolean,
     ): LyricsProviderResult {
         val committed = commit(lease, LyricsChange.libraryChanged()) {
@@ -25,7 +25,7 @@ internal class LyricsResultCommitter(context: Context) {
                 return@commit ManualLyricsSelectionStore.CommitResult(it, saved = false)
             }
             ManualLyricsSelectionStore.commit(
-                context, target, request.searchMode, result, manual = false, savePlain = savePlain,
+                context, target, request.searchMode, result, manual = false, saveLyricsText = saveLyricsText,
             )
         }
         return checkNotNull(committed).lyrics
@@ -43,25 +43,25 @@ internal class LyricsResultCommitter(context: Context) {
                 require(result.access?.isExpired() != true) { "Preview expired" }
                 val revision = protectedRevision(target)
                 if (revision != null && revision != approvedRevision) return@commit null
-                ManualLyricsSelectionStore.commit(context, target, mode, result, manual = true, savePlain = true)
+                ManualLyricsSelectionStore.commit(context, target, mode, result, manual = true, saveLyricsText = true)
             } != null
         }
     }
 
     fun protectedRevision(target: SongIdentity): String? {
         val info = LyricsStorage.withStorageLock {
-            PlainLyricsStorageOps.getLocalPlainLyricsInfo(context, target.title, target.artist, target.durationMs)
+            LyricsTextStorageOps.readLyricsTextInfo(context, target.title, target.artist, target.durationMs)
         } ?: return null
-        if (info.plainSource !in protectedSources) return null
-        return "${info.indexKey}:${info.updatedAt}:${info.plainSource}"
+        if (info.provenance !in protectedSources) return null
+        return "${info.indexKey}:${info.updatedAt}:${info.provenance}"
     }
 
     private fun localResultAfterFetch(
-        request: PlainLyricsSearchRequest,
+        request: LyricsLookupRequest,
         target: SongIdentity,
         wordByWordEnabled: Boolean,
     ): LyricsProviderResult? {
-        val local = LocalPlainLyricsProvider.fetch(request).getOrNull() ?: return null
+        val local = LocalLyricsProvider.fetch(request).getOrNull() ?: return null
         if (!wordByWordEnabled) return local
         val words = LyricsStorage.readWordByWordLyrics(context, target.title, target.artist, target.durationMs)
         return if (words.isEmpty()) local else local.copy(wordByWordLines = words)
@@ -84,10 +84,10 @@ internal class LyricsResultCommitter(context: Context) {
 
     private companion object {
         val protectedSources = setOf(
-            LyricsStorage.SOURCE_MANUAL_IMPORT,
-            LyricsStorage.SOURCE_MANUAL_EDIT,
-            LyricsStorage.SOURCE_LEGACY,
-            LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK
+            LyricsStorage.PROVENANCE_MANUAL_IMPORT,
+            LyricsStorage.PROVENANCE_MANUAL_EDIT,
+            LyricsStorage.PROVENANCE_LEGACY,
+            LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK
         )
     }
 }

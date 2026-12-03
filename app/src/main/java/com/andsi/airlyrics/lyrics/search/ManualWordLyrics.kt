@@ -54,7 +54,7 @@ internal fun parseManualWordVersions(
             val lyrics = LyricsProviderResult(source.key, source.key, item.getString("lrc"),
                 item.optString("translated_lrc").takeIf { !item.isNull("translated_lrc") && it.isNotBlank() },
                 lines, song.title, song.artist, song.album, song.durationMs)
-            require(lyrics.plainLrc.isNotBlank() && lyrics.manualUnavailableReason() == null)
+            require(lyrics.lineLrc.isNotBlank() && lyrics.manualUnavailableReason() == null)
             ManualWordVersion(id, source, song, lyrics, item.optBoolean("requires_confirmation"))
             } catch (e: Exception) { rowError = failure(LyricsLookupErrorType.ParseError,e); null }
         }.distinctBy { it.key }
@@ -112,7 +112,7 @@ internal fun JSONObject.wordError(source:ManualWordSource):Throwable? =
 internal fun parseWordDetails(response:JSONObject, recording:ManualWordRecording):ManualWordDetails {
     val versions=parseManualWordVersions(response,recording.source,
         if(recording.source==ManualWordSource.NETEASE || recording.source==ManualWordSource.QQ)
-            LyricsCandidate(com.andsi.airlyrics.core.model.PlainLyricsSearchSource.NETEASE,recording.id,recording.song,0.0)
+            LyricsCandidate(com.andsi.airlyrics.core.model.LyricsSearchSource.NETEASE,recording.id,recording.song,0.0)
         else null)
     val rows=response.optJSONArray("options")
     val options=(0 until (rows?.length() ?: 0)).map { i ->

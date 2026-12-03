@@ -108,9 +108,9 @@ class LyricsStorageSafInstrumentedTest {
                 album = "Document Tree Album",
                 durationMs = 215_000L,
             )
-        val plainLrc = "[00:01.00]first line\n[00:02.00]second line"
+        val lineLrc = "[00:01.00]first line\n[00:02.00]second line"
         val provider = "saf-instrumentation"
-        val managedFileName = LyricsFileNaming.managedPlainFileName(identity)
+        val managedFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
         val fallbackManagedFile = registerFallbackIdentity(identity)
 
         assertTrue(
@@ -118,11 +118,11 @@ class LyricsStorageSafInstrumentedTest {
                 context = context,
                 title = identity.title,
                 artist = identity.artist,
-                duration = identity.durationMs,
-                plainLrc = plainLrc,
+                durationMs = identity.durationMs,
+                lineLrc = lineLrc,
                 album = identity.album,
-                plainSource = LyricsStorage.SOURCE_DOWNLOADED,
-                plainProvider = provider,
+                provenance = LyricsStorage.PROVENANCE_DOWNLOADED,
+                providerId = provider,
             ),
         )
 
@@ -130,7 +130,7 @@ class LyricsStorageSafInstrumentedTest {
         val managedDir = requireNotNull(treeRoot.findFile(MANAGED_LYRICS_DIR))
         val managedFile = requireNotNull(managedDir.findFile(managedFileName))
         assertEquals(TestDocumentsProvider.AUTHORITY, managedFile.uri.authority)
-        assertEquals(plainLrc, readText(managedFile.uri))
+        assertEquals(lineLrc, readText(managedFile.uri))
 
         val indexFile = requireNotNull(treeRoot.findFile(INDEX_FILE_NAME))
         assertEquals(TestDocumentsProvider.AUTHORITY, indexFile.uri.authority)
@@ -147,7 +147,7 @@ class LyricsStorageSafInstrumentedTest {
         assertEquals(identity.artist, storedJson.getString("artist"))
         assertEquals(identity.album, storedJson.getString("album"))
         assertEquals(identity.durationMs, storedJson.getLong("durationMs"))
-        assertEquals(LyricsStorage.SOURCE_DOWNLOADED, storedJson.getString("source"))
+        assertEquals(LyricsStorage.PROVENANCE_DOWNLOADED, storedJson.getString("source"))
         assertEquals(provider, storedJson.getString("provider"))
 
         val indexEntry =
@@ -159,12 +159,12 @@ class LyricsStorageSafInstrumentedTest {
             )
         assertNotNull(indexEntry)
         assertEquals(identity.storageKey(), indexEntry?.key)
-        assertEquals(LyricsFileNaming.managedRelativePath(managedFileName), indexEntry?.plainFile)
-        assertEquals(LyricsStorage.SOURCE_DOWNLOADED, indexEntry?.plainSource)
-        assertEquals(provider, indexEntry?.plainProvider)
+        assertEquals(LyricsFileNaming.managedRelativePath(managedFileName), indexEntry?.lyricsTextFile)
+        assertEquals(LyricsStorage.PROVENANCE_DOWNLOADED, indexEntry?.provenance)
+        assertEquals(provider, indexEntry?.providerId)
         assertEquals(
-            plainLrc,
-            LyricsStorage.readPlainLyrics(
+            lineLrc,
+            LyricsStorage.readLyricsText(
                 context,
                 identity.title,
                 identity.artist,
@@ -177,8 +177,8 @@ class LyricsStorageSafInstrumentedTest {
             LyricsStorage.getLyricsDirRawPath(freshPackageContext),
         )
         assertEquals(
-            plainLrc,
-            LyricsStorage.readPlainLyrics(
+            lineLrc,
+            LyricsStorage.readLyricsText(
                 freshPackageContext,
                 identity.title,
                 identity.artist,
@@ -193,8 +193,8 @@ class LyricsStorageSafInstrumentedTest {
             }
         assertEquals(identity.title, listedEntry.title)
         assertEquals(identity.artist, listedEntry.artist)
-        assertEquals(LyricsStorage.SOURCE_DOWNLOADED, listedEntry.source)
-        assertEquals(provider, listedEntry.provider)
+        assertEquals(LyricsStorage.PROVENANCE_DOWNLOADED, listedEntry.provenance)
+        assertEquals(provider, listedEntry.providerId)
 
         assertFalse(fallbackManagedFile.exists())
         assertFallbackIndexUnchanged()
@@ -217,7 +217,7 @@ class LyricsStorageSafInstrumentedTest {
             ),
         )
         assertNull(
-            LyricsStorage.readPlainLyrics(
+            LyricsStorage.readLyricsText(
                 context,
                 identity.title,
                 identity.artist,
@@ -246,15 +246,15 @@ class LyricsStorageSafInstrumentedTest {
                 artist = "Instrumentation Artist $runId",
                 durationMs = 180_000L,
             )
-        val managedFileName = LyricsFileNaming.managedPlainFileName(identity)
+        val managedFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
 
         assertTrue(
             writePlainLyricsForStorageTest(
                 context = context,
                 title = identity.title,
                 artist = identity.artist,
-                duration = identity.durationMs,
-                plainLrc = "[00:01.00]managed",
+                durationMs = identity.durationMs,
+                lineLrc = "[00:01.00]managed",
             ),
         )
         assertTrue(LyricsFileStore.writeManagedLyrics(context, "orphan.karaoke.json", "{}"))
@@ -319,7 +319,7 @@ class LyricsStorageSafInstrumentedTest {
                 album = "",
                 durationMs = 99_000L,
             )
-        val managedFileName = LyricsFileNaming.managedPlainFileName(identity)
+        val managedFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
         val fallbackManagedFile = registerFallbackIdentity(identity)
 
         assertFalse(
@@ -327,10 +327,10 @@ class LyricsStorageSafInstrumentedTest {
                 context = context,
                 title = identity.title,
                 artist = identity.artist,
-                duration = identity.durationMs,
-                plainLrc = "[00:01.00]must not be reported as saved",
-                plainSource = LyricsStorage.SOURCE_DOWNLOADED,
-                plainProvider = "failing-test-provider",
+                durationMs = identity.durationMs,
+                lineLrc = "[00:01.00]must not be reported as saved",
+                provenance = LyricsStorage.PROVENANCE_DOWNLOADED,
+                providerId = "failing-test-provider",
             ),
         )
         assertNull(
@@ -342,7 +342,7 @@ class LyricsStorageSafInstrumentedTest {
             ),
         )
         assertNull(
-            LyricsStorage.readPlainLyrics(
+            LyricsStorage.readLyricsText(
                 context,
                 identity.title,
                 identity.artist,
@@ -503,7 +503,7 @@ class LyricsStorageSafInstrumentedTest {
         }.getOrDefault(false)
 
     private fun registerFallbackIdentity(identity: SongIdentity): File {
-        val fileName = LyricsFileNaming.managedPlainFileName(identity)
+        val fileName = LyricsFileNaming.managedLyricsTextFileName(identity)
         val file = File(File(fallbackLyricsDir, MANAGED_LYRICS_DIR), fileName)
         assertFalse("Unique fallback fixture collided with existing file: $file", file.exists())
         fallbackArtifacts += file

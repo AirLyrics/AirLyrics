@@ -3,7 +3,7 @@ package com.andsi.airlyrics.lyrics.storage
 import android.content.Context
 import android.util.AtomicFile
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
-import com.andsi.airlyrics.lyrics.WordLyricsDocument
+import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
 import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
 import com.andsi.airlyrics.lyrics.providers.SpicyLyricsParser
@@ -17,8 +17,8 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
         const val PREFIX = "spicy:"
         private val lock = Any()
         fun forContext(context: Context) = SpicyLyricsCache(File(context.noBackupFilesDir, "spicy-lyrics"))
-        fun key(title: String, artist: String, duration: Long): String = MessageDigest.getInstance("SHA-256")
-            .digest(org.json.JSONArray(listOf(title.trim(), artist.trim(), duration)).toString().toByteArray())
+        fun key(title: String, artist: String, durationMs: Long): String = MessageDigest.getInstance("SHA-256")
+            .digest(org.json.JSONArray(listOf(title.trim(), artist.trim(), durationMs)).toString().toByteArray())
             .joinToString("") { "%02x".format(it) }
     }
     private fun file(key: String): File {
@@ -50,10 +50,10 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
             val words = doc.optString("wordEdit").takeIf { it.isNotEmpty() }
                 ?.let(WordByWordLyricsJsonCodec::parseWordByWordLinesJson)
                 ?: WordByWordLrcParser.parseImport(edit).wordByWordLines
-            original.copy(plainLrc = WordByWordLrcParser.wordByWordLinesToPlainLrc(words.filterNot { it.isBackground }),
+            original.copy(lineLrc = WordByWordLrcParser.wordByWordLinesToLineLrc(words.filterNot { it.isBackground }),
                 translatedLrc = if (doc.has("translatedEdit")) doc.optString("translatedEdit").takeIf { it.isNotEmpty() } else original.translatedLrc,
                 wordByWordLines = words)
-        } else original.copy(plainLrc = edit, translatedLrc = null)
+        } else original.copy(lineLrc = edit, translatedLrc = null)
     }
     fun read(key: String): LyricsProviderResult? = synchronized(lock) {
         runCatching { document(key)?.let { result(key, it) } }.getOrNull()
@@ -71,11 +71,11 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
             document(key)?.takeIf { it.optString("searchKey", key) == searchKey }?.let { result(key, it) }
         }.getOrNull()
     }
-    fun save(key: String, title: String, artist: String, album: String, duration: Long, raw: String, searchKey: String = key, fetchedAtMs: Long = clock()): LyricsProviderResult? = synchronized(lock) {
+    fun save(key: String, title: String, artist: String, album: String, durationMs: Long, raw: String, searchKey: String = key, fetchedAtMs: Long = clock()): LyricsProviderResult? = synchronized(lock) {
         val parsed = SpicyLyricsParser.parse(raw, key, fetchedAtMs)
             ?.takeIf { it.access?.isExpired(clock()) == false } ?: return null
         val doc = JSONObject().put("raw", raw).put("fetchedAt", fetchedAtMs).put("updatedAt", fetchedAtMs)
-            .put("title", title).put("artist", artist).put("album", album).put("duration", duration).put("searchKey", searchKey)
+            .put("title", title).put("artist", artist).put("album", album).put("duration", durationMs).put("searchKey", searchKey)
         write(key, doc)
         parsed
     }
@@ -129,13 +129,13 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
         }
         if (payload.wordByWordLines.isNotEmpty()) return@synchronized LyricsStorage.LocalLyricsUpdateResult(saved = false)
         val validation = LrcParser.validateForStorage(text)
-        if (validation.isValid && text != payload.plainLrc) {
+        if (validation.isValid && text != payload.lineLrc) {
             writeEdit(key, doc.put("edit", text).put("updatedAt", clock()))
         }
         LyricsStorage.LocalLyricsUpdateResult(saved = validation.isValid, invalidLineNumbers = validation.invalidLineNumbers)
     }
 
-    fun editWords(key: String, edited: WordLyricsDocument): LyricsStorage.LocalLyricsUpdateResult = synchronized(lock) {
+    fun editWords(key: String, edited: EditableWordByWordDocument): LyricsStorage.LocalLyricsUpdateResult = synchronized(lock) {
         val doc = document(key) ?: return@synchronized LyricsStorage.LocalLyricsUpdateResult(false)
         val original = result(key, doc) ?: return@synchronized LyricsStorage.LocalLyricsUpdateResult(false)
         if (original.wordByWordLines.isEmpty() || edited.lines.isEmpty() || edited.invalidLines().isNotEmpty())
@@ -159,7 +159,7 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
             val payload = result(key, doc) ?: return@synchronized null
             LyricsStorage.LocalLyricsItem(PREFIX + key, doc.getLong("updatedAt"), file(key).length(), doc.getString("title"),
                 doc.getString("artist"), doc.optString("album"), doc.getLong("duration"), PREFIX + key,
-                LyricsStorage.SOURCE_PROVIDER_CACHE, "spicy", true, payload.wordByWordLines.isNotEmpty(), payload.isUntimed)
+                LyricsStorage.PROVENANCE_PROVIDER_CACHE, "spicy", true, payload.wordByWordLines.isNotEmpty(), payload.isUntimed)
         }.getOrNull()
     }
     fun list(): List<LyricsStorage.LocalLyricsItem> = synchronized(lock) {

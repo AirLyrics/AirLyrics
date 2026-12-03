@@ -84,10 +84,10 @@ class AppleLyricsAuditTest {
 
     private fun auditPayload(input: File, traceFile: File?, output: File): List<JSONObject> {
         val raw = JSONObject(input.readText())
-        val parsed = requireNotNull(ApplePlainLyricsProvider.parse(raw.toString(), "", "", "", 0))
+        val parsed = requireNotNull(AppleLyricsProvider.parse(raw.toString(), "", "", "", 0))
         val trace = traceFile?.takeIf { it.isFile }?.let { JSONArray(it.readText()) }
         val words = raw.optJSONArray("word_by_word") ?: JSONArray()
-        val plain = LrcParser.parseWithTranslation(parsed.plainLrc, parsed.translatedLrc).filterNot { it.isMetadata }
+        val plain = LrcParser.parseWithTranslation(parsed.lineLrc, parsed.translatedLrc).filterNot { it.isMetadata }
         val rows = plain.mapIndexed { index, line ->
             val side = trace?.optJSONObject(index)
             val start = side?.optLong("startMs") ?: line.timeMs

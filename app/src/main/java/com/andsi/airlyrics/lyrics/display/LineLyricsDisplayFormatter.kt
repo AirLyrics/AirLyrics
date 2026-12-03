@@ -17,7 +17,7 @@ data class PlainLyricsTextRange(
 
 data class FormattedPlainLyrics(val text: String, val ranges: List<PlainLyricsTextRange>)
 
-object PlainLyricsDisplayFormatter {
+object LineLyricsDisplayFormatter {
     private const val NO_TRANSLATION_TEXT = "No translation for this lyric"
     private const val LAST_LINE_MS = 5_000L
 

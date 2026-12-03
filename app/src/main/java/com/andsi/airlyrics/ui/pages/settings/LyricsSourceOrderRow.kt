@@ -19,7 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.airTonalButtonStyle
@@ -28,9 +28,9 @@ import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.colorTextStrong
 
 internal fun orderedLyricsSourceOptions(
-    selectedSources: List<PlainLyricsSearchSource>,
-    sourceOptions: List<PlainLyricsSearchSource>
-): List<PlainLyricsSearchSource> {
+    selectedSources: List<LyricsSearchSource>,
+    sourceOptions: List<LyricsSearchSource>
+): List<LyricsSearchSource> {
     val options = sourceOptions.distinct()
     val selected = selectedSources.distinct().filter { it in options }
     return selected + options.filterNot { it in selected }
@@ -39,7 +39,7 @@ internal fun orderedLyricsSourceOptions(
 @SuppressLint("ViewConstructor")
 internal class LyricsSourceOptionButton(
     private val host: MainUiHost,
-    val source: PlainLyricsSearchSource,
+    val source: LyricsSearchSource,
     compactTitle: String,
     private val spicyConfigured: () -> Boolean = { com.andsi.airlyrics.core.model.LyricsSourceCapability.spicyConfigured(com.andsi.airlyrics.BuildConfig.SPICY_CLIENT_KEY) }
 ) : FrameLayout(host) {
@@ -80,8 +80,8 @@ internal class LyricsSourceOptionButton(
         setOnLongClickListener {
             sourceTooltip.show(
                 when (source) {
-                    PlainLyricsSearchSource.SPICY -> host.getString(R.string.ui_lyrics_source_spicy_hint)
-                    PlainLyricsSearchSource.APPLE -> host.getString(R.string.ui_lyrics_source_apple_hint)
+                    LyricsSearchSource.SPICY -> host.getString(R.string.ui_lyrics_source_spicy_hint)
+                    LyricsSearchSource.APPLE -> host.getString(R.string.ui_lyrics_source_apple_hint)
                     else -> contentDescription
                 }
             )
@@ -120,7 +120,7 @@ internal class LyricsSourceOptionButton(
         deferHighlight: Boolean = false
     ) {
         this.selectedPriority = selectedPriority
-        val configured = source != PlainLyricsSearchSource.SPICY || spicyConfigured()
+        val configured = source != LyricsSearchSource.SPICY || spicyConfigured()
         isEnabled = configured || selectedPriority != null
         alpha = if (configured) 1f else AirUiTokens.Button.DisabledAlpha
         val selected = selectedPriority != null
@@ -267,7 +267,7 @@ internal class LyricsSourceOrderRow(
         requestLayout()
     }
 
-    internal fun displayedSources(): List<PlainLyricsSearchSource> =
+    internal fun displayedSources(): List<LyricsSearchSource> =
         (0 until sourceStrip.childCount).map { index ->
             (sourceStrip.getChildAt(index) as LyricsSourceOptionButton).source
         }

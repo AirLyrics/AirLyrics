@@ -11,7 +11,7 @@ internal object LocalLyricsLister {
 
     fun listAll(context: Context): List<LyricsStorage.LocalLyricsItem> {
         val indexEntries = LyricsIndexStore.read(context)
-        val indexedByFileName = indexEntries.associateBy { it.plainFile.substringAfterLast('/') }
+        val indexedByFileName = indexEntries.associateBy { it.lyricsTextFile.substringAfterLast('/') }
         val treeUri = LyricsStoragePaths.getLyricsDirUri(context)
 
         val items = if (treeUri != null) {
@@ -54,9 +54,9 @@ internal object LocalLyricsLister {
                     album = entry.album,
                     durationMs = entry.durationMs,
                     indexKey = entry.key,
-                    source = entry.plainSource,
-                    provider = entry.plainProvider,
-                    hasPlainLyrics = false,
+                    provenance = entry.provenance,
+                    providerId = entry.providerId,
+                    hasLyricsText = false,
                     hasWordByWordLyrics = true
                 )
             }
@@ -80,9 +80,9 @@ internal object LocalLyricsLister {
             album = entry?.album.orEmpty(),
             durationMs = entry?.durationMs ?: 0L,
             indexKey = entry?.key.orEmpty(),
-            source = entry?.plainSource ?: LyricsStorage.SOURCE_LEGACY,
-            provider = entry?.plainProvider ?: "local",
-            hasPlainLyrics = true,
+            provenance = entry?.provenance ?: LyricsStorage.PROVENANCE_LEGACY,
+            providerId = entry?.providerId ?: "local",
+            hasLyricsText = true,
             hasWordByWordLyrics = entry?.isUntimed != true && entry?.wordByWordFile?.isNotBlank() == true,
             isUntimed = entry?.isUntimed ?: LyricsFileNaming.isUntimedFile(file.name)
         )
@@ -101,9 +101,9 @@ internal object LocalLyricsLister {
             album = entry?.album.orEmpty(),
             durationMs = entry?.durationMs ?: 0L,
             indexKey = entry?.key.orEmpty(),
-            source = entry?.plainSource ?: LyricsStorage.SOURCE_LEGACY,
-            provider = entry?.plainProvider ?: "local",
-            hasPlainLyrics = true,
+            provenance = entry?.provenance ?: LyricsStorage.PROVENANCE_LEGACY,
+            providerId = entry?.providerId ?: "local",
+            hasLyricsText = true,
             hasWordByWordLyrics = entry?.isUntimed != true && entry?.wordByWordFile?.isNotBlank() == true,
             isUntimed = entry?.isUntimed ?: LyricsFileNaming.isUntimedFile(file.name)
         )

@@ -6,9 +6,9 @@ import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.BroadcastLyricsChangedPublisher
 import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.lyrics.LyricsAccess
-import com.andsi.airlyrics.lyrics.WordLyricsBulkText
-import com.andsi.airlyrics.lyrics.WordLyricsDocument
-import com.andsi.airlyrics.lyrics.storage.WordLyricsEditorStorage
+import com.andsi.airlyrics.lyrics.WordByWordBulkText
+import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
+import com.andsi.airlyrics.lyrics.storage.WordByWordEditorStorage
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.ui.model.LocalLyricsUiChange
 import com.andsi.airlyrics.ui.model.LocalLyricsUiItem
@@ -71,13 +71,13 @@ internal class LyricsEditorSession(
         val target = LyricsStorage.LocalLyricsEditTarget.entries.find { it.name == saved.getString("target") } ?: return
         val id = saved.getString("id") ?: return
         loading = scope.launch {
-            val draft = if (item.source == LyricsStorage.SOURCE_PROVIDER_CACHE) null else withContext(Dispatchers.IO) {
+            val draft = if (item.provenance == LyricsStorage.PROVENANCE_PROVIDER_CACHE) null else withContext(Dispatchers.IO) {
                 runCatching { drafts.readDraft(id).get() }.getOrNull()
             }
             val text = draft?.text ?: withContext(Dispatchers.IO) { runCatching { readText(item, target) }.getOrNull() }
             val access = withContext(Dispatchers.IO) { LyricsStorage.restrictedLyricsAccess(context, item.indexKey) }
             val translation = withContext(Dispatchers.IO) { LyricsStorage.untimedTranslation(context, item.toStorageItem()) }
-            if (text == null || (item.source == LyricsStorage.SOURCE_PROVIDER_CACHE && access == null)) {
+            if (text == null || (item.provenance == LyricsStorage.PROVENANCE_PROVIDER_CACHE && access == null)) {
                 interactions.remove("editor")
                 current.value = EditorSession(id, item, target, "", notice = EditorNotice.READ_FAILED)
             } else {
@@ -86,7 +86,7 @@ internal class LyricsEditorSession(
                     selectionStart = saved.getInt("start"),
                     selectionEnd = saved.getInt("end"),
                     scrollY = saved.getInt("scroll"),
-                    notice = if ((draft == null) && (item.source != LyricsStorage.SOURCE_PROVIDER_CACHE)) {
+                    notice = if ((draft == null) && (item.provenance != LyricsStorage.PROVENANCE_PROVIDER_CACHE)) {
                         EditorNotice.READ_FAILED
                     } else null,
                     access = access,
@@ -111,7 +111,7 @@ internal class LyricsEditorSession(
             val text = withContext(Dispatchers.IO) { runCatching { readText(item, target) }.getOrNull() }
             val access = withContext(Dispatchers.IO) { LyricsStorage.restrictedLyricsAccess(context, item.indexKey) }
             val translation = withContext(Dispatchers.IO) { LyricsStorage.untimedTranslation(context, item.toStorageItem()) }
-            if (text == null || (item.source == LyricsStorage.SOURCE_PROVIDER_CACHE && access == null)) {
+            if (text == null || (item.provenance == LyricsStorage.PROVENANCE_PROVIDER_CACHE && access == null)) {
                 interactions.remove("editor")
                 current.value = null
                 return@launch
@@ -124,7 +124,7 @@ internal class LyricsEditorSession(
 
     private fun readText(item: LocalLyricsUiItem, target: LyricsStorage.LocalLyricsEditTarget): String? =
         if (target == LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD)
-            WordLyricsEditorStorage.read(context, item.toStorageItem())
+            WordByWordEditorStorage.read(context, item.toStorageItem())
         else LyricsStorage.readLocalLyricsItemText(context, item.toStorageItem(), target)
 
     fun edit(text: String, start: Int, end: Int, scroll: Int) {
@@ -156,7 +156,7 @@ internal class LyricsEditorSession(
         }
         val text = if (bulkEditing) {
             if (session.target == LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD) {
-                WordLyricsBulkText.format(WordLyricsDocument.parse(session.text))
+                WordByWordBulkText.format(EditableWordByWordDocument.parse(session.text))
             } else session.text
         } else {
             val (timelineText, _, invalidLines) = cachedBulkValidation(session)
@@ -184,7 +184,7 @@ internal class LyricsEditorSession(
 
     private fun validateBulk(session: EditorSession): BulkValidation {
         if (session.target == LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD) {
-            val (document, invalidLines) = WordLyricsBulkText.parse(session.text)
+            val (document, invalidLines) = WordByWordBulkText.parse(session.text)
             return BulkValidation(document?.serialize(), !document?.lines.isNullOrEmpty(), invalidLines)
         }
         val (canSave, invalidLines) = LrcParser.validateForStorage(session.text)
@@ -206,7 +206,7 @@ internal class LyricsEditorSession(
         val session = current.value ?: return
         if ((session.finished != null) || (interactions.read("editor") == null)) return
         saveMetadata(session)
-        if (session.item.source != LyricsStorage.SOURCE_PROVIDER_CACHE) {
+        if (session.item.provenance != LyricsStorage.PROVENANCE_PROVIDER_CACHE) {
             drafts.write(session.id, session.text, session.bulkEditing)
         }
     }
@@ -249,7 +249,7 @@ internal class LyricsEditorSession(
             val validation = validateBulk(session)
             LyricsStorage.LocalLyricsUpdateResult(validation.canSave, validation.invalidLines)
         } else if (session.target == LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD) {
-            val document = WordLyricsDocument.parse(session.text)
+            val document = EditableWordByWordDocument.parse(session.text)
             LyricsStorage.LocalLyricsUpdateResult(document.lines.isNotEmpty() && document.invalidLines().isEmpty(), document.invalidLines())
         } else {
             val validation = if (session.item.isUntimed) LrcParser.StorageValidationResult(session.text.isNotBlank() || !session.untimedTranslation.isNullOrBlank())
@@ -271,8 +271,8 @@ internal class LyricsEditorSession(
         operate { session ->
             val text = validation?.timelineText ?: session.text
             val result = if (session.target == LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD) {
-                WordLyricsEditorStorage.save(context, session.item.toStorageItem(), text)
-            } else LyricsStorage.updatePlainLyricsItemTextWithResult(context, session.item.toStorageItem(), text)
+                WordByWordEditorStorage.save(context, session.item.toStorageItem(), text)
+            } else LyricsStorage.updateLyricsItemTextWithResult(context, session.item.toStorageItem(), text)
             if (result.saved) {
                 BroadcastLyricsChangedPublisher(context).publish(SongIdentity(session.item.title, session.item.artist, session.item.album, session.item.durationMs))
                 session.copy(finished = LocalLyricsUiChange.SAVED)

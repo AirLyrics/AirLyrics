@@ -169,7 +169,7 @@ internal class MainLyricsWorkflow(
             })
 
             addView(importLyricsChoiceRow(
-                title = activity.getString(R.string.ui_plain_lyrics_lrc),
+                title = activity.getString(R.string.ui_lyrics_import_formats),
                 subtitle = if (plainImportEnabled) {
                     null
                 } else {

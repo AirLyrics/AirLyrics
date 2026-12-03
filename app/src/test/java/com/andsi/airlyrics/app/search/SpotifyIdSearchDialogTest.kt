@@ -68,7 +68,7 @@ class SpotifyIdSearchDialogTest {
     @Test fun inputWindowPreservesTheShadeOfAnUnderlyingSourcesSheet() {
         Robolectric.buildActivity(LyricsSearchActivity::class.java,intent()).setup().visible().use { controller ->
             val activity=controller.get()
-            val sheet=LyricsSourcesSheet.create(setOf(com.andsi.airlyrics.core.model.PlainLyricsSearchSource.SPICY))
+            val sheet=LyricsSourcesSheet.create(setOf(com.andsi.airlyrics.core.model.LyricsSearchSource.SPICY))
             sheet.showNow(activity.supportFragmentManager,LyricsSourcesSheet.TAG)
             settle(600)
             val shade=sheet.requireDialog().window!!.attributes.dimAmount

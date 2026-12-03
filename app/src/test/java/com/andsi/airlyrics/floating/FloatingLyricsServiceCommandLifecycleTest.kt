@@ -373,15 +373,15 @@ class FloatingLyricsServiceCommandLifecycleTest {
         }
     }
 
-    private fun saveLocalPlainLyrics(plainLrc: String) {
+    private fun saveLocalPlainLyrics(lineLrc: String) {
         assertTrue(
             seedPlainLyrics(
                 context = application,
                 title = TITLE,
                 artist = ARTIST,
-                duration = DURATION_MS,
-                plainLrc = plainLrc,
-                plainProvider = "service-command-test"
+                durationMs = DURATION_MS,
+                lineLrc = lineLrc,
+                providerId = "service-command-test"
             )
         )
     }

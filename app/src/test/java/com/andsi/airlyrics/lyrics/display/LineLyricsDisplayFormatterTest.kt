@@ -6,7 +6,7 @@ import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class PlainLyricsDisplayFormatterTest {
+class LineLyricsDisplayFormatterTest {
     private val plainLines = listOf(
         LrcLine(timeMs = 1_000L, text = "first", translation = "第一句"),
         LrcLine(timeMs = 2_000L, text = "second", translation = "第二句"),
@@ -17,16 +17,16 @@ class PlainLyricsDisplayFormatterTest {
     fun timedRangesSkipEqualTimestampsAndKeepExplicitBlankEnds() {
         val lines = listOf(LrcLine(1000, "Again", "再一次"), LrcLine(1000, "Same time"),
             LrcLine(2000, ""), LrcLine(3000, "Last"))
-        val rendered = PlainLyricsDisplayFormatter.formatWithTiming(lines, 0,
+        val rendered = LineLyricsDisplayFormatter.formatWithTiming(lines, 0,
             LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
             lineMode = LyricsLineDisplayMode.CURRENT_AND_NEXT)
         assertEquals(listOf("Again", "再一次", "Same time"),
             rendered.ranges.map { rendered.text.substring(it.start, it.end) })
         assertEquals(listOf(2000L, 2000L, 2000L), rendered.ranges.map { it.endMs })
-        val last = PlainLyricsDisplayFormatter.formatWithTiming(lines, 3,
+        val last = LineLyricsDisplayFormatter.formatWithTiming(lines, 3,
             LyricsContentDisplayMode.ORIGINAL_ONLY, lineMode = LyricsLineDisplayMode.CURRENT_ONLY)
         assertEquals(8000L, last.ranges.single().endMs)
-        val missingTranslation = PlainLyricsDisplayFormatter.formatWithTiming(lines, 3,
+        val missingTranslation = LineLyricsDisplayFormatter.formatWithTiming(lines, 3,
             LyricsContentDisplayMode.TRANSLATION_ONLY, lineMode = LyricsLineDisplayMode.CURRENT_ONLY)
         assertEquals(emptyList<PlainLyricsTextRange>(), missingTranslation.ranges)
     }
@@ -35,7 +35,7 @@ class PlainLyricsDisplayFormatterTest {
     fun format_returnsEmptyTextForInvalidIndexes() {
         assertEquals(
             "",
-            PlainLyricsDisplayFormatter.format(
+            LineLyricsDisplayFormatter.format(
                 plainLines = plainLines,
                 currentIndex = -1,
                 contentMode = LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
@@ -44,7 +44,7 @@ class PlainLyricsDisplayFormatterTest {
         )
         assertEquals(
             "",
-            PlainLyricsDisplayFormatter.format(
+            LineLyricsDisplayFormatter.format(
                 plainLines = plainLines,
                 currentIndex = plainLines.size,
                 contentMode = LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
@@ -57,7 +57,7 @@ class PlainLyricsDisplayFormatterTest {
     fun format_contentModesRenderCurrentLineAndTranslationFallback() {
         assertEquals(
             "second\n第二句",
-            PlainLyricsDisplayFormatter.format(
+            LineLyricsDisplayFormatter.format(
                 plainLines = plainLines,
                 currentIndex = 1,
                 contentMode = LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
@@ -66,7 +66,7 @@ class PlainLyricsDisplayFormatterTest {
         )
         assertEquals(
             "暂无翻译",
-            PlainLyricsDisplayFormatter.format(
+            LineLyricsDisplayFormatter.format(
                 plainLines = plainLines,
                 currentIndex = 2,
                 contentMode = LyricsContentDisplayMode.TRANSLATION_ONLY,
@@ -78,7 +78,7 @@ class PlainLyricsDisplayFormatterTest {
 
     @Test
     fun format_metadataLinesRenderRegardlessOfContentMode() {
-        val rendered = PlainLyricsDisplayFormatter.format(
+        val rendered = LineLyricsDisplayFormatter.format(
             plainLines = listOf(
                 LrcLine(
                     timeMs = 0L,
@@ -97,25 +97,25 @@ class PlainLyricsDisplayFormatterTest {
 
     @Test
     fun format_lineModesPreserveNeighborOrderAndSkipOutOfBoundsIndexes() {
-        val middleRendered = PlainLyricsDisplayFormatter.format(
+        val middleRendered = LineLyricsDisplayFormatter.format(
             plainLines = plainLines,
             currentIndex = 1,
             contentMode = LyricsContentDisplayMode.ORIGINAL_ONLY,
             lineMode = LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT
         )
-        val firstRendered = PlainLyricsDisplayFormatter.format(
+        val firstRendered = LineLyricsDisplayFormatter.format(
             plainLines = plainLines,
             currentIndex = 0,
             contentMode = LyricsContentDisplayMode.ORIGINAL_ONLY,
             lineMode = LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT
         )
-        val lastRendered = PlainLyricsDisplayFormatter.format(
+        val lastRendered = LineLyricsDisplayFormatter.format(
             plainLines = plainLines,
             currentIndex = 2,
             contentMode = LyricsContentDisplayMode.ORIGINAL_ONLY,
             lineMode = LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT
         )
-        val previousAndCurrentRendered = PlainLyricsDisplayFormatter.format(
+        val previousAndCurrentRendered = LineLyricsDisplayFormatter.format(
             plainLines = plainLines,
             currentIndex = 1,
             contentMode = LyricsContentDisplayMode.ORIGINAL_ONLY,

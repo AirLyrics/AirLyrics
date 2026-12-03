@@ -8,11 +8,11 @@ internal data class LyricsIndexEntry(
     val artist: String,
     val album: String,
     val durationMs: Long,
-    val plainFile: String,
+    val lyricsTextFile: String,
     val wordByWordFile: String = "",
-    val plainSource: String,
-    val plainProvider: String,
-    val wordByWordProvider: String = "",
+    val provenance: String,
+    val providerId: String,
+    val wordByWordProviderId: String = "",
     val createdAt: Long,
     val updatedAt: Long,
     val matchedTitle: String = "",
@@ -31,14 +31,10 @@ internal fun LyricsIndexEntry.toSongIdentity(): SongIdentity {
     )
 }
 
-internal fun LyricsIndexEntry.isSameSong(identity: SongIdentity): Boolean {
-    return toSongIdentity().isSameSong(identity)
+internal fun LyricsIndexEntry.matchesTitleArtistAndDurationIfKnown(identity: SongIdentity): Boolean {
+    return toSongIdentity().matchesTitleArtistAndDurationIfKnown(identity)
 }
 
-internal fun LyricsIndexEntry.isStrongSameSong(identity: SongIdentity): Boolean {
-    return toSongIdentity().isStrongSameSong(identity)
-}
-
-internal fun LyricsIndexEntry.isWeakSameSong(identity: SongIdentity): Boolean {
-    return toSongIdentity().isWeakSameSong(identity)
+internal fun LyricsIndexEntry.matchesTitleAndArtist(identity: SongIdentity): Boolean {
+    return toSongIdentity().matchesTitleAndArtist(identity)
 }

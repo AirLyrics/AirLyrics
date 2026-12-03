@@ -55,7 +55,7 @@ internal class FloatingController(
         return FloatingVisibilityOutcome.SUCCESS
     }
 
-    fun restoreVisibleWindowIfNeeded() {
+    fun restoreWindowFromDesiredState() {
         if (!QuickFloatingStore.isDesiredVisible(appContext)) return
         if (!updateOverlayPermissionGranted()) return
         startFloatingService()
@@ -245,7 +245,7 @@ internal class FloatingController(
         }
     }
 
-    fun notifySourceChangedIfVisible() {
+    fun syncMediaSourceIfDesiredVisible() {
         if (QuickFloatingStore.isDesiredVisible(appContext)) {
             sendFloatingCommand(FloatingServiceCommand.SyncMediaSource)
         }

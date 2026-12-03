@@ -13,7 +13,7 @@ import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
-import com.andsi.airlyrics.lyrics.display.PlainLyricsDisplayFormatter
+import com.andsi.airlyrics.lyrics.display.LineLyricsDisplayFormatter
 import com.andsi.airlyrics.lyrics.display.conversionSegments
 import com.andsi.airlyrics.lyrics.display.mapDisplaySegments
 import com.andsi.airlyrics.lyrics.parser.LrcLine
@@ -165,20 +165,20 @@ internal class FloatingLyricsRenderer(
     }
 
     internal fun parseAndShow(
-        plainLrc: String,
+        lineLrc: String,
         translatedLrc: String? = null,
         wordByWordLines: List<WordByWordLine> = emptyList(),
         emptyText: String
-    ): ParsedLyricsAvailability = parseAndShow(plainLrc, translatedLrc, wordByWordLines) { emptyText }
+    ): ParsedLyricsAvailability = parseAndShow(lineLrc, translatedLrc, wordByWordLines) { emptyText }
 
     internal fun parseAndShow(
-        plainLrc: String,
+        lineLrc: String,
         translatedLrc: String? = null,
         wordByWordLines: List<WordByWordLine> = emptyList(),
         emptyText: () -> String
     ): ParsedLyricsAvailability {
         if (expireIfNeeded()) return ParsedLyricsAvailability.EMPTY
-        currentPlainLines = LrcParser.parseWithTranslation(plainLrc, translatedLrc)
+        currentPlainLines = LrcParser.parseWithTranslation(lineLrc, translatedLrc)
         currentWordByWordLines = wordByWordLines.filterNot { it.isBackground }
         backgroundLines = wordByWordLines.filter { it.isBackground }
         rebuildInterludes()
@@ -316,7 +316,7 @@ internal class FloatingLyricsRenderer(
             if (contentMode == LyricsContentDisplayMode.TRANSLATION_ONLY) ""
             else wordByWordOriginalText(currentWordByWordLines[index])
         } else {
-            PlainLyricsDisplayFormatter.format(
+            LineLyricsDisplayFormatter.format(
                 plainLines = currentPlainLines,
                 currentIndex = index,
                 contentMode = contentMode,
@@ -328,11 +328,11 @@ internal class FloatingLyricsRenderer(
     }
 
     private fun hasRenderableLyrics(): Boolean {
-        val hasPlainLyrics = currentPlainLines.any { it.hasTimedLyricText() }
+        val hasLyricsText = currentPlainLines.any { it.hasTimedLyricText() }
         val hasWordByWordLyrics = currentWordByWordLines.any { line ->
             line.text.isNotBlank() || line.segments.any { it.text.isNotBlank() }
         }
-        return hasPlainLyrics || hasWordByWordLyrics
+        return hasLyricsText || hasWordByWordLyrics
     }
 
     private fun renderAtCurrentPosition(): CharSequence {
@@ -391,7 +391,7 @@ internal class FloatingLyricsRenderer(
 
     private fun renderPlainTextAtIndex(index: Int): CharSequence {
         if (usesLineEffects()) {
-            return spicyLineText(PlainLyricsDisplayFormatter.formatWithTiming(
+            return spicyLineText(LineLyricsDisplayFormatter.formatWithTiming(
                 plainLines = currentPlainLines,
                 currentIndex = index,
                 contentMode = contentModeProvider(),
@@ -401,7 +401,7 @@ internal class FloatingLyricsRenderer(
                 durationMs = durationMsProvider()
             ), wordByWordHighlightColorProvider(), animated = usesSpicyLines())
         }
-        return PlainLyricsDisplayFormatter.format(
+        return LineLyricsDisplayFormatter.format(
             plainLines = currentPlainLines,
             currentIndex = index,
             contentMode = contentModeProvider(),

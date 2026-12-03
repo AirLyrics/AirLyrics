@@ -1,7 +1,7 @@
 package com.andsi.airlyrics.core.model
 
 data class LyricsSettings(
-    val plainLyricsSearchSources: List<PlainLyricsSearchSource>,
+    val lyricsSearchSources: List<LyricsSearchSource>,
     val autoSearchOnline: Boolean,
     val autoSaveLocal: Boolean,
     val contentDisplayMode: LyricsContentDisplayMode = LyricsContentDisplayMode.default,
@@ -22,7 +22,7 @@ internal data class LyricsInterludeSettings(
     }
 }
 
-enum class PlainLyricsSearchSource(val key: String, val supportsWordTiming: Boolean = false) {
+enum class LyricsSearchSource(val key: String, val supportsWordTiming: Boolean = false) {
     /** Persisted compatibility value. New UI models local-only behavior with [LyricsSettings.autoSearchOnline]. */
     LOCAL_ONLY("local_only"),
     NETEASE("netease"),
@@ -32,9 +32,9 @@ enum class PlainLyricsSearchSource(val key: String, val supportsWordTiming: Bool
     APPLE("apple", supportsWordTiming = true);
 
     companion object {
-        val onlineSources: List<PlainLyricsSearchSource> = listOf(NETEASE, MUSIXMATCH, LRCLIB, SPICY, APPLE)
+        val onlineSources: List<LyricsSearchSource> = listOf(NETEASE, MUSIXMATCH, LRCLIB, SPICY, APPLE)
 
-        fun fromKeyOrNull(key: String?): PlainLyricsSearchSource? {
+        fun fromKeyOrNull(key: String?): LyricsSearchSource? {
             return entries.firstOrNull { it.key == key }
         }
 

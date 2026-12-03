@@ -6,13 +6,13 @@ import android.content.Context
 import android.media.session.MediaSessionManager
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.LyricsSettings
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.lyrics.LyricsChange
 import com.andsi.airlyrics.lyrics.LyricsChangedBroadcast
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.LyricsRepository
-import com.andsi.airlyrics.lyrics.PlainLyricsProvider
-import com.andsi.airlyrics.lyrics.PlainLyricsSearchRequest
+import com.andsi.airlyrics.lyrics.LyricsProvider
+import com.andsi.airlyrics.lyrics.LyricsLookupRequest
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.media.MediaSourceStore
 import com.andsi.airlyrics.ui.navigation.Page
@@ -61,32 +61,32 @@ class MainActivitySavedLyricsUiTest {
         val lyrics = LyricsProviderResult("netease", "NetEase", "[00:01.00]auto saved")
         val title = "Automatically found song"
         var providerCalls = 0
-        val provider = object : PlainLyricsProvider {
+        val provider = object : LyricsProvider {
             override val id = "netease"
             override val name = "NetEase"
 
-            override fun fetch(request: PlainLyricsSearchRequest): Result<LyricsProviderResult?> {
+            override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> {
                 providerCalls++
                 return Result.success(lyrics)
             }
         }
-        fun lookup(save: Boolean) = LyricsRepository.findLyricsWithProviders(
+        fun lookup(save: Boolean) = LyricsRepository.lookupLyricsWithProviders(
             context = context,
-            onlinePlainLyricsProviders = mapOf(PlainLyricsSearchSource.NETEASE to provider),
-            settings = LyricsSettings(listOf(PlainLyricsSearchSource.NETEASE), autoSearchOnline = true, autoSaveLocal = save),
+            onlineLyricsProviders = mapOf(LyricsSearchSource.NETEASE to provider),
+            settings = LyricsSettings(listOf(LyricsSearchSource.NETEASE), autoSearchOnline = true, autoSaveLocal = save),
             title = title,
             artist = "Saved artist",
             durationMs = 180_000L
         ).getOrThrow()
 
-        assertEquals(lyrics.plainLrc, lookup(save = false)?.plainLrc)
+        assertEquals(lyrics.lineLrc, lookup(save = false)?.lineLrc)
         ShadowLooper.idleMainLooper()
         assertTrue(LyricsStorage.listAllLyrics(context).isEmpty())
         assertEquals(before.foreground.lyricsRevision, activity.graph.state.foreground.lyricsRevision)
         assertEquals(before.lyricsChangeSequence, activity.graph.state.lyricsChangeSequence)
         assertEquals(previousChanges, announcedChanges())
 
-        assertEquals(lyrics.plainLrc, lookup(save = true)?.plainLrc)
+        assertEquals(lyrics.lineLrc, lookup(save = true)?.lineLrc)
         ShadowLooper.idleMainLooper()
         assertEquals(title, LyricsStorage.listAllLyrics(context).single().title)
         assertEquals(
@@ -98,7 +98,7 @@ class MainActivitySavedLyricsUiTest {
         val savedChanges = previousChanges + LyricsChange.libraryChanged()
         assertEquals(savedChanges, announcedChanges())
 
-        assertEquals(lyrics.plainLrc, lookup(save = true)?.plainLrc)
+        assertEquals(lyrics.lineLrc, lookup(save = true)?.lineLrc)
         ShadowLooper.idleMainLooper()
         assertEquals(2, providerCalls)
         assertEquals(before.lyricsChangeSequence + 1L, activity.graph.state.lyricsChangeSequence)

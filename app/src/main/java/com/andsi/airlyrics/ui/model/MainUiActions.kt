@@ -2,7 +2,7 @@ package com.andsi.airlyrics.ui.model
 
 import android.view.View
 import com.andsi.airlyrics.core.model.ButtonStyle
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.ThemeAccent
 import com.andsi.airlyrics.ui.navigation.Page
 import com.andsi.airlyrics.ui.navigation.SettingsSubPage
@@ -38,7 +38,7 @@ internal data class MainUiActions(
     val importLyricsForCurrentMedia: () -> Unit,
     val toggleLyricsAutoSearch: () -> Boolean,
     val toggleLyricsAutoSave: () -> Boolean,
-    val setPlainLyricsSources: (List<PlainLyricsSearchSource>) -> Unit,
+    val setLyricsSources: (List<LyricsSearchSource>) -> Unit,
     val selectMediaSource: (String, View) -> Unit,
     val openLyricsSearch: () -> Unit = {}
 )

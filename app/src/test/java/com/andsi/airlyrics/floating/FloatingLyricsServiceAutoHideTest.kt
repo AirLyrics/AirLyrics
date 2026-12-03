@@ -72,9 +72,9 @@ class FloatingLyricsServiceAutoHideTest {
         service.applyLyricsResult(
             Result.success(
                 LyricsProviderResult(
-                    plainProviderId = "test",
-                    plainProviderName = "Test",
-                    plainLrc = "[00:01.00]available lyrics"
+                    providerId = "test",
+                    providerName = "Test",
+                    lineLrc = "[00:01.00]available lyrics"
                 )
             ),
             media
@@ -122,9 +122,9 @@ class FloatingLyricsServiceAutoHideTest {
             service.resetLyricsAvailability()
             service.applyLyricsResult(
                 Result.success(LyricsProviderResult(
-                    plainProviderId = "local",
-                    plainProviderName = "Local lyrics",
-                    plainLrc = content,
+                    providerId = "local",
+                    providerName = "Local lyrics",
+                    lineLrc = content,
                     manualLocal = true,
                     selectedManually = true
                 )), media
@@ -252,9 +252,9 @@ class FloatingLyricsServiceAutoHideTest {
         service.applyLyricsResult(
             Result.success(
                 LyricsProviderResult(
-                    plainProviderId = "test",
-                    plainProviderName = "Test",
-                    plainLrc = "[ar:Metadata only]"
+                    providerId = "test",
+                    providerName = "Test",
+                    lineLrc = "[ar:Metadata only]"
                 )
             ),
             media

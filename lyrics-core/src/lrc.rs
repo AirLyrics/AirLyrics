@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-pub(crate) fn parse_lrc_lines(lrc: &str) -> BTreeMap<u64, String> {
+pub(crate) fn parse_lrc_by_timestamp(lrc: &str) -> BTreeMap<u64, String> {
     parse_lrc_entries(lrc).into_iter().collect()
 }
 
@@ -151,8 +151,8 @@ mod tests {
     }
 
     #[test]
-    fn parse_lrc_lines_keeps_latest_text_for_duplicate_timestamps() {
-        let lines = parse_lrc_lines("[00:01.00]first\n[00:01.00]second");
+    fn parse_lrc_by_timestamp_keeps_latest_text_for_duplicate_timestamps() {
+        let lines = parse_lrc_by_timestamp("[00:01.00]first\n[00:01.00]second");
 
         assert_eq!(lines.get(&1_000), Some(&"second".to_string()));
     }

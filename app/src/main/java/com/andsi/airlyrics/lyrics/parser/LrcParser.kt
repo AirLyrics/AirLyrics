@@ -12,12 +12,12 @@ data class LrcLine(
 }
 
 object LrcParser {
-    fun parse(plainLrc: String): List<LrcLine> {
-        return parsePlainLines(plainLrc)
+    fun parse(lineLrc: String): List<LrcLine> {
+        return parsePlainLines(lineLrc)
     }
 
-    fun parseWithTranslation(plainLrc: String, translatedLrc: String?): List<LrcLine> {
-        val originalLines = parsePlainLines(plainLrc)
+    fun parseWithTranslation(lineLrc: String, translatedLrc: String?): List<LrcLine> {
+        val originalLines = parsePlainLines(lineLrc)
         val translationLines = parsePlainLines(translatedLrc.orEmpty())
 
         if (translationLines.isEmpty()) return originalLines
@@ -31,11 +31,11 @@ object LrcParser {
      * The runtime display path should prefer [parseWithTranslation], but saved .lrc files still
      * need to be useful when read as plain LRC later.
      */
-    fun mergeOriginalAndTranslationForStorage(plainLrc: String, translatedLrc: String?): String {
-        if (translatedLrc.isNullOrBlank()) return plainLrc
+    fun mergeOriginalAndTranslationForStorage(lineLrc: String, translatedLrc: String?): String {
+        if (translatedLrc.isNullOrBlank()) return lineLrc
 
-        val mergedLines = parseWithTranslation(plainLrc, translatedLrc)
-        if (mergedLines.isEmpty()) return plainLrc.ifBlank { translatedLrc }
+        val mergedLines = parseWithTranslation(lineLrc, translatedLrc)
+        if (mergedLines.isEmpty()) return lineLrc.ifBlank { translatedLrc }
 
         return formatLinesForStorage(mergedLines)
     }
@@ -46,9 +46,9 @@ object LrcParser {
      * one-line exports, but the managed local cache is saved as one lyric line per
      * row using [mm:ss.xx] text.
      */
-    fun normalizeForStorage(plainLrc: String): String {
+    fun normalizeForStorage(lineLrc: String): String {
         return formatLinesForStorage(
-            parsePlainLines(plainLrc, mergeSameTimestampTranslations = true)
+            parsePlainLines(lineLrc, mergeSameTimestampTranslations = true)
         )
     }
 
@@ -65,8 +65,8 @@ object LrcParser {
         return if (parseTimeTag(match) != null) TimeTagValidation.VALID else TimeTagValidation.INVALID_FORMAT
     }
 
-    fun validateForStorage(plainLrc: String): StorageValidationResult {
-        val invalidLineNumbers = plainLrc
+    fun validateForStorage(lineLrc: String): StorageValidationResult {
+        val invalidLineNumbers = lineLrc
             .lineSequence()
             .mapIndexedNotNull { index, rawLine ->
                 if (isIgnorableStorageLine(rawLine)) return@mapIndexedNotNull null
@@ -79,7 +79,7 @@ object LrcParser {
         }
 
         val hasLyricLine = parsePlainLines(
-            plainLrc,
+            lineLrc,
             mergeSameTimestampTranslations = true
         ).any { line ->
             !line.isMetadata && (line.text.isNotBlank() || line.hasTranslation())
@@ -130,13 +130,13 @@ private const val UNMATCHED_TRANSLATION_ATTACH_TOLERANCE_MS = 2_000L
 private const val METADATA_DISPLAY_TIME_MS = 0L
 
 private fun parsePlainLines(
-    plainLrc: String,
+    lineLrc: String,
     mergeSameTimestampTranslations: Boolean = false
 ): List<LrcLine> {
     val timedLines = mutableListOf<LrcLine>()
     val metadataLines = mutableListOf<String>()
 
-    plainLrc.lineSequence().forEach { rawLine ->
+    lineLrc.lineSequence().forEach { rawLine ->
         val timedSegments = parseTimedSegments(rawLine)
         if (timedSegments.isNotEmpty()) {
             timedLines += timedSegments

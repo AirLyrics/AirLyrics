@@ -21,8 +21,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.DialogFragment
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
-import com.andsi.airlyrics.i18n.lyrics.localizedPlainLyricsProviderName
+import com.andsi.airlyrics.core.model.LyricsSearchSource
+import com.andsi.airlyrics.i18n.lyrics.localizedLyricsProviderName
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.airTonalButtonStyle
@@ -37,7 +37,7 @@ import com.google.android.material.button.MaterialButton
 class LyricsSourcesSheet : DialogFragment() {
     private val selected = linkedSetOf<String>()
     private val committed = linkedSetOf<String>()
-    private lateinit var sourceOrder: List<PlainLyricsSearchSource>
+    private lateinit var sourceOrder: List<LyricsSearchSource>
     private val palette by lazy {
         AirLyricsTheme.palette(ThemeSettingsStore.isDark(requireContext()), ThemeSettingsStore.getAccent(requireContext()))
     }
@@ -56,9 +56,9 @@ class LyricsSourcesSheet : DialogFragment() {
             ?: requireArguments().getStringArrayList(KEYS).orEmpty())
         closing = savedInstanceState?.getBoolean(CLOSING) == true
         val ordered = requireArguments().getStringArrayList(ORDER).orEmpty()
-            .mapNotNull(PlainLyricsSearchSource::fromKeyOrNull)
-            .filter { it in PlainLyricsSearchSource.onlineSources }
-        sourceOrder = (ordered + PlainLyricsSearchSource.onlineSources).distinct()
+            .mapNotNull(LyricsSearchSource::fromKeyOrNull)
+            .filter { it in LyricsSearchSource.onlineSources }
+        sourceOrder = (ordered + LyricsSearchSource.onlineSources).distinct()
         selected.retainAll(sourceOrder.map { it.key }.toSet())
     }
 
@@ -95,7 +95,7 @@ class LyricsSourcesSheet : DialogFragment() {
         rows.clear()
         sourceOrder.forEach { source ->
             val row = LyricsSourceSelectionRow(context, palette,
-                context.localizedPlainLyricsProviderName(source.key), source.key in selected) {
+                context.localizedLyricsProviderName(source.key), source.key in selected) {
                 if (closing) return@LyricsSourceSelectionRow
                 if (!selected.remove(source.key)) selected.add(source.key)
                 updateFooter()
@@ -286,8 +286,8 @@ class LyricsSourcesSheet : DialogFragment() {
         private const val COMMITTED = "committed_sources"
         private const val CLOSING = "closing"
         internal fun create(
-            sources: Set<PlainLyricsSearchSource>,
-            order: List<PlainLyricsSearchSource> = (sources.toList() + PlainLyricsSearchSource.onlineSources).distinct()
+            sources: Set<LyricsSearchSource>,
+            order: List<LyricsSearchSource> = (sources.toList() + LyricsSearchSource.onlineSources).distinct()
         ) = LyricsSourcesSheet().apply {
             arguments = Bundle().apply {
                 putStringArrayList(KEYS, ArrayList(sources.map { it.key }))

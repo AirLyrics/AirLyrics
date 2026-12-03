@@ -7,7 +7,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.annotation.StringRes
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.LyricsLookupCancellationToken
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
@@ -44,18 +44,18 @@ internal class LyricsSearchUiFixture : TestWatcher() {
     private val work = WorkQueue()
     private val diffs = WorkQueue()
     private var previousFactory: ((Context) -> LyricsSearchDependencies)? = null
-    private var previousSources = emptyList<PlainLyricsSearchSource>()
+    private var previousSources = emptyList<LyricsSearchSource>()
     val rule: TestRule = RuleChain.outerRule(main).around(this)
 
     override fun starting(description: Description) {
         previousFactory = LyricsSearchActivity.dependenciesFactory
-        previousSources = LyricsSettingsStore.getPlainLyricsSearchSources(RuntimeEnvironment.getApplication())
+        previousSources = LyricsSettingsStore.getLyricsSearchSources(RuntimeEnvironment.getApplication())
         LyricsSearchActivity.dependenciesFactory = { LyricsSearchDependencies(access, work, work, diffs) }
     }
 
     override fun finished(description: Description) {
         LyricsSearchActivity.dependenciesFactory = previousFactory
-        LyricsSettingsStore.setPlainLyricsSearchSources(RuntimeEnvironment.getApplication(), previousSources)
+        LyricsSettingsStore.setLyricsSearchSources(RuntimeEnvironment.getApplication(), previousSources)
     }
 
     fun intent(song: SongIdentity) = Intent(RuntimeEnvironment.getApplication(), LyricsSearchActivity::class.java)
@@ -64,8 +64,8 @@ internal class LyricsSearchUiFixture : TestWatcher() {
         .putExtra("search.album", song.album)
         .putExtra("search.duration", song.durationMs)
 
-    fun launch(sources: List<PlainLyricsSearchSource>, intent: Intent): ActivityController<LyricsSearchActivity> {
-        LyricsSettingsStore.setPlainLyricsSearchSources(RuntimeEnvironment.getApplication(), sources)
+    fun launch(sources: List<LyricsSearchSource>, intent: Intent): ActivityController<LyricsSearchActivity> {
+        LyricsSettingsStore.setLyricsSearchSources(RuntimeEnvironment.getApplication(), sources)
         return Robolectric.buildActivity(LyricsSearchActivity::class.java, intent).setup().visible().also { settle() }
     }
 
@@ -161,15 +161,15 @@ internal class FakeLyricsSearchAccess : LyricsSearchAccess {
     var revision: String? = null
     val applied = mutableListOf<Pair<SongIdentity, LyricsProviderResult>>()
 
-    override fun search(source: PlainLyricsSearchSource, query: SongIdentity, token: LyricsLookupCancellationToken) =
+    override fun searchCandidates(source: LyricsSearchSource, query: SongIdentity, token: LyricsLookupCancellationToken) =
         candidates
 
     override fun resolveInternationalTitle(query: SongIdentity, token: LyricsLookupCancellationToken): SongIdentity? = null
 
-    override fun fetch(candidate: LyricsCandidate, target: SongIdentity, token: LyricsLookupCancellationToken) =
+    override fun fetchCandidateLyrics(candidate: LyricsCandidate, target: SongIdentity, token: LyricsLookupCancellationToken) =
         fetchResult
 
-    override fun findBySpotifyId(id: String, mediaSong: SongIdentity?, target: SongIdentity, token: LyricsLookupCancellationToken) =
+    override fun fetchLyricsBySpotifyTrackId(id: String, mediaSong: SongIdentity?, target: SongIdentity, token: LyricsLookupCancellationToken) =
         spotifyIdResult
 
     override fun searchWordRecordings(
@@ -180,7 +180,7 @@ internal class FakeLyricsSearchAccess : LyricsSearchAccess {
         token: LyricsLookupCancellationToken,
     ) = onWordPage(source, query, page)
 
-    override fun loadWordRecording(recording: ManualWordRecording, token: LyricsLookupCancellationToken) =
+    override fun loadWordRecordingDetails(recording: ManualWordRecording, token: LyricsLookupCancellationToken) =
         onRecording(recording)
 
     override fun loadWordOption(option: ManualWordOption, token: LyricsLookupCancellationToken) = ManualWordDetails()

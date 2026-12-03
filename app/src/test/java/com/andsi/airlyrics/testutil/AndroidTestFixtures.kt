@@ -10,9 +10,9 @@ import com.andsi.airlyrics.lyrics.storage.LyricsFileStore
 import com.andsi.airlyrics.lyrics.storage.LyricsIndexEntry
 import com.andsi.airlyrics.lyrics.storage.LyricsIndexStore
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
-import com.andsi.airlyrics.lyrics.storage.PlainLyricsStorageOps
+import com.andsi.airlyrics.lyrics.storage.LyricsTextStorageOps
 import com.andsi.airlyrics.lyrics.storage.WordByWordLyricsJsonCodec
-import com.andsi.airlyrics.lyrics.storage.isSameSong
+import com.andsi.airlyrics.lyrics.storage.matchesTitleAndArtist
 import com.andsi.airlyrics.lyrics.storage.FALLBACK_LYRICS_DIR
 import com.andsi.airlyrics.lyrics.storage.PREFS_NAME
 import java.io.File
@@ -53,19 +53,19 @@ internal fun seedPlainLyrics(
     context: Context,
     title: String,
     artist: String,
-    duration: Long,
-    plainLrc: String,
+    durationMs: Long,
+    lineLrc: String,
     album: String = "",
-    plainSource: String = LyricsStorage.SOURCE_DOWNLOADED,
-    plainProvider: String = "local",
+    provenance: String = LyricsStorage.PROVENANCE_DOWNLOADED,
+    providerId: String = "local",
     matchedTitle: String = "",
     matchedArtist: String = "",
     matchedDurationMs: Long = 0L,
     isUntimed: Boolean = false,
     untimedTranslation: String? = null,
 ): Boolean = LyricsStorage.withStorageLock {
-    PlainLyricsStorageOps.savePlainLyrics(
-        context, title, artist, duration, plainLrc, album, plainSource, plainProvider,
+    LyricsTextStorageOps.saveLyricsText(
+        context, title, artist, durationMs, lineLrc, album, provenance, providerId,
         matchedTitle = matchedTitle,
         matchedArtist = matchedArtist,
         matchedDurationMs = matchedDurationMs,
@@ -78,35 +78,35 @@ internal fun seedLegacyWordLyrics(
     context: Context,
     title: String,
     artist: String,
-    duration: Long,
+    durationMs: Long,
     wordByWordLines: List<WordByWordLine>,
     album: String = "",
-    wordByWordProvider: String = "local",
+    wordByWordProviderId: String = "local",
     metadataLines: List<String> = emptyList(),
 ): Boolean = LyricsStorage.withStorageLock {
-    val song = SongIdentity(title, artist, album, duration)
+    val song = SongIdentity(title, artist, album, durationMs)
     val key = song.storageKey()
     val file = LyricsFileNaming.managedWordByWordFileName(song)
     val payload = WordByWordLyricsJsonCodec.wordByWordLinesToJson(wordByWordLines, metadataLines)
     if (!LyricsFileStore.writeManagedLyrics(context, file, payload)) return@withStorageLock false
 
     val now = System.currentTimeMillis()
-    val existing = LyricsIndexStore.find(context, title, artist, duration)
+    val existing = LyricsIndexStore.find(context, title, artist, durationMs)
     val entry = existing ?: LyricsIndexEntry(
-        key, title, artist, album, duration,
-        plainFile = "",
-        plainSource = LyricsStorage.SOURCE_DOWNLOADED,
-        plainProvider = "local",
+        key, title, artist, album, durationMs,
+        lyricsTextFile = "",
+        provenance = LyricsStorage.PROVENANCE_DOWNLOADED,
+        providerId = "local",
         createdAt = now,
         updatedAt = now,
     )
     val updated = entry.copy(
         key = key,
         wordByWordFile = LyricsFileNaming.managedRelativePath(file),
-        wordByWordProvider = wordByWordProvider,
+        wordByWordProviderId = wordByWordProviderId,
         updatedAt = now,
     )
-    val entries = LyricsIndexStore.read(context).filterNot { it.key == key || it.isSameSong(song) }
+    val entries = LyricsIndexStore.read(context).filterNot { it.key == key || it.matchesTitleAndArtist(song) }
     LyricsIndexStore.write(context, entries + updated).also { if (it) LyricsStorage.markContentChanged() }
 }
 

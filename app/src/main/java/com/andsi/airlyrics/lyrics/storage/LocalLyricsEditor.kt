@@ -13,12 +13,12 @@ internal object LocalLyricsEditor {
         val entry = findEntry(context, item)
         return when (target) {
             LyricsStorage.LocalLyricsEditTarget.PLAIN -> {
-                if (!item.hasPlainLyrics) return null
+                if (!item.hasLyricsText) return null
                 if (item.indexKey.isNotBlank()) {
-                    val relativeFile = entry?.plainFile?.takeIf { it.isNotBlank() } ?: return null
+                    val relativeFile = entry?.lyricsTextFile?.takeIf { it.isNotBlank() } ?: return null
                     return LyricsFileStore.readManagedLyrics(context, relativeFile)
                 }
-                LyricsFileStore.readRootPlainLyricsFileByName(context, item.name)
+                LyricsFileStore.readRootLyricsTextFileByName(context, item.name)
             }
             LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD -> {
                 val wordByWordText = entry?.wordByWordFile
@@ -33,19 +33,19 @@ internal object LocalLyricsEditor {
         }
     }
 
-    fun updatePlainItemTextWithResult(
+    fun updateItemTextWithResult(
         context: Context,
         item: LyricsStorage.LocalLyricsItem,
-        plainLrc: String
+        lyricsText: String
     ): LyricsStorage.LocalLyricsUpdateResult {
-        if (!item.hasPlainLyrics || LyricsFileNaming.isWordByWordLyricsFile(item.name)) {
+        if (!item.hasLyricsText || LyricsFileNaming.isWordByWordLyricsFile(item.name)) {
             return LyricsStorage.LocalLyricsUpdateResult(saved = false)
         }
 
         val untimed = item.isUntimed
         val hasTranslation = untimed && !findEntry(context, item)?.untimedTranslation.isNullOrBlank()
-        val validation = if (untimed) LrcParser.StorageValidationResult(plainLrc.isNotBlank() || hasTranslation)
-            else LrcParser.validateForStorage(plainLrc)
+        val validation = if (untimed) LrcParser.StorageValidationResult(lyricsText.isNotBlank() || hasTranslation)
+            else LrcParser.validateForStorage(lyricsText)
         if (!validation.isValid) {
             return LyricsStorage.LocalLyricsUpdateResult(
                 saved = false,
@@ -53,26 +53,26 @@ internal object LocalLyricsEditor {
             )
         }
 
-        val normalizedPlainLrc = if (untimed) plainLrc else LrcParser.normalizeForStorage(plainLrc)
-        if (normalizedPlainLrc.isBlank() && !hasTranslation) return LyricsStorage.LocalLyricsUpdateResult(saved = false)
+        val normalizedLyricsText = if (untimed) lyricsText else LrcParser.normalizeForStorage(lyricsText)
+        if (normalizedLyricsText.isBlank() && !hasTranslation) return LyricsStorage.LocalLyricsUpdateResult(saved = false)
 
         return LyricsStorage.withStorageLock {
             val entry = findEntry(context, item)
             val saved = if (item.indexKey.isNotBlank()) {
-                val plainFileName = entry?.plainFile
+                val lyricsTextFileName = entry?.lyricsTextFile
                     ?.takeIf { it.isNotBlank() }
                     ?.substringAfterLast('/')
                     ?: return@withStorageLock LyricsStorage.LocalLyricsUpdateResult(saved = false)
-                LyricsFileStore.writeManagedLyrics(context, plainFileName, normalizedPlainLrc)
+                LyricsFileStore.writeManagedLyrics(context, lyricsTextFileName, normalizedLyricsText)
             } else {
-                LyricsFileStore.writeRootPlainLyricsFileByName(context, item.name, normalizedPlainLrc)
+                LyricsFileStore.writeRootPlainLyricsFileByName(context, item.name, normalizedLyricsText)
             }
             if (!saved) return@withStorageLock LyricsStorage.LocalLyricsUpdateResult(saved = false)
 
             if (entry != null) {
                 val now = System.currentTimeMillis()
                 val updated = LyricsIndexStore.read(context).map { indexed ->
-                    if (indexed.key == entry.key) indexed.copy(updatedAt = now, plainSource = LyricsStorage.SOURCE_MANUAL_EDIT, plainProvider = "local") else indexed
+                    if (indexed.key == entry.key) indexed.copy(updatedAt = now, provenance = LyricsStorage.PROVENANCE_MANUAL_EDIT, providerId = "local") else indexed
                 }
                 if (!LyricsIndexStore.write(context, updated)) {
                     return@withStorageLock LyricsStorage.LocalLyricsUpdateResult(saved = false)

@@ -7,12 +7,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-internal data class WordLyricsDocument(
+internal data class EditableWordByWordDocument(
     val lines: List<WordByWordLine>,
     val metadata: List<String> = emptyList(),
     val translatedLrc: String? = null
 ) {
-    val originalLrc: String get() = WordByWordLrcParser.wordByWordLinesToPlainLrc(
+    val originalLrc: String get() = WordByWordLrcParser.wordByWordLinesToLineLrc(
         lines.filterNot { it.isBackground }, metadata
     )
 
@@ -39,7 +39,7 @@ internal data class WordLyricsDocument(
     }
 
     companion object {
-        fun parse(text: String): WordLyricsDocument {
+        fun parse(text: String): EditableWordByWordDocument {
             val trimmed = text.trimStart()
             val arrayContent = trimmed.removePrefix("[").trimStart()
             val structured = trimmed.startsWith("{") ||
@@ -60,17 +60,17 @@ internal data class WordLyricsDocument(
                 val exactLines = ordered.zip(parsed.wordByWordLines).map { (raw, line) ->
                     line.copy(text = raw.getString("text"))
                 }
-                return WordLyricsDocument(exactLines, parsed.metadataLines,
+                return EditableWordByWordDocument(exactLines, parsed.metadataLines,
                     root?.optString("translatedLrc")?.takeIf { it.isNotEmpty() })
             }
             // Drafts written by the previous text editor are still restorable.
             val legacy = WordByWordLrcParser.parseImport(text)
-            val translations = LrcParser.parse(legacy.plainLrc).filter { it.hasTranslation() }
-                .joinToString("\n") { "[${time(it.timeMs)}]${it.translation}" }.takeIf { it.isNotBlank() }
-            return WordLyricsDocument(legacy.wordByWordLines, legacy.metadataLines, translations)
+            val translations = LrcParser.parse(legacy.lineLrc).filter { it.hasTranslation() }
+                .joinToString("\n") { "[${formatTime(it.timeMs)}]${it.translation}" }.takeIf { it.isNotBlank() }
+            return EditableWordByWordDocument(legacy.wordByWordLines, legacy.metadataLines, translations)
         }
 
-        fun time(ms: Long): String = String.format(Locale.ROOT, "%02d:%02d.%03d", ms / 60000, ms / 1000 % 60, ms % 1000)
+        fun formatTime(ms: Long): String = String.format(Locale.ROOT, "%02d:%02d.%03d", ms / 60000, ms / 1000 % 60, ms % 1000)
 
         fun parseTime(value: String): Long? {
             val match = Regex("""^(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?$""").matchEntire(value.trim())

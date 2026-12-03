@@ -1,10 +1,10 @@
 package com.andsi.airlyrics.lyrics
 
-internal object WordLyricsTextEditor {
+internal object WordByWordTextEditor {
     fun rawLine(line: WordByWordLine): String = line.segments.mapIndexed { index, segment ->
         val end = if (line.segments.getOrNull(index + 1)?.startMs == segment.endMs) ""
-            else "<${WordLyricsDocument.time(segment.endMs)}>"
-        "<${WordLyricsDocument.time(segment.startMs)}>${segment.text}$end"
+            else "<${EditableWordByWordDocument.formatTime(segment.endMs)}>"
+        "<${EditableWordByWordDocument.formatTime(segment.startMs)}>${segment.text}$end"
     }.joinToString("")
 
     fun parseRawLine(source: WordByWordLine, raw: String): WordByWordLine? {
@@ -14,12 +14,12 @@ internal object WordLyricsTextEditor {
         if (content.startsWith("[")) {
             val end = content.indexOf(']')
             if (end < 0) return null
-            lineStart = WordLyricsDocument.parseTime(content.substring(1, end)) ?: return null
+            lineStart = EditableWordByWordDocument.parseTime(content.substring(1, end)) ?: return null
             content = content.substring(end + 1)
         }
         val tags = timeTags.findAll(content).toList()
         if (tags.size < 2 || tags.first().range.first != 0 || tags.last().range.last != content.lastIndex) return null
-        val times = tags.map { WordLyricsDocument.parseTime(it.groupValues[1]) ?: return null }
+        val times = tags.map { EditableWordByWordDocument.parseTime(it.groupValues[1]) ?: return null }
         val segments = mutableListOf<WordByWordSegment>()
         var followsWord = false
         tags.zipWithNext().forEachIndexed { index, (tag, next) ->
@@ -36,7 +36,7 @@ internal object WordLyricsTextEditor {
         }
         if (segments.isEmpty()) return null
         val updated = withSegments(source, segments, lineStart)
-        return updated.takeIf { WordLyricsDocument(listOf(it)).invalidLines().isEmpty() }
+        return updated.takeIf { EditableWordByWordDocument(listOf(it)).invalidLines().isEmpty() }
     }
 
     fun withSegments(

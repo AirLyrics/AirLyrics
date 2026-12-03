@@ -68,7 +68,7 @@ class MainActivityWindowLayoutTest {
                 fun open(page: Page): View {
                     assertTrue((host.tabViews.getValue(page).parent as View).performClick())
                     ShadowLooper.idleMainLooper()
-                    graph.mainHandRenderer.finishPageTransition()
+                    graph.mainViewRenderer.finishPageTransition()
                     layout()
                     return content.getChildAt(0)
                 }
@@ -132,7 +132,7 @@ class MainActivityWindowLayoutTest {
                 }
                 assertTrue(category.performClick())
                 ShadowLooper.idleMainLooper()
-                graph.mainHandRenderer.finishPageTransition()
+                graph.mainViewRenderer.finishPageTransition()
                 layout()
                 assertEquals(SettingsSubPage.LYRICS, graph.state.settingsSubPage)
                 val lyrics = content.getChildAt(0)

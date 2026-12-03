@@ -132,7 +132,7 @@
     <string name="ui_word_by_word_lyrics">Letras palabra por palabra</string>
     <string name="ui_word_by_word_lyrics_import_success">Letras palabra por palabra importadas</string>
     <string name="ui_word_by_word_lyrics_lrc_file">Letras palabra por palabra (.lrc / .ttml)</string>
-    <string name="ui_word_by_word_lyrics_local_only">Disponible mediante importaciones y fuentes en línea compatibles</string>
+    <string name="ui_word_by_word_lyrics_availability">Disponible mediante importaciones y fuentes en línea compatibles</string>
     <string name="ui_word_by_word_blocked_by_plain_lrc">Elimina primero las letras simples</string>
     <string name="ui_plain_lrc_blocked_by_word_by_word">Elimina primero las letras palabra por palabra</string>
     <string name="ui_word_by_word_lyrics_removed">Se eliminaron las letras palabra por palabra de esta canción</string>
@@ -284,7 +284,7 @@
     <string name="ui_plain_lrc_import_success">Letras simples importadas</string>
     <string name="ui_plain_lrc_removed_for_this_song">Se eliminaron las letras simples de esta canción</string>
     <string name="ui_plain_lyrics">Letras simples</string>
-    <string name="ui_plain_lyrics_lrc">Letra (.lrc / .ttml / .txt)</string>
+    <string name="ui_lyrics_import_formats">Letra (.lrc / .ttml / .txt)</string>
     <string name="ui_lyrics_format_lrc_guide_body">LRC simple:
 [00:12.34]Letra original / Traducción
 [00:12.34]Letra original

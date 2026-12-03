@@ -8,7 +8,7 @@ class LyricsImportParsersTest {
     @Test
     fun unknownFormatIsRejectedByEveryImportParser() {
         val results = listOf(
-            "plain" to LyricsImportParsers.parsePlain(
+            "plain" to LyricsImportParsers.parseLyricsText(
                 format = LyricsDocumentFormat.UNKNOWN,
                 text = "[00:01.00]lyrics"
             ),

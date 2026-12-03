@@ -48,7 +48,7 @@ class WordByWordLyricsStorageAtomicityTest {
             album = ALBUM,
             durationMs = DURATION_MS
         )
-        val plainFileName = LyricsFileNaming.managedPlainFileName(identity)
+        val lyricsTextFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
         val wordByWordFileName = LyricsFileNaming.managedWordByWordFileName(identity)
         val managedDir = LyricsStoragePaths.fallbackManagedLyricsDir(context)
         val beforeIndex = LyricsIndexStore.read(context)
@@ -56,7 +56,7 @@ class WordByWordLyricsStorageAtomicityTest {
 
         val managedLyricsIo = FailingManagedLyricsIo(
             shouldFailWrite = { fileName, _ ->
-                fileName == plainFileName && failureTriggered.compareAndSet(false, true)
+                fileName == lyricsTextFileName && failureTriggered.compareAndSet(false, true)
             }
         )
         val result = LyricsStorage.importWordByWordLyricsFromUriWithResult(
@@ -67,7 +67,7 @@ class WordByWordLyricsStorageAtomicityTest {
             ),
             title = TITLE,
             artist = ARTIST,
-            duration = DURATION_MS,
+            durationMs = DURATION_MS,
             album = ALBUM,
             managedLyricsIo = managedLyricsIo
         )
@@ -77,7 +77,7 @@ class WordByWordLyricsStorageAtomicityTest {
 
         val stateAfterFailure = ImportState(
             wordByWordFileExists = File(managedDir, wordByWordFileName).exists(),
-            plainFileExists = File(managedDir, plainFileName).exists(),
+            plainFileExists = File(managedDir, lyricsTextFileName).exists(),
             indexEntries = LyricsIndexStore.read(context),
             hasWordByWordLyrics = LyricsStorage.hasWordByWordLyrics(
                 context,
@@ -85,7 +85,7 @@ class WordByWordLyricsStorageAtomicityTest {
                 ARTIST,
                 DURATION_MS
             ),
-            plainLrc = LyricsStorage.readPlainLyrics(
+            lineLrc = LyricsStorage.readLyricsText(
                 context,
                 TITLE,
                 ARTIST,
@@ -106,7 +106,7 @@ class WordByWordLyricsStorageAtomicityTest {
                 plainFileExists = false,
                 indexEntries = beforeIndex,
                 hasWordByWordLyrics = false,
-                plainLrc = null,
+                lineLrc = null,
                 wordByWordLines = emptyList()
             ),
             stateAfterFailure
@@ -140,10 +140,10 @@ class WordByWordLyricsStorageAtomicityTest {
                 context = context,
                 title = TITLE,
                 artist = ARTIST,
-                duration = DURATION_MS,
+                durationMs = DURATION_MS,
                 wordByWordLines = oldWordByWordLines,
                 album = ALBUM,
-                wordByWordProvider = "old-karaoke",
+                wordByWordProviderId = "old-karaoke",
                 metadataLines = listOf("[ar:Old Artist]", "[ti:Old Title]")
             )
         )
@@ -152,11 +152,11 @@ class WordByWordLyricsStorageAtomicityTest {
                 context = context,
                 title = TITLE,
                 artist = ARTIST,
-                duration = DURATION_MS,
-                plainLrc = "[ar:Old Artist]\n[00:10.00]old fallback",
+                durationMs = DURATION_MS,
+                lineLrc = "[ar:Old Artist]\n[00:10.00]old fallback",
                 album = ALBUM,
-                plainSource = LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK,
-                plainProvider = "old-plain"
+                provenance = LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK,
+                providerId = "old-plain"
             )
         )
 
@@ -164,9 +164,9 @@ class WordByWordLyricsStorageAtomicityTest {
             LyricsIndexStore.find(context, TITLE, ARTIST, DURATION_MS)
         )
         val expectedEntry = generatedEntry.copy(
-            plainSource = LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK,
-            plainProvider = "old-plain",
-            wordByWordProvider = "old-karaoke",
+            provenance = LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK,
+            providerId = "old-plain",
+            wordByWordProviderId = "old-karaoke",
             createdAt = 101L,
             updatedAt = 202L
         )
@@ -176,13 +176,13 @@ class WordByWordLyricsStorageAtomicityTest {
         indexJson.getJSONObject(0).put("futureMetadata", "must-survive-rollback")
         indexFile.writeText(indexJson.toString(2))
         val rawIndexBefore = indexFile.readText()
-        val plainFileName = LyricsFileNaming.managedPlainFileName(identity)
+        val lyricsTextFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
         val failureTriggered = AtomicBoolean(false)
         val before = observableState(identity)
 
         val managedLyricsIo = FailingManagedLyricsIo(
             shouldFailWrite = { fileName, _ ->
-                fileName == plainFileName && failureTriggered.compareAndSet(false, true)
+                fileName == lyricsTextFileName && failureTriggered.compareAndSet(false, true)
             }
         )
         val result = LyricsStorage.importWordByWordLyricsFromUriWithResult(
@@ -193,7 +193,7 @@ class WordByWordLyricsStorageAtomicityTest {
             ),
             title = TITLE,
             artist = ARTIST,
-            duration = DURATION_MS,
+            durationMs = DURATION_MS,
             album = ALBUM,
             managedLyricsIo = managedLyricsIo
         )
@@ -213,7 +213,7 @@ class WordByWordLyricsStorageAtomicityTest {
             album = ALBUM,
             durationMs = DURATION_MS
         )
-        val plainFileName = LyricsFileNaming.managedPlainFileName(identity)
+        val lyricsTextFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
         val wordByWordRelativeFile = LyricsFileNaming.managedRelativePath(
             LyricsFileNaming.managedWordByWordFileName(identity)
         )
@@ -221,7 +221,7 @@ class WordByWordLyricsStorageAtomicityTest {
         val rollbackFailureTriggered = AtomicBoolean(false)
         val managedLyricsIo = FailingManagedLyricsIo(
             shouldFailWrite = { fileName, _ ->
-                fileName == plainFileName &&
+                fileName == lyricsTextFileName &&
                     originalFailureTriggered.compareAndSet(false, true)
             },
             shouldFailDelete = { relativeFile ->
@@ -238,7 +238,7 @@ class WordByWordLyricsStorageAtomicityTest {
             ),
             title = TITLE,
             artist = ARTIST,
-            duration = DURATION_MS,
+            durationMs = DURATION_MS,
             album = ALBUM,
             managedLyricsIo = managedLyricsIo
         )
@@ -263,11 +263,11 @@ class WordByWordLyricsStorageAtomicityTest {
         assertFalse(
             managedLyricsIo.exists(
                 context,
-                LyricsFileNaming.managedRelativePath(plainFileName)
+                LyricsFileNaming.managedRelativePath(lyricsTextFileName)
             )
         )
         assertTrue(currentRawIndex().isEmpty())
-        assertEquals(null, LyricsStorage.readPlainLyrics(context, TITLE, ARTIST, DURATION_MS))
+        assertEquals(null, LyricsStorage.readLyricsText(context, TITLE, ARTIST, DURATION_MS))
         assertTrue(
             LyricsStorage.readWordByWordLyrics(context, TITLE, ARTIST, DURATION_MS)
                 .isEmpty()
@@ -280,8 +280,8 @@ class WordByWordLyricsStorageAtomicityTest {
         val restoreFailureTriggered = AtomicBoolean(false)
         val managedLyricsIo = FailingManagedLyricsIo(
             shouldFailWrite = { fileName, lyrics ->
-                fileName == seeded.plainFileName &&
-                    lyrics == seeded.plainLrc &&
+                fileName == seeded.lyricsTextFileName &&
+                    lyrics == seeded.lineLrc &&
                     restoreFailureTriggered.compareAndSet(false, true)
             }
         )
@@ -349,12 +349,12 @@ class WordByWordLyricsStorageAtomicityTest {
             )
         )
         val residualEntry = LyricsIndexStore.read(context).single()
-        assertEquals(LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK, residualEntry.plainSource)
-        assertEquals("local", residualEntry.plainProvider)
-        assertEquals("local", residualEntry.wordByWordProvider)
+        assertEquals(LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK, residualEntry.provenance)
+        assertEquals("local", residualEntry.providerId)
+        assertEquals("local", residualEntry.wordByWordProviderId)
         assertFalse(seeded.rawIndex.contentEquals(currentRawIndex()))
         assertTrue(
-            LyricsStorage.readPlainLyrics(context, TITLE, ARTIST, DURATION_MS)
+            LyricsStorage.readLyricsText(context, TITLE, ARTIST, DURATION_MS)
                 .orEmpty()
                 .contains("new index residue")
         )
@@ -397,7 +397,7 @@ class WordByWordLyricsStorageAtomicityTest {
         )
         assertEquals(4, writeCount.get())
         assertTrue(
-            LyricsStorage.readPlainLyrics(context, TITLE, ARTIST, DURATION_MS)
+            LyricsStorage.readLyricsText(context, TITLE, ARTIST, DURATION_MS)
                 .orEmpty()
                 .contains("new dual residue")
         )
@@ -493,7 +493,7 @@ class WordByWordLyricsStorageAtomicityTest {
             uri = writeImportFile(importName, importText),
             title = TITLE,
             artist = ARTIST,
-            duration = DURATION_MS,
+            durationMs = DURATION_MS,
             album = ALBUM,
             managedLyricsIo = managedLyricsIo,
             indexIo = indexIo
@@ -521,16 +521,16 @@ class WordByWordLyricsStorageAtomicityTest {
                 )
             )
         )
-        val plainLrc = "[ar:Old Artist]\n[00:10.00]old fallback"
+        val lineLrc = "[ar:Old Artist]\n[00:10.00]old fallback"
         assertTrue(
             seedLegacyWordLyrics(
                 context = context,
                 title = TITLE,
                 artist = ARTIST,
-                duration = DURATION_MS,
+                durationMs = DURATION_MS,
                 wordByWordLines = wordByWordLines,
                 album = ALBUM,
-                wordByWordProvider = "old-karaoke",
+                wordByWordProviderId = "old-karaoke",
                 metadataLines = listOf("[ar:Old Artist]", "[ti:Old Title]")
             )
         )
@@ -539,28 +539,28 @@ class WordByWordLyricsStorageAtomicityTest {
                 context = context,
                 title = TITLE,
                 artist = ARTIST,
-                duration = DURATION_MS,
-                plainLrc = plainLrc,
+                durationMs = DURATION_MS,
+                lineLrc = lineLrc,
                 album = ALBUM,
-                plainSource = LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK,
-                plainProvider = "old-plain"
+                provenance = LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK,
+                providerId = "old-plain"
             )
         )
         val entry = requireNotNull(
             LyricsIndexStore.find(context, TITLE, ARTIST, DURATION_MS)
         ).copy(
-            plainSource = LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK,
-            plainProvider = "old-plain",
-            wordByWordProvider = "old-karaoke",
+            provenance = LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK,
+            providerId = "old-plain",
+            wordByWordProviderId = "old-karaoke",
             createdAt = 101L,
             updatedAt = 202L
         )
         assertTrue(LyricsIndexStore.write(context, listOf(entry)))
-        val plainFileName = LyricsFileNaming.managedPlainFileName(identity)
+        val lyricsTextFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
         return SeededState(
-            plainFileName = plainFileName,
-            plainRelativeFile = LyricsFileNaming.managedRelativePath(plainFileName),
-            plainLrc = plainLrc,
+            lyricsTextFileName = lyricsTextFileName,
+            plainRelativeFile = LyricsFileNaming.managedRelativePath(lyricsTextFileName),
+            lineLrc = lineLrc,
             wordByWordLines = wordByWordLines,
             indexEntry = entry,
             rawIndex = currentRawIndex()
@@ -593,12 +593,12 @@ class WordByWordLyricsStorageAtomicityTest {
     }
 
     private fun observableState(identity: SongIdentity): ImportState {
-        val plainFileName = LyricsFileNaming.managedPlainFileName(identity)
+        val lyricsTextFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
         val wordByWordFileName = LyricsFileNaming.managedWordByWordFileName(identity)
         val managedDir = LyricsStoragePaths.fallbackManagedLyricsDir(context)
         return ImportState(
             wordByWordFileExists = File(managedDir, wordByWordFileName).exists(),
-            plainFileExists = File(managedDir, plainFileName).exists(),
+            plainFileExists = File(managedDir, lyricsTextFileName).exists(),
             indexEntries = LyricsIndexStore.read(context),
             hasWordByWordLyrics = LyricsStorage.hasWordByWordLyrics(
                 context,
@@ -606,7 +606,7 @@ class WordByWordLyricsStorageAtomicityTest {
                 ARTIST,
                 DURATION_MS
             ),
-            plainLrc = LyricsStorage.readPlainLyrics(
+            lineLrc = LyricsStorage.readLyricsText(
                 context,
                 TITLE,
                 ARTIST,
@@ -634,14 +634,14 @@ class WordByWordLyricsStorageAtomicityTest {
         val plainFileExists: Boolean,
         val indexEntries: List<LyricsIndexEntry>,
         val hasWordByWordLyrics: Boolean,
-        val plainLrc: String?,
+        val lineLrc: String?,
         val wordByWordLines: List<WordByWordLine>
     )
 
     private class SeededState(
-        val plainFileName: String,
+        val lyricsTextFileName: String,
         val plainRelativeFile: String,
-        val plainLrc: String,
+        val lineLrc: String,
         val wordByWordLines: List<WordByWordLine>,
         val indexEntry: LyricsIndexEntry,
         val rawIndex: ByteArray
@@ -735,10 +735,10 @@ class WordByWordLyricsStorageAtomicityTest {
             context: Context,
             title: String,
             artist: String,
-            duration: Long
+            durationMs: Long
         ): LyricsIndexEntry? {
             record(context, "index.find")
-            return AndroidLyricsIndexIo.find(context, title, artist, duration)
+            return AndroidLyricsIndexIo.find(context, title, artist, durationMs)
         }
 
         override fun write(context: Context, entries: List<LyricsIndexEntry>): Boolean {

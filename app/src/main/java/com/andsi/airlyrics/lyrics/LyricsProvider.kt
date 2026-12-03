@@ -8,9 +8,7 @@ interface LyricsProvider {
     @Suppress("SameReturnValue")
     val continueOnFailure: Boolean get() = false
 
-    fun cached(request: PlainLyricsSearchRequest): LyricsProviderResult? = null
+    fun cached(request: LyricsLookupRequest): LyricsProviderResult? = null
 
-    fun fetch(request: PlainLyricsSearchRequest): Result<LyricsProviderResult?>
+    fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?>
 }
-
-typealias PlainLyricsProvider = LyricsProvider

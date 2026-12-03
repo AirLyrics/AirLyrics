@@ -2,7 +2,7 @@ package com.andsi.airlyrics.lyrics.search
 
 import android.content.Context
 import com.andsi.airlyrics.BuildConfig
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.*
 import com.andsi.airlyrics.lyrics.providers.*
@@ -10,7 +10,7 @@ import com.andsi.airlyrics.lyrics.storage.SpicyLyricsCache
 import org.json.JSONObject
 import org.json.JSONException
 
-internal data class LyricsCandidate(val source: PlainLyricsSearchSource, val id: String,
+internal data class LyricsCandidate(val source: LyricsSearchSource, val id: String,
     val song: SongIdentity, val score: Double, val storefront: String? = null,
     val spotifyIdMatch: Boolean = false, val wordVersion: ManualWordVersion? = null,
     val recording: ManualWordRecording? = null, val wordOption: ManualWordOption? = null) {
@@ -22,7 +22,7 @@ internal data class SpotifyIdLyricsResult(val candidate: LyricsCandidate, val ly
 internal class ManualLyricsSearch(
     private val context: Context,
     private val nativeCall: (String, LyricsLookupCancellationToken) -> String = { request, token ->
-        if (JSONObject(request).getString("provider") == PlainLyricsSearchSource.APPLE.key) {
+        if (JSONObject(request).getString("provider") == LyricsSearchSource.APPLE.key) {
             AppleManualLyricsRequest.execute(context, request, token)
         } else {
             withNativeLyricsCancellation(token) { lookup ->
@@ -33,7 +33,7 @@ internal class ManualLyricsSearch(
 ) {
     private val committer = LyricsResultCommitter(context)
 
-    fun search(source: PlainLyricsSearchSource, query: SongIdentity, token: LyricsLookupCancellationToken): List<LyricsCandidate> {
+    fun searchCandidates(source: LyricsSearchSource, query: SongIdentity, token: LyricsLookupCancellationToken): List<LyricsCandidate> {
         val json = request(source, "search", "", query, token)
         val array = json.getJSONArray("candidates")
         return (0 until array.length()).map { index ->
@@ -43,14 +43,14 @@ internal class ManualLyricsSearch(
         }.distinctBy { it.id }
     }
 
-    fun findBySpotifyId(id: String, mediaSong: SongIdentity?, target: SongIdentity,
+    fun fetchLyricsBySpotifyTrackId(id: String, mediaSong: SongIdentity?, target: SongIdentity,
         token: LyricsLookupCancellationToken): SpotifyIdLyricsResult? {
         val parsedId = com.andsi.airlyrics.core.model.SpotifyTrackId.parse(id)
             ?: throw IllegalArgumentException("Invalid Spotify track ID")
         // A pasted ID may describe another recording. Unknown metadata stays unknown.
-        val candidate = LyricsCandidate(PlainLyricsSearchSource.SPICY, parsedId,
+        val candidate = LyricsCandidate(LyricsSearchSource.SPICY, parsedId,
             mediaSong ?: SongIdentity("", "", "", 0L), 0.0, spotifyIdMatch = true)
-        val result = fetch(candidate, target, token) as? ManualLyricsFetchResult.Available ?: return null
+        val result = fetchCandidateLyrics(candidate, target, token) as? ManualLyricsFetchResult.Available ?: return null
         return result.lyrics.takeIf { it.manualUnavailableReason() == null }?.let { lyrics ->
             val song = SongIdentity(
                 lyrics.matchedTitle.ifBlank { candidate.song.title },
@@ -63,14 +63,14 @@ internal class ManualLyricsSearch(
     }
 
     fun resolveInternationalTitle(query: SongIdentity, token: LyricsLookupCancellationToken): SongIdentity? {
-        val resolved = InternationalTitleResolver.resolve(PlainLyricsSearchRequest(
+        val resolved = InternationalTitleResolver.resolve(LyricsLookupRequest(
             context, query.title, query.artist, query.album, query.durationMs, token
         ))
         if (SongIdentity.normalizeText(resolved.title) == SongIdentity.normalizeText(query.title)) return null
         return query.copy(title = resolved.title, artist = resolved.artist, album = resolved.album)
     }
 
-    fun fetch(candidate: LyricsCandidate, target: SongIdentity, token: LyricsLookupCancellationToken): ManualLyricsFetchResult {
+    fun fetchCandidateLyrics(candidate: LyricsCandidate, target: SongIdentity, token: LyricsLookupCancellationToken): ManualLyricsFetchResult {
         try {
             val response = request(candidate.source, "fetch", candidate.id, candidate.song, token, candidate.storefront)
             if (response.optString("content_state") == "empty") {
@@ -79,7 +79,7 @@ internal class ManualLyricsSearch(
                     emptyLyrics(candidate) else ManualLyricsFetchResult.Unavailable(reason)
             }
             val raw = response.toString()
-            if (candidate.source == PlainLyricsSearchSource.SPICY) {
+            if (candidate.source == LyricsSearchSource.SPICY) {
                 val body = response.getJSONObject("response").getJSONObject("Body")
                 require(body.getString("id") == candidate.id) { "Candidate identity mismatch" }
                 val type = body.getString("Type")
@@ -103,19 +103,19 @@ internal class ManualLyricsSearch(
                 else ManualLyricsFetchResult.Unavailable(reason ?: LyricsUnavailableReason.NO_USABLE_LINES)
             }
             val t = candidate.song
-            if (candidate.source == PlainLyricsSearchSource.APPLE) {
+            if (candidate.source == LyricsSearchSource.APPLE) {
                 require(response.getString("id") == candidate.id) { "Candidate identity mismatch" }
-                val lyrics = ApplePlainLyricsProvider.parse(raw, t.title, t.artist, t.album, t.durationMs)
+                val lyrics = AppleLyricsProvider.parse(raw, t.title, t.artist, t.album, t.durationMs)
                 val reason = lyrics?.manualUnavailableReason()
                 return if (lyrics != null && reason == null &&
-                    (lyrics.plainLrc.isNotBlank() || !lyrics.translatedLrc.isNullOrBlank()))
+                    (lyrics.lineLrc.isNotBlank() || !lyrics.translatedLrc.isNullOrBlank()))
                     ManualLyricsFetchResult.Available(lyrics)
                 else ManualLyricsFetchResult.Unavailable(reason ?: LyricsUnavailableReason.NO_USABLE_LINES)
             }
-            val parsed = NativePlainLyricsResultParser.parse(raw, candidate.source.key, t.title,t.artist,t.album,t.durationMs)
+            val parsed = NativeLyricsResultParser.parse(raw, candidate.source.key, t.title,t.artist,t.album,t.durationMs)
             require(parsed.id == candidate.id) { "Candidate identity mismatch" }
-            val lrc = parsed.primaryPlainLrc()
-            val tracks = if (candidate.source == PlainLyricsSearchSource.LRCLIB && parsed.translatedLrc == null)
+            val lrc = parsed.primaryLineLrc()
+            val tracks = if (candidate.source == LyricsSearchSource.LRCLIB && parsed.translatedLrc == null)
                 splitLrclibEmbeddedTranslations(lrc) else null
             val lyrics = LyricsProviderResult(candidate.source.key, candidate.source.key,
                 tracks?.originalLrc ?: lrc, tracks?.translatedLrc ?: parsed.translatedLrc,
@@ -133,11 +133,11 @@ internal class ManualLyricsSearch(
 
     fun searchWordRecordings(source:ManualWordSource,query:SongIdentity,page:Int,keyword:String,
         token:LyricsLookupCancellationToken):ManualWordPage =
-        parseWordPage(request(PlainLyricsSearchSource.NETEASE,"word_catalog","",query,token,
+        parseWordPage(request(LyricsSearchSource.NETEASE,"word_catalog","",query,token,
             provider=source.key,extra=JSONObject().put("page",page).put("keyword",keyword)),source)
 
-    fun loadWordRecording(recording:ManualWordRecording,token:LyricsLookupCancellationToken):ManualWordDetails =
-        parseWordDetails(request(PlainLyricsSearchSource.NETEASE,"word_options",recording.id,recording.song,
+    fun loadWordRecordingDetails(recording:ManualWordRecording,token:LyricsLookupCancellationToken):ManualWordDetails =
+        parseWordDetails(request(LyricsSearchSource.NETEASE,"word_options",recording.id,recording.song,
             token,provider=recording.source.key),recording)
 
     fun loadWordOption(option:ManualWordOption,token:LyricsLookupCancellationToken):ManualWordDetails {
@@ -145,7 +145,7 @@ internal class ManualLyricsSearch(
             .put("requires_confirmation",option.requiresConfirmation)
             .put("track",JSONObject().put("id",option.recording.id).put("title",option.song.title)
                 .put("artist",option.song.artist).put("album",option.song.album).put("duration_ms",option.song.durationMs))
-        return parseWordDetails(request(PlainLyricsSearchSource.NETEASE,"word_download",option.recording.id,
+        return parseWordDetails(request(LyricsSearchSource.NETEASE,"word_download",option.recording.id,
             option.recording.song,token,provider=option.recording.source.key,extra=JSONObject().put("lyric",lyric)),option.recording)
     }
 
@@ -168,7 +168,7 @@ internal class ManualLyricsSearch(
 
     fun protectedRevision(target: SongIdentity): String? = committer.protectedRevision(target)
 
-    private fun request(source: PlainLyricsSearchSource, operation: String, id: String, song: SongIdentity,
+    private fun request(source: LyricsSearchSource, operation: String, id: String, song: SongIdentity,
         token: LyricsLookupCancellationToken, storefront: String? = null, provider: String = source.key, extra: JSONObject? = null): JSONObject {
         val request = JSONObject().put("provider",provider).put("operation",operation)
             .put("language",context.resources.configuration.locales[0]?.language.orEmpty())

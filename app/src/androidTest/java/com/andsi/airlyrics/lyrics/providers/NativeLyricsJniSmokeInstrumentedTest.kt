@@ -133,8 +133,8 @@ class NativeLyricsJniSmokeInstrumentedTest {
         }
     }
 
-    private fun fetchNeteasePlainLyricsValidation(lookupId: Long): NativePlainLyricsJsonResult {
-        return parseNativePlainLyricsResult(
+    private fun fetchNeteasePlainLyricsValidation(lookupId: Long): NativeLyricsJsonResult {
+        return parseNativeLyricsResult(
             NeteaseLyricsNative.fetchBestLyricsJson(
                 title = "",
                 artist = "",
@@ -142,12 +142,12 @@ class NativeLyricsJniSmokeInstrumentedTest {
                 durationMs = 0L,
                 lookupId = lookupId,
             ),
-            defaultSource = "netease-rust",
+            defaultProviderId = "netease-rust",
         )
     }
 
-    private fun fetchMusixmatchPlainLyricsValidation(): NativePlainLyricsJsonResult {
-        return parseNativePlainLyricsResult(
+    private fun fetchMusixmatchPlainLyricsValidation(): NativeLyricsJsonResult {
+        return parseNativeLyricsResult(
             MusixmatchLyricsNative.fetchBestLyricsJson(
                 title = "",
                 artist = "",
@@ -156,12 +156,12 @@ class NativeLyricsJniSmokeInstrumentedTest {
                 translationLanguageCode = "zh",
                 lookupId = MUSIXMATCH_VALIDATION_LOOKUP_ID,
             ),
-            defaultSource = "musixmatch-rust",
+            defaultProviderId = "musixmatch-rust",
         )
     }
 
-    private fun fetchLrclibPlainLyricsValidation(): NativePlainLyricsJsonResult {
-        return parseNativePlainLyricsResult(
+    private fun fetchLrclibPlainLyricsValidation(): NativeLyricsJsonResult {
+        return parseNativeLyricsResult(
             LrclibLyricsNative.fetchBestLyricsJson(
                 title = "",
                 artist = "",
@@ -169,17 +169,17 @@ class NativeLyricsJniSmokeInstrumentedTest {
                 durationMs = 0L,
                 lookupId = LRCLIB_VALIDATION_LOOKUP_ID,
             ),
-            defaultSource = "lrclib-rust",
+            defaultProviderId = "lrclib-rust",
         )
     }
 
-    private fun parseNativePlainLyricsResult(
+    private fun parseNativeLyricsResult(
         jsonText: String,
-        defaultSource: String,
-    ): NativePlainLyricsJsonResult {
-        return NativePlainLyricsResultParser.parse(
+        defaultProviderId: String,
+    ): NativeLyricsJsonResult {
+        return NativeLyricsResultParser.parse(
             jsonText = jsonText,
-            defaultSource = defaultSource,
+            defaultProviderId = defaultProviderId,
             fallbackTitle = "",
             fallbackArtist = "",
             fallbackAlbum = "",
@@ -188,14 +188,14 @@ class NativeLyricsJniSmokeInstrumentedTest {
     }
 
     private fun assertNativePlainLyricsError(
-        plainLyricsResult: NativePlainLyricsJsonResult,
+        plainLyricsResult: NativeLyricsJsonResult,
         expectedSource: String,
         expectedMessage: String,
         expectedErrorTypeName: String = "Unknown",
         expectedErrorType: LyricsLookupErrorType = LyricsLookupErrorType.Unknown,
     ) {
         assertFalse(plainLyricsResult.ok)
-        assertEquals(expectedSource, plainLyricsResult.plainSource)
+        assertEquals(expectedSource, plainLyricsResult.providerId)
         assertEquals(expectedErrorTypeName, plainLyricsResult.errorTypeName)
         assertEquals(expectedErrorType, plainLyricsResult.errorType)
         assertEquals(expectedMessage, plainLyricsResult.errorMessage)

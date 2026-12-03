@@ -4,7 +4,7 @@ import android.util.Log
 import com.andsi.airlyrics.BuildConfig
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.core.model.LyricsSearchMode
-import com.andsi.airlyrics.lyrics.PlainLyricsSearchRequest
+import com.andsi.airlyrics.lyrics.LyricsLookupRequest
 import java.util.concurrent.CancellationException
 import org.json.JSONObject
 
@@ -14,7 +14,7 @@ internal object InternationalTitleNative {
 }
 
 internal object InternationalTitleResolver {
-    fun resolve(request: PlainLyricsSearchRequest): PlainLyricsSearchRequest {
+    fun resolve(request: LyricsLookupRequest): LyricsLookupRequest {
         request.cancellationToken?.throwIfCancellationRequested()
         return try {
             val raw = withNativeLyricsCancellation(request.cancellationToken) { lookup ->

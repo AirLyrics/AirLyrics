@@ -110,7 +110,7 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         assertEquals(edited, editor().text.toString())
         capture("editor-stable-text-en-400")
         save()
-        assertEquals(edited, LyricsStorage.readPlainLyrics(context, "Song", "Artist", 10000))
+        assertEquals(edited, LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
     }
 
     @Test

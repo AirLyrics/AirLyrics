@@ -13,10 +13,10 @@ import androidx.core.view.ViewCompat
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.app.MainActivity
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.design.tokens.AirUiTokens
-import com.andsi.airlyrics.i18n.localizedPlainLyricsSourceCompactTitle
-import com.andsi.airlyrics.i18n.localizedPlainLyricsSourceTitle
+import com.andsi.airlyrics.i18n.localizedLyricsSourceCompactTitle
+import com.andsi.airlyrics.i18n.localizedLyricsSourceTitle
 import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import com.andsi.airlyrics.settings.store.QuickFloatingStore
 import com.andsi.airlyrics.ui.model.MainUiHost
@@ -69,10 +69,10 @@ class LyricsSourceOrderCardTest {
     @Test
     fun toggleOrderedSource_appendsNewSourceAtEnd() {
         assertEquals(
-            listOf(PlainLyricsSearchSource.NETEASE, PlainLyricsSearchSource.LRCLIB),
-            toggleOrderedPlainLyricsSource(
-                selectedSources = listOf(PlainLyricsSearchSource.NETEASE),
-                source = PlainLyricsSearchSource.LRCLIB
+            listOf(LyricsSearchSource.NETEASE, LyricsSearchSource.LRCLIB),
+            toggleOrderedLyricsSource(
+                selectedSources = listOf(LyricsSearchSource.NETEASE),
+                source = LyricsSearchSource.LRCLIB
             )
         )
     }
@@ -80,10 +80,10 @@ class LyricsSourceOrderCardTest {
     @Test
     fun toggleOrderedSource_emptySelectionSelectsFirstSource() {
         assertEquals(
-            listOf(PlainLyricsSearchSource.LRCLIB),
-            toggleOrderedPlainLyricsSource(
+            listOf(LyricsSearchSource.LRCLIB),
+            toggleOrderedLyricsSource(
                 selectedSources = emptyList(),
-                source = PlainLyricsSearchSource.LRCLIB
+                source = LyricsSearchSource.LRCLIB
             )
         )
     }
@@ -91,51 +91,51 @@ class LyricsSourceOrderCardTest {
     @Test
     fun toggleOrderedSource_removesSourceAndPreservesRemainingOrder() {
         assertEquals(
-            listOf(PlainLyricsSearchSource.NETEASE, PlainLyricsSearchSource.LRCLIB),
-            toggleOrderedPlainLyricsSource(
+            listOf(LyricsSearchSource.NETEASE, LyricsSearchSource.LRCLIB),
+            toggleOrderedLyricsSource(
                 selectedSources = listOf(
-                    PlainLyricsSearchSource.NETEASE,
-                    PlainLyricsSearchSource.MUSIXMATCH,
-                    PlainLyricsSearchSource.LRCLIB
+                    LyricsSearchSource.NETEASE,
+                    LyricsSearchSource.MUSIXMATCH,
+                    LyricsSearchSource.LRCLIB
                 ),
-                source = PlainLyricsSearchSource.MUSIXMATCH
+                source = LyricsSearchSource.MUSIXMATCH
             )
         )
     }
 
     @Test
     fun toggleOrderedSource_removesLastSelectedSource() {
-        val selectedSources = listOf(PlainLyricsSearchSource.LRCLIB)
+        val selectedSources = listOf(LyricsSearchSource.LRCLIB)
 
         assertEquals(
-            emptyList<PlainLyricsSearchSource>(),
-            toggleOrderedPlainLyricsSource(
+            emptyList<LyricsSearchSource>(),
+            toggleOrderedLyricsSource(
                 selectedSources = selectedSources,
-                source = PlainLyricsSearchSource.LRCLIB
+                source = LyricsSearchSource.LRCLIB
             )
         )
     }
 
     @Test
     fun toggleOrderedSource_reselectingMovesSourceToEnd() {
-        val withoutFirst = toggleOrderedPlainLyricsSource(
+        val withoutFirst = toggleOrderedLyricsSource(
             selectedSources = listOf(
-                PlainLyricsSearchSource.NETEASE,
-                PlainLyricsSearchSource.LRCLIB,
-                PlainLyricsSearchSource.MUSIXMATCH
+                LyricsSearchSource.NETEASE,
+                LyricsSearchSource.LRCLIB,
+                LyricsSearchSource.MUSIXMATCH
             ),
-            source = PlainLyricsSearchSource.NETEASE
+            source = LyricsSearchSource.NETEASE
         )
 
         assertEquals(
             listOf(
-                PlainLyricsSearchSource.LRCLIB,
-                PlainLyricsSearchSource.MUSIXMATCH,
-                PlainLyricsSearchSource.NETEASE
+                LyricsSearchSource.LRCLIB,
+                LyricsSearchSource.MUSIXMATCH,
+                LyricsSearchSource.NETEASE
             ),
-            toggleOrderedPlainLyricsSource(
+            toggleOrderedLyricsSource(
                 selectedSources = withoutFirst,
-                source = PlainLyricsSearchSource.NETEASE
+                source = LyricsSearchSource.NETEASE
             )
         )
     }
@@ -143,19 +143,19 @@ class LyricsSourceOrderCardTest {
     @Test
     fun orderedSourceOptions_placesSelectedSourcesFirstAndKeepsCanonicalRemainder() {
         val options = listOf(
-            PlainLyricsSearchSource.NETEASE,
-            PlainLyricsSearchSource.MUSIXMATCH,
-            PlainLyricsSearchSource.LRCLIB
+            LyricsSearchSource.NETEASE,
+            LyricsSearchSource.MUSIXMATCH,
+            LyricsSearchSource.LRCLIB
         )
 
         assertEquals(
             listOf(
-                PlainLyricsSearchSource.LRCLIB,
-                PlainLyricsSearchSource.NETEASE,
-                PlainLyricsSearchSource.MUSIXMATCH
+                LyricsSearchSource.LRCLIB,
+                LyricsSearchSource.NETEASE,
+                LyricsSearchSource.MUSIXMATCH
             ),
             orderedLyricsSourceOptions(
-                selectedSources = listOf(PlainLyricsSearchSource.LRCLIB),
+                selectedSources = listOf(LyricsSearchSource.LRCLIB),
                 sourceOptions = options
             )
         )
@@ -164,23 +164,23 @@ class LyricsSourceOrderCardTest {
 
     @Test
     fun sourceCard_persistsPriorityAndMovesStableButtonsInDisplayOrder() {
-        LyricsSettingsStore.setPlainLyricsSearchSources(
+        LyricsSettingsStore.setLyricsSearchSources(
             context,
-            listOf(PlainLyricsSearchSource.NETEASE)
+            listOf(LyricsSearchSource.NETEASE)
         )
         LyricsSettingsStore.setAutoSearchOnlineEnabled(context, false)
         val activity = launchActivity()
         val host = activity.graph.uiHost
         var card = createLyricsSourceOrderCard(host, host.lyricsSettingsState())
         var sourceRow = card.requireSourceOrderRow()
-        val originalButtons = PlainLyricsSearchSource.onlineSources.associateWith { source ->
+        val originalButtons = LyricsSearchSource.onlineSources.associateWith { source ->
             card.requireSourceButton(source)
         }
 
-        assertEquals(PlainLyricsSearchSource.onlineSources, sourceRow.displayedSources())
-        assertPriorityButton(originalButtons.getValue(PlainLyricsSearchSource.NETEASE), host, 1)
+        assertEquals(LyricsSearchSource.onlineSources, sourceRow.displayedSources())
+        assertPriorityButton(originalButtons.getValue(LyricsSearchSource.NETEASE), host, 1)
 
-        val lrclibButton = originalButtons.getValue(PlainLyricsSearchSource.LRCLIB)
+        val lrclibButton = originalButtons.getValue(LyricsSearchSource.LRCLIB)
         assertFalse(lrclibButton.isSelected)
         assertEquals(
             host.getString(R.string.ui_lyrics_source_not_selected_state),
@@ -190,79 +190,79 @@ class LyricsSourceOrderCardTest {
 
         assertEquals(
             listOf(
-                PlainLyricsSearchSource.NETEASE,
-                PlainLyricsSearchSource.LRCLIB,
-                PlainLyricsSearchSource.MUSIXMATCH,
-                PlainLyricsSearchSource.SPICY,
-                PlainLyricsSearchSource.APPLE
+                LyricsSearchSource.NETEASE,
+                LyricsSearchSource.LRCLIB,
+                LyricsSearchSource.MUSIXMATCH,
+                LyricsSearchSource.SPICY,
+                LyricsSearchSource.APPLE
             ),
             sourceRow.displayedSources()
         )
-        assertSame(lrclibButton, card.requireSourceButton(PlainLyricsSearchSource.LRCLIB))
+        assertSame(lrclibButton, card.requireSourceButton(LyricsSearchSource.LRCLIB))
         assertPriorityButton(lrclibButton, host, 2)
 
-        originalButtons.getValue(PlainLyricsSearchSource.MUSIXMATCH).performClick()
+        originalButtons.getValue(LyricsSearchSource.MUSIXMATCH).performClick()
         val allSources = listOf(
-            PlainLyricsSearchSource.NETEASE,
-            PlainLyricsSearchSource.LRCLIB,
-            PlainLyricsSearchSource.MUSIXMATCH
+            LyricsSearchSource.NETEASE,
+            LyricsSearchSource.LRCLIB,
+            LyricsSearchSource.MUSIXMATCH
         )
-        assertEquals(allSources, LyricsSettingsStore.getPlainLyricsSearchSources(context))
-        assertEquals(allSources + PlainLyricsSearchSource.SPICY + PlainLyricsSearchSource.APPLE, sourceRow.displayedSources())
+        assertEquals(allSources, LyricsSettingsStore.getLyricsSearchSources(context))
+        assertEquals(allSources + LyricsSearchSource.SPICY + LyricsSearchSource.APPLE, sourceRow.displayedSources())
         allSources.forEachIndexed { index, source ->
             assertPriorityButton(originalButtons.getValue(source), host, index + 1)
         }
         card = createLyricsSourceOrderCard(host, host.lyricsSettingsState())
         sourceRow = card.requireSourceOrderRow()
-        assertEquals(allSources + PlainLyricsSearchSource.SPICY + PlainLyricsSearchSource.APPLE, sourceRow.displayedSources())
+        assertEquals(allSources + LyricsSearchSource.SPICY + LyricsSearchSource.APPLE, sourceRow.displayedSources())
         allSources.forEachIndexed { index, source ->
             assertPriorityButton(card.requireSourceButton(source), host, index + 1)
         }
 
-        val neteaseButton = card.requireSourceButton(PlainLyricsSearchSource.NETEASE)
+        val neteaseButton = card.requireSourceButton(LyricsSearchSource.NETEASE)
         neteaseButton.performClick()
         assertEquals(
-            listOf(PlainLyricsSearchSource.LRCLIB, PlainLyricsSearchSource.MUSIXMATCH),
-            LyricsSettingsStore.getPlainLyricsSearchSources(context)
+            listOf(LyricsSearchSource.LRCLIB, LyricsSearchSource.MUSIXMATCH),
+            LyricsSettingsStore.getLyricsSearchSources(context)
         )
         assertEquals(
             listOf(
-                PlainLyricsSearchSource.LRCLIB,
-                PlainLyricsSearchSource.MUSIXMATCH,
-                PlainLyricsSearchSource.NETEASE,
-                PlainLyricsSearchSource.SPICY,
-                PlainLyricsSearchSource.APPLE
+                LyricsSearchSource.LRCLIB,
+                LyricsSearchSource.MUSIXMATCH,
+                LyricsSearchSource.NETEASE,
+                LyricsSearchSource.SPICY,
+                LyricsSearchSource.APPLE
             ),
             sourceRow.displayedSources()
         )
-        assertSame(neteaseButton, card.requireSourceButton(PlainLyricsSearchSource.NETEASE))
+        assertSame(neteaseButton, card.requireSourceButton(LyricsSearchSource.NETEASE))
         assertFalse(neteaseButton.isSelected)
-        assertPriorityButton(card.requireSourceButton(PlainLyricsSearchSource.LRCLIB), host, 1)
-        assertPriorityButton(card.requireSourceButton(PlainLyricsSearchSource.MUSIXMATCH), host, 2)
+        assertPriorityButton(card.requireSourceButton(LyricsSearchSource.LRCLIB), host, 1)
+        assertPriorityButton(card.requireSourceButton(LyricsSearchSource.MUSIXMATCH), host, 2)
 
-        card.requireSourceButton(PlainLyricsSearchSource.LRCLIB).performClick()
+        card.requireSourceButton(LyricsSearchSource.LRCLIB).performClick()
         assertEquals(
             listOf(
-                PlainLyricsSearchSource.MUSIXMATCH,
-                PlainLyricsSearchSource.NETEASE,
-                PlainLyricsSearchSource.LRCLIB,
-                PlainLyricsSearchSource.SPICY,
-                PlainLyricsSearchSource.APPLE
+                LyricsSearchSource.MUSIXMATCH,
+                LyricsSearchSource.NETEASE,
+                LyricsSearchSource.LRCLIB,
+                LyricsSearchSource.SPICY,
+                LyricsSearchSource.APPLE
             ),
             sourceRow.displayedSources()
         )
-        val soleSelectedButton = card.requireSourceButton(PlainLyricsSearchSource.MUSIXMATCH)
+        val soleSelectedButton = card.requireSourceButton(LyricsSearchSource.MUSIXMATCH)
         soleSelectedButton.performClick()
 
         assertEquals(
-            emptyList<PlainLyricsSearchSource>(),
-            LyricsSettingsStore.getPlainLyricsSearchSources(context)
+            emptyList<LyricsSearchSource>(),
+            LyricsSettingsStore.getLyricsSearchSources(context)
         )
         assertEquals(
-            PlainLyricsSearchSource.onlineSources,
+            LyricsSearchSource.onlineSources,
             sourceRow.displayedSources()
         )
-        PlainLyricsSearchSource.onlineSources.forEach { source ->
+        LyricsSearchSource.onlineSources.forEach { source ->
             assertUnselectedButton(card.requireSourceButton(source), host)
         }
         assertFalse(LyricsSettingsStore.isAutoSearchOnlineEnabled(context))
@@ -272,33 +272,33 @@ class LyricsSourceOrderCardTest {
     fun sourceCard_emptySelectionClickSelectsPriorityOneAndMovesTileFirst() {
         val activity = launchActivity()
         val host = activity.graph.uiHost
-        val emptyState = host.lyricsSettingsState().copy(selectedPlainLyricsSources = emptyList())
+        val emptyState = host.lyricsSettingsState().copy(selectedLyricsSources = emptyList())
         val card = createLyricsSourceOrderCard(host, emptyState)
 
-        card.requireSourceButton(PlainLyricsSearchSource.LRCLIB).performClick()
+        card.requireSourceButton(LyricsSearchSource.LRCLIB).performClick()
 
         assertEquals(
-            listOf(PlainLyricsSearchSource.LRCLIB),
-            LyricsSettingsStore.getPlainLyricsSearchSources(context)
+            listOf(LyricsSearchSource.LRCLIB),
+            LyricsSettingsStore.getLyricsSearchSources(context)
         )
         assertEquals(
             listOf(
-                PlainLyricsSearchSource.LRCLIB,
-                PlainLyricsSearchSource.NETEASE,
-                PlainLyricsSearchSource.MUSIXMATCH,
-                PlainLyricsSearchSource.SPICY,
-                PlainLyricsSearchSource.APPLE
+                LyricsSearchSource.LRCLIB,
+                LyricsSearchSource.NETEASE,
+                LyricsSearchSource.MUSIXMATCH,
+                LyricsSearchSource.SPICY,
+                LyricsSearchSource.APPLE
             ),
             card.requireSourceOrderRow().displayedSources()
         )
-        assertPriorityButton(card.requireSourceButton(PlainLyricsSearchSource.LRCLIB), host, 1)
+        assertPriorityButton(card.requireSourceButton(LyricsSearchSource.LRCLIB), host, 1)
     }
 
     @Test
     fun sourceCard_clickStartsPhysicalReorderAnimationAndSettles() {
-        LyricsSettingsStore.setPlainLyricsSearchSources(
+        LyricsSettingsStore.setLyricsSearchSources(
             context,
-            listOf(PlainLyricsSearchSource.NETEASE)
+            listOf(LyricsSearchSource.NETEASE)
         )
         val activity = launchActivity()
         val host = activity.graph.uiHost
@@ -307,7 +307,7 @@ class LyricsSourceOrderCardTest {
         activity.setContentView(card)
         measureAndLayout(card, host.dp(280))
 
-        val target = card.requireSourceButton(PlainLyricsSearchSource.LRCLIB)
+        val target = card.requireSourceButton(LyricsSearchSource.LRCLIB)
         target.performClick()
         assertFalse("Destination must not highlight before layout", target.isSelected)
         measureAndLayout(card, host.dp(280))
@@ -315,11 +315,11 @@ class LyricsSourceOrderCardTest {
 
         assertEquals(
             listOf(
-                PlainLyricsSearchSource.NETEASE,
-                PlainLyricsSearchSource.LRCLIB,
-                PlainLyricsSearchSource.MUSIXMATCH,
-                PlainLyricsSearchSource.SPICY,
-                PlainLyricsSearchSource.APPLE
+                LyricsSearchSource.NETEASE,
+                LyricsSearchSource.LRCLIB,
+                LyricsSearchSource.MUSIXMATCH,
+                LyricsSearchSource.SPICY,
+                LyricsSearchSource.APPLE
             ),
             sourceRow.displayedSources()
         )
@@ -339,12 +339,12 @@ class LyricsSourceOrderCardTest {
         val activity = launchActivity()
         val host = activity.graph.uiHost
         val card = createLyricsSourceOrderCard(
-            host, host.lyricsSettingsState().copy(selectedPlainLyricsSources = emptyList())
+            host, host.lyricsSettingsState().copy(selectedLyricsSources = emptyList())
         )
         val row = card.requireSourceOrderRow()
         activity.setContentView(card)
         measureAndLayout(card, host.dp(280))
-        val target = card.requireSourceButton(PlainLyricsSearchSource.LRCLIB)
+        val target = card.requireSourceButton(LyricsSearchSource.LRCLIB)
         target.performClick()
         measureAndLayout(card, host.dp(280))
         row.viewTreeObserver.dispatchOnPreDraw()
@@ -364,26 +364,26 @@ class LyricsSourceOrderCardTest {
         val activity = launchActivity()
         val host = activity.graph.uiHost
         val card = createLyricsSourceOrderCard(
-            host, host.lyricsSettingsState().copy(selectedPlainLyricsSources = emptyList())
+            host, host.lyricsSettingsState().copy(selectedLyricsSources = emptyList())
         )
         activity.setContentView(card)
         measureAndLayout(card, host.dp(280))
-        val target = card.requireSourceButton(PlainLyricsSearchSource.LRCLIB)
+        val target = card.requireSourceButton(LyricsSearchSource.LRCLIB)
         target.performClick()
         assertPriorityButton(target, host, 1)
     }
 
     @Test
     fun sourceCard_longPressShowsThemedTooltipWithoutChangingSelection() {
-        val selected = listOf(PlainLyricsSearchSource.NETEASE)
-        LyricsSettingsStore.setPlainLyricsSearchSources(context, selected)
+        val selected = listOf(LyricsSearchSource.NETEASE)
+        LyricsSettingsStore.setLyricsSearchSources(context, selected)
         val activity = launchActivity()
         val host = activity.graph.uiHost
         val card = createLyricsSourceOrderCard(host, host.lyricsSettingsState())
         activity.setContentView(card)
         measureAndLayout(card, host.dp(360))
         shadowOf(Looper.getMainLooper()).idle()
-        val target = card.requireSourceButton(PlainLyricsSearchSource.LRCLIB)
+        val target = card.requireSourceButton(LyricsSearchSource.LRCLIB)
         val order = card.requireSourceOrderRow().displayedSources()
         val application = shadowOf(activity.application)
 
@@ -392,8 +392,8 @@ class LyricsSourceOrderCardTest {
         val popup = requireNotNull(application.latestPopupWindow)
         assertTrue(popup.isShowing)
         assertFalse(popup.isFocusable)
-        assertTrue(popup.contentView.hasText(host.localizedPlainLyricsSourceTitle(target.source)))
-        assertEquals(selected, LyricsSettingsStore.getPlainLyricsSearchSources(context))
+        assertTrue(popup.contentView.hasText(host.localizedLyricsSourceTitle(target.source)))
+        assertEquals(selected, LyricsSettingsStore.getLyricsSearchSources(context))
         assertEquals(order, card.requireSourceOrderRow().displayedSources())
         assertFalse(target.isSelected)
         assertTrue(host.auxiliaryDialogs.isEmpty())
@@ -413,7 +413,7 @@ class LyricsSourceOrderCardTest {
         val card = createLyricsSourceOrderCard(
             host,
             host.lyricsSettingsState().copy(
-                selectedPlainLyricsSources = PlainLyricsSearchSource.onlineSources
+                selectedLyricsSources = LyricsSearchSource.onlineSources
             )
         )
         val sourceRow = card.requireSourceOrderRow()
@@ -425,7 +425,7 @@ class LyricsSourceOrderCardTest {
         assertSame(sourceRow, cardLayout.getChildAt(1))
         assertEquals(5, sourceRow.sourceButtons().size)
         assertTrue(sourceRow.getChildAt(0).width > sourceRow.width)
-        val buttons = PlainLyricsSearchSource.onlineSources.map { source ->
+        val buttons = LyricsSearchSource.onlineSources.map { source ->
             card.requireSourceButton(source)
         }
         assertEquals(1, buttons.map { it.top }.distinct().size)
@@ -434,7 +434,7 @@ class LyricsSourceOrderCardTest {
         assertEquals(1, buttons.map { it.measuredHeight }.distinct().size)
         assertEquals(host.dp(AirUiTokens.Layout.LyricsSourceButtonHeight), buttons.first().measuredHeight)
         buttons.forEachIndexed { index, button ->
-            val title = button.requireTextView(host.localizedPlainLyricsSourceCompactTitle(button.source))
+            val title = button.requireTextView(host.localizedLyricsSourceCompactTitle(button.source))
             val priority = button.requireTextView((index + 1).toString())
             assertEquals(1, title.lineCount)
             assertEquals(0, title.layout.getEllipsisCount(0))
@@ -453,8 +453,8 @@ class LyricsSourceOrderCardTest {
 
     @Test
     fun settingsHomeLyricsSummaryUsesSourceNamesWithoutPriorityPunctuation() {
-        val sources = PlainLyricsSearchSource.onlineSources
-        LyricsSettingsStore.setPlainLyricsSearchSources(context, sources)
+        val sources = LyricsSearchSource.onlineSources
+        LyricsSettingsStore.setLyricsSearchSources(context, sources)
         val activity = launchActivity()
         val host = activity.graph.uiHost
 
@@ -481,29 +481,29 @@ class LyricsSourceOrderCardTest {
         val activity = launchActivity()
         val host = activity.graph.uiHost
         val row = LyricsSourceOrderRow(host)
-        val buttons = PlainLyricsSearchSource.onlineSources.associateWith { source ->
+        val buttons = LyricsSearchSource.onlineSources.associateWith { source ->
             LyricsSourceOptionButton(
                 host = host,
                 source = source,
-                compactTitle = host.localizedPlainLyricsSourceCompactTitle(source)
+                compactTitle = host.localizedLyricsSourceCompactTitle(source)
             ).apply {
-                render(selectedPriority = null, fullTitle = host.localizedPlainLyricsSourceTitle(source))
+                render(selectedPriority = null, fullTitle = host.localizedLyricsSourceTitle(source))
             }
         }
         activity.setContentView(row)
-        val initialOrder = PlainLyricsSearchSource.onlineSources.map(buttons::getValue)
+        val initialOrder = LyricsSearchSource.onlineSources.map(buttons::getValue)
         row.setSourceOrder(initialOrder, animate = false)
         measureAndLayout(row, host.dp(280))
 
         val animatedOrder = listOf(
-            PlainLyricsSearchSource.LRCLIB,
-            PlainLyricsSearchSource.NETEASE,
-            PlainLyricsSearchSource.MUSIXMATCH,
-            PlainLyricsSearchSource.SPICY,
-            PlainLyricsSearchSource.APPLE
+            LyricsSearchSource.LRCLIB,
+            LyricsSearchSource.NETEASE,
+            LyricsSearchSource.MUSIXMATCH,
+            LyricsSearchSource.SPICY,
+            LyricsSearchSource.APPLE
         ).map(buttons::getValue)
-        val target = buttons.getValue(PlainLyricsSearchSource.LRCLIB)
-        target.render(1, host.localizedPlainLyricsSourceTitle(target.source), deferHighlight = true)
+        val target = buttons.getValue(LyricsSearchSource.LRCLIB)
+        target.render(1, host.localizedLyricsSourceTitle(target.source), deferHighlight = true)
         row.setSourceOrder(animatedOrder, animate = true)
         measureAndLayout(row, host.dp(280))
         row.viewTreeObserver.dispatchOnPreDraw()
@@ -522,11 +522,11 @@ class LyricsSourceOrderCardTest {
         }
 
         val latestOrder = listOf(
-            PlainLyricsSearchSource.MUSIXMATCH,
-            PlainLyricsSearchSource.LRCLIB,
-            PlainLyricsSearchSource.NETEASE,
-            PlainLyricsSearchSource.SPICY,
-            PlainLyricsSearchSource.APPLE
+            LyricsSearchSource.MUSIXMATCH,
+            LyricsSearchSource.LRCLIB,
+            LyricsSearchSource.NETEASE,
+            LyricsSearchSource.SPICY,
+            LyricsSearchSource.APPLE
         ).map(buttons::getValue)
         row.setSourceOrder(latestOrder, animate = true)
         measureAndLayout(row, host.dp(280))
@@ -547,7 +547,7 @@ class LyricsSourceOrderCardTest {
         val host = launchActivity().graph.uiHost
         for ((key, expected) in listOf("" to false, "invalid" to false, "sl_pk_" to false, "sl_pk_fake-key" to true)) {
             assertEquals(expected, com.andsi.airlyrics.lyrics.providers.SpicyLyricsProvider.isConfigured(key))
-            val button = LyricsSourceOptionButton(host, PlainLyricsSearchSource.SPICY, "Spicy") {
+            val button = LyricsSourceOptionButton(host, LyricsSearchSource.SPICY, "Spicy") {
                 com.andsi.airlyrics.core.model.LyricsSourceCapability.spicyConfigured(key)
             }
             button.render(null, "Spicy")
@@ -578,7 +578,7 @@ class LyricsSourceOrderCardTest {
             context.getString(R.string.ui_lyrics_source_selected_priority_state, priority),
             ViewCompat.getStateDescription(button)
         )
-        assertEquals(context.localizedPlainLyricsSourceTitle(button.source), button.contentDescription)
+        assertEquals(context.localizedLyricsSourceTitle(button.source), button.contentDescription)
         assertEquals(Button::class.java.name, button.accessibilityClassName)
         val priorityLabel = button.requireTextView(priority.toString())
         assertTrue(priorityLabel.isShown || priorityLabel.visibility == View.VISIBLE)
@@ -620,7 +620,7 @@ class LyricsSourceOrderCardTest {
     private fun ViewGroup.sourceButtons(): List<LyricsSourceOptionButton> =
         descendantsAndSelf().filterIsInstance<LyricsSourceOptionButton>().toList()
 
-    private fun View.requireSourceButton(source: PlainLyricsSearchSource): LyricsSourceOptionButton =
+    private fun View.requireSourceButton(source: LyricsSearchSource): LyricsSourceOptionButton =
         descendantsAndSelf()
             .filterIsInstance<LyricsSourceOptionButton>()
             .firstOrNull { it.source == source }

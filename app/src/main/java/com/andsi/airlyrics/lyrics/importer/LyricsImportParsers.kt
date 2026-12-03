@@ -6,7 +6,7 @@ import com.andsi.airlyrics.lyrics.parser.TtmlParseResult
 import com.andsi.airlyrics.lyrics.parser.TtmlParser
 import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
 import com.andsi.airlyrics.lyrics.parser.toParsedWordByWordLyrics
-import com.andsi.airlyrics.lyrics.parser.toPlainLrc
+import com.andsi.airlyrics.lyrics.parser.toLineLrc
 
 internal sealed interface LyricsTextParseResult<out T> {
     data class Success<T>(val value: T) : LyricsTextParseResult<T>
@@ -17,16 +17,16 @@ internal sealed interface LyricsTextParseResult<out T> {
 }
 
 internal object LyricsImportParsers {
-    fun parsePlain(
+    fun parseLyricsText(
         format: LyricsDocumentFormat,
         text: String
     ): LyricsTextParseResult<String> {
         return when (format) {
-            LyricsDocumentFormat.LRC -> parsePlainLrc(text)
+            LyricsDocumentFormat.LRC -> parseLineLrc(text)
             LyricsDocumentFormat.TXT -> if (text.isNotBlank() && '\u0000' !in text)
                 LyricsTextParseResult.Success(text.removePrefix("\uFEFF")) else LyricsTextParseResult.InvalidFormat()
             LyricsDocumentFormat.TTML -> when (val result = TtmlParser.parse(text)) {
-                is TtmlParseResult.Success -> result.document.toPlainLrc()
+                is TtmlParseResult.Success -> result.document.toLineLrc()
                     .takeIf { it.isNotBlank() }
                     ?.let { LyricsTextParseResult.Success(it) }
                     ?: LyricsTextParseResult.InvalidFormat()
@@ -60,7 +60,7 @@ internal object LyricsImportParsers {
         }
     }
 
-    private fun parsePlainLrc(text: String): LyricsTextParseResult<String> {
+    private fun parseLineLrc(text: String): LyricsTextParseResult<String> {
         val validation = LrcParser.validateForStorage(text)
         if (!validation.isValid) {
             return LyricsTextParseResult.InvalidFormat(validation.invalidLineNumbers)

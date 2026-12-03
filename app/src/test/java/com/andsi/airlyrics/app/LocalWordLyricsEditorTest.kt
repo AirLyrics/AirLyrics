@@ -12,7 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
-import com.andsi.airlyrics.lyrics.WordLyricsDocument
+import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
 import com.andsi.airlyrics.lyrics.storage.LyricsStorageTestBase
 import com.andsi.airlyrics.lyrics.storage.WordByWordLyricsStorageOps
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
@@ -257,6 +257,6 @@ class LocalWordLyricsEditorTest : LyricsStorageTestBase() {
     private fun inputs() = descendants(dialog().window!!.decorView).filterIsInstance<EditText>()
     private fun button(res: Int): TextView = descendants(dialog().window!!.decorView).filterIsInstance<TextView>()
         .first { it.text.toString() == activity.getString(res) && it.isShown }
-    private fun draft() = WordLyricsDocument.parse(activity.graph.uiHost.editorSession.state.value!!.text)
+    private fun draft() = EditableWordByWordDocument.parse(activity.graph.uiHost.editorSession.state.value!!.text)
     private fun settle() = ShadowLooper.idleMainLooper(350, TimeUnit.MILLISECONDS)
 }

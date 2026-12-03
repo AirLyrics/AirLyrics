@@ -60,7 +60,7 @@ internal fun FloatingLyricsService.applyCurrentMediaInfo(media: CurrentMediaInfo
     if (!mediaSnapshotGate.markAcceptedIfFresh(media)) return false
 
     val song = media.toSongIdentity()
-    if (currentMedia.isEmpty || !currentMedia.toSongIdentity().isSameSong(song)) {
+    if (currentMedia.isEmpty || !currentMedia.toSongIdentity().matchesTitleAndArtist(song)) {
         playbackClock.reset()
     }
     currentMedia = media

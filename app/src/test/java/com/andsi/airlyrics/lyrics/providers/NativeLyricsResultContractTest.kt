@@ -11,12 +11,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
-class NativePlainLyricsResultContractTest {
+class NativeLyricsResultContractTest {
     @Test
     fun successFixture_mapsThroughNeteasePlainLyricsProductionProvider() {
         val nativeResult =
             requireNotNull(
-                NeteasePlainLyricsProvider.mapNativePlainLyricsResultJson(
+                NeteaseLyricsProvider.mapNativeLyricsResultJson(
                     jsonText = fixtureCase("success"),
                     fallbackTitle = "Fallback Title",
                     fallbackArtist = "Fallback Artist",
@@ -24,13 +24,13 @@ class NativePlainLyricsResultContractTest {
                 ),
             )
         val domainResult =
-            requireNotNull(NeteasePlainLyricsProvider.toProviderResult(nativeResult))
+            requireNotNull(NeteaseLyricsProvider.toProviderResult(nativeResult))
 
-        assertEquals("netease-rust", nativeResult.plainSource)
+        assertEquals("netease-rust", nativeResult.providerId)
         assertEquals("contract-track-42", nativeResult.songId)
-        assertEquals("netease", domainResult.plainProviderId)
-        assertEquals("NetEase Lyrics", domainResult.plainProviderName)
-        assertEquals("[00:01.00]Original line", domainResult.plainLrc)
+        assertEquals("netease", domainResult.providerId)
+        assertEquals("NetEase Lyrics", domainResult.providerName)
+        assertEquals("[00:01.00]Original line", domainResult.lineLrc)
         assertEquals("[00:01.00]Translated line", domainResult.translatedLrc)
         assertEquals("Contract Song", domainResult.matchedTitle)
         assertEquals("Contract Artist", domainResult.matchedArtist)
@@ -41,7 +41,7 @@ class NativePlainLyricsResultContractTest {
     @Test
     fun translatedOnlyNeteaseResultKeepsTranslationSemantics() {
         val nativeResult = requireNotNull(
-            NeteasePlainLyricsProvider.mapNativePlainLyricsResultJson(
+            NeteaseLyricsProvider.mapNativeLyricsResultJson(
                 jsonText = JSONObject()
                     .put("ok", true)
                     .put("source", "netease-rust")
@@ -55,9 +55,9 @@ class NativePlainLyricsResultContractTest {
                 fallbackDurationMs = 60_000L,
             )
         )
-        val domainResult = requireNotNull(NeteasePlainLyricsProvider.toProviderResult(nativeResult))
+        val domainResult = requireNotNull(NeteaseLyricsProvider.toProviderResult(nativeResult))
 
-        assertEquals("", domainResult.plainLrc)
+        assertEquals("", domainResult.lineLrc)
         assertEquals("[00:01.00]Translated line", domainResult.translatedLrc)
     }
 
@@ -65,7 +65,7 @@ class NativePlainLyricsResultContractTest {
     fun translatedFixture_mapsThroughMusixmatchPlainLyricsProductionProviderWithTranslation() {
         val nativeResult =
             requireNotNull(
-                MusixmatchPlainLyricsProvider.mapNativePlainLyricsResultJson(
+                MusixmatchLyricsProvider.mapNativeLyricsResultJson(
                     jsonText = fixtureCase("translated_success"),
                     fallbackTitle = "Fallback Title",
                     fallbackArtist = "Fallback Artist",
@@ -75,12 +75,12 @@ class NativePlainLyricsResultContractTest {
                 ),
             )
         val domainResult =
-            requireNotNull(MusixmatchPlainLyricsProvider.toProviderResult(nativeResult))
+            requireNotNull(MusixmatchLyricsProvider.toProviderResult(nativeResult))
 
-        assertEquals("musixmatch-rust", nativeResult.plainSource)
-        assertEquals("musixmatch", domainResult.plainProviderId)
-        assertEquals("Musixmatch", domainResult.plainProviderName)
-        assertEquals("[00:03.00]Original subtitle", domainResult.plainLrc)
+        assertEquals("musixmatch-rust", nativeResult.providerId)
+        assertEquals("musixmatch", domainResult.providerId)
+        assertEquals("Musixmatch", domainResult.providerName)
+        assertEquals("[00:03.00]Original subtitle", domainResult.lineLrc)
         assertEquals("[00:03.00]Translated subtitle", domainResult.translatedLrc)
     }
 
@@ -88,7 +88,7 @@ class NativePlainLyricsResultContractTest {
     fun providerErrorFixture_mapsThroughMusixmatchPlainLyricsProductionProvider() {
         val exception =
             runCatching {
-                MusixmatchPlainLyricsProvider.mapNativePlainLyricsResultJson(
+                MusixmatchLyricsProvider.mapNativeLyricsResultJson(
                     jsonText = fixtureCase("provider_error"),
                     fallbackTitle = "Fallback Title",
                     fallbackArtist = "Fallback Artist",
@@ -110,7 +110,7 @@ class NativePlainLyricsResultContractTest {
     fun nullableFixture_mapsFallbacksThroughMusixmatchPlainLyricsProductionProvider() {
         val nativeResult =
             requireNotNull(
-                MusixmatchPlainLyricsProvider.mapNativePlainLyricsResultJson(
+                MusixmatchLyricsProvider.mapNativeLyricsResultJson(
                     jsonText = fixtureCase("nullable_success"),
                     fallbackTitle = "Fallback Title",
                     fallbackArtist = "Fallback Artist",
@@ -120,17 +120,17 @@ class NativePlainLyricsResultContractTest {
                 ),
             )
         val domainResult =
-            requireNotNull(MusixmatchPlainLyricsProvider.toProviderResult(nativeResult))
+            requireNotNull(MusixmatchLyricsProvider.toProviderResult(nativeResult))
 
-        assertEquals("musixmatch-rust", nativeResult.plainSource)
+        assertEquals("musixmatch-rust", nativeResult.providerId)
         assertEquals("Fallback Album", nativeResult.album)
         assertEquals(60_000L, nativeResult.durationMs)
         assertNull(nativeResult.translatedLrc)
         assertNull(nativeResult.errorType)
         assertNull(nativeResult.errorMessage)
-        assertEquals("musixmatch", domainResult.plainProviderId)
-        assertEquals("Musixmatch", domainResult.plainProviderName)
-        assertEquals("[00:02.00]Original only", domainResult.plainLrc)
+        assertEquals("musixmatch", domainResult.providerId)
+        assertEquals("Musixmatch", domainResult.providerName)
+        assertEquals("[00:02.00]Original only", domainResult.lineLrc)
         assertNull(domainResult.translatedLrc)
     }
 

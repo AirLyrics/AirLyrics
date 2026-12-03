@@ -23,11 +23,11 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
                     context = context,
                     title = "Song $index",
                     artist = "Artist $index",
-                    duration = 180_000L + index * 1_000L,
-                    plainLrc = "[00:01.00]line $index",
+                    durationMs = 180_000L + index * 1_000L,
+                    lineLrc = "[00:01.00]line $index",
                     album = "Album $index",
-                    plainSource = LyricsStorage.SOURCE_MANUAL_IMPORT,
-                    plainProvider = "provider-$index"
+                    provenance = LyricsStorage.PROVENANCE_MANUAL_IMPORT,
+                    providerId = "provider-$index"
                 )
             )
         }
@@ -52,9 +52,9 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
             ).storageKey(),
             item.indexKey
         )
-        assertEquals(LyricsStorage.SOURCE_MANUAL_IMPORT, item.source)
-        assertEquals("provider-4", item.provider)
-        assertTrue(item.hasPlainLyrics)
+        assertEquals(LyricsStorage.PROVENANCE_MANUAL_IMPORT, item.provenance)
+        assertEquals("provider-4", item.providerId)
+        assertTrue(item.hasLyricsText)
         assertFalse(item.hasWordByWordLyrics)
         assertTrue(item.canDelete)
     }
@@ -67,7 +67,7 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
                 artist = "AndSi",
                 durationMs = 180_000L,
             )
-        val managedFileName = LyricsFileNaming.managedPlainFileName(identity)
+        val managedFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
 
         assertTrue(
             LyricsFileStore.writeManagedLyrics(
@@ -101,7 +101,7 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
                 identity.artist,
                 identity.durationMs,
             )
-        val managedFileName = LyricsFileNaming.managedPlainFileName(identity)
+        val managedFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
         File(LyricsStoragePaths.fallbackLyricsDir(context), legacyFileName)
             .writeText("[00:01.00]legacy")
         assertTrue(
@@ -115,8 +115,8 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
         val listed = LyricsStorage.listRecentLyrics(context)
 
         val legacyItem = listed.single { it.name == legacyFileName }
-        assertEquals(LyricsStorage.SOURCE_LEGACY, legacyItem.source)
-        assertTrue(legacyItem.hasPlainLyrics)
+        assertEquals(LyricsStorage.PROVENANCE_LEGACY, legacyItem.provenance)
+        assertTrue(legacyItem.hasLyricsText)
         assertFalse(listed.any { it.name == managedFileName })
     }
 
@@ -128,12 +128,12 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
                 context = context,
                 title = "Sized Plain Lyrics",
                 artist = "AndSi",
-                duration = 182_000L,
-                plainLrc = plainLyrics
+                durationMs = 182_000L,
+                lineLrc = plainLyrics
             )
         )
 
-        val info = LyricsStorage.getLocalPlainLyricsInfo(
+        val info = LyricsStorage.readLyricsTextInfo(
             context,
             "Sized Plain Lyrics",
             "AndSi",
@@ -142,7 +142,7 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
 
         assertEquals(
             plainLyrics.toByteArray().size.toLong(),
-            LyricsStorage.localLyricsFileSize(context, info!!.plainFileName)
+            LyricsStorage.localLyricsFileSize(context, info!!.lyricsTextFileName)
         )
     }
 
@@ -163,7 +163,7 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
                 context = context,
                 title = "Sized Word By Word Lyrics",
                 artist = "AndSi",
-                duration = 183_000L,
+                durationMs = 183_000L,
                 wordByWordLines = wordByWordLines
             )
         )
@@ -171,7 +171,7 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
         val item = LyricsStorage.listRecentLyrics(context)
             .single { it.title == "Sized Word By Word Lyrics" }
 
-        assertFalse(item.hasPlainLyrics)
+        assertFalse(item.hasLyricsText)
         assertTrue(item.hasWordByWordLyrics)
         assertTrue(item.sizeBytes > 0L)
     }

@@ -18,14 +18,14 @@ object SpicyLyricsProvider : LyricsProvider {
     private val fetchLock = ReentrantLock()
     private val misses = LinkedHashMap<String, Long>()
 
-    override fun cached(request: PlainLyricsSearchRequest): LyricsProviderResult? {
+    override fun cached(request: LyricsLookupRequest): LyricsProviderResult? {
         val cache = SpicyLyricsCache.forContext(request.context)
         val key = SpicyLyricsCache.key(request.title, request.artist, request.durationMs)
         val id = com.andsi.airlyrics.core.model.SpotifyTrackId.parse(request.spotifyTrackId)
         return if (id == null) cache.read(key) else cache.readForTrack(key, id)
     }
 
-    override fun fetch(request: PlainLyricsSearchRequest): Result<LyricsProviderResult?> = runCatching {
+    override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> = runCatching {
         while (!fetchLock.tryLock(100, TimeUnit.MILLISECONDS)) request.cancellationToken?.throwIfCancellationRequested()
         try {
             request.cancellationToken?.throwIfCancellationRequested()

@@ -16,8 +16,8 @@ class BatchLyricsDocumentReaderTest {
         val result = BatchLyricsDocumentReader.parse("file.lrc", "[00:01.00]<00:01.00>hello <00:02.00>world", LyricsDocumentFormat.LRC)
         assertNull(result.failure)
         assertEquals(2, result.document!!.words.single().segments.size)
-        assertTrue(result.document.plainLrc.contains("hello world"))
-        assertFalse(result.document.plainLrc.contains("<00:"))
+        assertTrue(result.document.lineLrc.contains("hello world"))
+        assertFalse(result.document.lineLrc.contains("<00:"))
     }
 
     @Test fun malformedWordTimingIsNotImportedAsOrdinaryText() {
@@ -44,7 +44,7 @@ class BatchLyricsDocumentReaderTest {
             as LyricsTextParseResult.Success
         val batch = BatchLyricsDocumentReader.parse("Song.lrc", text, LyricsDocumentFormat.LRC).document!!
         assertEquals(single.value.wordByWordLines, batch.words)
-        assertEquals(single.value.plainLrc, batch.plainLrc)
+        assertEquals(single.value.lineLrc, batch.lineLrc)
         assertEquals(2000L, batch.words.single().endMs)
     }
 

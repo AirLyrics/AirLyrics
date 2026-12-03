@@ -6,7 +6,7 @@ import android.graphics.Canvas
 import android.view.View
 import android.widget.TextView
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.testutil.descendants
@@ -183,7 +183,7 @@ class WordLyricsSearchDialogTest {
     @Test fun cancelUsesTheSameWindowAndPreservesUnderlyingDimming() {
         Robolectric.buildActivity(LyricsSearchActivity::class.java,intent()).setup().visible().use { controller ->
             val activity=controller.get()
-            val sheet=LyricsSourcesSheet.create(setOf(PlainLyricsSearchSource.NETEASE))
+            val sheet=LyricsSourcesSheet.create(setOf(LyricsSearchSource.NETEASE))
             sheet.showNow(activity.supportFragmentManager,LyricsSourcesSheet.TAG)
             settle()
             val shade=sheet.requireDialog().window!!.attributes.dimAmount

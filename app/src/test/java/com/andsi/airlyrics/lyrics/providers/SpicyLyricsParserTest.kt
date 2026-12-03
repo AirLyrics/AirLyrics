@@ -21,7 +21,7 @@ class SpicyLyricsParserTest {
     @Test fun syllablesDeriveWholeWordsAndKeepPreciseGapsAndCredits() {
         val value = SpicyLyricsParser.parse(spicyFixture(), "key", 100)!!
         assertEquals(LyricsPrecision.WORD, value.precision)
-        assertEquals("[00:01.001]Hello world", value.plainLrc)
+        assertEquals("[00:01.001]Hello world", value.lineLrc)
         assertEquals(1432L, value.wordByWordLines.single().segments.first().endMs)
         assertEquals(1567L, value.wordByWordLines.single().segments[1].startMs)
         assertEquals(listOf("Uploader", "Maker"), value.access!!.attribution.credits.map { it.name })
@@ -46,7 +46,7 @@ class SpicyLyricsParserTest {
         assertEquals(2, result.wordByWordLines.size)
         assertFalse(result.wordByWordLines.first().isBackground)
         assertTrue(result.wordByWordLines.last().isBackground)
-        assertEquals("[00:01.001]Hello world", result.plainLrc)
+        assertEquals("[00:01.001]Hello world", result.lineLrc)
         assertNull(result.translatedLrc)
     }
     @Test fun unsupportedAndNotFoundAreMisses() {

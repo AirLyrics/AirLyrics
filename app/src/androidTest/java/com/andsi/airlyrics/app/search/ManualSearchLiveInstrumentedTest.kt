@@ -3,12 +3,12 @@ package com.andsi.airlyrics.app.search
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.platform.io.PlatformTestStorageRegistry
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.LyricsLookupCancellationToken
 import com.andsi.airlyrics.lyrics.LyricsLookupException
-import com.andsi.airlyrics.lyrics.PlainLyricsSearchRequest
-import com.andsi.airlyrics.lyrics.providers.MusixmatchPlainLyricsProvider
+import com.andsi.airlyrics.lyrics.LyricsLookupRequest
+import com.andsi.airlyrics.lyrics.providers.MusixmatchLyricsProvider
 import com.andsi.airlyrics.lyrics.providers.SpicyLyricsProvider
 import com.andsi.airlyrics.lyrics.search.ManualLyricsSearch
 import com.andsi.airlyrics.lyrics.search.ManualLyricsFetchResult
@@ -26,13 +26,13 @@ class ManualSearchLiveInstrumentedTest {
         val service = ManualLyricsSearch(context)
         val query = SongIdentity("Hello", "Adele", "", 295000)
         val lines = mutableListOf<String>()
-        for (source in PlainLyricsSearchSource.onlineSources) {
+        for (source in LyricsSearchSource.onlineSources) {
             val token = LyricsLookupCancellationToken(query.storageKey(), 1)
             try {
-                val candidates = service.search(source, query, token)
+                val candidates = service.searchCandidates(source, query, token)
                 lines += "${source.key}: ${candidates.size} candidates"
                 val candidate = candidates.firstOrNull() ?: continue
-                val fetched = service.fetch(candidate, query, token)
+                val fetched = service.fetchCandidateLyrics(candidate, query, token)
                 if (fetched is ManualLyricsFetchResult.Unavailable) {
                     lines += "${source.key}: ${fetched.reason}"
                     continue
@@ -40,17 +40,17 @@ class ManualSearchLiveInstrumentedTest {
                 val result = (fetched as ManualLyricsFetchResult.Available).lyrics
                 assertEquals(candidate.song.title, result.matchedTitle)
                 assertEquals(candidate.song.artist, result.matchedArtist)
-                assertTrue(result.plainLrc.isNotBlank())
+                assertTrue(result.lineLrc.isNotBlank())
                 lines += "${source.key}: selected candidate preview passed (${result.precision})"
             } catch (error: LyricsLookupException) {
                 lines += "${source.key}: ${error.errorType}"
                 val baselineProvider = when (source) {
-                    PlainLyricsSearchSource.MUSIXMATCH -> MusixmatchPlainLyricsProvider
-                    PlainLyricsSearchSource.SPICY -> SpicyLyricsProvider
+                    LyricsSearchSource.MUSIXMATCH -> MusixmatchLyricsProvider
+                    LyricsSearchSource.SPICY -> SpicyLyricsProvider
                     else -> null
                 }
                 baselineProvider?.let { provider ->
-                    val baseline = provider.fetch(PlainLyricsSearchRequest(context, query.title, query.artist,
+                    val baseline = provider.fetch(LyricsLookupRequest(context, query.title, query.artist,
                         query.album, query.durationMs, LyricsLookupCancellationToken(query.storageKey(), 2)))
                     val failure = baseline.exceptionOrNull()
                     lines += "${source.key}: existing automatic interface = " + when {

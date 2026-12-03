@@ -7,21 +7,21 @@ import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 
-internal fun Context.localizedPlainLyricsSourceTitle(
-    plainLyricsSearchSource: PlainLyricsSearchSource
-): String = getString(plainLyricsSourceTitleRes(plainLyricsSearchSource))
+internal fun Context.localizedLyricsSourceTitle(
+    lyricsSearchSource: LyricsSearchSource
+): String = getString(lyricsSourceTitleRes(lyricsSearchSource))
 
-internal fun Context.localizedPlainLyricsSourceCompactTitle(
-    plainLyricsSearchSource: PlainLyricsSearchSource
-): String = getString(plainLyricsSourceCompactTitleRes(plainLyricsSearchSource))
+internal fun Context.localizedLyricsSourceCompactTitle(
+    lyricsSearchSource: LyricsSearchSource
+): String = getString(lyricsSourceCompactTitleRes(lyricsSearchSource))
 
-internal fun Context.localizedPlainLyricsSourceList(
-    plainLyricsSearchSources: List<PlainLyricsSearchSource>
+internal fun Context.localizedLyricsSourceList(
+    lyricsSearchSources: List<LyricsSearchSource>
 ): String {
-    val sourceTitles = plainLyricsSearchSources.distinct().map(::localizedPlainLyricsSourceTitle)
+    val sourceTitles = lyricsSearchSources.distinct().map(::localizedLyricsSourceTitle)
     return if (sourceTitles.isEmpty()) {
         getString(R.string.ui_off)
     } else {
@@ -30,25 +30,25 @@ internal fun Context.localizedPlainLyricsSourceList(
 }
 
 @StringRes
-internal fun plainLyricsSourceTitleRes(plainLyricsSearchSource: PlainLyricsSearchSource): Int =
-    when (plainLyricsSearchSource) {
-        PlainLyricsSearchSource.LOCAL_ONLY -> R.string.ui_local_only
-        PlainLyricsSearchSource.NETEASE -> R.string.ui_netease_cloud_music
-        PlainLyricsSearchSource.MUSIXMATCH -> R.string.provider_musixmatch
-        PlainLyricsSearchSource.LRCLIB -> R.string.provider_lrclib
-        PlainLyricsSearchSource.SPICY -> if (!com.andsi.airlyrics.core.model.LyricsSourceCapability.spicyConfigured(com.andsi.airlyrics.BuildConfig.SPICY_CLIENT_KEY)) R.string.provider_spicy_unavailable else R.string.provider_spicy
-        PlainLyricsSearchSource.APPLE -> R.string.provider_apple
+internal fun lyricsSourceTitleRes(lyricsSearchSource: LyricsSearchSource): Int =
+    when (lyricsSearchSource) {
+        LyricsSearchSource.LOCAL_ONLY -> R.string.ui_local_only
+        LyricsSearchSource.NETEASE -> R.string.ui_netease_cloud_music
+        LyricsSearchSource.MUSIXMATCH -> R.string.provider_musixmatch
+        LyricsSearchSource.LRCLIB -> R.string.provider_lrclib
+        LyricsSearchSource.SPICY -> if (!com.andsi.airlyrics.core.model.LyricsSourceCapability.spicyConfigured(com.andsi.airlyrics.BuildConfig.SPICY_CLIENT_KEY)) R.string.provider_spicy_unavailable else R.string.provider_spicy
+        LyricsSearchSource.APPLE -> R.string.provider_apple
     }
 
 @StringRes
-internal fun plainLyricsSourceCompactTitleRes(plainLyricsSearchSource: PlainLyricsSearchSource): Int =
-    when (plainLyricsSearchSource) {
-        PlainLyricsSearchSource.LOCAL_ONLY -> R.string.ui_local_only
-        PlainLyricsSearchSource.NETEASE -> R.string.provider_netease_compact
-        PlainLyricsSearchSource.MUSIXMATCH -> R.string.provider_musixmatch_compact
-        PlainLyricsSearchSource.LRCLIB -> R.string.provider_lrclib
-        PlainLyricsSearchSource.SPICY -> R.string.provider_spicy
-        PlainLyricsSearchSource.APPLE -> R.string.provider_apple
+internal fun lyricsSourceCompactTitleRes(lyricsSearchSource: LyricsSearchSource): Int =
+    when (lyricsSearchSource) {
+        LyricsSearchSource.LOCAL_ONLY -> R.string.ui_local_only
+        LyricsSearchSource.NETEASE -> R.string.provider_netease_compact
+        LyricsSearchSource.MUSIXMATCH -> R.string.provider_musixmatch_compact
+        LyricsSearchSource.LRCLIB -> R.string.provider_lrclib
+        LyricsSearchSource.SPICY -> R.string.provider_spicy
+        LyricsSearchSource.APPLE -> R.string.provider_apple
     }
 
 internal fun Context.localizedLyricsContentModeTitle(mode: LyricsContentDisplayMode): String =

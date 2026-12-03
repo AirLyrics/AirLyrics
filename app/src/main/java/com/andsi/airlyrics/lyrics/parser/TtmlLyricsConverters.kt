@@ -4,7 +4,7 @@ import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
 import java.util.Locale
 
-internal fun ParsedTtmlDocument.toPlainLrc(): String {
+internal fun ParsedTtmlDocument.toLineLrc(): String {
     return lines
         .filter { line ->
             line.text.isNotBlank() || line.translations.any { it.isNotBlank() }
@@ -66,7 +66,7 @@ internal fun ParsedTtmlDocument.toParsedWordByWordLyrics(): ParsedWordByWordLyri
 
     return ParsedWordByWordLyrics(
         wordByWordLines = wordByWordLines,
-        plainLrc = toPlainLrc(),
+        lineLrc = toLineLrc(),
         hasTranslation = hasTranslation
     )
 }

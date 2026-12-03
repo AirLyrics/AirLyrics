@@ -13,12 +13,12 @@ import org.robolectric.RobolectricTestRunner
 class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
     @Test
     fun importPlainLyrics_reportsReadFailedWhenUriCannotBeOpened() {
-        val result = LyricsStorage.importPlainLyricsFromUriWithResult(
+        val result = LyricsStorage.importLyricsTextFromUriWithResult(
             context = context,
             uri = Uri.fromFile(File(context.cacheDir, "missing-plain.lrc")),
             title = "Plain Missing",
             artist = "AndSi",
-            duration = 1_000L
+            durationMs = 1_000L
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.ReadFailed)
@@ -29,7 +29,7 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
         File(context.getExternalFilesDir(null) ?: context.filesDir, FALLBACK_LYRICS_DIR)
             .writeText("not a directory")
 
-        val result = LyricsStorage.importPlainLyricsFromUriWithResult(
+        val result = LyricsStorage.importLyricsTextFromUriWithResult(
             context = context,
             uri = writeImportFile(
                 name = "plain-save-failed.lrc",
@@ -37,7 +37,7 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
             ),
             title = "Plain Save Failed",
             artist = "AndSi",
-            duration = 1_000L
+            durationMs = 1_000L
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.SaveFailed)
@@ -45,7 +45,7 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
 
     @Test
     fun importPlainLyrics_reportsInvalidLineNumbers() {
-        val result = LyricsStorage.importPlainLyricsFromUriWithResult(
+        val result = LyricsStorage.importLyricsTextFromUriWithResult(
             context = context,
             uri = writeImportFile(
                 name = "plain-invalid.lrc",
@@ -57,7 +57,7 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
             ),
             title = "Plain Invalid",
             artist = "AndSi",
-            duration = 1_000L
+            durationMs = 1_000L
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.InvalidFormat)
@@ -69,7 +69,7 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
 
     @Test
     fun importPlainLyrics_preservesMetadataWhenValid() {
-        val result = LyricsStorage.importPlainLyricsFromUriWithResult(
+        val result = LyricsStorage.importLyricsTextFromUriWithResult(
             context = context,
             uri = writeImportFile(
                 name = "plain-valid.lrc",
@@ -81,19 +81,19 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
             ),
             title = "Plain Valid",
             artist = "AndSi",
-            duration = 2_000L
+            durationMs = 2_000L
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.Saved)
         assertEquals(
             "[ar:Artist]\n[ti:Title]\n[00:01.00]valid",
-            LyricsStorage.readPlainLyrics(context, "Plain Valid", "AndSi", 2_000L)
+            LyricsStorage.readLyricsText(context, "Plain Valid", "AndSi", 2_000L)
         )
     }
 
     @Test
     fun importPlainLyrics_preservesTimedEmptyLine() {
-        val result = LyricsStorage.importPlainLyricsFromUriWithResult(
+        val result = LyricsStorage.importLyricsTextFromUriWithResult(
             context = context,
             uri = writeImportFile(
                 name = "plain-timed-empty-line.lrc",
@@ -101,13 +101,13 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
             ),
             title = "Plain Timed Empty Line",
             artist = "AndSi",
-            duration = 300_000L
+            durationMs = 300_000L
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.Saved)
         assertEquals(
             "[04:45.03]final lyric\n[04:48.92]",
-            LyricsStorage.readPlainLyrics(
+            LyricsStorage.readLyricsText(
                 context,
                 "Plain Timed Empty Line",
                 "AndSi",
@@ -118,35 +118,35 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
 
     @Test
     fun importPlainLyrics_convertsLineTimedTtmlToNormalizedLrc() {
-        val result = LyricsStorage.importPlainLyricsFromUriWithResult(
+        val result = LyricsStorage.importLyricsTextFromUriWithResult(
             context = context,
             uri = writeImportFile("plain-line-timed.ttml", lineTimedTtml),
             title = "Plain Line TTML",
             artist = "AndSi",
-            duration = 6_000L
+            durationMs = 6_000L
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.Saved)
         assertEquals(
             "[00:01.20]First line / 第一行\n[00:03.50]Second line",
-            LyricsStorage.readPlainLyrics(context, "Plain Line TTML", "AndSi", 6_000L)
+            LyricsStorage.readLyricsText(context, "Plain Line TTML", "AndSi", 6_000L)
         )
     }
 
     @Test
     fun importPlainLyrics_flattensWordTimedTtmlWithoutSavingWordTiming() {
-        val result = LyricsStorage.importPlainLyricsFromUriWithResult(
+        val result = LyricsStorage.importLyricsTextFromUriWithResult(
             context = context,
             uri = writeImportFile("plain-word-timed.ttml", wordTimedTtml),
             title = "Plain Word TTML",
             artist = "AndSi",
-            duration = 13_000L
+            durationMs = 13_000L
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.Saved)
         assertEquals(
             "[00:10.00]hello world / 你好，世界",
-            LyricsStorage.readPlainLyrics(context, "Plain Word TTML", "AndSi", 13_000L)
+            LyricsStorage.readLyricsText(context, "Plain Word TTML", "AndSi", 13_000L)
         )
         assertFalse(LyricsStorage.hasWordByWordLyrics(context, "Plain Word TTML", "AndSi", 13_000L))
         assertTrue(LyricsStorage.readWordByWordLyrics(context, "Plain Word TTML", "AndSi", 13_000L).isEmpty())
@@ -161,18 +161,18 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
 
         encodings.forEachIndexed { index, (label, bytes) ->
             val title = "Plain UTF-16 $label TTML"
-            val result = LyricsStorage.importPlainLyricsFromUriWithResult(
+            val result = LyricsStorage.importLyricsTextFromUriWithResult(
                 context = context,
                 uri = writeImportBytes("plain-utf16-${label.lowercase()}.ttml", bytes),
                 title = title,
                 artist = "AndSi",
-                duration = 7_000L + index
+                durationMs = 7_000L + index
             )
 
             assertTrue(result is LyricsStorage.ImportLyricsResult.Saved)
             assertEquals(
                 "[00:01.20]First line / 第一行\n[00:03.50]Second line",
-                LyricsStorage.readPlainLyrics(context, title, "AndSi", 7_000L + index)
+                LyricsStorage.readLyricsText(context, title, "AndSi", 7_000L + index)
             )
         }
     }

@@ -87,7 +87,7 @@ open class FloatingLyricsService : Service() {
         settings: LyricsSettings,
         cancellationToken: LyricsLookupCancellationToken
     ): Result<LyricsProviderResult?> {
-        return LyricsRepository.findLyrics(
+        return LyricsRepository.lookupLyricsForPlayback(
             context = this,
             settings = settings,
             title = media.title,
@@ -238,7 +238,7 @@ open class FloatingLyricsService : Service() {
         manualSearchObservation = LyricsSearchCoordinator.observe { song ->
             syncHandler.post {
                 if (manualSearchObservation != null && !currentMedia.isEmpty &&
-                    SongIdentity(currentMedia.title, currentMedia.artist, currentMedia.album, currentMedia.durationMs).isSameSong(song)) {
+                    SongIdentity(currentMedia.title, currentMedia.artist, currentMedia.album, currentMedia.durationMs).matchesTitleAndArtist(song)) {
                     if (LyricsSearchCoordinator.manualMode(song) == null) reloadCurrentLyrics()
                     else showManualLyricsSearch(song)
                 }

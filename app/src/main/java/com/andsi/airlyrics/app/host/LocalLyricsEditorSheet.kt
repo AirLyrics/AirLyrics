@@ -44,8 +44,8 @@ import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
-import com.andsi.airlyrics.lyrics.WordLyricsDocument
-import com.andsi.airlyrics.lyrics.WordLyricsTextEditor
+import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
+import com.andsi.airlyrics.lyrics.WordByWordTextEditor
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.airTonalButtonStyle
@@ -1054,7 +1054,7 @@ private class FloatingLineEditor(
                 input.setText(text)
                 input.minHeight = host.dp(48)
             }
-        val lineText = field(R.string.ui_lyrics_line_text, WordLyricsTextEditor.rawLine(baseline), singleLine = false).apply {
+        val lineText = field(R.string.ui_lyrics_line_text, WordByWordTextEditor.rawLine(baseline), singleLine = false).apply {
             input.minLines = 2
             input.maxLines = 3
             input.gravity = Gravity.TOP or Gravity.START
@@ -1087,19 +1087,19 @@ private class FloatingLineEditor(
         var validate: () -> Unit = {}
         var syncingText = false
         var appliedLine = baseline
-        var confirmedRaw = WordLyricsTextEditor.rawLine(baseline)
+        var confirmedRaw = WordByWordTextEditor.rawLine(baseline)
         fun editedLine(): WordByWordLine? {
             val segments = tokens.map {
                 WordByWordSegment(it.text.input.text.toString(),
-                    WordLyricsDocument.parseTime(it.start.input.text.toString()) ?: return null,
-                    WordLyricsDocument.parseTime(it.end.input.text.toString()) ?: return null)
+                    EditableWordByWordDocument.parseTime(it.start.input.text.toString()) ?: return null,
+                    EditableWordByWordDocument.parseTime(it.end.input.text.toString()) ?: return null)
             }
-            return WordLyricsTextEditor.withSegments(appliedLine, segments)
+            return WordByWordTextEditor.withSegments(appliedLine, segments)
         }
         fun syncWholeText() {
             if (syncingText) return
             val edited = editedLine() ?: return
-            confirmedRaw = WordLyricsTextEditor.rawLine(edited)
+            confirmedRaw = WordByWordTextEditor.rawLine(edited)
             if (lineText.input.text.toString() != confirmedRaw) {
                 syncingText = true
                 lineText.input.setText(confirmedRaw)
@@ -1130,8 +1130,8 @@ private class FloatingLineEditor(
         }
         fun addToken(segment: WordByWordSegment) {
             val text = field(R.string.ui_text, segment.text)
-            val a = field(R.string.ui_lyrics_word_start, WordLyricsDocument.time(segment.startMs))
-            val b = field(R.string.ui_lyrics_word_end, WordLyricsDocument.time(segment.endMs))
+            val a = field(R.string.ui_lyrics_word_start, EditableWordByWordDocument.formatTime(segment.startMs))
+            val b = field(R.string.ui_lyrics_word_end, EditableWordByWordDocument.formatTime(segment.endMs))
             val container = LinearLayout(host).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, host.dp(14), 0, 0)
@@ -1158,7 +1158,7 @@ private class FloatingLineEditor(
         }
         baseline.segments.forEach(::addToken)
         val addWord = host.sheetButton(host.getString(R.string.ui_add_word), AirTonalButtonTone.DEFAULT) {
-            val a = tokens.lastOrNull()?.end?.input?.text?.toString()?.let(WordLyricsDocument::parseTime)
+            val a = tokens.lastOrNull()?.end?.input?.text?.toString()?.let(EditableWordByWordDocument::parseTime)
                 ?: appliedLine.startMs
             val b = a + 400
             addToken(WordByWordSegment("", a, b))
@@ -1174,8 +1174,8 @@ private class FloatingLineEditor(
             syncingText = false
         }
         fun parsedRawLine(): WordByWordLine? {
-            val source = editedLine()?.takeIf { WordLyricsDocument(listOf(it)).invalidLines().isEmpty() } ?: appliedLine
-            return WordLyricsTextEditor.parseRawLine(source, lineText.input.text.toString())
+            val source = editedLine()?.takeIf { EditableWordByWordDocument(listOf(it)).invalidLines().isEmpty() } ?: appliedLine
+            return WordByWordTextEditor.parseRawLine(source, lineText.input.text.toString())
         }
         val resetLine = host.sheetButton(host.getString(R.string.ui_lyrics_reset_line), AirTonalButtonTone.DEFAULT) {
             restoreLineFields()
@@ -1188,7 +1188,7 @@ private class FloatingLineEditor(
             tokenList.removeAllViews()
             tokens.clear()
             appliedLine = updated
-            confirmedRaw = WordLyricsTextEditor.rawLine(updated)
+            confirmedRaw = WordByWordTextEditor.rawLine(updated)
             updated.segments.forEach(::addToken)
             syncingText = false
             restoreLineFields()
@@ -1206,8 +1206,8 @@ private class FloatingLineEditor(
         val confirm = host.sheetButton(host.getString(R.string.ui_confirm_line), AirTonalButtonTone.SELECTED) {
             if (hasPendingLineChanges()) return@sheetButton
             val line = editedLine() ?: return@sheetButton
-            if (WordLyricsDocument(listOf(line)).invalidLines().isNotEmpty()) return@sheetButton
-            if (insert) rows.insertAfter(row, "[${WordLyricsDocument.time(line.startMs)}]", line.text, line)
+            if (EditableWordByWordDocument(listOf(line)).invalidLines().isNotEmpty()) return@sheetButton
+            if (insert) rows.insertAfter(row, "[${EditableWordByWordDocument.formatTime(line.startMs)}]", line.text, line)
             else if (row != null) {
                 if (line == baseline) { close(); return@sheetButton }
                 document.updateWord(row, line)
@@ -1245,8 +1245,8 @@ private class FloatingLineEditor(
             addWord.alpha = if (pending) 0.5f else 1f
             var previousStart = -1L
             tokens.forEach { fields ->
-                val tokenStart = WordLyricsDocument.parseTime(fields.start.input.text.toString())
-                val tokenEnd = WordLyricsDocument.parseTime(fields.end.input.text.toString())
+                val tokenStart = EditableWordByWordDocument.parseTime(fields.start.input.text.toString())
+                val tokenEnd = EditableWordByWordDocument.parseTime(fields.end.input.text.toString())
                 fields.text.showError(if (fields.text.input.text.isNullOrBlank())
                     host.getString(R.string.ui_lyrics_word_empty) else null)
                 fields.start.showError(if (tokenStart == null) formatError else if (
@@ -1258,7 +1258,7 @@ private class FloatingLineEditor(
             hideErrorBubble(animate = false)
             val edited = editedLine()
             confirm.isEnabled = !pending && lineValid && edited != null &&
-                WordLyricsDocument(listOf(edited)).invalidLines().isEmpty()
+                EditableWordByWordDocument(listOf(edited)).invalidLines().isEmpty()
             confirm.alpha = if (confirm.isEnabled) 1f else 0.5f
         }
         validate()

@@ -6,12 +6,12 @@ import com.andsi.airlyrics.BuildConfig
 import com.andsi.airlyrics.lyrics.LyricsLookupCancellationToken
 import com.andsi.airlyrics.lyrics.LyricsLookupErrorType
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
-import com.andsi.airlyrics.lyrics.PlainLyricsProvider
-import com.andsi.airlyrics.lyrics.PlainLyricsSearchRequest
+import com.andsi.airlyrics.lyrics.LyricsProvider
+import com.andsi.airlyrics.lyrics.LyricsLookupRequest
 import java.util.Locale
 
-data class MusixmatchPlainLyricsResult(
-    val plainSource: String,
+data class MusixmatchLyricsResult(
+    val providerId: String,
     val subtitleId: String,
     val title: String,
     val artist: String,
@@ -23,12 +23,12 @@ data class MusixmatchPlainLyricsResult(
     val errorMessage: String? = null
 )
 
-object MusixmatchPlainLyricsProvider : PlainLyricsProvider {
+object MusixmatchLyricsProvider : LyricsProvider {
     override val id: String = "musixmatch"
     override val name: String = "Musixmatch"
 
-    override fun fetch(request: PlainLyricsSearchRequest): Result<LyricsProviderResult?> {
-        return fetchBestPlainLyrics(
+    override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> {
+        return fetchBestLyrics(
             title = request.title,
             artist = request.artist,
             album = request.album,
@@ -49,14 +49,14 @@ object MusixmatchPlainLyricsProvider : PlainLyricsProvider {
             .orEmpty()
     }
 
-    fun fetchBestPlainLyrics(
+    fun fetchBestLyrics(
         title: String,
         artist: String,
         album: String = "",
         durationMs: Long,
         translationLanguageCode: String = "",
         cancellationToken: LyricsLookupCancellationToken? = null
-    ): Result<MusixmatchPlainLyricsResult?> {
+    ): Result<MusixmatchLyricsResult?> {
         return runCatching {
             cancellationToken?.throwIfCancellationRequested()
             if (BuildConfig.DEBUG) {
@@ -81,7 +81,7 @@ object MusixmatchPlainLyricsProvider : PlainLyricsProvider {
             }
             cancellationToken?.throwIfCancellationRequested()
 
-            mapNativePlainLyricsResultJson(
+            mapNativeLyricsResultJson(
                 jsonText = jsonText,
                 fallbackTitle = title,
                 fallbackArtist = artist,
@@ -95,17 +95,17 @@ object MusixmatchPlainLyricsProvider : PlainLyricsProvider {
         )
     }
 
-    internal fun mapNativePlainLyricsResultJson(
+    internal fun mapNativeLyricsResultJson(
         jsonText: String,
         fallbackTitle: String,
         fallbackArtist: String,
         fallbackAlbum: String,
         fallbackDurationMs: Long,
         translationLanguageCode: String,
-    ): MusixmatchPlainLyricsResult? {
-        val nativeResult = NativePlainLyricsResultParser.parse(
+    ): MusixmatchLyricsResult? {
+        val nativeResult = NativeLyricsResultParser.parse(
             jsonText = jsonText,
-            defaultSource = "musixmatch-rust",
+            defaultProviderId = "musixmatch-rust",
             fallbackTitle = fallbackTitle,
             fallbackArtist = fallbackArtist,
             fallbackAlbum = fallbackAlbum,
@@ -123,14 +123,14 @@ object MusixmatchPlainLyricsProvider : PlainLyricsProvider {
                 }
                 return null
             }
-            throw nativeResult.toNativePlainLyricsLookupException(
+            throw nativeResult.toNativeLyricsLookupException(
                 providerId = id,
                 providerName = name,
                 defaultMessage = "Musixmatch lookup failed",
             )
         }
 
-        val lrc = nativeResult.primaryPlainLrc()
+        val lrc = nativeResult.primaryLineLrc()
         if (lrc.isBlank()) return null
 
         val translatedLrc = nativeResult.translatedLrc
@@ -156,8 +156,8 @@ object MusixmatchPlainLyricsProvider : PlainLyricsProvider {
             }
         }
 
-        return MusixmatchPlainLyricsResult(
-            plainSource = nativeResult.plainSource,
+        return MusixmatchLyricsResult(
+            providerId = nativeResult.providerId,
             subtitleId = nativeResult.id,
             title = nativeResult.title,
             artist = nativeResult.artist,
@@ -170,12 +170,12 @@ object MusixmatchPlainLyricsProvider : PlainLyricsProvider {
         )
     }
 
-    internal fun toProviderResult(result: MusixmatchPlainLyricsResult?): LyricsProviderResult? {
+    internal fun toProviderResult(result: MusixmatchLyricsResult?): LyricsProviderResult? {
         return result?.let {
             LyricsProviderResult(
-                plainProviderId = id,
-                plainProviderName = name,
-                plainLrc = it.lrc,
+                providerId = id,
+                providerName = name,
+                lineLrc = it.lrc,
                 translatedLrc = it.translatedLrc,
                 matchedTitle = it.title,
                 matchedArtist = it.artist,

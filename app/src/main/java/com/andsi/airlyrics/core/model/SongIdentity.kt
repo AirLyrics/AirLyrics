@@ -51,17 +51,13 @@ data class SongIdentity(
         }.distinct()
     }
 
-    fun isSameSong(other: SongIdentity): Boolean {
-        return isStrongSameSong(other) || isWeakSameSong(other)
-    }
-
-    fun isStrongSameSong(other: SongIdentity): Boolean {
-        if (!isWeakSameSong(other)) return false
+    fun matchesTitleArtistAndDurationIfKnown(other: SongIdentity): Boolean {
+        if (!matchesTitleAndArtist(other)) return false
         if (durationMs <= 0L || other.durationMs <= 0L) return true
         return abs(durationMs - other.durationMs) <= DURATION_TOLERANCE_MS
     }
 
-    fun isWeakSameSong(other: SongIdentity): Boolean {
+    fun matchesTitleAndArtist(other: SongIdentity): Boolean {
         return normalizeText(title) == normalizeText(other.title) &&
             normalizeText(artist) == normalizeText(other.artist)
     }

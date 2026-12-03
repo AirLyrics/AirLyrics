@@ -175,7 +175,7 @@ class LrcParserTest {
     @Test
     fun mergeOriginalAndTranslationForStorage_preservesTranslationOnlyRows() {
         val stored = LrcParser.mergeOriginalAndTranslationForStorage(
-            plainLrc = "",
+            lineLrc = "",
             translatedLrc = "[00:01.00]重复 / 重复 / 第二行"
         )
         val parsed = LrcParser.parse(stored)

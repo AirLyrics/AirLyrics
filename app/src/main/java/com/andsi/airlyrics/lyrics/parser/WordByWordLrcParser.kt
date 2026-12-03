@@ -6,7 +6,7 @@ import java.util.Locale
 
 data class ParsedWordByWordLyrics(
     val wordByWordLines: List<WordByWordLine>,
-    val plainLrc: String,
+    val lineLrc: String,
     val hasTranslation: Boolean,
     val metadataLines: List<String> = emptyList()
 )
@@ -49,7 +49,7 @@ object WordByWordLrcParser {
 
         return ParsedWordByWordLyrics(
             wordByWordLines = wordByWordLines,
-            plainLrc = wordByWordLinesToPlainLrc(wordByWordLines, importParts.metadataLines, effectiveTranslations),
+            lineLrc = wordByWordLinesToLineLrc(wordByWordLines, importParts.metadataLines, effectiveTranslations),
             hasTranslation = effectiveTranslations.isNotEmpty(),
             metadataLines = importParts.metadataLines
         )
@@ -93,14 +93,14 @@ object WordByWordLrcParser {
         return joinMetadataAndLyricLines(metadataLines, wordByWordLrcLines)
     }
 
-    fun wordByWordLinesToPlainLrc(
+    fun wordByWordLinesToLineLrc(
         wordByWordLines: List<WordByWordLine>,
         metadataLines: List<String> = emptyList()
     ): String {
-        return wordByWordLinesToPlainLrc(wordByWordLines, metadataLines, emptyMap())
+        return wordByWordLinesToLineLrc(wordByWordLines, metadataLines, emptyMap())
     }
 
-    fun wordByWordLinesToPlainLrc(
+    fun wordByWordLinesToLineLrc(
         wordByWordLines: List<WordByWordLine>,
         metadataLines: List<String>,
         translationsByStartMs: Map<Long, List<String>>
@@ -134,7 +134,7 @@ private fun emptyParsedWordByWordLyrics(
 ): ParsedWordByWordLyrics {
     return ParsedWordByWordLyrics(
         emptyList(),
-        plainLrc = "",
+        lineLrc = "",
         hasTranslation = false,
         metadataLines = metadataLines
     )

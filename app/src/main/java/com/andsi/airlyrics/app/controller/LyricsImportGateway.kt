@@ -28,12 +28,12 @@ internal class StorageLyricsImportGateway : LyricsImportGateway {
         target: SongIdentity,
         overwrite: Boolean
     ): LyricsStorage.ImportLyricsResult {
-        return LyricsStorage.importPlainLyricsFromUriWithResult(
+        return LyricsStorage.importLyricsTextFromUriWithResult(
             context = context,
             uri = uri,
             title = target.title,
             artist = target.artist,
-            duration = target.durationMs,
+            durationMs = target.durationMs,
             album = target.album,
             overwrite = overwrite
         )
@@ -50,7 +50,7 @@ internal class StorageLyricsImportGateway : LyricsImportGateway {
             uri = uri,
             title = target.title,
             artist = target.artist,
-            duration = target.durationMs,
+            durationMs = target.durationMs,
             album = target.album,
             overwrite = overwrite
         )

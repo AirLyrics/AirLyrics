@@ -1,9 +1,9 @@
 package com.andsi.airlyrics.lyrics
 
 data class LyricsProviderResult(
-    val plainProviderId: String,
-    val plainProviderName: String,
-    val plainLrc: String,
+    val providerId: String,
+    val providerName: String,
+    val lineLrc: String,
     val translatedLrc: String? = null,
     val wordByWordLines: List<WordByWordLine> = emptyList(),
     val matchedTitle: String = "",
@@ -17,7 +17,7 @@ data class LyricsProviderResult(
     val untimedLyrics: UntimedLyrics? = null
 ) {
     init {
-        require(untimedLyrics == null || (plainLrc.isEmpty() && translatedLrc.isNullOrEmpty() && wordByWordLines.isEmpty())) {
+        require(untimedLyrics == null || (lineLrc.isEmpty() && translatedLrc.isNullOrEmpty() && wordByWordLines.isEmpty())) {
             "Untimed text cannot contain timed tracks"
         }
     }
@@ -28,11 +28,11 @@ data class LyricsProviderResult(
         else -> LyricsPrecision.LINE
     }
     val storageText: String get() = untimedLyrics?.text
-        ?: com.andsi.airlyrics.lyrics.parser.LrcParser.mergeOriginalAndTranslationForStorage(plainLrc, translatedLrc)
+        ?: com.andsi.airlyrics.lyrics.parser.LrcParser.mergeOriginalAndTranslationForStorage(lineLrc, translatedLrc)
 }
 
 internal fun LyricsProviderResult.hasUsableLyrics(): Boolean {
-    return untimedLyrics?.hasContent == true || plainLrc.isNotBlank() || !translatedLrc.isNullOrBlank()
+    return untimedLyrics?.hasContent == true || lineLrc.isNotBlank() || !translatedLrc.isNullOrBlank()
 }
 
 data class PendingSpicyLyrics(val raw: String, val searchKey: String, val fetchedAtMs: Long)

@@ -26,7 +26,7 @@ import com.andsi.airlyrics.ui.refresh.PageRebuildReason
 import com.andsi.airlyrics.ui.theme.colorBackground
 import com.andsi.airlyrics.ui.theme.bindAppearance
 
-internal class MainHandRenderer(
+internal class MainViewRenderer(
     private val graph: MainGraph
 ) : UiInvalidator {
     private var renderedPage: Page = Page.MEDIA

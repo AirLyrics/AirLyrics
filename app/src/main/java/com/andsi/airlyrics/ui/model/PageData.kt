@@ -3,7 +3,7 @@ package com.andsi.airlyrics.ui.model
 import android.graphics.Bitmap
 import android.media.session.MediaController
 import android.net.Uri
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 
 internal data class MediaPageState(
     val controllers: List<MediaController>,
@@ -46,9 +46,9 @@ internal data class LocalLyricsUiItem(
     val album: String = "",
     val durationMs: Long = 0L,
     val indexKey: String = "",
-    val source: String = "",
-    val provider: String = "local",
-    val hasPlainLyrics: Boolean = true,
+    val provenance: String = "",
+    val providerId: String = "local",
+    val hasLyricsText: Boolean = true,
     val hasWordByWordLyrics: Boolean = false,
     val canDelete: Boolean = false,
     val displayTitle: String,
@@ -69,8 +69,8 @@ internal data class SavedLyricsUiState(
 )
 
 internal data class LyricsSettingsUiState(
-    val selectedPlainLyricsSources: List<PlainLyricsSearchSource>,
-    val plainLyricsSourceOptions: List<PlainLyricsSearchSource>,
+    val selectedLyricsSources: List<LyricsSearchSource>,
+    val lyricsSourceOptions: List<LyricsSearchSource>,
     val autoSearchOnline: Boolean,
     val autoSaveLocal: Boolean,
     val lyricsDirectoryPath: String

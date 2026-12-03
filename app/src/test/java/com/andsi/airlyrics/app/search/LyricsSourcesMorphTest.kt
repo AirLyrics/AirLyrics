@@ -11,7 +11,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.testutil.descendants
 import com.google.android.material.button.MaterialButton
@@ -38,10 +38,10 @@ class LyricsSourcesMorphTest {
         Robolectric.buildActivity(LyricsSearchActivity::class.java, intent()).setup().visible().use { controller ->
             var activity = controller.get()
             layout(activity.findViewById(android.R.id.content), 400, 900)
-            val initial = setOf(PlainLyricsSearchSource.NETEASE)
+            val initial = setOf(LyricsSearchSource.NETEASE)
             session(activity).setSources(initial)
             val sheet = show(activity, initial)
-            val added = PlainLyricsSearchSource.LRCLIB
+            val added = LyricsSearchSource.LRCLIB
             val names = sheetViews(sheet).filterIsInstance<LyricsSourceSelectionRow>().map { it.contentDescription }
             sheetViews(sheet).filterIsInstance<LyricsSourceSelectionRow>().single {
                 it.contentDescription == activity.getString(R.string.provider_lrclib)
@@ -69,7 +69,7 @@ class LyricsSourcesMorphTest {
         Robolectric.buildActivity(LyricsSearchActivity::class.java, intent()).setup().visible().use { controller ->
             val activity = controller.get()
             layout(activity.findViewById(android.R.id.content), 400, 900)
-            val initial = setOf(PlainLyricsSearchSource.NETEASE)
+            val initial = setOf(LyricsSearchSource.NETEASE)
             session(activity).setSources(initial)
             val sheet = show(activity, initial)
             val before = Rect()
@@ -107,7 +107,7 @@ class LyricsSourcesMorphTest {
                 Robolectric.buildActivity(LyricsSearchActivity::class.java, intent()).setup().visible().use { controller ->
                     val activity = controller.get()
                     layout(activity.findViewById(android.R.id.content), width, 900)
-                    val initial = setOf(PlainLyricsSearchSource.NETEASE)
+                    val initial = setOf(LyricsSearchSource.NETEASE)
                     session(activity).setSources(initial)
                     settle()
                     val capsule = requireNotNull(activity.sourceCapsule())
@@ -151,7 +151,7 @@ class LyricsSourcesMorphTest {
                 it.text.toString() == activity.getString(R.string.search_regular_search)
             }
             val searchTop = IntArray(2).also { button.getLocationOnScreen(it) }.toList()
-            val sheet = show(activity, setOf(PlainLyricsSearchSource.NETEASE))
+            val sheet = show(activity, setOf(LyricsSearchSource.NETEASE))
             val morph = sheetViews(sheet).filterIsInstance<LyricsSourcesMorphView>().single()
             // Drive the framework animator after attachment, independently of Robolectric's vsync.
             fun running() = ReflectionHelpers.getField<ValueAnimator>(morph, "animator")
@@ -184,7 +184,7 @@ class LyricsSourcesMorphTest {
             val activity = controller.get()
             layout(activity.findViewById(android.R.id.content), 400, 900)
             val state = session(activity).state.value
-            val source = PlainLyricsSearchSource.NETEASE
+            val source = LyricsSearchSource.NETEASE
             val updates = ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<LyricsSearchState>>(
                 session(activity), "mutable")
             updates.value = state.copy(sources = setOf(source), results = mapOf(source to SourceResults(loading = true)))
@@ -219,7 +219,7 @@ class LyricsSourcesMorphTest {
                 val action = Rect(pill.left, pill.top, pill.right, pill.bottom)
                 val title = header.getChildAt(1)
                 assertFalse(Rect.intersects(action, Rect(title.left, title.top, title.right, title.bottom)))
-                val sheet = show(activity, setOf(PlainLyricsSearchSource.NETEASE), 320, 640)
+                val sheet = show(activity, setOf(LyricsSearchSource.NETEASE), 320, 640)
                 val morph = sheetViews(sheet).filterIsInstance<LyricsSourcesMorphView>().single()
                 assertTrue(morph.panelBounds.left >= 0)
                 assertTrue(morph.panelBounds.bottom <= 640)
@@ -241,7 +241,7 @@ class LyricsSourcesMorphTest {
     fun repeatedCapsuleTapsCreateOnePanelAndOutsideTapDiscardsTheDraft() {
         Robolectric.buildActivity(LyricsSearchActivity::class.java, intent()).setup().visible().use { controller ->
             val activity = controller.get()
-            val initial = setOf(PlainLyricsSearchSource.NETEASE)
+            val initial = setOf(LyricsSearchSource.NETEASE)
             session(activity).setSources(initial)
             settle()
             val page = activity.findViewById<ViewGroup>(android.R.id.content)
@@ -289,7 +289,7 @@ class LyricsSourcesMorphTest {
             Robolectric.buildActivity(LyricsSearchActivity::class.java, intent()).setup().visible().use { controller ->
                 val activity = controller.get()
                 layout(activity.findViewById(android.R.id.content), 400, 900)
-                val sheet = show(activity, setOf(PlainLyricsSearchSource.NETEASE))
+                val sheet = show(activity, setOf(LyricsSearchSource.NETEASE))
                 val morph = sheetViews(sheet).filterIsInstance<LyricsSourcesMorphView>().single()
                 assertEquals(1f, morph.progress, 0.001f)
                 val dialog = sheet.requireDialog()
@@ -304,7 +304,7 @@ class LyricsSourcesMorphTest {
         }
     }
 
-    private fun show(activity: LyricsSearchActivity, sources: Set<PlainLyricsSearchSource>, width: Int = 400, height: Int = 900) =
+    private fun show(activity: LyricsSearchActivity, sources: Set<LyricsSearchSource>, width: Int = 400, height: Int = 900) =
         LyricsSourcesSheet.create(sources).also {
             it.showNow(activity.supportFragmentManager, LyricsSourcesSheet.TAG)
             layout(it.requireDialog().window!!.decorView, width, height)

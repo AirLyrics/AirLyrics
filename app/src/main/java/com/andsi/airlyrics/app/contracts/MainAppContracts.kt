@@ -8,7 +8,7 @@ internal fun interface MainServiceStarter {
 }
 
 internal fun interface FloatingSourceNotifier {
-    fun notifySourceChangedIfVisible()
+    fun syncMediaSourceIfDesiredVisible()
 }
 
 internal interface MediaControllerProvider {

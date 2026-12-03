@@ -76,7 +76,7 @@ class BatchLyricsDocumentReadTest {
         provider.file.writeBytes("[00:01.00]hello".toByteArray(Charsets.UTF_16))
         val result = BatchLyricsDocumentReader.read(context, uri)
         assertNull(result.failure)
-        assertTrue(result.document!!.plainLrc.contains("hello"))
+        assertTrue(result.document!!.lineLrc.contains("hello"))
     }
 
     class DocumentProvider : ContentProvider() {

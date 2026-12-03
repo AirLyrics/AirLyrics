@@ -232,7 +232,7 @@ private fun wordByWordStatusRow(activity: MainUiHost, @StringRes valueRes: Int):
         setOnClickListener {
             activity.showPersistentInfo(
                 titleRes = R.string.ui_local_word_by_word_lyrics_title,
-                textRes = R.string.ui_word_by_word_lyrics_local_only
+                textRes = R.string.ui_word_by_word_lyrics_availability
             )
         }
     }

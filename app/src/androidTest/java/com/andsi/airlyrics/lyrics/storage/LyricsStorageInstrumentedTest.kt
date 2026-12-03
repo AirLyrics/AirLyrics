@@ -42,49 +42,49 @@ class LyricsStorageInstrumentedTest {
     fun saveReadListAndDeletePlainLyrics_usesManagedIndex() {
         val title = "Storage Test Song"
         val artist = "AndSi"
-        val duration = 123_456L
-        val plainLrc = "[00:01.00]hello\n[00:02.00]world"
+        val durationMs = 123_456L
+        val lineLrc = "[00:01.00]hello\n[00:02.00]world"
 
         assertTrue(
             writePlainLyricsForStorageTest(
                 context = context,
                 title = title,
                 artist = artist,
-                duration = duration,
-                plainLrc = plainLrc,
+                durationMs = durationMs,
+                lineLrc = lineLrc,
                 album = "Test Album",
-                plainSource = LyricsStorage.SOURCE_DOWNLOADED,
-                plainProvider = "unit-provider"
+                provenance = LyricsStorage.PROVENANCE_DOWNLOADED,
+                providerId = "unit-provider"
             )
         )
 
-        assertEquals(plainLrc, LyricsStorage.readPlainLyrics(context, title, artist, duration))
-        assertTrue(LyricsStorage.hasPlainLyrics(context, title, artist, duration))
+        assertEquals(lineLrc, LyricsStorage.readLyricsText(context, title, artist, durationMs))
+        assertTrue(LyricsStorage.hasLyricsText(context, title, artist, durationMs))
 
-        val info = LyricsStorage.getLocalPlainLyricsInfo(context, title, artist, duration)
+        val info = LyricsStorage.readLyricsTextInfo(context, title, artist, durationMs)
         assertNotNull(info)
         assertEquals(title, info!!.title)
         assertEquals(artist, info.artist)
-        assertEquals("unit-provider", info.plainProvider)
+        assertEquals("unit-provider", info.providerId)
 
         val recentItem = LyricsStorage.listRecentLyrics(context, limit = 10)
             .firstOrNull { it.title == title && it.artist == artist }
         assertNotNull(recentItem)
         assertEquals(title, recentItem!!.displayTitle)
-        assertTrue(recentItem.hasPlainLyrics)
+        assertTrue(recentItem.hasLyricsText)
         assertFalse(recentItem.hasWordByWordLyrics)
 
-        assertTrue(LyricsStorage.deleteLocalLyrics(context, title, artist, duration))
-        assertNull(LyricsStorage.readPlainLyrics(context, title, artist, duration))
-        assertFalse(LyricsStorage.hasPlainLyrics(context, title, artist, duration))
+        assertTrue(LyricsStorage.deleteLocalLyrics(context, title, artist, durationMs))
+        assertNull(LyricsStorage.readLyricsText(context, title, artist, durationMs))
+        assertFalse(LyricsStorage.hasLyricsText(context, title, artist, durationMs))
     }
 
     @Test
     fun saveWordByWordLyrics_deleteWordByWordOnly_keepsPlainLyrics() {
         val title = "Storage Karaoke Song"
         val artist = "AndSi"
-        val duration = 222_000L
-        val plainLrc = "[00:01.00]plain line"
+        val durationMs = 222_000L
+        val lineLrc = "[00:01.00]plain line"
         val wordByWordLines = listOf(
             WordByWordLine(
                 startMs = 1_000L,
@@ -97,38 +97,38 @@ class LyricsStorageInstrumentedTest {
             )
         )
 
-        val song = SongIdentity(title, artist, durationMs = duration)
-        val result = LyricsProviderResult("local", "Local", plainLrc, wordByWordLines = wordByWordLines)
+        val song = SongIdentity(title, artist, durationMs = durationMs)
+        val result = LyricsProviderResult("local", "Local", lineLrc, wordByWordLines = wordByWordLines)
         val token = LyricsLookupCancellationToken(song.storageKey(), 1L)
         assertTrue(LyricsResultCommitter(context).applySelection(song, result, token, approvedRevision = null))
-        assertTrue(LyricsStorage.hasWordByWordLyrics(context, title, artist, duration))
-        assertEquals(wordByWordLines, LyricsStorage.readWordByWordLyrics(context, title, artist, duration))
+        assertTrue(LyricsStorage.hasWordByWordLyrics(context, title, artist, durationMs))
+        assertEquals(wordByWordLines, LyricsStorage.readWordByWordLyrics(context, title, artist, durationMs))
 
         assertTrue(
             LyricsStorage.deleteLocalLyrics(
                 context = context,
                 title = title,
                 artist = artist,
-                duration = duration,
+                durationMs = durationMs,
                 mode = LyricsStorage.DeleteMode.WORD_BY_WORD
             )
         )
 
-        assertEquals(plainLrc, LyricsStorage.readPlainLyrics(context, title, artist, duration))
-        assertFalse(LyricsStorage.hasWordByWordLyrics(context, title, artist, duration))
+        assertEquals(lineLrc, LyricsStorage.readLyricsText(context, title, artist, durationMs))
+        assertFalse(LyricsStorage.hasWordByWordLyrics(context, title, artist, durationMs))
     }
 
     @Test
-    fun savePlainLyrics_respectsOverwriteFalse() {
+    fun saveLyricsText_respectsOverwriteFalse() {
         val title = "Overwrite Test Song"
         val artist = "AndSi"
-        val duration = 333_000L
+        val durationMs = 333_000L
         val first = "[00:01.00]first"
         val second = "[00:01.00]second"
 
-        assertTrue(writePlainLyricsForStorageTest(context, title, artist, duration, first, overwrite = true))
-        assertFalse(writePlainLyricsForStorageTest(context, title, artist, duration, second, overwrite = false))
-        assertEquals(first, LyricsStorage.readPlainLyrics(context, title, artist, duration))
+        assertTrue(writePlainLyricsForStorageTest(context, title, artist, durationMs, first, overwrite = true))
+        assertFalse(writePlainLyricsForStorageTest(context, title, artist, durationMs, second, overwrite = false))
+        assertEquals(first, LyricsStorage.readLyricsText(context, title, artist, durationMs))
     }
 
     @Test
@@ -143,9 +143,9 @@ class LyricsStorageInstrumentedTest {
                     context = context,
                     title = "Concurrent Song $index",
                     artist = "AndSi",
-                    duration = 400_000L + index,
-                    plainLrc = "[00:01.00]line $index",
-                    plainProvider = "concurrent-test"
+                    durationMs = 400_000L + index,
+                    lineLrc = "[00:01.00]line $index",
+                    providerId = "concurrent-test"
                 )
             }
         }
@@ -160,7 +160,7 @@ class LyricsStorageInstrumentedTest {
         }
 
         val entries = LyricsIndexStore.read(context)
-            .filter { it.plainProvider == "concurrent-test" }
+            .filter { it.providerId == "concurrent-test" }
 
         assertEquals(count, entries.size)
         (0 until count).forEach { index ->
@@ -183,14 +183,14 @@ internal fun writePlainLyricsForStorageTest(
     context: Context,
     title: String,
     artist: String,
-    duration: Long,
-    plainLrc: String,
+    durationMs: Long,
+    lineLrc: String,
     album: String = "",
-    plainSource: String = LyricsStorage.SOURCE_DOWNLOADED,
-    plainProvider: String = "local",
+    provenance: String = LyricsStorage.PROVENANCE_DOWNLOADED,
+    providerId: String = "local",
     overwrite: Boolean = true,
 ): Boolean = LyricsStorage.withStorageLock {
-    PlainLyricsStorageOps.savePlainLyrics(
-        context, title, artist, duration, plainLrc, album, plainSource, plainProvider, overwrite,
+    LyricsTextStorageOps.saveLyricsText(
+        context, title, artist, durationMs, lineLrc, album, provenance, providerId, overwrite,
     )
 }

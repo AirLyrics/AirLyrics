@@ -2,7 +2,7 @@ package com.andsi.airlyrics.app.search
 
 import android.app.Dialog
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.search.LyricsCandidate
@@ -23,7 +23,7 @@ class LyricsSearchDialogDimmingTest {
     private val fixture = LyricsSearchUiFixture()
     @get:Rule val searchUi = fixture.rule
 
-    private val source = PlainLyricsSearchSource.NETEASE
+    private val source = LyricsSearchSource.NETEASE
     private val target = SongIdentity("Song", "Artist", durationMs = 0)
     private val candidate = LyricsCandidate(source, "42", target.copy(title = "Replacement"), 1.0)
 

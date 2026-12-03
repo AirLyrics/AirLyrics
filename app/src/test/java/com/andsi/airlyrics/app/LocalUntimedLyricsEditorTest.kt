@@ -55,7 +55,7 @@ class LocalUntimedLyricsEditorTest : LyricsStorageTestBase() {
         input().setText("Discarded\n\nDraft")
         button(R.string.ui_cancel).performClick()
         await { activity.graph.uiHost.editorSession.state.value == null }
-        assertEquals(original, LyricsStorage.readPlainLyrics(context, "Song", "Artist", 10000))
+        assertEquals(original, LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
     }
 
     @Test fun emptyTextCannotBeSaved() {

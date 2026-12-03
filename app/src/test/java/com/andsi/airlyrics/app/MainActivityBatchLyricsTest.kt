@@ -396,7 +396,7 @@ class MainActivityBatchLyricsTest {
         assertEquals(1, retained.state.value!!.completed)
         assertEquals(BatchLyricsProblem.CHANGED, retained.state.value!!.failures.single().problem)
         assertTrue(LyricsStorage.hasWordByWordLyrics(context, "One", "Artist", 180_000))
-        assertEquals("[00:01.00]old Two", LyricsStorage.readPlainLyrics(context, "Two", "Artist", 180_000))
+        assertEquals("[00:01.00]old Two", LyricsStorage.readLyricsText(context, "Two", "Artist", 180_000))
         awaitUiCondition { dialogTexts().any { it.text == controller!!.get().getString(R.string.ui_batch_result) } }
     }
 
@@ -413,7 +413,7 @@ class MainActivityBatchLyricsTest {
         awaitUiCondition { session.state.value == null }
         ShadowLooper.idleMainLooper()
         assertTrue(ShadowDialog.getShownDialogs().none { it.isShowing })
-        assertEquals("[00:01.00]old One", LyricsStorage.readPlainLyrics(context, "One", "Artist", 180_000))
+        assertEquals("[00:01.00]old One", LyricsStorage.readLyricsText(context, "One", "Artist", 180_000))
         assertTrue(session.begin(activity.graph.uiHost.savedLyricsState().lyrics, delete = false))
     }
 
@@ -435,8 +435,8 @@ class MainActivityBatchLyricsTest {
         awaitUiCondition { session.state.value == null }
         ShadowLooper.idleMainLooper()
         assertTrue(ShadowDialog.getShownDialogs().none { it.isShowing })
-        assertTrue(LyricsStorage.readPlainLyrics(context, "One", "Artist", 180_000)!!.contains("new One"))
-        assertEquals("[00:01.00]old Two", LyricsStorage.readPlainLyrics(context, "Two", "Artist", 180_000))
+        assertTrue(LyricsStorage.readLyricsText(context, "One", "Artist", 180_000)!!.contains("new One"))
+        assertEquals("[00:01.00]old Two", LyricsStorage.readLyricsText(context, "Two", "Artist", 180_000))
     }
 
     @Test fun changedStorageDirectoryPreventsDeletion() {
@@ -500,7 +500,7 @@ class MainActivityBatchLyricsTest {
             shadow.receiveResult(request.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(Uri.fromFile(file)))
             awaitUiCondition { activity.graph.uiHost.batchLyricsSession.state.value?.stage == BatchLyricsStage.PREVIEW }
             assertEquals("One", activity.graph.uiHost.batchLyricsSession.state.value!!.rows.single().target!!.title)
-            assertEquals("[00:01.00]old One", LyricsStorage.readPlainLyrics(context, "One", "Artist", 180_000))
+            assertEquals("[00:01.00]old One", LyricsStorage.readLyricsText(context, "One", "Artist", 180_000))
         } finally { file.delete() }
     }
 

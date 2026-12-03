@@ -190,7 +190,7 @@ internal class BatchLyricsSession(
                 }
                 val targets = snapshot.items.filter { it.indexKey.isNotBlank() && it.title.isNotBlank() }
                     .groupBy { SongIdentity(it.title, it.artist, it.album, it.durationMs).storageKey() }
-                    .values.map { group -> group.firstOrNull { it.source != LyricsStorage.SOURCE_PROVIDER_CACHE } ?: group.first() }
+                    .values.map { group -> group.firstOrNull { it.provenance != LyricsStorage.PROVENANCE_PROVIDER_CACHE } ?: group.first() }
                 val matches = BatchLyricsMatcher.match(read.map { it.info }, targets.map {
                     BatchLyricsMatcher.Target(it.indexKey, SongIdentity(it.title, it.artist, it.album, it.durationMs))
                 })

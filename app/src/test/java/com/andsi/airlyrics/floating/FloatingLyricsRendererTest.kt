@@ -45,7 +45,7 @@ class FloatingLyricsRendererTest {
         val view = TextView(context)
         val renderer = renderer(textView = view, wordByWordEnabled = true)
         renderer.parseAndShow(
-            plainLrc = "[00:01.00]爱说",
+            lineLrc = "[00:01.00]爱说",
             wordByWordLines = listOf(WordByWordLine(1_000L, 12_000L, "愛說", listOf(
                 WordByWordSegment("愛", 8_000L, 9_000L),
                 WordByWordSegment("說", 10_000L, 11_000L)
@@ -83,7 +83,7 @@ class FloatingLyricsRendererTest {
             val renderer = renderer(textView = view, wordByWordEnabled = true)
             playbackClock.update(1_500L, false)
             renderer.parseAndShow(
-                plainLrc = "[00:01.00]$display",
+                lineLrc = "[00:01.00]$display",
                 wordByWordLines = listOf(WordByWordLine(1_000L, 5_000L,
                     tokens.joinToString(""), tokens.mapIndexed { index, token ->
                         WordByWordSegment(token, 1_000L + index * 1_000L, 2_000L + index * 1_000L)
@@ -197,7 +197,7 @@ class FloatingLyricsRendererTest {
             lineMode = LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT
         )
         renderer.parseAndShow(
-            plainLrc = "[00:01.00]first\n[00:02.00]second\n[00:03.00]third",
+            lineLrc = "[00:01.00]first\n[00:02.00]second\n[00:03.00]third",
             translatedLrc = "[00:01.00]第一句\n[00:02.00]第二句\n[00:03.00]第三句",
             emptyText = "empty"
         )
@@ -215,7 +215,7 @@ class FloatingLyricsRendererTest {
         val renderer = renderer(textView = view, lineMode = LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT) { settings }
         playbackClock.update(positionMs = 4_999L, isPlaying = false)
         renderer.parseAndShow(
-            plainLrc = """
+            lineLrc = """
                 [ti:Song]
                 [00:01.000]First
                 [00:07.999]Middle
@@ -270,7 +270,7 @@ class FloatingLyricsRendererTest {
         playbackClock.update(positionMs = 1_500L, isPlaying = false)
 
         renderer.parseAndShow(
-            plainLrc = "[00:01.00]Hello",
+            lineLrc = "[00:01.00]Hello",
             translatedLrc = "[00:01.00]你好",
             wordByWordLines = listOf(timedLine("Hello")),
             emptyText = "empty"
@@ -293,7 +293,7 @@ class FloatingLyricsRendererTest {
         playbackClock.update(positionMs = 1_500L, isPlaying = false)
 
         renderer.parseAndShow(
-            plainLrc = "[00:01.00]Hello",
+            lineLrc = "[00:01.00]Hello",
             translatedLrc = "[00:01.00]你好",
             wordByWordLines = listOf(timedLine("Hello")),
             emptyText = "empty"
@@ -334,7 +334,7 @@ class FloatingLyricsRendererTest {
         )
 
         renderer.parseAndShow(
-            plainLrc = "[00:01.00]蘇三說",
+            lineLrc = "[00:01.00]蘇三說",
             translatedLrc = "[00:01.00]苏三说",
             wordByWordLines = listOf(line),
             emptyText = "empty"
@@ -374,7 +374,7 @@ class FloatingLyricsRendererTest {
         )
 
         renderer.parseAndShow(
-            plainLrc = "[00:01.00]蘇三說",
+            lineLrc = "[00:01.00]蘇三說",
             translatedLrc = "[00:01.00]苏三说",
             wordByWordLines = listOf(line),
             emptyText = "empty"
@@ -410,7 +410,7 @@ class FloatingLyricsRendererTest {
         )
 
         renderer.parseAndShow(
-            plainLrc = "[00:01.00]蘇三說",
+            lineLrc = "[00:01.00]蘇三說",
             translatedLrc = null,
             wordByWordLines = listOf(line),
             emptyText = "empty"
@@ -426,7 +426,7 @@ class FloatingLyricsRendererTest {
         playbackClock.update(positionMs = 1_500L, isPlaying = false)
 
         renderer.parseAndShow(
-            plainLrc = "[00:01.00]Hello",
+            lineLrc = "[00:01.00]Hello",
             wordByWordLines = listOf(timedLine("Unrelated words")),
             emptyText = "empty"
         )
@@ -442,7 +442,7 @@ class FloatingLyricsRendererTest {
         playbackClock.update(positionMs = 1_500L, isPlaying = false)
 
         renderer.parseAndShow(
-            plainLrc = "not a timed lyric",
+            lineLrc = "not a timed lyric",
             wordByWordLines = listOf(timedLine("Standalone")),
             emptyText = "empty"
         )
@@ -462,7 +462,7 @@ class FloatingLyricsRendererTest {
         assertEquals(
             ParsedLyricsAvailability.AVAILABLE,
             renderer.parseAndShow(
-                plainLrc = "",
+                lineLrc = "",
                 translatedLrc = "[00:01.00]translation",
                 emptyText = "empty"
             )
@@ -470,7 +470,7 @@ class FloatingLyricsRendererTest {
         assertEquals(
             ParsedLyricsAvailability.AVAILABLE,
             renderer.parseAndShow(
-                plainLrc = "not timed",
+                lineLrc = "not timed",
                 wordByWordLines = listOf(timedLine("Standalone")),
                 emptyText = "empty"
             )
@@ -531,7 +531,7 @@ class FloatingLyricsRendererTest {
         )
         playbackClock.update(positionMs = 1_100L, isPlaying = false)
         renderer.parseAndShow(
-            plainLrc = "[00:01.00]first\n[00:02.00]second",
+            lineLrc = "[00:01.00]first\n[00:02.00]second",
             emptyText = "empty"
         )
 

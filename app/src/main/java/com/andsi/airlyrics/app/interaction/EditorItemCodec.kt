@@ -12,9 +12,9 @@ internal fun LocalLyricsUiItem.toEditorBundle(): Bundle = Bundle().apply {
     putString("album", album)
     putLong("durationMs", durationMs)
     putString("indexKey", indexKey)
-    putString("source", source)
-    putString("provider", provider)
-    putBoolean("hasPlainLyrics", hasPlainLyrics)
+    putString("source", provenance)
+    putString("provider", providerId)
+    putBoolean("hasLyricsText", hasLyricsText)
     putBoolean("hasWordByWordLyrics", hasWordByWordLyrics)
     putBoolean("canDelete", canDelete)
     putBoolean("isUntimed", isUntimed)
@@ -33,9 +33,9 @@ internal fun Bundle.toEditorItem(): LocalLyricsUiItem = LocalLyricsUiItem(
     album = getString("album").orEmpty(),
     durationMs = getLong("durationMs"),
     indexKey = getString("indexKey").orEmpty(),
-    source = getString("source").orEmpty(),
-    provider = getString("provider").orEmpty(),
-    hasPlainLyrics = getBoolean("hasPlainLyrics"),
+    provenance = getString("source").orEmpty(),
+    providerId = getString("provider").orEmpty(),
+    hasLyricsText = getBoolean("hasLyricsText"),
     hasWordByWordLyrics = getBoolean("hasWordByWordLyrics"),
     canDelete = getBoolean("canDelete"),
     isUntimed = getBoolean("isUntimed", getString("name").orEmpty().endsWith(".txt", ignoreCase = true)),

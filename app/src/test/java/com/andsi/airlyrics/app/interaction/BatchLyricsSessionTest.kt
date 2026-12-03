@@ -179,7 +179,7 @@ class BatchLyricsSessionTest {
     @Test fun localAndCacheIdentityResolveToOneLocalTarget() {
         val f = fixture()
         val local = items().first { it.title == "One" }
-        val cache = local.copy(indexKey = "spicy-cache:one", source = LyricsStorage.SOURCE_PROVIDER_CACHE)
+        val cache = local.copy(indexKey = "spicy-cache:one", provenance = LyricsStorage.PROVENANCE_PROVIDER_CACHE)
         f.session.begin(listOf(cache, local), false)
         f.session.filesSelected(listOf(uri("One")))
         f.scope.testScheduler.advanceUntilIdle()
@@ -226,7 +226,7 @@ class BatchLyricsSessionTest {
     }
     private fun items() = LyricsStorage.listAllLyrics(context).filter { it.title != "Untouched" }.map {
         LocalLyricsUiItem(it.name, it.modifiedTimeMillis, it.sizeBytes, it.title, it.artist, it.album,
-            it.durationMs, it.indexKey, it.source, it.provider, it.hasPlainLyrics, it.hasWordByWordLyrics,
+            it.durationMs, it.indexKey, it.provenance, it.providerId, it.hasLyricsText, it.hasWordByWordLyrics,
             it.canDelete, it.displayTitle)
     }
     private fun uri(title: String) = Uri.parse("content://session/$title.lrc")
@@ -234,7 +234,7 @@ class BatchLyricsSessionTest {
         documents[uri(title)] = BatchLyricsDocumentReader.Result("$title.lrc",
             BatchLyricsDocument("$title.lrc", "[00:02.00]new $title", title = title, artist = "Artist"), fingerprint = fingerprint)
     }
-    private fun content(title: String) = LyricsStorage.readPlainLyrics(context, title, "Artist", 180_000)
+    private fun content(title: String) = LyricsStorage.readLyricsText(context, title, "Artist", 180_000)
     private fun copyHandle(handle: SavedStateHandle) = SavedStateHandle(handle.keys().associateWith { Bundle(handle.get<Bundle>(it)!!) })
     private data class Fixture(val handle: SavedStateHandle, val state: MainInteractionState, val scope: TestScope, val session: BatchLyricsSession, val owner: CoroutineScope)
     private class Access : BatchLyricsAccess {

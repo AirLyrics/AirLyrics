@@ -14,7 +14,7 @@ internal object LyricsReplacementOps {
         io: ManagedLyricsIo = AndroidManagedLyricsIo,
         indexIo: LyricsIndexIo = AndroidLyricsIndexIo
     ): Result = LyricsStorage.withStorageLock {
-        if (item.indexKey.isBlank() || item.title.isBlank() || document.plainLrc.isBlank()) return@withStorageLock Result.FAILED
+        if (item.indexKey.isBlank() || item.title.isBlank() || document.lineLrc.isBlank()) return@withStorageLock Result.FAILED
         val current = LyricsStorage.listAllLyrics(context).singleOrNull { it.indexKey == item.indexKey }
         if (current != item) return@withStorageLock Result.STALE
         val song = SongIdentity(item.title, item.artist, item.album, item.durationMs)
@@ -23,13 +23,13 @@ internal object LyricsReplacementOps {
         val key = if (isCache) song.storageKey() else item.indexKey
         val existing = entries.singleOrNull { it.key == key }
         if (!isCache && existing == null) return@withStorageLock Result.STALE
-        val plainPath = existing?.plainFile?.takeIf { it.isNotBlank() && existing.isUntimed == document.isUntimed }
-            ?: LyricsFileNaming.managedRelativePath(LyricsFileNaming.managedPlainFileName(song, document.isUntimed))
-        val obsolete = existing?.plainFile?.takeIf { it.isNotBlank() && it != plainPath }
+        val plainPath = existing?.lyricsTextFile?.takeIf { it.isNotBlank() && existing.isUntimed == document.isUntimed }
+            ?: LyricsFileNaming.managedRelativePath(LyricsFileNaming.managedLyricsTextFileName(song, document.isUntimed))
+        val obsolete = existing?.lyricsTextFile?.takeIf { it.isNotBlank() && it != plainPath }
         val wordPath = existing?.wordByWordFile?.takeIf { it.isNotBlank() }
             ?: LyricsFileNaming.managedRelativePath(LyricsFileNaming.managedWordByWordFileName(song))
         // Never overwrite a path owned by another entry, including truncated-key collisions.
-        if (entries.any { it.key != key && (it.plainFile in setOf(plainPath, wordPath) || it.wordByWordFile in setOf(plainPath, wordPath)) }) {
+        if (entries.any { it.key != key && (it.lyricsTextFile in setOf(plainPath, wordPath) || it.wordByWordFile in setOf(plainPath, wordPath)) }) {
             return@withStorageLock Result.FAILED
         }
         val indexSnapshot = indexIo.captureRaw(context)
@@ -52,17 +52,17 @@ internal object LyricsReplacementOps {
         val now = System.currentTimeMillis()
         val replacement = LyricsIndexEntry(
             key, song.title, song.artist, song.album, song.durationMs,
-            plainFile = plainPath,
+            lyricsTextFile = plainPath,
             wordByWordFile = if (document.words.isEmpty()) "" else wordPath,
-            plainSource = if (document.words.isEmpty()) LyricsStorage.SOURCE_MANUAL_IMPORT else LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK,
-            plainProvider = "local",
-            wordByWordProvider = if (document.words.isEmpty()) "" else "local",
+            provenance = if (document.words.isEmpty()) LyricsStorage.PROVENANCE_MANUAL_IMPORT else LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK,
+            providerId = "local",
+            wordByWordProviderId = if (document.words.isEmpty()) "" else "local",
             createdAt = existing?.createdAt ?: now,
             updatedAt = now,
             isUntimed = document.isUntimed
         )
         val saved = runCatching {
-            check(io.write(context, plainPath.substringAfterLast('/'), document.plainLrc))
+            check(io.write(context, plainPath.substringAfterLast('/'), document.lineLrc))
             if (document.words.isNotEmpty()) {
                 check(io.write(context, wordPath.substringAfterLast('/'), WordByWordLyricsJsonCodec.wordByWordLinesToJson(document.words, document.metadata)))
             } else if (io.exists(context, wordPath)) {

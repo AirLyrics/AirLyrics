@@ -96,29 +96,28 @@ class SongIdentityTest {
     }
 
     @Test
-    fun isStrongSameSong_allowsSmallDurationDrift() {
+    fun matchesTitleArtistAndDurationIfKnown_allowsSmallDurationDrift() {
         val base = SongIdentity("Song", "Artist", durationMs = 180_000L)
 
-        assertTrue(base.isStrongSameSong(base.copy(durationMs = 185_000L)))
-        assertFalse(base.isStrongSameSong(base.copy(durationMs = 185_001L)))
+        assertTrue(base.matchesTitleArtistAndDurationIfKnown(base.copy(durationMs = 185_000L)))
+        assertFalse(base.matchesTitleArtistAndDurationIfKnown(base.copy(durationMs = 185_001L)))
     }
 
     @Test
-    fun isWeakSameSong_ignoresCaseWhitespaceAndDuration() {
+    fun matchesTitleAndArtist_ignoresCaseWhitespaceAndDuration() {
         val base = SongIdentity("  Song   Title ", " ARTIST ", durationMs = 180_000L)
         val sameByText = SongIdentity("song title", "artist", durationMs = 240_000L)
         val differentArtist = SongIdentity("song title", "other artist", durationMs = 180_000L)
 
-        assertTrue(base.isWeakSameSong(sameByText))
-        assertTrue(base.isSameSong(sameByText))
-        assertFalse(base.isWeakSameSong(differentArtist))
+        assertTrue(base.matchesTitleAndArtist(sameByText))
+        assertFalse(base.matchesTitleAndArtist(differentArtist))
     }
 
     @Test
-    fun isStrongSameSong_treatsMissingDurationAsMatchWhenTextMatches() {
+    fun matchesTitleArtistAndDurationIfKnown_treatsMissingDurationAsMatchWhenTextMatches() {
         val missingDuration = SongIdentity("Song", "Artist", durationMs = 0L)
         val knownDuration = SongIdentity(" song ", " artist ", durationMs = 180_000L)
 
-        assertTrue(missingDuration.isStrongSameSong(knownDuration))
+        assertTrue(missingDuration.matchesTitleArtistAndDurationIfKnown(knownDuration))
     }
 }

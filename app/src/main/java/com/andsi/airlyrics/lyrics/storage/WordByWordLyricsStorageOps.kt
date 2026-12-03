@@ -12,13 +12,13 @@ import com.andsi.airlyrics.lyrics.parser.ParsedWordByWordLyrics
 import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
 
 internal object WordByWordLyricsStorageOps {
-    fun hasWordByWordLyrics(context: Context, title: String, artist: String, duration: Long): Boolean {
-        val entry = LyricsIndexStore.find(context, title, artist, duration) ?: return false
+    fun hasWordByWordLyrics(context: Context, title: String, artist: String, durationMs: Long): Boolean {
+        val entry = LyricsIndexStore.find(context, title, artist, durationMs) ?: return false
         return !entry.isUntimed && entry.wordByWordFile.isNotBlank() && LyricsFileStore.readManagedLyrics(context, entry.wordByWordFile) != null
     }
 
-    fun readWordByWordLyrics(context: Context, title: String, artist: String, duration: Long): List<WordByWordLine> {
-        val entry = LyricsIndexStore.find(context, title, artist, duration) ?: return emptyList()
+    fun readWordByWordLyrics(context: Context, title: String, artist: String, durationMs: Long): List<WordByWordLine> {
+        val entry = LyricsIndexStore.find(context, title, artist, durationMs) ?: return emptyList()
         if (entry.isUntimed) return emptyList()
         val wordByWordJson = entry.wordByWordFile
             .takeIf { it.isNotBlank() }
@@ -32,13 +32,13 @@ internal object WordByWordLyricsStorageOps {
         uri: Uri,
         title: String,
         artist: String,
-        duration: Long,
+        durationMs: Long,
         album: String = "",
         overwrite: Boolean = true,
         managedLyricsIo: ManagedLyricsIo,
         indexIo: LyricsIndexIo
     ): LyricsStorage.ImportLyricsResult {
-        if (hasBlockingPlainLyricsForWordByWordImport(context, title, artist, duration)) {
+        if (hasBlockingPlainLyricsForWordByWordImport(context, title, artist, durationMs)) {
             return LyricsStorage.ImportLyricsResult.PlainLyricsAlreadyExists
         }
 
@@ -63,7 +63,7 @@ internal object WordByWordLyricsStorageOps {
         if (wordByWordLines.isEmpty()) return LyricsStorage.ImportLyricsResult.InvalidFormat()
 
         return LyricsStorage.withStorageLock {
-            if (hasBlockingPlainLyricsForWordByWordImport(context, title, artist, duration)) {
+            if (hasBlockingPlainLyricsForWordByWordImport(context, title, artist, durationMs)) {
                 return@withStorageLock LyricsStorage.ImportLyricsResult.PlainLyricsAlreadyExists
             }
 
@@ -71,9 +71,9 @@ internal object WordByWordLyricsStorageOps {
                 title = title,
                 artist = artist,
                 album = album,
-                durationMs = duration
+                durationMs = durationMs
             )
-            val existing = indexIo.find(context, title, artist, duration)
+            val existing = indexIo.find(context, title, artist, durationMs)
             if (existing?.wordByWordFile?.isNotBlank() == true && !overwrite) {
                 return@withStorageLock LyricsStorage.ImportLyricsResult.SaveFailed
             }
@@ -85,7 +85,7 @@ internal object WordByWordLyricsStorageOps {
             ) ?: return@withStorageLock LyricsStorage.ImportLyricsResult.SnapshotFailed
 
             val wordByWordFileName = LyricsFileNaming.managedWordByWordFileName(identity)
-            val plainFileName = LyricsFileNaming.managedPlainFileName(identity)
+            val lyricsTextFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
             val wordByWordJson =
                 WordByWordLyricsJsonCodec.wordByWordLinesToJson(
                     wordByWordLines,
@@ -100,7 +100,7 @@ internal object WordByWordLyricsStorageOps {
                     restoreIndex = false
                 )
             }
-            if (!managedLyricsIo.write(context, plainFileName, parsedWordByWordLyrics.plainLrc)) {
+            if (!managedLyricsIo.write(context, lyricsTextFileName, parsedWordByWordLyrics.lineLrc)) {
                 return@withStorageLock importSnapshot.rollback(
                     context = context,
                     managedLyricsIo = managedLyricsIo,
@@ -113,19 +113,19 @@ internal object WordByWordLyricsStorageOps {
             val now = System.currentTimeMillis()
             val normalizedKey = identity.storageKey()
             val entries = importSnapshot.indexEntries
-                .filterNot { it.isSameSong(identity) || it.key == normalizedKey }
+                .filterNot { it.matchesTitleAndArtist(identity) || it.key == normalizedKey }
                 .toMutableList()
             val committedEntry = LyricsIndexEntry(
                 key = normalizedKey,
                 title = title.trim(),
                 artist = artist.trim(),
                 album = album.trim(),
-                durationMs = duration,
-                plainFile = LyricsFileNaming.managedRelativePath(plainFileName),
+                durationMs = durationMs,
+                lyricsTextFile = LyricsFileNaming.managedRelativePath(lyricsTextFileName),
                 wordByWordFile = LyricsFileNaming.managedRelativePath(wordByWordFileName),
-                plainSource = LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK,
-                plainProvider = "local",
-                wordByWordProvider = "local",
+                provenance = LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK,
+                providerId = "local",
+                wordByWordProviderId = "local",
                 createdAt = existing?.createdAt ?: now,
                 updatedAt = now
             )
@@ -161,16 +161,16 @@ internal object WordByWordLyricsStorageOps {
         entry: LyricsIndexEntry,
         parsedWordByWordLyrics: ParsedWordByWordLyrics
     ): String {
-        if (parsedWordByWordLyrics.hasTranslation) return parsedWordByWordLyrics.plainLrc
+        if (parsedWordByWordLyrics.hasTranslation) return parsedWordByWordLyrics.lineLrc
 
-        val existingPlainLrc = entry.plainFile
+        val existingPlainLrc = entry.lyricsTextFile
             .takeIf { it.isNotBlank() }
             ?.let { LyricsFileStore.readManagedLyrics(context, it) }
             .orEmpty()
         val translationsByStartMs = plainTranslationsByStartMs(existingPlainLrc)
-        if (translationsByStartMs.isEmpty()) return parsedWordByWordLyrics.plainLrc
+        if (translationsByStartMs.isEmpty()) return parsedWordByWordLyrics.lineLrc
 
-        return WordByWordLrcParser.wordByWordLinesToPlainLrc(
+        return WordByWordLrcParser.wordByWordLinesToLineLrc(
             wordByWordLines = parsedWordByWordLyrics.wordByWordLines,
             metadataLines = parsedWordByWordLyrics.metadataLines,
             translationsByStartMs = translationsByStartMs
@@ -180,7 +180,7 @@ internal object WordByWordLyricsStorageOps {
     private fun WordByWordLyricsJsonCodec.WordByWordLyricsDocument.toParsedWordByWordLyrics(): ParsedWordByWordLyrics {
         return ParsedWordByWordLyrics(
             wordByWordLines = wordByWordLines,
-            plainLrc = WordByWordLrcParser.wordByWordLinesToPlainLrc(wordByWordLines, metadataLines),
+            lineLrc = WordByWordLrcParser.wordByWordLinesToLineLrc(wordByWordLines, metadataLines),
             hasTranslation = false,
             metadataLines = metadataLines
         )
@@ -190,16 +190,16 @@ internal object WordByWordLyricsStorageOps {
         context: Context,
         title: String,
         artist: String,
-        duration: Long
+        durationMs: Long
     ): Boolean {
-        val localInfo = PlainLyricsStorageOps.getLocalPlainLyricsInfo(context, title, artist, duration) ?: return false
-        return localInfo.plainSource != LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK
+        val localInfo = LyricsTextStorageOps.readLyricsTextInfo(context, title, artist, durationMs) ?: return false
+        return localInfo.provenance != LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK
     }
 
-    private fun plainTranslationsByStartMs(plainLrc: String): Map<Long, List<String>> {
-        if (plainLrc.isBlank()) return emptyMap()
+    private fun plainTranslationsByStartMs(lineLrc: String): Map<Long, List<String>> {
+        if (lineLrc.isBlank()) return emptyMap()
 
-        return LrcParser.parse(plainLrc)
+        return LrcParser.parse(lineLrc)
             .asSequence()
             .filter { !it.isMetadata && it.hasTranslation() }
             .associate { line ->
@@ -214,7 +214,7 @@ internal object WordByWordLyricsStorageOps {
     private data class WordByWordImportSnapshot(
         val indexEntries: List<LyricsIndexEntry>,
         val rawIndex: LyricsIndexStore.RawSnapshot,
-        val plainFile: ManagedFileSnapshot,
+        val lyricsTextFile: ManagedFileSnapshot,
         val wordByWordFile: ManagedFileSnapshot
     ) {
         fun rollback(
@@ -235,7 +235,7 @@ internal object WordByWordLyricsStorageOps {
                     committedEntry != null &&
                     indexIo.read(context).any { entry -> entry == committedEntry }
             if (!newEntryRemainsAuthoritative) {
-                if (!plainFile.restore(context, managedLyricsIo)) {
+                if (!lyricsTextFile.restore(context, managedLyricsIo)) {
                     failedSteps += LyricsStorage.WordByWordRollbackFailureStep.RESTORE_PLAIN_FILE
                 }
                 if (!wordByWordFile.restore(context, managedLyricsIo)) {
@@ -263,14 +263,14 @@ internal object WordByWordLyricsStorageOps {
             ): WordByWordImportSnapshot? {
                 val rawIndex = indexIo.captureRaw(context)
                 if (rawIndex is LyricsIndexStore.RawSnapshot.Unreadable) return null
-                val plainFileName = LyricsFileNaming.managedPlainFileName(identity)
+                val lyricsTextFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
                 val wordByWordFileName = LyricsFileNaming.managedWordByWordFileName(identity)
                 return WordByWordImportSnapshot(
                     indexEntries = indexIo.read(context),
                     rawIndex = rawIndex,
-                    plainFile = ManagedFileSnapshot.capture(
+                    lyricsTextFile = ManagedFileSnapshot.capture(
                         context,
-                        plainFileName,
+                        lyricsTextFileName,
                         managedLyricsIo
                     ) ?: return null,
                     wordByWordFile = ManagedFileSnapshot.capture(

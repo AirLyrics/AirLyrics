@@ -151,11 +151,11 @@ class MainActivityLyricsImportLifecycleTest {
         ShadowDialog.reset()
 
         awaitCondition("Timed out waiting for retained import") {
-            LyricsStorage.hasPlainLyrics(
+            LyricsStorage.hasLyricsText(
                 context = restoredActivity,
                 title = SONG.title,
                 artist = SONG.artist,
-                duration = SONG.durationMs
+                durationMs = SONG.durationMs
             )
         }
         awaitCondition("Timed out waiting for restored lyrics UI") {
@@ -167,11 +167,11 @@ class MainActivityLyricsImportLifecycleTest {
         assertEquals(1, inputOpenCount.get())
         assertEquals(
             "[00:01.00]late durable lyrics",
-            LyricsStorage.readPlainLyrics(
+            LyricsStorage.readLyricsText(
                 context = restoredActivity,
                 title = SONG.title,
                 artist = SONG.artist,
-                duration = SONG.durationMs
+                durationMs = SONG.durationMs
             )
         )
         assertTrue(restoredActivity.visibleTexts().contains("${SONG.title} - ${SONG.artist}"))

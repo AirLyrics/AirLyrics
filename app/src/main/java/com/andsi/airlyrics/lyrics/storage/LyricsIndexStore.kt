@@ -39,11 +39,11 @@ internal object LyricsIndexStore {
                     artist = obj.optString("artist"),
                     album = obj.optString("album"),
                     durationMs = obj.optLong("durationMs"),
-                    plainFile = obj.optString("file"),
+                    lyricsTextFile = obj.optString("file"),
                     wordByWordFile = obj.optString(WORD_BY_WORD_FILE_JSON_FIELD),
-                    plainSource = obj.optString("source", LyricsStorage.SOURCE_DOWNLOADED),
-                    plainProvider = obj.optString("provider", "local"),
-                    wordByWordProvider = obj.optString(WORD_BY_WORD_PROVIDER_JSON_FIELD),
+                    provenance = obj.optString("source", LyricsStorage.PROVENANCE_DOWNLOADED),
+                    providerId = obj.optString("provider", "local"),
+                    wordByWordProviderId = obj.optString(WORD_BY_WORD_PROVIDER_JSON_FIELD),
                     createdAt = obj.optLong("createdAt"),
                     updatedAt = obj.optLong("updatedAt"),
                     matchedTitle = obj.optString("matchedTitle", ""),
@@ -52,7 +52,7 @@ internal object LyricsIndexStore {
                     isUntimed = obj.optString("plainType") == "text" || LyricsFileNaming.isUntimedFile(obj.optString("file")),
                     untimedTranslation = obj.optString("untimedTranslation").takeIf { it.isNotEmpty() }
                 )
-            }.filter { it.key.isNotBlank() && (it.plainFile.isNotBlank() || it.wordByWordFile.isNotBlank()) }
+            }.filter { it.key.isNotBlank() && (it.lyricsTextFile.isNotBlank() || it.wordByWordFile.isNotBlank()) }
         }.getOrDefault(emptyList())
     }
 
@@ -65,13 +65,13 @@ internal object LyricsIndexStore {
                 put("artist", entry.artist)
                 put("album", entry.album)
                 put("durationMs", entry.durationMs)
-                put("file", entry.plainFile)
+                put("file", entry.lyricsTextFile)
                 if (entry.isUntimed) put("plainType", "text")
                 entry.untimedTranslation?.let { put("untimedTranslation", it) }
                 put(WORD_BY_WORD_FILE_JSON_FIELD, entry.wordByWordFile)
-                put("source", entry.plainSource)
-                put("provider", entry.plainProvider)
-                put(WORD_BY_WORD_PROVIDER_JSON_FIELD, entry.wordByWordProvider)
+                put("source", entry.provenance)
+                put("provider", entry.providerId)
+                put(WORD_BY_WORD_PROVIDER_JSON_FIELD, entry.wordByWordProviderId)
                 put("createdAt", entry.createdAt)
                 put("updatedAt", entry.updatedAt)
                 if (entry.matchedTitle.isNotBlank()) put("matchedTitle", entry.matchedTitle)
@@ -147,11 +147,11 @@ internal object LyricsIndexStore {
         }
     }
 
-    fun find(context: Context, title: String, artist: String, duration: Long): LyricsIndexEntry? {
+    fun find(context: Context, title: String, artist: String, durationMs: Long): LyricsIndexEntry? {
         val entries = read(context)
-        val identity = SongIdentity(title = title, artist = artist, durationMs = duration)
-        return entries.firstOrNull { it.isStrongSameSong(identity) }
-            ?: entries.firstOrNull { it.isWeakSameSong(identity) }
+        val identity = SongIdentity(title = title, artist = artist, durationMs = durationMs)
+        return entries.firstOrNull { it.matchesTitleArtistAndDurationIfKnown(identity) }
+            ?: entries.firstOrNull { it.matchesTitleAndArtist(identity) }
     }
 
 }
@@ -162,7 +162,7 @@ internal interface LyricsIndexIo {
         context: Context,
         title: String,
         artist: String,
-        duration: Long
+        durationMs: Long
     ): LyricsIndexEntry?
     fun write(context: Context, entries: List<LyricsIndexEntry>): Boolean
     fun captureRaw(context: Context): LyricsIndexStore.RawSnapshot
@@ -178,9 +178,9 @@ internal object AndroidLyricsIndexIo : LyricsIndexIo {
         context: Context,
         title: String,
         artist: String,
-        duration: Long
+        durationMs: Long
     ): LyricsIndexEntry? {
-        return LyricsIndexStore.find(context, title, artist, duration)
+        return LyricsIndexStore.find(context, title, artist, durationMs)
     }
 
     override fun write(context: Context, entries: List<LyricsIndexEntry>): Boolean {

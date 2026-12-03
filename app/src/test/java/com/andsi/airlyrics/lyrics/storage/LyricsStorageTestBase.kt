@@ -3,8 +3,8 @@ package com.andsi.airlyrics.lyrics.storage
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
-import com.andsi.airlyrics.lyrics.WordLyricsDocument
-import com.andsi.airlyrics.lyrics.WordLyricsTextEditor
+import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
+import com.andsi.airlyrics.lyrics.WordByWordTextEditor
 import com.andsi.airlyrics.testutil.resetLyricsStorage
 import java.io.File
 import org.junit.After
@@ -38,14 +38,14 @@ abstract class LyricsStorageTestBase {
     }
 
     protected fun replaceWordInEditor(item: LyricsStorage.LocalLyricsItem, original: String, replacement: String) {
-        val draft = WordLyricsDocument.parse(requireNotNull(WordLyricsEditorStorage.read(context, item)))
+        val draft = EditableWordByWordDocument.parse(requireNotNull(WordByWordEditorStorage.read(context, item)))
         val line = draft.lines.single()
         val segments = line.segments.map { segment ->
             if (segment.text == original) segment.copy(text = replacement) else segment
         }
-        val edited = draft.copy(lines = listOf(WordLyricsTextEditor.withSegments(line, segments)))
+        val edited = draft.copy(lines = listOf(WordByWordTextEditor.withSegments(line, segments)))
 
-        assertTrue(WordLyricsEditorStorage.save(context, item, edited.serialize()).saved)
+        assertTrue(WordByWordEditorStorage.save(context, item, edited.serialize()).saved)
     }
 
     protected val lineTimedTtml =

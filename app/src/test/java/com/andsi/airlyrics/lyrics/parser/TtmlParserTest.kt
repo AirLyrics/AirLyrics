@@ -31,7 +31,7 @@ class TtmlParserTest {
         assertEquals("A styled line", document.lines.single().text)
         assertEquals(emptyList<ParsedTtmlSegment>(), document.lines.single().segments)
         assertEquals(listOf("一行翻译"), document.lines.single().translations)
-        assertEquals("[00:01.20]A styled line / 一行翻译", document.toPlainLrc())
+        assertEquals("[00:01.20]A styled line / 一行翻译", document.toLineLrc())
         assertTrue(document.toParsedWordByWordLyrics().wordByWordLines.isEmpty())
     }
 
@@ -85,7 +85,7 @@ class TtmlParserTest {
         val converted = document.toParsedWordByWordLyrics()
         assertEquals("hello world", converted.wordByWordLines.single().text)
         assertEquals(listOf("he", "llo ", "world"), converted.wordByWordLines.single().segments.map { it.text })
-        assertEquals("[00:10.00]hello world / 你好，世界", converted.plainLrc)
+        assertEquals("[00:10.00]hello world / 你好，世界", converted.lineLrc)
         assertTrue(converted.hasTranslation)
     }
 
@@ -155,7 +155,7 @@ class TtmlParserTest {
         assertEquals(
             "[00:10.00]第一行 / 黄金首饰 闪亮耀眼 / Gold jewelry shining bright\n" +
                 "[00:12.00]Second line / 第二 行",
-            document.toPlainLrc()
+            document.toLineLrc()
         )
     }
 
@@ -214,7 +214,7 @@ class TtmlParserTest {
             """.trimIndent()
         )
 
-        assertEquals("", document.toPlainLrc())
+        assertEquals("", document.toLineLrc())
         assertTrue(document.toParsedWordByWordLyrics().wordByWordLines.isEmpty())
     }
 
@@ -233,7 +233,7 @@ class TtmlParserTest {
 
         assertEquals(
             "[00:01.00]word timed\n[00:02.00]line timed",
-            document.toPlainLrc()
+            document.toLineLrc()
         )
         assertTrue(document.toParsedWordByWordLyrics().wordByWordLines.isEmpty())
     }
@@ -253,7 +253,7 @@ class TtmlParserTest {
             """.trimIndent()
         )
 
-        assertEquals("[00:01.00]main", document.toPlainLrc())
+        assertEquals("[00:01.00]main", document.toLineLrc())
         assertEquals(1, document.toParsedWordByWordLyrics().wordByWordLines.size)
     }
 

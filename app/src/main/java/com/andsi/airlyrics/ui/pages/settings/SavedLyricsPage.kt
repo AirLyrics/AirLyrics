@@ -769,8 +769,8 @@ private fun LocalLyricsUiItem.savedLyricsSearchText(): String {
         artist,
         subtitle,
         typeText,
-        source,
-        provider,
+        provenance,
+        providerId,
         metaText
     ).joinToString(separator = "\n").lowercase(Locale.ROOT)
 }

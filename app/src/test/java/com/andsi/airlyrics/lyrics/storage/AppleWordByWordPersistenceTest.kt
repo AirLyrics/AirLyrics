@@ -33,7 +33,7 @@ class AppleWordByWordPersistenceTest : LyricsStorageTestBase() {
         val result = LyricsProviderResult("apple", "Apple", "[00:22.18]old", wordByWordLines = lines)
         fun commit(value: LyricsProviderResult) = ManualLyricsSelectionStore.commit(
             context, song, com.andsi.airlyrics.core.model.LyricsSearchMode.Original, value,
-            manual = true, savePlain = false)
+            manual = true, saveLyricsText = false)
         commit(result)
         val before = ManualLyricsSelectionStore.read(context, song)
         val raw = (LyricsIndexStore.captureRaw(context) as LyricsIndexStore.RawSnapshot.Present).bytes.toList()
@@ -44,7 +44,7 @@ class AppleWordByWordPersistenceTest : LyricsStorageTestBase() {
             }
         }
         try {
-            assertTrue(runCatching { commit(result.copy(plainLrc = "[00:22.18]new")) }.isFailure)
+            assertTrue(runCatching { commit(result.copy(lineLrc = "[00:22.18]new")) }.isFailure)
             assertEquals(before, ManualLyricsSelectionStore.read(context, song))
             assertEquals(raw, (LyricsIndexStore.captureRaw(context) as LyricsIndexStore.RawSnapshot.Present).bytes.toList())
         } finally {
@@ -59,10 +59,10 @@ class AppleWordByWordPersistenceTest : LyricsStorageTestBase() {
             "[00:22.18]攔路雨偏似雪花", "[00:22.18]translation", lines)
         fun commit(value: LyricsProviderResult) = ManualLyricsSelectionStore.commit(
             context, song, com.andsi.airlyrics.core.model.LyricsSearchMode.Original, value,
-            manual = true, savePlain = false)
+            manual = true, saveLyricsText = false)
         commit(result)
         val restored = ManualLyricsSelectionStore.read(context, song)!!.result
-        assertEquals(result.plainLrc, restored.plainLrc)
+        assertEquals(result.lineLrc, restored.lineLrc)
         assertEquals(result.translatedLrc, restored.translatedLrc)
         assertEquals(result.wordByWordLines, restored.wordByWordLines)
         val selectionFile = java.io.File(java.io.File(context.noBackupFilesDir, "lyrics-selections"),
@@ -77,7 +77,7 @@ class AppleWordByWordPersistenceTest : LyricsStorageTestBase() {
         assertTrue(ManualLyricsSelectionStore.read(context, song)!!.result.wordByWordLines.isEmpty())
         commit(result)
         assertTrue(LyricsIndexStore.write(context, LyricsIndexStore.read(context).map {
-            it.copy(wordByWordProvider = "other")
+            it.copy(wordByWordProviderId = "other")
         }))
         assertTrue(ManualLyricsSelectionStore.read(context, song)!!.result.wordByWordLines.isEmpty())
         commit(result.copy(wordByWordLines = emptyList()))

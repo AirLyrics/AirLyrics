@@ -18,7 +18,7 @@ class LyricsFileNamingTest {
 
         assertEquals(
             "2e421c87b90fd468.lrc",
-            LyricsFileNaming.managedPlainFileName(identity)
+            LyricsFileNaming.managedLyricsTextFileName(identity)
         )
         assertEquals(
             "2e421c87b90fd468.karaoke.json",
@@ -37,16 +37,16 @@ class LyricsFileNamingTest {
             LyricsFileNaming.legacyPlainFileName(
                 title = "Bad/Name?",
                 artist = "",
-                duration = 180_000L
+                durationMs = 180_000L
             )
         )
     }
 
     @Test
     fun knownFileTypeChecks_areCaseInsensitive() {
-        assertTrue(LyricsFileNaming.isPlainLyricsFile("song.LRC"))
+        assertTrue(LyricsFileNaming.isLineLrcFile("song.LRC"))
         assertTrue(LyricsFileNaming.isWordByWordLyricsFile("song.KARAOKE.JSON"))
-        assertFalse(LyricsFileNaming.isPlainLyricsFile("song.txt"))
+        assertFalse(LyricsFileNaming.isLineLrcFile("song.txt"))
         assertFalse(LyricsFileNaming.isWordByWordLyricsFile("song.lrc"))
     }
 

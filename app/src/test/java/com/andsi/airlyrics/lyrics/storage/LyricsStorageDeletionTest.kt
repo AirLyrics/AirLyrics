@@ -40,9 +40,9 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
 
         val deleted = result as LyricsStorage.DeleteLocalLyricsItemResult.Deleted
         assertEquals(selectedIdentity, deleted.target)
-        assertFalse(LyricsFileStore.managedLyricsExists(context, selectedEntry.plainFile))
+        assertFalse(LyricsFileStore.managedLyricsExists(context, selectedEntry.lyricsTextFile))
         assertFalse(LyricsFileStore.managedLyricsExists(context, selectedEntry.wordByWordFile))
-        assertTrue(LyricsFileStore.managedLyricsExists(context, retainedEntry.plainFile))
+        assertTrue(LyricsFileStore.managedLyricsExists(context, retainedEntry.lyricsTextFile))
         assertTrue(LyricsFileStore.managedLyricsExists(context, retainedEntry.wordByWordFile))
         assertEquals(listOf(retainedEntry.key), LyricsIndexStore.read(context).map { it.key })
         assertEquals(
@@ -75,8 +75,8 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
                 context = context,
                 title = "Indexed song",
                 artist = "AirLyrics",
-                duration = 240_000L,
-                plainLrc = "[00:01.00]indexed"
+                durationMs = 240_000L,
+                lineLrc = "[00:01.00]indexed"
             )
         )
         val indexedItem = LyricsStorage.listAllLyrics(context).single()
@@ -105,7 +105,7 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
             )
         )
 
-        assertTrue(LyricsFileStore.managedLyricsExists(context, indexedEntry.plainFile))
+        assertTrue(LyricsFileStore.managedLyricsExists(context, indexedEntry.lyricsTextFile))
         assertEquals(listOf(indexedEntry.key), LyricsIndexStore.read(context).map { it.key })
         assertTrue(rootLyrics.exists())
     }
@@ -117,8 +117,8 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
                 context = context,
                 title = "Plain song",
                 artist = "AirLyrics",
-                duration = 180_000L,
-                plainLrc = "[00:01.00]plain"
+                durationMs = 180_000L,
+                lineLrc = "[00:01.00]plain"
             )
         )
         assertTrue(
@@ -126,7 +126,7 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
                 context = context,
                 title = "Word song",
                 artist = "AirLyrics",
-                duration = 200_000L,
+                durationMs = 200_000L,
                 wordByWordLines = listOf(
                     WordByWordLine(
                         startMs = 1_000L,
@@ -163,7 +163,7 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
         assertFalse(legacyLyrics.exists())
         assertFalse(orphanManagedLyrics.exists())
         assertFalse(managedDir.listFiles().orEmpty().any { file ->
-            LyricsFileNaming.isPlainLyricsFile(file.name) ||
+            LyricsFileNaming.isLineLrcFile(file.name) ||
                 LyricsFileNaming.isWordByWordLyricsFile(file.name)
         })
         assertTrue(unrelatedRootLyrics.exists())
@@ -178,12 +178,12 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
         identity: SongIdentity,
         updatedAt: Long
     ): LyricsIndexEntry {
-        val plainFileName = LyricsFileNaming.managedPlainFileName(identity)
+        val lyricsTextFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
         val wordByWordFileName = LyricsFileNaming.managedWordByWordFileName(identity)
         assertTrue(
             LyricsFileStore.writeManagedLyrics(
                 context,
-                plainFileName,
+                lyricsTextFileName,
                 "[00:01.00]${identity.durationMs}"
             )
         )
@@ -200,11 +200,11 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
             artist = identity.artist,
             album = identity.album,
             durationMs = identity.durationMs,
-            plainFile = LyricsFileNaming.managedRelativePath(plainFileName),
+            lyricsTextFile = LyricsFileNaming.managedRelativePath(lyricsTextFileName),
             wordByWordFile = LyricsFileNaming.managedRelativePath(wordByWordFileName),
-            plainSource = LyricsStorage.SOURCE_DOWNLOADED,
-            plainProvider = "plain-provider",
-            wordByWordProvider = "word-provider",
+            provenance = LyricsStorage.PROVENANCE_DOWNLOADED,
+            providerId = "plain-provider",
+            wordByWordProviderId = "word-provider",
             createdAt = updatedAt,
             updatedAt = updatedAt
         )

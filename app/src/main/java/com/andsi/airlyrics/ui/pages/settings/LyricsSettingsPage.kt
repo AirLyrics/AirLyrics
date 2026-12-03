@@ -10,9 +10,9 @@ import com.andsi.airlyrics.apple.AppleMusicSessionStore
 import com.andsi.airlyrics.ui.navigation.SettingsSubPage
 import com.andsi.airlyrics.ui.theme.colorAccent
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.core.model.PlainLyricsSearchSource
-import com.andsi.airlyrics.i18n.localizedPlainLyricsSourceCompactTitle
-import com.andsi.airlyrics.i18n.localizedPlainLyricsSourceTitle
+import com.andsi.airlyrics.core.model.LyricsSearchSource
+import com.andsi.airlyrics.i18n.localizedLyricsSourceCompactTitle
+import com.andsi.airlyrics.i18n.localizedLyricsSourceTitle
 import com.andsi.airlyrics.ui.components.*
 import com.andsi.airlyrics.ui.layout.ResponsiveColumns
 import com.andsi.airlyrics.ui.layout.ResponsivePage
@@ -139,23 +139,23 @@ internal fun createLyricsSourceOrderCard(
     settings: LyricsSettingsUiState
 ): View = with(activity) {
     card(activity) {
-        var selectedSources = settings.selectedPlainLyricsSources.distinct()
+        var selectedSources = settings.selectedLyricsSources.distinct()
 
         addView(bigText(activity, getString(R.string.ui_plain_lyrics_source)))
         lateinit var refreshSourceOptions: (Boolean) -> Unit
-        val sourceButtons = settings.plainLyricsSourceOptions.associateWith { source ->
+        val sourceButtons = settings.lyricsSourceOptions.associateWith { source ->
             LyricsSourceOptionButton(
                 host = activity,
                 source = source,
-                compactTitle = localizedPlainLyricsSourceCompactTitle(source)
+                compactTitle = localizedLyricsSourceCompactTitle(source)
             ).apply {
                 setOnClickListener {
-                    val updatedSources = toggleOrderedPlainLyricsSource(
+                    val updatedSources = toggleOrderedLyricsSource(
                         selectedSources = selectedSources,
                         source = source
                     )
                     selectedSources = updatedSources
-                    uiActions.setPlainLyricsSources(selectedSources)
+                    uiActions.setLyricsSources(selectedSources)
                     refreshSourceOptions(true)
                     playTinyPulse(this)
                 }
@@ -167,13 +167,13 @@ internal fun createLyricsSourceOrderCard(
                 val selectedIndex = selectedSources.indexOf(source)
                 button.render(
                     selectedPriority = (selectedIndex + 1).takeIf { selectedIndex >= 0 },
-                    fullTitle = localizedPlainLyricsSourceTitle(source),
+                    fullTitle = localizedLyricsSourceTitle(source),
                     deferHighlight = animateOrder
                 )
             }
             val displayedSources = orderedLyricsSourceOptions(
                 selectedSources = selectedSources,
-                sourceOptions = settings.plainLyricsSourceOptions
+                sourceOptions = settings.lyricsSourceOptions
             )
             sourceGrid.setSourceOrder(
                 orderedButtons = displayedSources.map(sourceButtons::getValue),
@@ -186,10 +186,10 @@ internal fun createLyricsSourceOrderCard(
     }
 }
 
-internal fun toggleOrderedPlainLyricsSource(
-    selectedSources: List<PlainLyricsSearchSource>,
-    source: PlainLyricsSearchSource
-): List<PlainLyricsSearchSource> {
+internal fun toggleOrderedLyricsSource(
+    selectedSources: List<LyricsSearchSource>,
+    source: LyricsSearchSource
+): List<LyricsSearchSource> {
     val normalizedSources = selectedSources.distinct()
     return if (source in normalizedSources) {
         normalizedSources - source

@@ -2,12 +2,12 @@ package com.andsi.airlyrics.app.interaction
 
 import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.lyrics.WordByWordLine
-import com.andsi.airlyrics.lyrics.WordLyricsDocument
+import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
 
 internal class EditableLrcDocument private constructor(
     val rows: MutableList<Row>,
     private val lineBreak: String,
-    private var wordDocument: WordLyricsDocument? = null
+    private var wordDocument: EditableWordByWordDocument? = null
 ) {
     internal class Row(
         var raw: String,
@@ -33,9 +33,9 @@ internal class EditableLrcDocument private constructor(
             val keepPreviousTime = rows.any {
                 it !== row && it.wordLine?.let { other -> !other.isBackground && other.startMs == previous.startMs } == true
             }
-            val tag = "[${WordLyricsDocument.time(line.startMs)}]"
+            val tag = "[${EditableWordByWordDocument.formatTime(line.startMs)}]"
             track.rows.filter {
-                it.timestamp?.removeSurrounding("[", "]")?.let(WordLyricsDocument::parseTime) == previous.startMs
+                it.timestamp?.removeSurrounding("[", "]")?.let(EditableWordByWordDocument::parseTime) == previous.startMs
             }.forEach { translation ->
                 val index = track.rows.indexOf(translation)
                 if (keepPreviousTime) track.insertAfter(index, tag, translation.lyric)
@@ -44,7 +44,7 @@ internal class EditableLrcDocument private constructor(
             wordDocument = wordDocument?.copy(translatedLrc = track.serialize())
         }
         row.wordLine = line
-        row.timestamp = "[${WordLyricsDocument.time(line.startMs)}]"
+        row.timestamp = "[${EditableWordByWordDocument.formatTime(line.startMs)}]"
         row.lyric = line.text
     }
 
@@ -92,9 +92,9 @@ internal class EditableLrcDocument private constructor(
         }
 
         fun fromWords(text: String): EditableLrcDocument {
-            val document = WordLyricsDocument.parse(text)
+            val document = EditableWordByWordDocument.parse(text)
             return EditableLrcDocument(document.lines.map { line ->
-                Row("", "", "[${WordLyricsDocument.time(line.startMs)}]", line.text, line)
+                Row("", "", "[${EditableWordByWordDocument.formatTime(line.startMs)}]", line.text, line)
             }.toMutableList(), "\n", document)
         }
 

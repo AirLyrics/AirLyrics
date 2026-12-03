@@ -54,8 +54,8 @@ internal fun MainGraph.createMainUiActions(): MainUiActions {
             LyricsSettingsStore.setAutoSaveLocalEnabled(activity, enabled)
             enabled
         },
-        setPlainLyricsSources = { plainLyricsSearchSources ->
-            LyricsSettingsStore.setPlainLyricsSearchSources(activity, plainLyricsSearchSources)
+        setLyricsSources = { lyricsSearchSources ->
+            LyricsSettingsStore.setLyricsSearchSources(activity, lyricsSearchSources)
             floatingController.reloadLyrics()
         },
         selectMediaSource = { packageName, sourceCard ->

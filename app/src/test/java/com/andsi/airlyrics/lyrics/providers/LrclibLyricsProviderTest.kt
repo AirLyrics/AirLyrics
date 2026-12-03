@@ -8,12 +8,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class LrclibPlainLyricsProviderTest {
+class LrclibLyricsProviderTest {
     @Test
     fun successfulNativeResultMapsToProviderResult() {
         val nativeResult =
             requireNotNull(
-                LrclibPlainLyricsProvider.mapNativePlainLyricsResultJson(
+                LrclibLyricsProvider.mapNativeLyricsResultJson(
                     jsonText =
                         """
                         {
@@ -38,13 +38,13 @@ class LrclibPlainLyricsProviderTest {
                 )
             )
         val providerResult =
-            requireNotNull(LrclibPlainLyricsProvider.toProviderResult(nativeResult))
+            requireNotNull(LrclibLyricsProvider.toProviderResult(nativeResult))
 
-        assertEquals("lrclib-rust", nativeResult.plainSource)
+        assertEquals("lrclib-rust", nativeResult.providerId)
         assertEquals("42", nativeResult.trackId)
-        assertEquals("lrclib", providerResult.plainProviderId)
-        assertEquals("LRCLIB", providerResult.plainProviderName)
-        assertEquals("[00:01.00]First line", providerResult.plainLrc)
+        assertEquals("lrclib", providerResult.providerId)
+        assertEquals("LRCLIB", providerResult.providerName)
+        assertEquals("[00:01.00]First line", providerResult.lineLrc)
         assertNull(providerResult.translatedLrc)
         assertEquals("Matched Song", providerResult.matchedTitle)
         assertEquals("Matched Artist", providerResult.matchedArtist)
@@ -55,7 +55,7 @@ class LrclibPlainLyricsProviderTest {
     @Test
     fun notFoundNativeResultMapsToNoLyrics() {
         val result =
-            LrclibPlainLyricsProvider.mapNativePlainLyricsResultJson(
+            LrclibLyricsProvider.mapNativeLyricsResultJson(
                 jsonText =
                     """
                     {
@@ -78,7 +78,7 @@ class LrclibPlainLyricsProviderTest {
     fun operationalNativeErrorPreservesProviderAndErrorType() {
         val error =
             runCatching {
-                LrclibPlainLyricsProvider.mapNativePlainLyricsResultJson(
+                LrclibLyricsProvider.mapNativeLyricsResultJson(
                     jsonText =
                         """
                         {
@@ -125,7 +125,7 @@ class LrclibPlainLyricsProviderTest {
             .toString()
 
         val result = requireNotNull(
-            LrclibPlainLyricsProvider.mapNativePlainLyricsResultJson(
+            LrclibLyricsProvider.mapNativeLyricsResultJson(
                 jsonText = json,
                 fallbackTitle = "Song",
                 fallbackArtist = "Artist",
@@ -158,7 +158,7 @@ class LrclibPlainLyricsProviderTest {
             .toString()
 
         val result = requireNotNull(
-            LrclibPlainLyricsProvider.mapNativePlainLyricsResultJson(
+            LrclibLyricsProvider.mapNativeLyricsResultJson(
                 jsonText = json,
                 fallbackTitle = "Song",
                 fallbackArtist = "Artist",

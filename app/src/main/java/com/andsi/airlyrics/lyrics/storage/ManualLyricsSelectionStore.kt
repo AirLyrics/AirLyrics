@@ -15,7 +15,7 @@ internal object ManualLyricsSelectionStore {
     private fun digest(text: String): String = java.security.MessageDigest.getInstance("SHA-256")
         .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
-    data class Selection(val result: LyricsProviderResult, val info: LyricsStorage.LocalPlainLyricsInfo)
+    data class Selection(val result: LyricsProviderResult, val info: LyricsStorage.StoredLyricsTextInfo)
 
     data class CommitResult(val lyrics: LyricsProviderResult, val saved: Boolean)
 
@@ -45,38 +45,38 @@ internal object ManualLyricsSelectionStore {
         val selected = runCatching {
             val doc = JSONObject(String(bytes, Charsets.UTF_8))
             if (doc.getString("directory") != LyricsStoragePaths.getLyricsDirRawPath(context)) return@runCatching null
-            val local = PlainLyricsStorageOps.getLocalPlainLyricsInfo(context, song.title, song.artist, song.durationMs)
-            if (local != null && local.plainSource in setOf(LyricsStorage.SOURCE_MANUAL_IMPORT, LyricsStorage.SOURCE_MANUAL_EDIT, LyricsStorage.SOURCE_WORD_BY_WORD_FALLBACK)
+            val local = LyricsTextStorageOps.readLyricsTextInfo(context, song.title, song.artist, song.durationMs)
+            if (local != null && local.provenance in setOf(LyricsStorage.PROVENANCE_MANUAL_IMPORT, LyricsStorage.PROVENANCE_MANUAL_EDIT, LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK)
                 && local.updatedAt > doc.getLong("selectedAt")) return@runCatching null
             if (doc.getString("kind") == "spicy") {
                 val cache = SpicyLyricsCache.forContext(context)
                 val key = doc.getString("key")
                 val result = cache.read(key) ?: return@runCatching null
                 val item = cache.item(key) ?: return@runCatching null
-                val info = LyricsStorage.LocalPlainLyricsInfo(item.title, item.artist, item.durationMs,
-                    item.name, item.source, item.provider, item.modifiedTimeMillis, item.indexKey, item.album, isUntimed = item.isUntimed)
+                val info = LyricsStorage.StoredLyricsTextInfo(item.title, item.artist, item.durationMs,
+                    item.name, item.provenance, item.providerId, item.modifiedTimeMillis, item.indexKey, item.album, isUntimed = item.isUntimed)
                 Selection(result.copy(manualLocal = true, selectedManually = true), info)
             } else {
-                if (local == null || local.indexKey != doc.getString("key") || local.plainProvider != doc.getString("provider")) return@runCatching null
-                val plain = PlainLyricsStorageOps.readPlainLyrics(context, song.title, song.artist, song.durationMs) ?: return@runCatching null
+                if (local == null || local.indexKey != doc.getString("key") || local.providerId != doc.getString("provider")) return@runCatching null
+                val lyricsText = LyricsTextStorageOps.readLyricsText(context, song.title, song.artist, song.durationMs) ?: return@runCatching null
                 val entry = LyricsIndexStore.find(context, song.title, song.artist, song.durationMs)
                 // Legacy selections lack a binding between their text and word file. Provider
-                // and song identity alone cannot prove ownership, so keep their plain lyrics.
+                // and song identity alone cannot prove ownership, so keep their lyricsText lyrics.
                 val ref = if (local.isUntimed) null else doc.optJSONObject("words")
                 val json = if (ref != null && entry != null &&
                     entry.key == ref.optString("key") && entry.wordByWordFile == ref.optString("path") &&
-                    entry.wordByWordProvider == ref.optString("provider") &&
-                    digest(plain) == ref.optString("plainDigest")) {
+                    entry.wordByWordProviderId == ref.optString("provider") &&
+                    digest(lyricsText) == ref.optString("plainDigest")) {
                     LyricsFileStore.readManagedLyrics(context, entry.wordByWordFile)
                         ?.takeIf { digest(it) == ref.optString("digest") }
                 } else null
                 val payload = json?.let { JSONObject(it) }
-                Selection(LyricsProviderResult("local", "Local lyrics", if (local.isUntimed) "" else payload?.optString("originalLrc") ?: plain,
+                Selection(LyricsProviderResult("local", "Local lyrics", if (local.isUntimed) "" else payload?.optString("originalLrc") ?: lyricsText,
                     translatedLrc = payload?.optString("translatedLrc")?.takeIf { it.isNotEmpty() },
                     wordByWordLines = json?.let { WordByWordLyricsJsonCodec.parseWordByWordLinesJson(it) }.orEmpty(),
                     matchedTitle = song.title, matchedArtist = song.artist, matchedAlbum = song.album,
                     matchedDurationMs = song.durationMs, manualLocal = true, selectedManually = true,
-                    untimedLyrics = if (local.isUntimed) com.andsi.airlyrics.lyrics.UntimedLyrics(plain, local.untimedTranslation) else null), local)
+                    untimedLyrics = if (local.isUntimed) com.andsi.airlyrics.lyrics.UntimedLyrics(lyricsText, local.untimedTranslation) else null), local)
             }
         }.getOrNull()
         if (selected == null) selectionFile.delete()
@@ -101,10 +101,10 @@ internal object ManualLyricsSelectionStore {
         mode: LyricsSearchMode,
         result: LyricsProviderResult,
         manual: Boolean,
-        savePlain: Boolean
+        saveLyricsText: Boolean
     ): CommitResult = LyricsStorage.withStorageLock {
         val cacheKey = result.access?.cacheKey
-        if (!manual && cacheKey == null && (!savePlain ||
+        if (!manual && cacheKey == null && (!saveLyricsText ||
                 LyricsStorage.hasWordByWordLyrics(context, song.title, song.artist, song.durationMs))) {
             return@withStorageLock CommitResult(result, saved = false)
         }
@@ -119,14 +119,14 @@ internal object ManualLyricsSelectionStore {
         val doc = JSONObject().put("directory", LyricsStoragePaths.getLyricsDirRawPath(context))
             .put("mode", mode.name).put("selectedAt", System.currentTimeMillis())
         val previousCache = if (cacheKey != null && pending != null) cache.snapshot(cacheKey) else null
-        val fileName = LyricsFileNaming.managedPlainFileName(song, result.isUntimed)
+        val fileName = LyricsFileNaming.managedLyricsTextFileName(song, result.isUntimed)
         val relativeFile = LyricsFileNaming.managedRelativePath(fileName)
         val index = if (cacheKey == null) LyricsIndexStore.captureRaw(context) else null
         check(index !is LyricsIndexStore.RawSnapshot.Unreadable) { "Cannot snapshot lyrics index" }
         val oldPlain = if (cacheKey == null) LyricsFileStore.readManagedLyrics(context, relativeFile) else null
         check(cacheKey != null || oldPlain != null || !LyricsFileStore.managedLyricsExists(context, relativeFile)) { "Cannot snapshot lyrics file" }
         val oldPath = if (cacheKey == null) LyricsIndexStore.find(context, song.title, song.artist, song.durationMs)
-            ?.plainFile?.takeIf { it.isNotBlank() && it != relativeFile } else null
+            ?.lyricsTextFile?.takeIf { it.isNotBlank() && it != relativeFile } else null
         val oldOther = oldPath?.let { LyricsFileStore.readManagedLyrics(context, it) }
         check(oldPath == null || oldOther != null || !LyricsFileStore.managedLyricsExists(context, oldPath)) { "Cannot snapshot previous lyrics" }
         val wordFileName = LyricsFileNaming.managedWordByWordFileName(song)
@@ -142,27 +142,27 @@ internal object ManualLyricsSelectionStore {
                 doc.put("kind", "spicy").put("key", cacheKey)
                 savedResult
             } else {
-                check(PlainLyricsStorageOps.savePlainLyrics(context, song.title, song.artist, song.durationMs,
+                check(LyricsTextStorageOps.saveLyricsText(context, song.title, song.artist, song.durationMs,
                     result.storageText,
-                    song.album, LyricsStorage.SOURCE_DOWNLOADED, result.plainProviderId, overwrite = true,
+                    song.album, LyricsStorage.PROVENANCE_DOWNLOADED, result.providerId, overwrite = true,
                     isUntimed = result.isUntimed, untimedTranslation = result.untimedLyrics?.translatedText)) { "Lyrics save failed" }
                 if (result.wordByWordLines.isNotEmpty()) {
                     val json = JSONObject().put("lines", org.json.JSONArray(WordByWordLyricsJsonCodec.wordByWordLinesToJson(result.wordByWordLines)))
-                        .put("originalLrc", result.plainLrc).put("translatedLrc", result.translatedLrc.orEmpty()).toString()
+                        .put("originalLrc", result.lineLrc).put("translatedLrc", result.translatedLrc.orEmpty()).toString()
                     beforeCommitStep?.invoke("wordFile")
                     check(LyricsFileStore.writeManagedLyrics(context, wordFileName, json)) { "Word lyrics save failed" }
                     val entries = LyricsIndexStore.read(context).map { entry ->
                         if (entry.key == song.storageKey()) entry.copy(wordByWordFile = wordPath,
-                            wordByWordProvider = result.plainProviderId) else entry
+                            wordByWordProviderId = result.providerId) else entry
                     }
                     beforeCommitStep?.invoke("wordIndex")
                     check(LyricsIndexStore.write(context, entries)) { "Word lyrics index save failed" }
                     doc.put("words", JSONObject().put("key", song.storageKey()).put("path", wordPath)
-                        .put("provider", result.plainProviderId).put("digest", digest(json))
-                        .put("plainDigest", digest(LrcParser.mergeOriginalAndTranslationForStorage(result.plainLrc, result.translatedLrc))))
+                        .put("provider", result.providerId).put("digest", digest(json))
+                        .put("plainDigest", digest(LrcParser.mergeOriginalAndTranslationForStorage(result.lineLrc, result.translatedLrc))))
                 }
-                val info = checkNotNull(PlainLyricsStorageOps.getLocalPlainLyricsInfo(context, song.title, song.artist, song.durationMs))
-                doc.put("kind", "plain").put("key", info.indexKey).put("provider", info.plainProvider)
+                val info = checkNotNull(LyricsTextStorageOps.readLyricsTextInfo(context, song.title, song.artist, song.durationMs))
+                doc.put("kind", "plain").put("key", info.indexKey).put("provider", info.providerId)
                 result
             }
             if (manual) {
