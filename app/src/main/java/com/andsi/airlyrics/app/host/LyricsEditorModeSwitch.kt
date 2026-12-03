@@ -27,7 +27,6 @@ import com.andsi.airlyrics.ui.theme.colorTextStrong
 internal class LyricsEditorModeSwitch(
     host: MainActivityUiHost,
     bulkEditing: Boolean,
-    onModeClick: (Boolean) -> Unit,
 ) {
     val view = FrameLayout(host)
     private val inset = host.dp(3)
@@ -39,8 +38,8 @@ internal class LyricsEditorModeSwitch(
         }
     }
     private val modes = RadioGroup(host).apply { orientation = LinearLayout.HORIZONTAL }
-    private val timeline = modeButton(host, R.string.ui_lyrics_mode_timeline) { onModeClick(false) }
-    private val text = modeButton(host, R.string.ui_lyrics_mode_text) { onModeClick(true) }
+    private val timeline = modeButton(host, R.string.ui_lyrics_mode_timeline)
+    private val text = modeButton(host, R.string.ui_lyrics_mode_text)
     private var selected = if (bulkEditing) text else timeline
 
     init {
@@ -62,6 +61,11 @@ internal class LyricsEditorModeSwitch(
             }
         }
         modes.check(selected.id)
+    }
+
+    fun setOnModeClick(onModeClick: (Boolean) -> Unit) {
+        timeline.setOnClickListener { onModeClick(false) }
+        text.setOnClickListener { onModeClick(true) }
     }
 
     fun select(bulkEditing: Boolean) {
@@ -100,7 +104,7 @@ internal class LyricsEditorModeSwitch(
         }
     }
 
-    private fun modeButton(host: MainActivityUiHost, label: Int, onClick: () -> Unit): RadioButton =
+    private fun modeButton(host: MainActivityUiHost, label: Int): RadioButton =
         RadioButton(host).apply {
             id = View.generateViewId()
             buttonDrawable = null
@@ -126,6 +130,5 @@ internal class LyricsEditorModeSwitch(
                 },
             )
             enableSoftPressFeedback(AirUiTokens.Motion.DefaultPressScale)
-            setOnClickListener { onClick() }
         }
 }

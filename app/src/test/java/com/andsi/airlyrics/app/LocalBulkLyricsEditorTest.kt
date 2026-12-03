@@ -2,15 +2,18 @@ package com.andsi.airlyrics.app
 
 import com.andsi.airlyrics.testutil.seedLegacyWordLyrics
 import com.andsi.airlyrics.testutil.seedPlainLyrics
+import android.animation.ValueAnimator
 import android.app.Dialog
 import android.graphics.Bitmap
 import android.graphics.Insets
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -45,9 +48,12 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowViewRootImpl
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -111,6 +117,110 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         capture("editor-stable-text-en-400")
         save()
         assertEquals(edited, LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun committedTextIsImmediateWhileItsCaretSlides() {
+        val original = "[00:01.00]Test"
+        val input = openFocusedTextEditor(original)
+        withCaretFrameClock {
+            val startX = drawnCaretX(input)
+            val connection = requireNotNull(input.onCreateInputConnection(EditorInfo()))
+            assertTrue(connection.commitText("W", 1))
+            assertEquals(original + "W", input.text.toString())
+            assertEquals(original.length + 1, input.selectionEnd)
+            assertEquals(original + "W", activity.graph.uiHost.editorSession.state.value?.text)
+
+            val positions = caretFrames(input)
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+            val endX = drawnCaretX(input)
+            assertTrue(
+                "Caret must slide from $startX to $endX, frames were $positions",
+                positions.any { (it > startX) && (it < endX) },
+            )
+
+            assertTrue(connection.deleteSurroundingText(1, 0))
+            assertEquals(original, input.text.toString())
+            assertEquals(original.length, input.selectionEnd)
+            val reversingX = caretBetween(input, endX, startX)
+
+            assertTrue(connection.commitText("W", 1))
+            assertEquals(original + "W", input.text.toString())
+            assertEquals("A new edit must continue from the visible caret", reversingX, drawnCaretX(input))
+            val returningPositions = caretFrames(input)
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+            assertEquals("Caret must reach its latest target, frames were $returningPositions", endX, drawnCaretX(input))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w320dp-h760dp-mdpi")
+    fun tappingMovesTheDrawnCaretUnlessTheSystemDisablesAnimations() {
+        val original = "[00:01.00]第一句歌词"
+        val input = openFocusedTextEditor(original)
+        withCaretFrameClock {
+            val originalX = drawnCaretX(input)
+            val tappedOffset = original.indexOf('句')
+            tapCaret(input, tappedOffset)
+            assertEquals(tappedOffset, input.selectionEnd)
+
+            val positions = caretFrames(input)
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+            val tappedX = drawnCaretX(input)
+            assertTrue(
+                "Caret must slide from $originalX to $tappedX, frames were $positions",
+                positions.any { it in (tappedX + 1) until originalX },
+            )
+
+            ShadowLooper.idleMainLooper(ViewConfiguration.getDoubleTapTimeout().toLong(), TimeUnit.MILLISECONDS)
+            val scale = ValueAnimator.getDurationScale()
+            try {
+                setCaretAnimatorScale(0f)
+                tapCaret(input, original.length)
+                assertEquals(original.length, input.selectionEnd)
+                assertEquals(originalX, drawnCaretX(input))
+            } finally {
+                setCaretAnimatorScale(scale)
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w320dp-h760dp-mdpi")
+    fun keyboardSelectionSlidesTheCaretInTheLineEditor() {
+        val lyric = "编曲：同一行歌词"
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, "[00:01.00]$lyric"))
+        openEditor()
+        val list = views().filterIsInstance<RecyclerView>().single()
+        await { list.findViewHolderForAdapterPosition(0) != null }
+        val row = requireNotNull(list.findViewHolderForAdapterPosition(0)).itemView
+        descendants(row).first { it.isClickable && !it.contentDescription.isNullOrEmpty() }.performClick()
+        val editLabel = activity.getString(R.string.ui_edit_line)
+        await { textLabel(editLabel) != null }
+        requireNotNull(textLabel(editLabel)).performClick()
+        await { views().filterIsInstance<EditText>().any { it.isShown && it.text.toString() == lyric } }
+        ShadowLooper.idleMainLooper(350, TimeUnit.MILLISECONDS)
+
+        val input = views().filterIsInstance<EditText>().single { it.isShown && it.text.toString() == lyric }
+        focusCaret(input)
+        withCaretFrameClock {
+            val startX = drawnCaretX(input)
+            val connection = requireNotNull(input.onCreateInputConnection(EditorInfo()))
+            val targetOffset = lyric.length - 1
+            assertTrue(connection.setSelection(targetOffset, targetOffset))
+            assertEquals(targetOffset, input.selectionStart)
+            assertEquals(targetOffset, input.selectionEnd)
+            assertEquals(lyric, input.text.toString())
+
+            val frames = caretFrames(input, frameIntervalMs = 33)
+            val targetX = drawnCaretX(input)
+            val inBetween = frames.distinct().count { (it > targetX) && (it < startX) }
+            assertTrue("Keyboard caret moved from $startX to $targetX, frames were $frames", inBetween >= 2)
+
+            input.setSelection(lyric.length)
+            assertEquals("Restoring selection should draw the new position immediately", startX, drawnCaretX(input))
+        }
     }
 
     @Test
@@ -392,6 +502,94 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         views().filterIsInstance<TextView>().firstOrNull { it.isShown && (it.text.toString() == text) }
     private fun views() = descendants(requireNotNull(dialogOrNull()?.window).decorView).asSequence()
     private fun dialogOrNull(): Dialog? = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+
+    private fun openFocusedTextEditor(text: String): EditText {
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, text))
+        openEditor()
+        mode(R.string.ui_lyrics_mode_text).performClick()
+        ShadowLooper.idleMainLooper(350, TimeUnit.MILLISECONDS)
+
+        return editor().also(::focusCaret)
+    }
+
+    private fun focusCaret(input: EditText) {
+        val decor = requireNotNull(dialogOrNull()?.window).decorView
+        val viewRoot = ReflectionHelpers.callInstanceMethod<Any>(decor, "getViewRootImpl")
+        assertTrue(input.requestFocus())
+        Shadow.extract<ShadowViewRootImpl>(viewRoot).callWindowFocusChanged(true)
+        ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+        assertTrue(input.hasWindowFocus())
+        input.setSelection(input.length())
+        requireNotNull(input.textCursorDrawable).setTint(Color.MAGENTA)
+    }
+
+    private fun withCaretFrameClock(block: () -> Unit) {
+        val wasPaused = ShadowChoreographer.isPaused()
+        val previousDelay = ShadowChoreographer.getFrameDelay()
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        try {
+            block()
+        } finally {
+            ShadowChoreographer.setFrameDelay(previousDelay)
+            ShadowChoreographer.setPaused(wasPaused)
+        }
+    }
+
+    private fun caretFrames(input: EditText, frameIntervalMs: Long = 16): List<Int> = List(6) {
+        val x = drawnCaretX(input)
+        ShadowLooper.idleMainLooper(frameIntervalMs, TimeUnit.MILLISECONDS)
+        x
+    }
+
+    private fun caretBetween(input: EditText, fromX: Int, toX: Int): Int {
+        val range = (minOf(fromX, toX) + 1) until maxOf(fromX, toX)
+        repeat(6) {
+            val x = drawnCaretX(input)
+            if (x in range) return x
+            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+        }
+        error("The caret did not draw between $fromX and $toX")
+    }
+
+    private fun tapCaret(input: EditText, offset: Int) {
+        val layout = requireNotNull(input.layout)
+        val line = layout.getLineForOffset(offset)
+        val x = input.compoundPaddingLeft + layout.getPrimaryHorizontal(offset) - input.scrollX
+        val y = input.totalPaddingTop + (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f - input.scrollY
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(now, now, action, x, y, 0)
+            try {
+                input.dispatchTouchEvent(event)
+            } finally {
+                event.recycle()
+            }
+        }
+    }
+
+    private fun setCaretAnimatorScale(scale: Float) {
+        ReflectionHelpers.callStaticMethod<Unit>(
+            ValueAnimator::class.java,
+            "setDurationScale",
+            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale),
+        )
+    }
+
+    private fun drawnCaretX(input: EditText): Int {
+        val bitmap = Bitmap.createBitmap(input.width, input.height, Bitmap.Config.ARGB_8888)
+        try {
+            input.draw(Canvas(bitmap))
+            for (y in 0 until bitmap.height) {
+                for (x in 0 until bitmap.width) {
+                    if (bitmap.getPixel(x, y) == Color.MAGENTA) return x
+                }
+            }
+            error("The focused editor did not draw its cursor")
+        } finally {
+            bitmap.recycle()
+        }
+    }
 
     private fun capture(name: String) {
         ShadowLooper.idleMainLooper(350, TimeUnit.MILLISECONDS)

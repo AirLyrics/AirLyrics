@@ -16,7 +16,6 @@ import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.AbsListView
 import android.widget.BaseAdapter
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -29,6 +28,7 @@ import com.andsi.airlyrics.app.search.LyricsLoadingView
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.displayscope.DisplayScopeCapability
 import com.andsi.airlyrics.settings.store.DisplayScopeStore
+import com.andsi.airlyrics.ui.components.CaretEditText
 import com.andsi.airlyrics.ui.components.ExpandableTextLayout
 import com.andsi.airlyrics.ui.components.expandableText
 import com.andsi.airlyrics.ui.components.airIconView
@@ -252,7 +252,7 @@ internal class MainDisplayScopeWorkflow(
                 addView(selectAll)
             },
             body = {
-                val search = EditText(this@with).apply {
+                val search = CaretEditText(this@with, defStyleAttr = android.R.attr.editTextStyle).apply {
                     hint = getString(R.string.ui_search_apps)
                     inputType = InputType.TYPE_CLASS_TEXT
                     isSingleLine = true

@@ -26,7 +26,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.widget.AppCompatEditText
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
@@ -48,6 +47,7 @@ import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
 import com.andsi.airlyrics.lyrics.WordByWordTextEditor
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
+import com.andsi.airlyrics.ui.components.CaretEditText
 import com.andsi.airlyrics.ui.components.airTonalButtonStyle
 import com.andsi.airlyrics.ui.components.airIconView
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
@@ -67,13 +67,17 @@ import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
 internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSession): EditorDialogBinding {
-    val wordByWord = session.target == LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD
     var showingText = session.showsTextEditor
     var timelineText = session.text.takeUnless { showingText }
     fun timelineDocument(text: String): EditableLrcDocument =
-        if (wordByWord) EditableLrcDocument.fromWords(text) else EditableLrcDocument.from(text)
-    var closeLineEditor: () -> Boolean = { false }
-    val dialog = LyricsEditorBottomSheet(this) { closeLineEditor() }
+        if (session.target == LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD) {
+            EditableLrcDocument.fromWords(text)
+        } else {
+            EditableLrcDocument.from(text)
+        }
+
+    lateinit var lineEditor: FloatingLineEditor
+    val dialog = LyricsEditorBottomSheet(this) { lineEditor.close() }
     val sheet = FrameLayout(this).apply {
         clipChildren = false
         clipToPadding = false
@@ -125,9 +129,8 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
     }
     content.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
-    var selectMode: (Boolean) -> Unit = {}
     val modeSwitch = if (session.item.isUntimed) null else {
-        LyricsEditorModeSwitch(this, session.bulkEditing) { selectMode(it) }.also {
+        LyricsEditorModeSwitch(this, session.bulkEditing).also {
             content.addView(it.view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
     }
@@ -153,23 +156,29 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
         clipChildren = false
         clipToPadding = false
     }
-    lateinit var lineEditor: FloatingLineEditor
-    var onDocumentChanged: () -> Unit = {}
+    fun onDocumentChanged(document: EditableLrcDocument) {
+        val text = document.serialize()
+        timelineText = text
+        editorSession.edit(text, 0, 0, list.computeVerticalScrollOffset())
+    }
+
     val rows = LrcRowsAdapter(
         this,
         timelineText?.let(::timelineDocument) ?: EditableLrcDocument.from(""),
         onAction = { row, anchor, insert -> lineEditor.open(row, anchor, insert) },
-        onDelete = { onDocumentChanged() },
+        onDelete = ::onDocumentChanged,
     )
     list.adapter = rows
-    var captureRaw: () -> Unit = {}
-    var queueTextPosition: () -> Unit = {}
-    val rawInput = object : AppCompatEditText(this) {
+
+    val rawInput = object : CaretEditText(this) {
+        var onSelectionChange: (() -> Unit)? = null
+
         override fun onSelectionChanged(selStart: Int, selEnd: Int) {
             super.onSelectionChanged(selStart, selEnd)
-            queueTextPosition()
+            onSelectionChange?.invoke()
         }
-    }.apply {
+    }
+    rawInput.apply {
         isSaveEnabled = session.access == null
         hint = getString(R.string.ui_lyrics)
         contentDescription = getString(R.string.ui_lyrics)
@@ -252,11 +261,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
         editorSession.cancel()
         dialog.dismiss()
     }
-    var reportBulkError: (List<Int>) -> Unit = {}
-    val save = sheetButton(getString(R.string.ui_save_changes), AirTonalButtonTone.SELECTED) {
-        if (showingText) captureRaw()
-        editorSession.save(reportBulkError)
-    }
+    val save = sheetButton(getString(R.string.ui_save_changes), AirTonalButtonTone.SELECTED)
     buttons += cancel
     buttons += save
     footer.addView(cancel)
@@ -341,7 +346,6 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
             revealTextCursor(offset)
         }
     }
-    reportBulkError = ::showBulkError
 
     val saveTextPosition = Runnable {
         val current = editorSession.state.value?.takeIf { it.id == session.id } ?: return@Runnable
@@ -349,19 +353,26 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
             editorSession.edit(current.text, rawInput.selectionStart, rawInput.selectionEnd, textPane.scrollY)
         }
     }
-    queueTextPosition = {
+    fun queueTextPosition() {
         if (showingText && !restoringText) {
             textPane.removeCallbacks(saveTextPosition)
             textPane.postDelayed(saveTextPosition, 140L)
         }
     }
-    captureRaw = {
+    rawInput.onSelectionChange = ::queueTextPosition
+
+    fun captureRaw() {
         if (showingText && !restoringText && (editorSession.state.value?.id == session.id)) {
             textPane.removeCallbacks(saveTextPosition)
             editorSession.edit(rawInput.text.toString(), rawInput.selectionStart, rawInput.selectionEnd, textPane.scrollY)
             updateSaveAvailability(editorSession.state.value?.busy == true)
         }
     }
+    save.setOnClickListener {
+        captureRaw()
+        editorSession.save(::showBulkError)
+    }
+
     var changedStart = 0
     var changedEnd = 0
     rawInput.doOnTextChanged { _, start, _, count ->
@@ -380,7 +391,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
     }
     textPane.setOnScrollChangeListener { _, _, _, _, _ -> queueTextPosition() }
     rawInput.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(v: View) { interactionUi.snapshot(v, captureRaw) }
+        override fun onViewAttachedToWindow(v: View) { interactionUi.snapshot(v, ::captureRaw) }
         override fun onViewDetachedFromWindow(v: View) {
             textPane.removeCallbacks(saveTextPosition)
             interactionUi.forgetSnapshot(v)
@@ -416,13 +427,13 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
     }
     interactionUi.snapshot(list, ::captureTimelinePosition)
 
-    selectMode = change@{ bulkEditing ->
-        if (showingText == bulkEditing) return@change
+    fun changeMode(bulkEditing: Boolean) {
+        if (showingText == bulkEditing) return
         if (showingText) captureRaw() else captureTimelinePosition()
         val next = editorSession.switchMode(bulkEditing, ::showBulkError)
         if (next == null) {
             modeSwitch?.select(showingText)
-            return@change
+            return
         }
         showingText = next.bulkEditing
         clearBulkError()
@@ -451,14 +462,10 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
         animatedPane = (if (showingText) textPane else list).also { revealEditorPane(it, showingText) }
     }
 
+    modeSwitch?.setOnModeClick(::changeMode)
+
     sheet.addView(overlay, FrameLayout.LayoutParams(-1, -1))
-    onDocumentChanged = {
-        val text = rows.document.serialize()
-        timelineText = text
-        editorSession.edit(text, 0, 0, list.computeVerticalScrollOffset())
-    }
-    lineEditor = FloatingLineEditor(this, sheet, overlay, rows, { dialog.visibleHeight }, onDocumentChanged)
-    closeLineEditor = lineEditor::close
+    lineEditor = FloatingLineEditor(this, sheet, overlay, rows, { dialog.visibleHeight }, ::onDocumentChanged)
     list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
         override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
             if (newState == RecyclerView.SCROLL_STATE_IDLE) captureTimelinePosition()
@@ -551,7 +558,7 @@ private fun roundedFill(color: Int, radiusPx: Int) = GradientDrawable().apply {
 private fun MainActivityUiHost.sheetButton(
     label: String,
     tone: AirTonalButtonTone,
-    onClick: () -> Unit
+    onClick: (() -> Unit)? = null,
 ): TextView = TextView(this).apply {
     text = label
     textSize = AirUiTokens.TextSize.Button
@@ -561,14 +568,14 @@ private fun MainActivityUiHost.sheetButton(
     setPadding(dp(16), dp(10), dp(16), dp(10))
     styleAirTonalButton(this, tone)
     enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
-    setOnClickListener { onClick() }
+    onClick?.let { action -> setOnClickListener { action() } }
 }
 
 private class LrcRowsAdapter(
     private val host: MainActivityUiHost,
     document: EditableLrcDocument,
     private val onAction: (EditableLrcDocument.Row?, View, Boolean) -> Unit,
-    private val onDelete: () -> Unit,
+    private val onDelete: (EditableLrcDocument) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     var document = document
         private set
@@ -728,7 +735,7 @@ private class LrcRowsAdapter(
         document.removeAt(documentIndex)
         visibleRows.removeAt(visibleIndex)
         if (visibleRows.isEmpty()) notifyItemChanged(0) else notifyItemRemoved(visibleIndex)
-        onDelete()
+        onDelete(document)
     }
 
     fun insertAfter(anchor: EditableLrcDocument.Row?, timestamp: String, lyric: String, wordLine: WordByWordLine? = null) {
@@ -931,7 +938,7 @@ private class FloatingLineEditor(
     private val overlay: FrameLayout,
     private val rows: LrcRowsAdapter,
     private val viewportHeight: () -> Int,
-    private val onChanged: () -> Unit,
+    private val onChanged: (EditableLrcDocument) -> Unit,
 ) {
     private val document: EditableLrcDocument get() = rows.document
     private var card: HeightBoundScrollView? = null
@@ -986,7 +993,7 @@ private class FloatingLineEditor(
                 document.update(document.rows.indexOf(row), tag, text)
                 rows.update(row)
             }
-            onChanged()
+            onChanged(document)
             close()
         }.apply { makeCompact(host) }
         footer.addView(cancel)
@@ -1213,7 +1220,7 @@ private class FloatingLineEditor(
                 document.updateWord(row, line)
                 rows.update(row)
             }
-            onChanged()
+            onChanged(document)
             close()
         }
         footer.addView(confirm, LinearLayout.LayoutParams(-2, -2).apply { marginStart = host.dp(8) })
@@ -1483,7 +1490,7 @@ private class ValidatedLineField(
         private set
 
     val view = FrameLayout(host)
-    val input = AppCompatEditText(host).apply {
+    val input = CaretEditText(host).apply {
         hint = hintText
         contentDescription = hintText
         textSize = AirUiTokens.TextSize.Body

@@ -77,6 +77,7 @@ object AirUiTokens {
         const val InputDialogTravelDp = 12
         const val InputDialogStiffness = 1500f
         const val InputDialogOpenDamping = 0.5f
+        const val TextCursorSlideMs = 110L
         const val TextScrollDelayMs = 700L
         const val TextScrollEndHoldMs = 1000L
         const val TextScrollDpPerSecond = 24

@@ -17,7 +17,6 @@ import android.view.ViewGroup
 import android.view.MotionEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.AbsListView
 import android.widget.ListView
@@ -33,6 +32,7 @@ import androidx.core.widget.TextViewCompat
 import androidx.core.widget.doAfterTextChanged
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
+import com.andsi.airlyrics.ui.components.CaretEditText
 import com.andsi.airlyrics.ui.components.airIconView
 import com.andsi.airlyrics.ui.components.card
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
@@ -179,7 +179,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         }
     })
 
-    val searchInput = EditText(activity).apply {
+    val searchInput = CaretEditText(activity, defStyleAttr = android.R.attr.editTextStyle).apply {
         setHint(R.string.ui_search_saved_lyrics_hint)
         textSize = AirUiTokens.TextSize.Body
         setTextColor(colorTextStrong)
@@ -191,7 +191,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         minimumHeight = dp(AirUiTokens.Layout.IconTouchSize)
         setPadding(0, 0, 0, 0)
         setText(activity.savedLyricsSearchQuery)
-        setSelection(text.length)
+        setSelection(length())
         layoutParams = LinearLayout.LayoutParams(
             0,
             ViewGroup.LayoutParams.WRAP_CONTENT,

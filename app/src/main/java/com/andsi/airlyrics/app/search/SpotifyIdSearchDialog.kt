@@ -19,6 +19,7 @@ import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.ui.components.AdaptiveGridLayout
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
+import com.andsi.airlyrics.ui.components.CaretTextInputEditText
 import com.andsi.airlyrics.ui.components.styleAirTonalButton
 import com.andsi.airlyrics.ui.theme.AirLyricsTheme
 import com.google.android.material.button.MaterialButton
@@ -61,7 +62,7 @@ class SpotifyIdSearchDialog : DialogFragment() {
             endIconMode = TextInputLayout.END_ICON_CLEAR_TEXT
             setEndIconTintList(ColorStateList.valueOf(palette.textMuted))
         }
-        val edit = TextInputEditText(field.context).apply {
+        val edit = CaretTextInputEditText(field.context).apply {
             setSingleLine()
             textSize = 16f
             minimumHeight = dp(64)

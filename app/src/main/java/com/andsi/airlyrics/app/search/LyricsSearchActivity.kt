@@ -51,6 +51,7 @@ import com.andsi.airlyrics.media.toSongIdentity
 import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
+import com.andsi.airlyrics.ui.components.CaretTextInputEditText
 import com.andsi.airlyrics.ui.components.styleAirTonalButton
 import com.andsi.airlyrics.ui.components.styleAirTextButton
 import com.andsi.airlyrics.ui.state.InteractionUiRegistry
@@ -711,10 +712,14 @@ class LyricsSearchActivity : AppCompatActivity() {
         return copied
     }
     private fun input(label:Int,queryField:SearchQueryField,resetLabel:Int):Pair<TextInputEditText,TextInputLayout> {
-        val edit=TextInputEditText(this).apply { setSingleLine();setTextColor(palette.textStrong);imeOptions=EditorInfo.IME_ACTION_SEARCH
-            background=null
-            setPadding(dp(12),dp(26),dp(12),dp(10))
-            minimumHeight=dp(64) }
+        val edit = CaretTextInputEditText(this).apply {
+            setSingleLine()
+            setTextColor(palette.textStrong)
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            background = null
+            setPadding(dp(12), dp(26), dp(12), dp(10))
+            minimumHeight = dp(64)
+        }
         val field=TextInputLayout(this).apply {
             hint=getString(label);boxBackgroundMode=TextInputLayout.BOX_BACKGROUND_FILLED
             boxBackgroundColor=palette.background

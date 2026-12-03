@@ -8,7 +8,6 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.widget.AppCompatEditText
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -18,6 +17,7 @@ import com.andsi.airlyrics.core.color.AirColorUtils
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.AdaptiveGridLayout
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
+import com.andsi.airlyrics.ui.components.CaretEditText
 import com.andsi.airlyrics.ui.components.actionButton
 import com.andsi.airlyrics.ui.components.showAirDialog
 import com.andsi.airlyrics.ui.components.styleAirTonalButton
@@ -55,7 +55,7 @@ internal class FloatingHexColorEditor(
         val initial = saved?.getString("draft") ?: compactColorSummary(currentColor())
         host.interactions.write(HEX_EDITOR_STATE) { putString("draft", initial) }
 
-        val input = AppCompatEditText(host).apply {
+        val input = CaretEditText(host).apply {
             setTag(R.id.interaction_anchor, "floating.color.hex.input")
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
