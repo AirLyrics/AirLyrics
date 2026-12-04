@@ -47,7 +47,7 @@ jobs:
           chmod +x ./scripts/check_architecture_boundaries.sh
 
       - name: Run Android lint
-        run: ./gradlew :app:lintDebug -Pairlyrics.skipRustBuild=true --stacktrace
+        run: bash scripts/check_android_lint.sh
 
       - name: Set up JDK for tests and builds
         uses: actions/setup-java@v6
