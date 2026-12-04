@@ -260,6 +260,20 @@ class BytecodeTest(unittest.TestCase):
         errors, _, _ = check_bytecode([jar], self.policy)
         self.assertTrue(any("missing project dependency" in e for e in errors))
 
+    def test_bytecode_target_must_be_jvm_17(self):
+        source = self.root / "WrongTarget.java"
+        source.write_text(f"package {NS}.core; public class WrongTarget {{}}")
+        classes = self.root / "wrong-target-classes"
+        subprocess.run([jdk_tool("javac"), "--release", "11", "-d", str(classes), str(source)], check=True, capture_output=True)
+        relative_path = Path(*NS.split(".")) / "core" / "WrongTarget.class"
+        jar = self.root / "wrong-target.jar"
+        with zipfile.ZipFile(jar, "w") as archive:
+            archive.write(classes / relative_path, relative_path.as_posix())
+        for artifact in (classes, jar):
+            with self.subTest(artifact=artifact):
+                errors, _, _ = check_bytecode([artifact], self.policy)
+                self.assertTrue(any(f"{NS}.core.WrongTarget" in error and "JVM 17" in error for error in errors), errors)
+
     def test_empty_artifact_cannot_pass(self):
         empty = self.root / "empty"
         empty.mkdir(exist_ok=True)

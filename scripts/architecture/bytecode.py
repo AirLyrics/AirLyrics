@@ -18,30 +18,46 @@ def jdk_tool(name):
     return found
 
 
+def project_class_headers(path, namespace):
+    path = Path(path)
+    prefix = namespace.replace(".", "/") + "/"
+    if path.is_dir():
+        for entry in (path / prefix).rglob("*.class"):
+            with entry.open("rb") as stream:
+                yield entry.relative_to(path).as_posix(), stream.read(8)
+    elif path.suffix == ".jar" and path.is_file():
+        with zipfile.ZipFile(path) as archive:
+            for entry in archive.namelist():
+                if entry.startswith(prefix) and entry.endswith(".class"):
+                    with archive.open(entry) as stream:
+                        yield entry, stream.read(8)
+    else:
+        raise ValueError(f"Expected project class directory or jar, got: {path}")
+
+
 def check_bytecode(paths, policy):
-    classes = set()
+    project, groups = set(), set()
+    errors, version_errors, references = [], [], []
     for path in paths:
-        path = Path(path)
-        if path.is_dir():
-            classes.update(p.relative_to(path).as_posix()[:-6].replace("/", ".") for p in path.rglob("*.class"))
-        elif path.suffix == ".jar" and path.is_file():
-            with zipfile.ZipFile(path) as archive:
-                classes.update(n[:-6].replace("/", ".") for n in archive.namelist() if n.endswith(".class"))
-        else:
-            raise ValueError(f"Expected project class directory or jar, got: {path}")
-    project = {c for c in classes if c.startswith(policy.namespace + ".")}
+        for entry, header in project_class_headers(path, policy.namespace):
+            name = entry[:-6].replace("/", ".")
+            project.add(name)
+            relative = policy.relative(name)
+            if policy.is_generated(relative):
+                continue
+            if len(header) != 8 or header[:4] != b"\xca\xfe\xba\xbe":
+                version_errors.append(f"bytecode {name}: invalid class-file header")
+            elif (major_version := int.from_bytes(header[6:8], "big")) != 61:
+                version_errors.append(f"bytecode {name}: expected JVM 17 class-file version 61, found {major_version}")
+            group = policy.owner(relative)
+            if group is None:
+                errors.append(f"bytecode {name}: unregistered source class")
+            else:
+                groups.add(group)
     if not project:
         raise ValueError("No project classes found; refusing to pass an empty bytecode check")
-    errors, references, groups = [], [], set()
-    for name in sorted(project):
-        relative = policy.relative(name)
-        if policy.is_generated(relative):
-            continue
-        group = policy.owner(relative)
-        if group is None:
-            errors.append(f"bytecode {name}: unregistered source class")
-        else:
-            groups.add(group)
+    if version_errors:
+        return errors + version_errors, references, groups
     command = [jdk_tool("jdeps"), "-verbose:class", "-filter:none", "--ignore-missing-deps", *map(str, paths)]
     result = subprocess.run(command, text=True, capture_output=True, check=True)
     edges = 0
