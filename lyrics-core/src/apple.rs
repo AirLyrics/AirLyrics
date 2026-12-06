@@ -486,6 +486,12 @@ struct AppleClient<'a> {
     api: &'a str,
 }
 
+fn account_redirect_allowed(initial: &reqwest::Url, target: &reqwest::Url) -> bool {
+    initial.origin() == target.origin()
+        && target.username().is_empty()
+        && target.password().is_none()
+}
+
 impl<'a> AppleClient<'a> {
     fn new(
         user: &'a str,
@@ -501,11 +507,24 @@ impl<'a> AppleClient<'a> {
         if storefront.len() != 2 || !storefront.bytes().all(|b| b.is_ascii_lowercase()) {
             return Err("ParseError".into());
         }
+        let initial = reqwest::Url::parse(api).map_err(|_| "NativeError")?;
+        let redirect_limit = reqwest::redirect::Policy::default();
+        let redirect_policy = reqwest::redirect::Policy::custom(move |attempt| {
+            if account_redirect_allowed(&initial, attempt.url()) {
+                redirect_limit.redirect(attempt)
+            } else {
+                attempt.stop()
+            }
+        });
+
         #[cfg(test)]
-        let client = crate::test_http::client();
+        let builder = crate::test_http::client_builder();
         #[cfg(not(test))]
-        let client = reqwest::Client::builder()
+        let builder = reqwest::Client::builder()
             .timeout(Duration::from_secs(15))
+            .https_only(true);
+        let client = builder
+            .redirect(redirect_policy)
             .build()
             .map_err(|_| "NativeError")?;
         Ok(Self {
@@ -893,8 +912,14 @@ mod tests {
         assert!(candidates.iter().all(|c| c["storefront"] == "tr"));
         let requests = server.requests();
         assert_eq!(requests.len(), 1);
-        assert!(requests[0].contains("/v1/catalog/tr/search?"));
-        assert!(requests[0].contains("limit=25"));
+        let path = requests[0].split_whitespace().nth(1).unwrap();
+        let request_url = reqwest::Url::parse(&format!("{}{path}", server.url)).unwrap();
+        let fields: std::collections::BTreeMap<_, _> = request_url.query_pairs().collect();
+        assert_eq!(request_url.path(), "/v1/catalog/tr/search");
+        assert_eq!(fields.len(), 3);
+        assert_eq!(fields["term"], "Song Artist");
+        assert_eq!(fields["types"], "songs");
+        assert_eq!(fields["limit"], "25");
         server.finish();
     }
 
@@ -918,6 +943,47 @@ mod tests {
         let requests = server.requests();
         assert_eq!(requests.len(), 1);
         assert!(requests[0].contains("/v1/catalog/hk/songs/42?"));
+        server.finish();
+    }
+
+    #[test]
+    fn account_redirects_require_the_original_origin() {
+        let initial = reqwest::Url::parse(API).unwrap();
+        let same_origin = initial.join("/v1/me/storefront").unwrap();
+
+        assert!(account_redirect_allowed(&initial, &same_origin));
+        for target in [
+            "http://amp-api.music.apple.com/",
+            "https://amp-api.music.apple.com:444/",
+            "https://example.invalid/",
+        ] {
+            let target = reqwest::Url::parse(target).unwrap();
+            assert!(!account_redirect_allowed(&initial, &target));
+        }
+    }
+
+    #[tokio::test]
+    async fn manual_fetch_follows_a_relative_catalogue_redirect() {
+        let server = crate::test_http::Server::new(vec![
+            "HTTP/1.1 302 Found\r\nLocation: /v1/catalog/hk/songs/42?include=lyrics\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            http_json(details("42", Some(SAMPLE))),
+        ]);
+        let result = manual_request(
+            &manual_input("fetch"),
+            "user",
+            "developer",
+            "hk",
+            0,
+            &server.url,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(result["id"], "42");
+        assert!(!result["word_by_word"].as_array().unwrap().is_empty());
+        let requests = server.requests();
+        assert_eq!(requests.len(), 2);
+        assert!(requests[1].starts_with("GET /v1/catalog/hk/songs/42?include=lyrics "));
         server.finish();
     }
 

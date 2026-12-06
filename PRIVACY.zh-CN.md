@@ -30,19 +30,21 @@ AirLyrics 只会在功能需要时请求以下 Android 权限：
 
 ## 本地数据
 
-AirLyrics 可能会在设备上保存应用设置、已选择的媒体源信息、“显示范围”应用选择、本地歌词记录、歌词缓存和最近下载记录。登录 Apple Music 后，还会在应用私有数据中保存账号令牌和地区信息。Apple 登录页面可能在 Android WebView 中保存 Cookie。
+AirLyrics 可能会在设备上保存应用设置、已选择的媒体源信息、“显示范围”应用选择、本地歌词记录、歌词缓存和最近下载记录。登录 Apple Music 后，AirLyrics 会加密账号令牌和地区信息，并保存在应用私有目录中。已有会话会在能够加密时迁移。Apple 登录页面可能在 Android WebView 中保存 Cookie。
 
-这些数据用于应用功能。联网歌词请求会直接向所选服务发送下文所述的数据；其他本地数据保留在设备上，除非用户主动导出、分享、备份或转移。
+这些数据用于应用功能。联网歌词请求会直接向歌词提供方和音乐目录服务发送下文所述的数据；其他本地数据保留在设备上，除非用户主动导出、分享、备份或转移。
 
 ## 联网歌词搜索
 
 当用户使用联网歌词搜索时，AirLyrics 会向歌词提供方发送完成搜索所需的请求。这可能包含歌曲相关信息，例如标题、歌手、专辑和时长。
 
+使用网易云音乐、Musixmatch 或 LRCLIB 自动查词时，为匹配同一首歌的不同语言标题，AirLyrics 还可能查询 iTunes 目录和 QQ 音乐。部分手动搜索也会通过 iTunes 匹配曲名。iTunes 请求可能包含歌名、歌手或目录 ID。QQ 音乐请求可能包含歌名或曲目 ID。这些服务也会收到请求 IP。
+
 逐字歌词搜索直接连接网易云音乐、酷狗音乐或 QQ 音乐，请求可能包含搜索条件、所选歌曲的 ID 或哈希，以及提供方的歌词 ID 和访问密钥。
 
 除 Apple Music 账号请求外，AirLyrics 不会在歌词搜索中加入账号令牌、统计标识或广告标识。
 
-Apple Music 登录在应用内的 Apple 页面完成，AirLyrics 不读取 Apple ID 密码。应用会将保存的账号令牌直接发送给 Apple，用于验证账号和获取歌词。在 AirLyrics 中退出登录会删除应用保存的令牌和地区信息；Apple 页面在 WebView 中的 Cookie 可能仍留在设备上。应用已关闭备份。
+Apple Music 登录在应用内的 Apple 页面完成，AirLyrics 不读取 Apple ID 密码。应用会将保存的账号令牌直接发送给 Apple，用于验证账号和获取歌词。在 AirLyrics 中退出登录会删除应用保存的令牌和地区信息；Apple 页面在 WebView 中的 Cookie 可能仍留在设备上。保存的会话不会随 Android 备份或换机迁移。换机后，需重新登录才能获取 Apple Music 歌词。
 
 选择 Spicy Lyrics 后，AirLyrics 会使用所选 Spotify 播放器提供或你输入的曲目 ID，直接向 Spicy Lyrics API 请求歌词。没有 ID 时，会先向 Spotify 发送歌曲标题以匹配录音。粘贴 ID 搜索时，还会向 Spotify 查询该曲目的标题。Spicy 请求使用应用的 publishable key，这些服务也会收到 IP 地址等正常网络信息。此过程不经过 AirLyrics 服务器。
 

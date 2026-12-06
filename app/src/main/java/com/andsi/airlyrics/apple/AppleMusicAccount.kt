@@ -1,53 +1,54 @@
 package com.andsi.airlyrics.apple
 
 import android.content.Context
-import java.util.concurrent.atomic.AtomicLong
 
 object AppleMusicAccount {
-
-    /**
-     * Bumped by every new login / refresh / logout. A network answer may outlive the action that
-     * started it (most commonly: the user signs out while a validation round-trip is pending),
-     * so a stale response is only persisted while its generation is still the newest.
-     */
-    private val generation = AtomicLong(0L)
+    private val sessionLock = Any()
+    private var generation = 0L
 
     suspend fun completeLogin(context: Context, mediaUserToken: String): Result<AppleMusicSession> {
         val token = mediaUserToken.trim()
         if (token.isEmpty()) return Result.failure(IllegalArgumentException("Token is empty"))
-        val myGeneration = generation.incrementAndGet()
+        val myGeneration = synchronized(sessionLock) { ++generation }
         val developerToken = AppleMusicWebClient.developerToken(context).getOrElse { return Result.failure(it) }
         val storefront = AppleMusicWebClient.resolveStorefront(token, developerToken)
             .getOrElse { return Result.failure(it) }
-        if (generation.get() != myGeneration) {
-            return Result.failure(IllegalStateException("Login superseded"))
-        }
-        val session = AppleMusicSession(
-            mediaUserToken = token,
-            storefront = storefront,
-            savedAtEpochMs = System.currentTimeMillis()
-        )
-        AppleMusicSessionStore.save(context, session)
-        return Result.success(session)
+        val session = AppleMusicSession(token, storefront, System.currentTimeMillis())
+        return saveIfCurrent(context, session, myGeneration, "Login superseded")
     }
 
     suspend fun refresh(context: Context): Result<AppleMusicSession> {
-        val existing = AppleMusicSessionStore.load(context)
-            ?: return Result.failure(IllegalStateException("Not signed in"))
-        val myGeneration = generation.incrementAndGet()
+        val (existing, myGeneration) = synchronized(sessionLock) {
+            val session = AppleMusicSessionStore.load(context)
+                ?: return Result.failure(IllegalStateException("Not signed in"))
+            session to ++generation
+        }
         val developerToken = AppleMusicWebClient.developerToken(context).getOrElse { return Result.failure(it) }
         val storefront = AppleMusicWebClient.resolveStorefront(existing.mediaUserToken, developerToken)
             .getOrElse { return Result.failure(it) }
-        if (generation.get() != myGeneration) {
-            return Result.failure(IllegalStateException("Refresh superseded"))
-        }
-        val session = existing.copy(storefront = storefront)
-        AppleMusicSessionStore.save(context, session)
-        return Result.success(session)
+        return saveIfCurrent(context, existing.copy(storefront = storefront), myGeneration, "Refresh superseded")
     }
 
     fun logout(context: Context) {
-        generation.incrementAndGet()
-        AppleMusicSessionStore.clear(context)
+        synchronized(sessionLock) {
+            generation++
+            AppleMusicSessionStore.clear(context)
+        }
+    }
+
+    private fun saveIfCurrent(
+        context: Context,
+        session: AppleMusicSession,
+        expectedGeneration: Long,
+        supersededMessage: String,
+    ): Result<AppleMusicSession> = synchronized(sessionLock) {
+        // Logout must also exclude writes from requests that finished just before the generation check.
+        if (generation != expectedGeneration) {
+            return@synchronized Result.failure(IllegalStateException(supersededMessage))
+        }
+        runCatching {
+            AppleMusicSessionStore.save(context, session)
+            session
+        }
     }
 }

@@ -30,19 +30,21 @@ Usage access is optional and used locally only for Display scope. AirLyrics does
 
 ## Local data
 
-AirLyrics may store app settings, selected media source information, Display scope app selections, local lyrics records, cached lyrics, and recent lyrics download records on the device. If you sign in to Apple Music, it also stores an account token and storefront in private app data. Apple's sign-in page may store cookies in Android WebView.
+AirLyrics may store app settings, selected media source information, Display scope app selections, local lyrics records, cached lyrics, and recent lyrics download records on the device. If you sign in to Apple Music, AirLyrics stores the account token and storefront encrypted in private app storage. It migrates an existing session once it can encrypt it. Apple's sign-in page may store cookies in Android WebView.
 
-This data is used for app functionality. Online lyrics requests send the data described below directly to the selected services. Other local data stays on the device unless you export, share, back up, or otherwise transfer it.
+This data is used for app functionality. Online lyrics requests send the data described below directly to lyrics providers and music catalogs. Other local data stays on the device unless you export, share, back up, or otherwise transfer it.
 
 ## Online lyrics search
 
 When the user searches lyrics online, AirLyrics sends the search request required by the lyrics provider. This may include song-related metadata such as title, artist, album, and duration.
 
+To match alternate titles, automatic lookups through NetEase Cloud Music, Musixmatch, or LRCLIB may also query the iTunes catalog and QQ Music. Some manual searches also use the iTunes catalog to match titles. The iTunes requests may include the song title, artist, or catalog identifiers. QQ Music requests may include the song title or track ID. These services also receive the requesting IP address.
+
 Word-by-word searches connect directly to NetEase Cloud Music, Kugou, or QQ Music. Requests may include your query, the selected song ID or hash, and the provider's lyric ID and access key.
 
 Except for Apple Music account requests, AirLyrics does not add account tokens, analytics identifiers, or advertising identifiers to lyrics searches.
 
-Apple Music sign-in takes place on Apple's page inside the app. AirLyrics does not read your Apple ID password. It sends the saved account token directly to Apple to validate the account and request lyrics. Signing out of AirLyrics removes its saved token and storefront; Apple's WebView cookies may remain on the device. App backup is disabled.
+Apple Music sign-in takes place on Apple's page inside the app. AirLyrics does not read your Apple ID password. It sends the saved account token directly to Apple to validate the account and request lyrics. Signing out of AirLyrics removes its saved token and storefront; Apple's WebView cookies may remain on the device. The saved session is excluded from Android backup and device transfer. Sign in again on the new device to use Apple Music lyrics.
 
 When Spicy Lyrics is selected, AirLyrics uses a Spotify track ID supplied by the selected Spotify player or entered by you to request lyrics directly from the Spicy Lyrics API. Without an ID, it sends the song title to Spotify to identify the recording first. For pasted IDs, it also asks Spotify for the track title. Spicy requests use the app's publishable API key. These services receive normal network information such as the requesting IP address. No AirLyrics server is involved.
 

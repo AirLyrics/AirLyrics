@@ -95,10 +95,12 @@ impl Drop for Server {
     }
 }
 
-pub(crate) fn client() -> reqwest::Client {
+pub(crate) fn client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .no_proxy()
         .timeout(Duration::from_secs(3))
-        .build()
-        .unwrap()
+}
+
+pub(crate) fn client() -> reqwest::Client {
+    client_builder().build().unwrap()
 }

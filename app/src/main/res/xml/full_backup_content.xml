@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="root" path="." />
+    <exclude domain="sharedpref" path="apple_music_session.xml" />
+    <exclude domain="sharedpref" path="apple_music_session.xml.bak" />
 </full-backup-content>

@@ -2,8 +2,12 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />
+        <exclude domain="sharedpref" path="apple_music_session.xml" />
+        <exclude domain="sharedpref" path="apple_music_session.xml.bak" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="." />
+        <exclude domain="sharedpref" path="apple_music_session.xml" />
+        <exclude domain="sharedpref" path="apple_music_session.xml.bak" />
     </device-transfer>
 </data-extraction-rules>

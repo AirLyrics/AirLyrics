@@ -205,7 +205,7 @@ internal object LyricsFileStore {
                     if (!deleted) {
                         Log.e(
                             "LyricsFileStore",
-                            "Unable to remove newly created SAF file after write failure: $fileName",
+                            "Unable to remove newly created SAF file after write failure",
                         )
                     }
                 }

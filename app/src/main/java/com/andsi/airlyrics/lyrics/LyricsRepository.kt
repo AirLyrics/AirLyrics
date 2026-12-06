@@ -17,6 +17,7 @@ import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.LyricsSettings
 import java.util.concurrent.CancellationException
+import kotlin.time.TimeSource
 
 object LyricsRepository {
     private val onlineLyricsProviders = mapOf(
@@ -108,7 +109,7 @@ internal class LyricsRepositoryEngine(
     private val wordByWordLyricsReader: WordByWordLyricsReader,
     private val commitOnlineResult: (LyricsLookupRequest, LyricsProviderResult) -> LyricsProviderResult,
     private val cachedOnlineLyricsReader: (LyricsProvider, LyricsLookupRequest) -> LyricsProviderResult? = { provider, request -> provider.cached(request) },
-    private val lookupLogger: LyricsLookupLogger = LyricsLookupLogger { _, _, _, _, _, _ -> },
+    private val lookupLogger: LyricsLookupLogger = LyricsLookupLogger { _, _, _, _, _, _, _ -> },
 ) {
     fun lookupLyricsForPlayback(
         context: Context,
@@ -160,22 +161,23 @@ internal class LyricsRepositoryEngine(
             cancellationToken?.throwIfCancellationRequested()
             onOnlineLookup?.invoke()
 
-            val prefetched = mutableMapOf<LyricsSearchSource, Result<LyricsProviderResult?>>()
+            val prefetched = mutableMapOf<LyricsSearchSource, PrefetchedLyrics>()
             for (source in wordSources) {
+                val started = TimeSource.Monotonic.markNow()
                 val result = try {
                     onlineLyricsProviders.getValue(source).fetch(request).getOrThrow()
                 } catch (e: Exception) {
                     cancellationToken?.throwIfCancellationRequested()
                     if (e is CancellationException) throw e
-                    prefetched[source] = Result.failure(e)
+                    prefetched[source] = PrefetchedLyrics(Result.failure(e), started.elapsedNow().inWholeMilliseconds)
                     continue
                 }
                 cancellationToken?.throwIfCancellationRequested()
-                prefetched[source] = Result.success(result)
+                prefetched[source] = PrefetchedLyrics(Result.success(result), started.elapsedNow().inWholeMilliseconds)
                 if (result?.wordByWordLines?.isNotEmpty() == true) return@runCatching commit(result)
             }
             val sources = settings.lyricsSearchSources
-            val prefetchedMatches = prefetched.values.mapNotNull { it.getOrNull() }
+            val prefetchedMatches = prefetched.values.mapNotNull { it.result.getOrNull() }
             val lineFallback = prefetchedMatches.firstOrNull { !it.isUntimed } ?: prefetchedMatches.firstOrNull()
             val onlineLyricsResult = try {
                 // Word timing is an optional capability. Once the word-capable prefetch has
@@ -197,10 +199,15 @@ internal class LyricsRepositoryEngine(
         }
     }
 
+    private data class PrefetchedLyrics(
+        val result: Result<LyricsProviderResult?>,
+        val elapsedMs: Long
+    )
+
     private fun lookupOnlineLyrics(
         sources: List<LyricsSearchSource>,
         request: LyricsLookupRequest,
-        preloaded: Map<LyricsSearchSource, Result<LyricsProviderResult?>> = emptyMap()
+        preloaded: Map<LyricsSearchSource, PrefetchedLyrics> = emptyMap()
     ): LyricsProviderResult? {
         val orderedSources = sources.distinct()
         var lookupError: Throwable? = null
@@ -218,8 +225,10 @@ internal class LyricsRepositoryEngine(
                 debug = BuildConfig.DEBUG
             )
 
+            val prefetch = preloaded[source]
+            val started = TimeSource.Monotonic.markNow()
             val result = try {
-                (preloaded[source] ?: provider.fetch(request)).getOrThrow()
+                (prefetch?.result ?: provider.fetch(request)).getOrThrow()
             } catch (error: Throwable) {
                 request.cancellationToken?.throwIfCancellationRequested()
                 if (error is CancellationException) {
@@ -231,6 +240,7 @@ internal class LyricsRepositoryEngine(
                     artist = request.artist,
                     durationMs = request.durationMs,
                     error = error,
+                    elapsedMs = prefetch?.elapsedMs ?: started.elapsedNow().inWholeMilliseconds,
                     debug = BuildConfig.DEBUG
                 )
                 if (provider.continueOnFailure) {
@@ -306,6 +316,7 @@ internal fun interface LyricsLookupLogger {
         artist: String,
         durationMs: Long,
         error: Throwable,
+        elapsedMs: Long,
         debug: Boolean
     )
 
@@ -335,23 +346,22 @@ private object AndroidWordByWordLyricsReader : WordByWordLyricsReader {
     }
 }
 
-private object AndroidLyricsLookupLogger : LyricsLookupLogger {
+internal object AndroidLyricsLookupLogger : LyricsLookupLogger {
     override fun logProviderFailure(
         provider: LyricsProvider,
         title: String,
         artist: String,
         durationMs: Long,
         error: Throwable,
+        elapsedMs: Long,
         debug: Boolean
     ) {
+        val type = (error as? LyricsLookupException)?.errorType ?: LyricsLookupErrorType.Unknown
+        val message = "source=${provider.id} lookup failed type=$type elapsedMs=$elapsedMs"
         if (debug) {
-            Log.w(
-                "AirLyricsLyrics",
-                "${provider.name} lookup failed: title=$title artist=$artist durationMs=$durationMs",
-                error
-            )
+            Log.w("AirLyricsLyrics", "$message title=$title artist=$artist durationMs=$durationMs", error)
         } else {
-            Log.w("AirLyricsLyrics", "${provider.name} lookup failed", error)
+            Log.w("AirLyricsLyrics", message)
         }
     }
 

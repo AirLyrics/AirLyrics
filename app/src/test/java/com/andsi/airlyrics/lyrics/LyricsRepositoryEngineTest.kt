@@ -16,6 +16,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 class LyricsRepositoryEngineTest {
@@ -378,6 +379,27 @@ class LyricsRepositoryEngineTest {
         assertEquals(1, musixmatch.calls)
         assertEquals(0, lrclib.calls)
         assertEquals(1, logger.failures)
+    }
+
+    @Test
+    fun releaseLookupLogLeavesOutTheRawFailureDetails() {
+        val provider = FakePlainLyricsProvider("apple", Result.success(null))
+        val failure = LyricsLookupException(
+            provider.id,
+            provider.name,
+            LyricsLookupErrorType.NetworkError,
+            "https://example.invalid/?query=sample-song",
+            IllegalStateException("test-session-value")
+        )
+        ShadowLog.clear()
+
+        AndroidLyricsLookupLogger.logProviderFailure(
+            provider, "sample-song", "sample-artist", 180_000L, failure, elapsedMs = 12L, debug = false
+        )
+
+        val log = ShadowLog.getLogsForTag("AirLyricsLyrics").single()
+        assertNull(log.throwable)
+        assertEquals("source=apple lookup failed type=NetworkError elapsedMs=12", log.msg)
     }
 
     @Test
@@ -755,6 +777,7 @@ class LyricsRepositoryEngineTest {
             artist: String,
             durationMs: Long,
             error: Throwable,
+            elapsedMs: Long,
             debug: Boolean
         ) {
             failures++
