@@ -212,6 +212,7 @@
     <string name="ui_lyrics_save_folder_copied">Lyrics save folder copied</string>
     <string name="ui_lyrics_folder_permission_failed">Can’t keep access to this folder; choose another</string>
     <string name="ui_lyrics_folder_write_failed">Can’t write to this folder; choose another</string>
+    <string name="ui_lyrics_migration_empty_folder_required">Choose an empty folder for your saved lyrics</string>
     <string name="ui_lyrics_save_folder_set">Lyrics save folder set</string>
     <string name="ui_plain_lyrics_source">Lyrics sources</string>
     <string name="ui_lyrics_source_selected_priority_state">Selected, priority %1$d</string>

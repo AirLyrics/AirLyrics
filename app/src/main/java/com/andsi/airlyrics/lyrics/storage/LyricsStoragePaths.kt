@@ -2,23 +2,38 @@ package com.andsi.airlyrics.lyrics.storage
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
-import com.andsi.airlyrics.core.prefs.prefs
 import java.io.File
 
 internal object LyricsStoragePaths {
-    private fun store(context: Context) = prefs(context, PREFS_NAME)
+    private const val KEY_SELECTION_SCOPE = "selection_scope"
 
-    fun saveLyricsDirUri(context: Context, uri: Uri) {
-        store(context).setString(KEY_TREE_URI, uri.toString())
+    private fun store(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun saveLyricsDirUri(context: Context, uri: Uri, preserveSelectionScope: Boolean = false): Boolean {
+        val preferences = store(context)
+        val previousUri = preferences.getString(KEY_TREE_URI, null)
+        val previousScope = preferences.getString(KEY_SELECTION_SCOPE, null)
+        // Private selection records keep their original library key when its files move.
+        val scope = if (preserveSelectionScope) selectionScope(context) else null
+
+        fun persist(treeUri: String?, selectionScope: String?): Boolean =
+            preferences.edit()
+                .putString(KEY_TREE_URI, treeUri)
+                .putString(KEY_SELECTION_SCOPE, selectionScope)
+                .commit()
+
+        if (persist(uri.toString(), scope)) return true
+        if (!persist(previousUri, previousScope)) Log.w("LyricsStoragePaths", "Unable to persist the original directory")
+        return false
     }
 
-    fun getLyricsDirUri(context: Context): Uri? {
-        val value = store(context).getString(KEY_TREE_URI)
-        return value?.toUri()
-    }
+    fun getLyricsDirUri(context: Context): Uri? = store(context).getString(KEY_TREE_URI, null)?.toUri()
 
+    fun selectionScope(context: Context): String =
+        store(context).getString(KEY_SELECTION_SCOPE, null) ?: getLyricsDirRawPath(context)
 
     fun validateLyricsDir(context: Context, uri: Uri): Boolean {
         return runCatching {

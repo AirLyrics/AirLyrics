@@ -28,5 +28,5 @@ internal interface LyricsOperations {
 
     fun lyricsDirectoryPath(): String
 
-    fun setLyricsDirectory(uri: Uri): Boolean
+    fun setLyricsDirectory(uri: Uri, checkActive: () -> Unit = {}): LyricsStorage.DirectoryChangeResult
 }

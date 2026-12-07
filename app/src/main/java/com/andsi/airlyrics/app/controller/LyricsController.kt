@@ -172,11 +172,8 @@ internal class LyricsController(
 
     override fun lyricsDirectoryPath(): String = LyricsStorage.getLyricsDirRawPath(context)
 
-    override fun setLyricsDirectory(uri: Uri): Boolean {
-        if (!LyricsStorage.validateLyricsDir(context, uri)) return false
-        LyricsStorage.saveLyricsDirUri(context, uri)
-        return true
-    }
+    override fun setLyricsDirectory(uri: Uri, checkActive: () -> Unit): LyricsStorage.DirectoryChangeResult =
+        LyricsStorage.changeDirectory(context, uri, checkActive)
 
     private fun blockedImportResult(
         target: SongIdentity,

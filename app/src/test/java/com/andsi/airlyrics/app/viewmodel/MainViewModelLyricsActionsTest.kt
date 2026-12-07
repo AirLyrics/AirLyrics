@@ -75,7 +75,7 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
         runTest(mainDispatcherRule.dispatcher) {
             val lyrics = FakeLyricsOperations().apply {
                 lyricsDirectory = "/lyrics"
-                setDirectoryResult = false
+                setDirectoryResult = LyricsStorage.DirectoryChangeResult.FAILED
             }
             val viewModel = viewModel(lyrics = lyrics)
             val effects = recordEffects(viewModel)
@@ -90,7 +90,18 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
             )
 
             effects.clear()
-            lyrics.setDirectoryResult = true
+            lyrics.setDirectoryResult = LyricsStorage.DirectoryChangeResult.TARGET_NOT_EMPTY
+            viewModel.setLyricsDirectory(uriB)
+            advanceUntilIdle()
+
+            assertEquals(0L, viewModel.uiState.value.lyricsDirectoryRevision)
+            assertEquals(
+                listOf(MainUiEffect.ShowMessage(R.string.ui_lyrics_migration_empty_folder_required, error = true)),
+                effects
+            )
+
+            effects.clear()
+            lyrics.setDirectoryResult = LyricsStorage.DirectoryChangeResult.CHANGED
             viewModel.setLyricsDirectory(uriB)
             advanceUntilIdle()
 
@@ -99,7 +110,7 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
                 listOf(MainUiEffect.ShowMessage(R.string.ui_lyrics_save_folder_set)),
                 effects
             )
-            assertEquals(listOf(uriA, uriB), lyrics.directoryRequests)
+            assertEquals(listOf(uriA, uriB, uriB), lyrics.directoryRequests)
         }
 
 }

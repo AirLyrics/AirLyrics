@@ -60,7 +60,7 @@ abstract class MainViewModelTestBase {
         var currentDeleteResult = CurrentLyricsDeleteOutcome(false, LyricsStorage.DeleteMode.ALL)
         var deleteAllResult = LyricsStorage.DeleteAllSavedLyricsResult.NOTHING_TO_DELETE
         var lyricsDirectory = ""
-        var setDirectoryResult = true
+        var setDirectoryResult = LyricsStorage.DirectoryChangeResult.CHANGED
         val importOutcomes = mutableListOf<LyricsImportOutcome>()
         val availabilityRequests = mutableListOf<SongIdentity>()
         val importRequests = mutableListOf<ImportRequest>()
@@ -109,7 +109,7 @@ abstract class MainViewModelTestBase {
 
         override fun lyricsDirectoryPath(): String = lyricsDirectory
 
-        override fun setLyricsDirectory(uri: Uri): Boolean {
+        override fun setLyricsDirectory(uri: Uri, checkActive: () -> Unit): LyricsStorage.DirectoryChangeResult {
             directoryRequests += uri
             return setDirectoryResult
         }

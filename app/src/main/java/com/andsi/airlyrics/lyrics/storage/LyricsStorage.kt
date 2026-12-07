@@ -185,11 +185,20 @@ object LyricsStorage {
         }
     }
 
-    fun saveLyricsDirUri(context: Context, uri: Uri) = withStorageLock {
-        LyricsStoragePaths.saveLyricsDirUri(context, uri)
+    fun saveLyricsDirUri(context: Context, uri: Uri) {
+        withStorageLock { LyricsStoragePaths.saveLyricsDirUri(context, uri) }
     }
 
     fun validateLyricsDir(context: Context, uri: Uri): Boolean = LyricsStoragePaths.validateLyricsDir(context, uri)
+
+    internal enum class DirectoryChangeResult { CHANGED, UNCHANGED, TARGET_NOT_EMPTY, FAILED }
+
+    internal fun changeDirectory(context: Context, uri: Uri, checkActive: () -> Unit): DirectoryChangeResult =
+        withStorageLock {
+            LyricsDirectoryMigration.change(context, uri, checkActive).also {
+                if (it == DirectoryChangeResult.CHANGED) markContentChanged()
+            }
+        }
 
     fun getLyricsDirRawPath(context: Context): String = LyricsStoragePaths.getLyricsDirRawPath(context)
 

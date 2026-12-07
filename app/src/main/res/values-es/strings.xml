@@ -211,6 +211,7 @@
     <string name="ui_lyrics_save_folder_copied">Se copió la carpeta de guardado de letras</string>
     <string name="ui_lyrics_folder_permission_failed">No se puede mantener el acceso a esta carpeta; elige otra</string>
     <string name="ui_lyrics_folder_write_failed">No se puede escribir en esta carpeta; elige otra</string>
+    <string name="ui_lyrics_migration_empty_folder_required">Elige una carpeta vacía para guardar las letras</string>
     <string name="ui_lyrics_save_folder_set">Carpeta de guardado de letras establecida</string>
     <string name="ui_plain_lyrics_source">Fuentes de letras</string>
     <string name="ui_lyrics_source_selected_priority_state">Seleccionada, prioridad %1$d</string>

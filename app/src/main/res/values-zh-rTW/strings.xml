@@ -211,6 +211,7 @@
     <string name="ui_lyrics_save_folder_copied">已複製歌詞儲存資料夾</string>
     <string name="ui_lyrics_folder_permission_failed">無法持續存取此資料夾，請選擇其他資料夾</string>
     <string name="ui_lyrics_folder_write_failed">無法寫入此資料夾，請選擇其他資料夾</string>
+    <string name="ui_lyrics_migration_empty_folder_required">請選擇空資料夾</string>
     <string name="ui_lyrics_save_folder_set">已設定歌詞儲存資料夾</string>
     <string name="ui_plain_lyrics_source">歌詞來源</string>
     <string name="ui_lyrics_source_selected_priority_state">已選取，優先順序 %1$d</string>

@@ -46,6 +46,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -192,17 +193,22 @@ internal class MainViewModel(
 
     fun setLyricsDirectory(uri: Uri) {
         viewModelScope.launch {
-            val saved = withContext(ioDispatcher) {
-                lyricsController.setLyricsDirectory(uri)
+            val result = withContext(ioDispatcher) {
+                lyricsController.setLyricsDirectory(uri) { ensureActive() }
             }
-            if (!saved) {
-                showMessage(R.string.ui_lyrics_folder_write_failed, error = true)
-                return@launch
+            when (result) {
+                LyricsStorage.DirectoryChangeResult.CHANGED -> {
+                    updateState(persist = false) {
+                        it.copy(lyricsDirectoryRevision = it.lyricsDirectoryRevision + 1L)
+                    }
+                    showMessage(R.string.ui_lyrics_save_folder_set)
+                }
+                LyricsStorage.DirectoryChangeResult.TARGET_NOT_EMPTY ->
+                    showMessage(R.string.ui_lyrics_migration_empty_folder_required, error = true)
+                LyricsStorage.DirectoryChangeResult.FAILED ->
+                    showMessage(R.string.ui_lyrics_folder_write_failed, error = true)
+                LyricsStorage.DirectoryChangeResult.UNCHANGED -> Unit
             }
-            updateState(persist = false) {
-                it.copy(lyricsDirectoryRevision = it.lyricsDirectoryRevision + 1L)
-            }
-            showMessage(R.string.ui_lyrics_save_folder_set)
         }
     }
 

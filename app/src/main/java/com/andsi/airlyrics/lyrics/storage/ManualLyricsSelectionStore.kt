@@ -44,7 +44,7 @@ internal object ManualLyricsSelectionStore {
         val bytes = runCatching { snapshot(selectionFile) }.getOrNull() ?: return@withStorageLock null
         val selected = runCatching {
             val doc = JSONObject(String(bytes, Charsets.UTF_8))
-            if (doc.getString("directory") != LyricsStoragePaths.getLyricsDirRawPath(context)) return@runCatching null
+            if (doc.getString("directory") != LyricsStoragePaths.selectionScope(context)) return@runCatching null
             val local = LyricsTextStorageOps.readLyricsTextInfo(context, song.title, song.artist, song.durationMs)
             if (local != null && local.provenance in setOf(LyricsStorage.PROVENANCE_MANUAL_IMPORT, LyricsStorage.PROVENANCE_MANUAL_EDIT, LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK)
                 && local.updatedAt > doc.getLong("selectedAt")) return@runCatching null
@@ -116,7 +116,7 @@ internal object ManualLyricsSelectionStore {
         }
         val selectionFile = file(context, song)
         val previousSelection = if (manual) snapshot(selectionFile) else null
-        val doc = JSONObject().put("directory", LyricsStoragePaths.getLyricsDirRawPath(context))
+        val doc = JSONObject().put("directory", LyricsStoragePaths.selectionScope(context))
             .put("mode", mode.name).put("selectedAt", System.currentTimeMillis())
         val previousCache = if (cacheKey != null && pending != null) cache.snapshot(cacheKey) else null
         val fileName = LyricsFileNaming.managedLyricsTextFileName(song, result.isUntimed)
