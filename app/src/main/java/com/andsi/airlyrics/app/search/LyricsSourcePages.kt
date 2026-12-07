@@ -7,6 +7,7 @@ import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -44,7 +45,8 @@ internal class LyricsSourcePages(
     private val errorText: (Throwable) -> String,
     private val onSpotifyIdSearch: () -> Unit,
     private val onWordLyricsSearch: () -> Unit = {},
-    private val diffExecutor: Executor? = null
+    private val diffExecutor: Executor? = null,
+    private val onCandidate: (LyricsCandidate, SearchPreviewAnchor, SearchPreviewInput) -> Unit,
 ) : LinearLayout(context) {
     private val tabs = object : TabLayout(context) {
         override fun selectTab(tab: Tab?, updateIndicator: Boolean) {
@@ -114,6 +116,11 @@ internal class LyricsSourcePages(
     }
 
     fun capturePositions() = mountedPages.forEach(Page::save)
+
+    fun previewAnchor(key: SearchPreviewRowKey): SearchPreviewAnchor? {
+        if (sources.getOrNull(pager.currentItem) != key.source) return null
+        return mountedPages.firstOrNull { it.source == key.source }?.previewAnchor(key)
+    }
 
     fun render(next: Map<LyricsSearchSource, SourceResults>) {
         val keys = next.keys.toList()
@@ -213,6 +220,17 @@ internal class LyricsSourcePages(
             })
         }
         private val rows = Rows()
+
+        fun previewAnchor(key: SearchPreviewRowKey): SearchPreviewAnchor? {
+            for (index in 0 until list.childCount) {
+                val row = list.getChildViewHolder(list.getChildAt(index)) as? Row ?: continue
+                if (row.bindingAdapter === rows && rows.candidateAt(row.bindingAdapterPosition)?.previewKey == key) {
+                    return SearchPreviewAnchor(row.box, row.heading)
+                }
+            }
+            return null
+        }
+
         private val footer = FooterRows { body -> shownResult?.let { renderWordFooter(body,it) } }
         private val idSearch = com.google.android.material.button.MaterialButton(context).apply {
             text = context.getString(R.string.search_try_spotify_id)
@@ -679,7 +697,7 @@ internal class LyricsSourcePages(
         override fun onBindViewHolder(holder:FooterView,position:Int)=bindBody(holder.body)
     }
 
-    private inner class Row(val box: LinearLayout) : RecyclerView.ViewHolder(box) {
+    private inner class Row(val box: SearchCandidateRow) : RecyclerView.ViewHolder(box) {
         val titleLine = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         val heading = TextView(context).apply {
             textSize = 19f
@@ -752,11 +770,15 @@ internal class LyricsSourcePages(
                 onCommitted()
             }
         }
+        fun candidateAt(position: Int): LyricsCandidate? = differ.currentList.getOrNull(position)
+
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Row(
-            LinearLayout(context).apply { layoutParams = RecyclerView.LayoutParams(-1, -2) }
+            SearchCandidateRow(context).apply { layoutParams = RecyclerView.LayoutParams(-1, -2) }
         )
+
         override fun onBindViewHolder(holder: Row, position: Int) {
             val candidate = differ.currentList[position]
+            holder.heading.alpha = 1f
             holder.duration.text = candidate.song.durationMs.takeIf { it > 0 }?.let {
                 String.format(Locale.ROOT, "%d:%02d", it / 60000, it / 1000 % 60)
             }.orEmpty()
@@ -793,9 +815,9 @@ internal class LyricsSourcePages(
             holder.detail.maxLines=if(wordMode && status==null) 2 else Int.MAX_VALUE
             holder.detail.ellipsize=if(wordMode) android.text.TextUtils.TruncateAt.END else null
             holder.box.setOnClickListener {
-                val position=holder.bindingAdapterPosition
-                if(canOpen && position!=RecyclerView.NO_POSITION)
-                    differ.currentList.getOrNull(position)?.let(session::preview)
+                if (!canOpen || blocksInteraction) return@setOnClickListener
+                val selected = candidateAt(holder.bindingAdapterPosition) ?: return@setOnClickListener
+                onCandidate(selected, SearchPreviewAnchor(holder.box, holder.heading), holder.box.input)
             }
         }
         override fun onViewRecycled(holder: Row) {
@@ -816,4 +838,30 @@ internal class LyricsSourcePages(
         tabs.clearOnTabSelectedListeners()
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+}
+
+private class SearchCandidateRow(context: Context) : LinearLayout(context) {
+    var input = SearchPreviewInput.TOUCH
+        private set
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) input = event.previewInput()
+        if (event.actionMasked == MotionEvent.ACTION_CANCEL) input = SearchPreviewInput.TOUCH
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        input = SearchPreviewInput.KEYBOARD
+        return try {
+            super.onKeyUp(keyCode, event)
+        } finally {
+            input = SearchPreviewInput.TOUCH
+        }
+    }
+
+    override fun performClick(): Boolean = try {
+        super.performClick()
+    } finally {
+        input = SearchPreviewInput.TOUCH
+    }
 }

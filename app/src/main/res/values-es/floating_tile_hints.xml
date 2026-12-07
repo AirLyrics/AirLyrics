@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="ui_floating_tile_hints">
+        <!-- 實用提示 -->
+        <item>Las fuentes ocupan más espacio del que parece. Puedes eliminar las que no necesites</item>
+        <item>AirLyrics no envía ningún dato personal tuyo al buscar letras, ya sea de forma manual o automática</item>
+        <item>Si quitas las restricciones de batería que limitan a AirLyrics en segundo plano, la app podrá mostrar las letras correctamente en casi todos los casos</item>
+        <item>Después de buscar una letra, puedes copiarla directamente</item>
+        <item>Con la opción «Alcance de visualización», puedes hacer que las letras solo aparezcan en las apps que elijas</item>
+        <item>El desfase de la letra se guarda por separado para cada canción, sin modificar el archivo original</item>
+        <item>En la página de NetEase, prueba a buscar letras sincronizadas palabra por palabra de NetEase Cloud Music, Kugou y QQ Music</item>
+        <item>En la búsqueda manual de letras, puedes usar el enlace o el ID de una pista de Spotify para buscar esa pista exacta en Spicy Lyrics. Si escuchas música en Spotify, AirLyrics hace la misma búsqueda automáticamente cuando obtiene el ID de la pista</item>
+        <item>Puedes guardar y editar letras en texto sin formato, pero no se pueden mostrar en la ventana flotante</item>
+        <item>Por una limitación de la API, las letras de Spicy Lyrics no se pueden exportar. La ventana flotante muestra su fuente</item>
+        <item>Toca el número de versión en «Acerca de» para ver qué cambió en cada versión</item>
+        <item>Si las letras se confunden con el fondo, prueba a activar el desenfoque de fondo en la ventana flotante</item>
+        <item>Si no encuentras la letra, prueba con el título de la canción o el nombre del artista en otro idioma. Por ejemplo, si está en japonés, usa la versión en inglés que se conoce internacionalmente</item>
+        <item>Si usas la carpeta de guardado predeterminada, al desinstalar AirLyrics perderás todas las letras guardadas ahí. Para evitarlo, guárdalas en una carpeta que elijas</item>
+        <item>Jamás te diré que puedes desactivar estos molestos consejos en «Ajustes»</item>
+        <item>Solo puedes elegir una carpeta vacía para guardar las letras, así que prepara una de antemano</item>
+        <item>Si eliges otra carpeta para guardar las letras, AirLyrics copia automáticamente a la nueva las que ya estaban guardadas en la anterior</item>
+
+        <!-- 廢話 -->
+        <item>El desarrollador quizá esté jugando a maimai ahora mismo</item>
+        <item>Este consejo no tiene ninguna utilidad práctica</item>
+        <item>Poner el teléfono al revés no hará que la canción suene al revés</item>
+        <item>El siguiente consejo podría ser más útil que este (probablemente)</item>
+        <item>Este consejo se escribió solo para rellenar (en voz baja)</item>
+        <item>El desarrollador se esfuerza por reducir el tamaño de la app. Estas tonterías son la excepción</item>
+        <item>El desarrollador ha investigado a fondo cómo escribir tonterías</item>
+        <item>6…… (゜-゜)</item>
+        <item>No leas este consejo mientras duermes</item>
+        <item>A veces, no hacer nada también es optimizar</item>
+        <item>Eliminar este consejo ahorraría un poco de espacio de almacenamiento</item>
+        <item>Si tienes dos cuentas de GitHub, puedes darle dos Stars a AirLyrics</item>
+        <item>Qué ganas de comer unas papas fritas…… (´﹃｀)</item>
+        <item>Este consejo podría haber sido una función nueva</item>
+        <item>El sueldo de Mochi Cat es cero. El del desarrollador también</item>
+        <item>Si puedes ver este consejo, al menos una parte de tu pantalla funciona</item>
+        <item>Qué ganas de apagar la computadora y volver a encenderla</item>
+        <item>De repente se me olvidó en qué estaba pensando (・・)</item>
+        <item>Estoy peleando con la manta por el control de mi cuerpo</item>
+        <item>Ojalá me llegue un Issue que solo diga «Me gusta AirLyrics» (｡&gt;﹏&lt;｡)</item>
+        <item>La verdad es que solo quiero escuchar música en paz</item>
+        <item>Espera, ¿cómo se llamaba la canción que acaba de sonar? (ﾟｰﾟ?)</item>
+        <item>El desarrollador parece convencido de que se aprende haciendo scroll en Twitter</item>
+        <item>Dar varios toques seguidos sobre Mochi Cat no lo hará más inteligente</item>
+        <item>¿Te importa lo que significan las letras?</item>
+        <item>Si la letra es demasiado triste, prueba con una fuente un poco más adorable</item>
+        <item>Si estás mirando al vacío, este consejo llega justo a tiempo</item>
+        <item>Si giras la letra de la canción noventa grados, tendrás que inclinar la cabeza para leerla</item>
+        <item>Puede que a Mochi Cat se le dé mejor dirigir el proyecto que al desarrollador</item>
+        <item>El desarrollador se pregunta si debería añadir a las tonterías una función para desactivar las tonterías</item>
+        <item>Mochi Cat todavía no tiene licencia para conducir la ventana flotante</item>
+        <item>Hola, atención al cliente de Mochi Cat, miau</item>
+        <item>Puede que este consejo sea más gracioso en otros idiomas</item>
+        <item>Aquí iba a escribir una frase genial</item>
+        <item>Si te estás riendo, por favor no se lo digas al desarrollador. Se le va a subir a la cabeza</item>
+        <item>Al principio, el desarrollador quería escribir cien consejos útiles</item>
+        <item>Este consejo en realidad sirve para que parezca que hay más consejos</item>
+        <item>Gracias por leer estos consejos</item>
+        <item>¿Miau?</item>
+        <item>Espera, ¡¿puedes verme?!Σ(ﾟДﾟ)</item>
+        <item>En realidad, dentro de la pantalla no vive ninguna personita encargada de teclear</item>
+        <item>¿Debería decir algo útil?</item>
+        <item>¡No metas a un gato en el microondas!</item>
+        <item>Ah, me descubrieron |･ω･｀)</item>
+        <item>¿Puedo hablar de más y preguntar si este consejo habla de más?</item>
+        <item>EEEEEEEEEEEEE</item>
+        <item>afskdjjjjj</item>
+        <item>Apuesto a que ya olvidaste qué ibas a configurar</item>
+        <item>Si sigues leyendo, voy a escribir unas tonterías nuevas</item>
+        <item>Esta frase se lee de izquierda a derecha, al menos en la versión en chino</item>
+        <item>¿Alguien quiere escribir el resto de las tonterías en lugar del desarrollador?</item>
+
+        <!-- 專案趣聞 -->
+        <item>En realidad, AirLyrics se llama así porque al desarrollador le gusta Airy</item>
+        <item>El desarrollador no encontraba una app de ventana flotante que le resultara práctica, así que hizo la suya</item>
+        <item>En realidad, Mochi Cat está inspirado en el conejo Tippy (son igualitos)</item>
+        <item>Al principio no estaba previsto añadir la búsqueda manual. ¡Gracias a una persona amiga que la propuso en un Issue!</item>
+        <item>El número de descargas de AirLyrics llegó a quitarle el sueño al desarrollador</item>
+        <item>Al principio, el desarrollador no sabía nada de Android (aunque ahora tampoco)</item>
+        <item>Muchas funciones de AirLyrics nacieron de sugerencias de quienes usan la app</item>
+        <item>De vez en cuando, el desarrollador abre GitHub solo para ver si hay alguna Star nueva</item>
+        <item>Los consejos que estás leyendo ahora mismo también los eligió el desarrollador, uno por uno</item>
+        <item>¡El future bass es el camino! ヾ(≧∇≦*)ノ</item>
+        <item>Estoy muy solo, pero no me siento solo</item>
+        <item>Ojalá tú también tengas una canción que puedas escuchar una y otra vez sin cansarte</item>
+        <item>Este proyecto seguirá hasta que deje de gustarme la música</item>
+        <item>Espero que AirLyrics no se convierta en una app que tengas que aguantar. ¡Si se te ocurre algo, puedes abrir un Issue!</item>
+        <item>La verdad es que muchas veces el propio desarrollador no se atreve a mirar AirLyrics con ojo crítico</item>
+
+        <!-- 稀有彩蛋 -->
+        <item>0706</item>
+        <item>En realidad, hay alguien más que desarrolla la app y a quien nunca has visto. Y no, no me refiero a la IA</item>
+        <item>No es que parezcas increíble. Es que ya lo eres</item>
+        <item>Fin.</item>
+        <item>10000?!!!</item>
+    </string-array>
+</resources>

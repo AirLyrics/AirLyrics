@@ -1,9 +1,12 @@
 package com.andsi.airlyrics.app
 
 import com.andsi.airlyrics.testutil.descendants
+import android.animation.ValueAnimator
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -26,14 +29,132 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.util.ReflectionHelpers
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityWindowLayoutTest {
+    @Config(sdk = [34], qualifiers = "en-rUS-w412dp-h820dp-mdpi")
+    @Test fun reducedMotionTabSwitchUsesOnlyOpacity() = withFrameClock {
+        val originalScale = ValueAnimator.getDurationScale()
+        try {
+            setAnimationScale(0f)
+            Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+                advanceFrames(3)
+                val host = controller.get().graph.uiHost
+                val content = requireNotNull(host.contentContainer)
+                assertTrue(content.width > 0)
+                val outgoing = content.getChildAt(0)
+
+                assertTrue((host.tabViews.getValue(Page.SETTINGS).parent as View).performClick())
+                advanceFrames(3)
+
+                val incoming = content.getChildAt(content.childCount - 1)
+                assertEquals(Page.SETTINGS, host.currentPage)
+                assertNotSame(outgoing, incoming)
+                assertEquals(0f, incoming.translationX, 0f)
+                assertEquals(0f, incoming.translationY, 0f)
+                assertEquals(1f, incoming.scaleX, 0f)
+                assertEquals(1f, incoming.scaleY, 0f)
+                assertTrue("The new page should be fading into place, alpha=${incoming.alpha}",
+                    incoming.alpha in 0.01f..0.99f)
+
+                advanceFrames(10)
+                assertEquals(1, content.childCount)
+                assertSame(incoming, content.getChildAt(0))
+                assertEquals(1f, incoming.alpha, 0f)
+            }
+        } finally {
+            setAnimationScale(originalScale)
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "zh-rTW-w1240dp-h775dp-night-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun railClickReversesFromCurrentFrameWithFixedTargets() = withFrameClock {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+            advanceFrames(3)
+            val activity = controller.get()
+            val host = activity.graph.uiHost
+            assertTrue(host.isDarkTheme())
+            val content = requireNotNull(host.contentContainer)
+            var outgoingDetached = 0
+            content.getChildAt(0).addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    outgoingDetached++
+                }
+            })
+            val highlight = requireNotNull(host.tabHighlight)
+            val slots = host.tabViews.mapValues { (_, label) -> label.parent as View }
+            val hitBounds = slots.mapValues { (_, slot) -> Rect().also(slot::getHitRect) }
+            assertEquals(LinearLayout.VERTICAL, host.tabRow?.orientation)
+            val original = pixels(highlight)
+
+            assertTrue(slots.getValue(Page.SETTINGS).performClick())
+            advanceFrames(10)
+            val approaching = pixels(highlight)
+            assertFalse(original.contentEquals(approaching))
+            assertEquals(0, outgoingDetached)
+            assertEquals(1, content.childCount)
+            assertEquals(hitBounds, slots.mapValues { (_, slot) -> Rect().also(slot::getHitRect) })
+
+            assertTrue(slots.getValue(Page.MEDIA).performClick())
+            ShadowLooper.idleMainLooper()
+            activity.window.decorView.viewTreeObserver.dispatchOnPreDraw()
+            assertEquals(Page.MEDIA, host.currentPage)
+            assertArrayEquals(approaching, pixels(highlight))
+
+            advanceFrames(30)
+            assertArrayEquals(original, pixels(highlight))
+            assertEquals(1, outgoingDetached)
+            assertEquals(1, content.childCount)
+            assertEquals(1f, content.getChildAt(0).alpha, 0f)
+            assertEquals(0f, content.getChildAt(0).translationY, 0f)
+            val root = descendants(activity.window.decorView).filterIsInstance<AdaptiveWindowLayout>().single()
+            capture(root, "zh-TW-night", "${root.width}x${root.height}", "media")
+        }
+    }
+
+    private fun withFrameClock(test: () -> Unit) {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        try {
+            test()
+        } finally {
+            ShadowChoreographer.setPaused(false)
+        }
+    }
+
+    private fun advanceFrames(count: Int) {
+        repeat(count) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
+    }
+
+    private fun pixels(view: View): IntArray {
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        return IntArray(view.width * view.height).also {
+            bitmap.getPixels(it, 0, view.width, 0, 0, view.width, view.height)
+            bitmap.recycle()
+        }
+    }
+
+    private fun setAnimationScale(scale: Float) {
+        ReflectionHelpers.callStaticMethod<Unit>(
+            ValueAnimator::class.java,
+            "setDurationScale",
+            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale)
+        )
+    }
+
     @Config(qualifiers = "en-rUS-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun mainPagesReflowAcrossPhoneTabletAndSplitWindows() = verifyMainPages("en")

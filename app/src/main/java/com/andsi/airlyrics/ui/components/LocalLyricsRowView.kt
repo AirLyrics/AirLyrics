@@ -3,6 +3,8 @@ package com.andsi.airlyrics.ui.components
 import android.annotation.SuppressLint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.andsi.airlyrics.R
@@ -23,6 +25,30 @@ internal class LocalLyricsRowView(
     private val subtitle = TextView(host)
     private val meta = TextView(host)
     private val textLayouts = mutableListOf<ExpandableTextLayout>()
+    val lyricAnchorKey: String? get() = getTag(R.id.interaction_anchor) as? String
+    var editorActivation = PanelActivation.TOUCH
+        private set
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) editorActivation = event.panelActivation()
+        if (event.actionMasked == MotionEvent.ACTION_CANCEL) editorActivation = PanelActivation.TOUCH
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        editorActivation = PanelActivation.KEYBOARD
+        return try {
+            super.onKeyUp(keyCode, event)
+        } finally {
+            editorActivation = PanelActivation.TOUCH
+        }
+    }
+
+    override fun performClick(): Boolean = try {
+        super.performClick()
+    } finally {
+        editorActivation = PanelActivation.TOUCH
+    }
 
     init {
         orientation = VERTICAL

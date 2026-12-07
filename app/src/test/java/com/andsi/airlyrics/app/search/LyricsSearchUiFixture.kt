@@ -104,12 +104,16 @@ internal class LyricsSearchUiFixture : TestWatcher() {
     }
 
     fun finishRequests() {
-        main.dispatcher.scheduler.runCurrent()
+        finishPendingRequests()
+        settle()
+    }
+
+    fun finishPendingRequests() {
+        renderPendingState()
         while (work.hasTasks) {
             work.drain()
-            main.dispatcher.scheduler.runCurrent()
+            renderPendingState()
         }
-        settle()
     }
 
     fun finishDiffs() {
@@ -117,8 +121,10 @@ internal class LyricsSearchUiFixture : TestWatcher() {
         settle()
     }
 
+    fun renderPendingState() = main.dispatcher.scheduler.runCurrent()
+
     fun settle() {
-        main.dispatcher.scheduler.runCurrent()
+        renderPendingState()
         ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
         main.dispatcher.scheduler.runCurrent()
     }
@@ -126,12 +132,16 @@ internal class LyricsSearchUiFixture : TestWatcher() {
     fun layout(view: View, height: Int = 900, width: Int = 400) {
         repeat(2) {
             settle()
-            view.measure(
-                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
-            )
-            view.layout(0, 0, width, height)
+            layoutFrame(view, height, width)
         }
+    }
+
+    fun layoutFrame(view: View, height: Int = 900, width: Int = 400) {
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, width, height)
     }
 
     private class WorkQueue : CoroutineDispatcher(), Executor {

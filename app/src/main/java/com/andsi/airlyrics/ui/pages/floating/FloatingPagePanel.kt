@@ -1,14 +1,36 @@
 package com.andsi.airlyrics.ui.pages.floating
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import android.os.SystemClock
+import android.view.View
+import android.view.animation.LinearInterpolator
+import android.view.animation.PathInterpolator
+import android.widget.LinearLayout
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.OneShotPreDrawListener
+import androidx.core.view.doOnPreDraw
+import com.andsi.airlyrics.core.color.AirColorUtils
 import com.andsi.airlyrics.core.model.FloatingLyricsStyle
+import com.andsi.airlyrics.design.tokens.AirUiTokens
+import com.andsi.airlyrics.ui.components.FloatingPanelContainerMotion
+import com.andsi.airlyrics.ui.components.FloatingPanelOverlay
+import com.andsi.airlyrics.ui.components.FloatingPanelSurface
+import com.andsi.airlyrics.ui.components.PanelActivation
+import com.andsi.airlyrics.ui.components.SettingTileLayout
+import com.andsi.airlyrics.ui.components.endFloatingPanelChanges
+import com.andsi.airlyrics.ui.model.FloatingFocusBubbleHandle
+import com.andsi.airlyrics.ui.state.FloatingPanelId
 import com.andsi.airlyrics.ui.state.bindInteractionScroll
 import com.andsi.airlyrics.ui.state.findInteractionScroll
-import android.view.View
-import android.view.ViewGroup
-import com.andsi.airlyrics.ui.components.floatingPanelEaseOut
-import com.andsi.airlyrics.ui.components.endFloatingPanelChanges
-import android.widget.LinearLayout
+import com.andsi.airlyrics.ui.theme.colorAccentSoft
+import com.andsi.airlyrics.ui.theme.colorBubble
+import com.andsi.airlyrics.ui.theme.colorCard
+import com.andsi.airlyrics.ui.theme.colorStroke
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 internal class FloatingPanelNavigation {
     private var title: String? = null
@@ -42,6 +64,8 @@ internal class FloatingPanelNavigation {
     }
 
     fun close() { onClose?.invoke() }
+
+    val canNavigateBack: Boolean get() = back != null
 
     fun navigateBack(): Boolean {
         val action = back ?: return false
@@ -77,224 +101,393 @@ private fun FloatingPageScope.openFloatingPanel(
 ): (() -> Unit)? {
     val overlay = focusOverlay ?: return null
     val id = openingPanelId ?: return null
-    activeStylePanel?.finishMotion()
-    activePanelNavigation?.close()
-    overlay.animate().cancel()
-    overlay.getChildAt(0)?.animate()?.cancel()
-    selectedTileView?.takeIf { it !== anchor }?.let { previousTile ->
-        previousTile.animate().cancel()
-        previousTile.scaleX = 1f
-        previousTile.scaleY = 1f
-        previousTile.alpha = 1f
+    val tile = anchor as? SettingTileLayout
+    val activation = tile?.panelActivation ?: PanelActivation.TOUCH
+    val hint = tile?.let { nextTileHint() }
+    val previous = panelPresentation
+    if (previous != null && previous.closing && (previous.id == id) && (previous.anchor === anchor) &&
+        (previous.navigation?.canNavigateBack != true)
+    ) {
+        activatePanel(previous)
+        previous.open(activation, restoringPanel, hint)
+        return { if (activeBubble === previous.bubble) previous.rebuild() }
+    }
+    retiringPanels.firstOrNull { it.anchor === anchor }?.let { retiring ->
+        retiringPanels.remove(retiring)
+        retiring.dispose()
+    }
+    if (previous != null) {
+        if (previous.keepClosing(shareSource = previous.anchor === anchor)) {
+            retiringPanels += previous
+        } else {
+            previous.dispose()
+        }
+        overlay.removeView(previous.bubble)
     }
     host.interactions.panel = id
+
     val edits = restoreDefaults?.let { FloatingStylePanelEdits(this, it) }
-    selectedTileView = anchor
-
-    val animatePanel = !restoringPanel && ValueAnimator.areAnimatorsEnabled() &&
-        (anchor.isInTouchMode || !anchor.hasFocus())
-    if (animatePanel) anchor.animate()
-        .scaleX(FloatingPageTokens.PANEL_SELECTED_SCALE)
-        .scaleY(FloatingPageTokens.PANEL_SELECTED_SCALE)
-        .alpha(FloatingPageTokens.PANEL_SELECTED_ALPHA)
-        .setDuration(FloatingPageTokens.FAST_ANIMATION_MS)
-        .setInterpolator(floatingPanelEaseOut)
-        .start()
-
-    val bubbleHandle = host.floatingFocusBubble(
+    val handle = host.floatingFocusBubble(
         title, subtitle,
         onReset = edits?.let { it::reset },
-        onClose = ::closePanel,
+        onClose = { closePanel(overlay.activation) },
         onUndo = edits?.let { it::undo },
         onInteraction = edits?.let { it::finishMotion }
     ) {
         edits?.beginContent()
         content(edits)
     }
-    val bubble = bubbleHandle.view
+    val bubble = handle.view
+    val selected = !restoringPanel && ValueAnimator.areAnimatorsEnabled() &&
+        activation == PanelActivation.TOUCH && (anchor.isInTouchMode || !anchor.hasFocus())
+    val width = host.dp(AirUiTokens.Stroke.Hairline).toFloat()
+    val motion = FloatingPanelContainerMotion(
+        overlay, anchor, bubble, tile?.titleView, handle.titleView, handle.drawContents,
+        FloatingPanelSurface(
+            fill = AirColorUtils.opaqueRgb(host.colorCard),
+            stroke = host.colorStroke,
+            radius = host.dp(AirUiTokens.Radius.Card).toFloat(),
+            strokeWidth = width,
+        ),
+        FloatingPanelSurface(
+            fill = AirColorUtils.opaqueRgb(host.colorBubble),
+            stroke = host.colorAccentSoft,
+            radius = host.dp(AirUiTokens.Radius.Dialog).toFloat(),
+            strokeWidth = width,
+        ),
+        if (selected) FloatingPageTokens.PANEL_SELECTED_ALPHA else 1f,
+        if (selected) FloatingPageTokens.PANEL_SELECTED_SCALE else 1f,
+    )
+    val presentation = FloatingPanelPresentation(id, anchor, overlay, handle, edits, navigation, motion,
+        spatial = tile != null, onClosed = ::finishPanelClose)
+    panelPresentation = presentation
+    overlay.containerMotion = motion
+    overlay.visibility = View.VISIBLE
+    overlay.setOnClickListener { closePanel(overlay.activation) }
+    bubble.isClickable = true
+    overlay.addView(bubble)
 
-    fun rebuildContentIfOpen() {
-        if (activeBubble === bubble) {
-            bubbleHandle.rebuildContent()
-            edits?.updateActions()
-        }
-    }
-
-    activePanelNavigation = navigation
     navigation?.bind(
         update = { pageTitle, onBack ->
             edits?.finishMotion()
-            bubbleHandle.updateNavigation(pageTitle, onBack)
+            handle.updateNavigation(pageTitle, onBack)
         },
-        updateAction = bubbleHandle.updateHeaderAction
+        updateAction = handle.updateHeaderAction
     )
-
-    overlay.removeAllViews()
-    overlay.visibility = View.VISIBLE
-    overlay.alpha = 0f
-    overlay.setOnClickListener { closePanel() }
-    overlay.addView(bubble)
-    // Keep focus inside the overlay. Hiding the focused sub-menu otherwise makes Android run a
-    // focus search over the whole window, which scrolls the settings page underneath to reveal
-    // whatever it lands on.
-    overlay.isFocusableInTouchMode = true
-    overlay.requestFocus()
-    setBackgroundBlockedByPanel(true)
-    activeBubble = bubble
-    activeStylePanel = edits
-    edits?.bindBubble(bubbleHandle)
+    activatePanel(presentation)
+    edits?.bindBubble(handle)
     bubble.findInteractionScroll()?.let { host.bindInteractionScroll(it, "panel.scroll") }
-
-    bubble.setOnClickListener { }
-    bubble.isClickable = true
-    if (!animatePanel) {
-        overlay.alpha = 1f
-        bubble.alpha = 1f
-        return ::rebuildContentIfOpen
+    presentation.open(activation, restoringPanel, hint)
+    return {
+        if (activeBubble === bubble) presentation.rebuild()
     }
-
-    bubble.setOnClickListener { }
-    bubble.isClickable = true
-    bubble.alpha = 0f
-    bubble.scaleX = FloatingPageTokens.PANEL_OPEN_START_SCALE
-    bubble.scaleY = FloatingPageTokens.PANEL_OPEN_START_SCALE
-
-    overlay.post {
-        if (activeBubble !== bubble || host.interactions.panel != id || !overlay.isAttachedToWindow) return@post
-        val (startX, startY) = panelSourceOffset(
-            anchor, overlay, bubble, FloatingPageTokens.PANEL_OPEN_START_SCALE
-        )
-
-        bubble.translationX = startX
-        bubble.translationY = startY
-        if (!ValueAnimator.areAnimatorsEnabled()) {
-            overlay.alpha = 1f
-            bubble.alpha = 1f
-            bubble.scaleX = 1f
-            bubble.scaleY = 1f
-            bubble.translationX = 0f
-            bubble.translationY = 0f
-            return@post
-        }
-        // Source-linked motion adapted from Motion Prompt #049 · MIT License (c) 2026 Shohei Ohtaki
-        // https://showheyohtaki.github.io/motion-prompt/#049
-        overlay.animate().alpha(1f)
-            .setDuration(FloatingPageTokens.PANEL_OVERLAY_FADE_MS)
-            .setInterpolator(floatingPanelEaseOut)
-            .start()
-        bubble.animate()
-            .alpha(1f)
-            .scaleX(1f)
-            .scaleY(1f)
-            .translationX(0f)
-            .translationY(0f)
-            .setDuration(FloatingPageTokens.PANEL_OPEN_MS)
-            .setInterpolator(floatingPanelEaseOut)
-            .start()
-    }
-    return ::rebuildContentIfOpen
 }
 
-internal fun FloatingPageScope.installBackHandler() {
-    host.floatingPanelBackHandler = back@{
+private fun FloatingPageScope.activatePanel(presentation: FloatingPanelPresentation) {
+    host.interactions.panel = presentation.id
+    activeBubble = presentation.bubble
+    activePanelNavigation = presentation.navigation
+    activeStylePanel = presentation.edits
+    setBackgroundBlockedByPanel(blocked = true)
+    focusOverlay?.apply {
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        isFocusableInTouchMode = true
+        requestFocus()
+    }
+    panelBackCallback?.isEnabled = true
+}
+
+internal fun FloatingPageScope.installBackHandler(overlay: FloatingPanelOverlay) {
+    val backAction: () -> Boolean = back@{
         if (activePanelNavigation?.navigateBack() == true) return@back true
-        val isPanelOpen = (activeBubble != null) || (focusOverlay?.visibility == View.VISIBLE)
-        if (isPanelOpen) closePanel()
-        isPanelOpen
+        if (panelPresentation == null) return@back false
+        closePanel(PanelActivation.TOUCH)
+        true
     }
+    host.floatingPanelBackHandler = backAction
+    val dispatcher = host.activity.onBackPressedDispatcher
+    val backCallback = object : OnBackPressedCallback(false) {
+        private var seeking: FloatingPanelPresentation? = null
+
+        override fun handleOnBackStarted(backEvent: BackEventCompat) {
+            if (host.floatingPanelBackHandler !== backAction || activePanelNavigation?.canNavigateBack == true) return
+            seeking = panelPresentation?.takeUnless { it.closing }?.also { it.startBack() }
+        }
+
+        override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+            seeking?.takeIf { it === panelPresentation && !it.closing }?.seekBack(backEvent.progress)
+        }
+
+        override fun handleOnBackCancelled() {
+            val panel = seeking
+            seeking = null
+            if (panel != null && panel === panelPresentation && !panel.closing) panel.cancelBack()
+        }
+
+        override fun handleOnBackPressed() {
+            seeking = null
+            if (host.floatingPanelBackHandler === backAction && backAction()) return
+            isEnabled = false
+            dispatcher.onBackPressed()
+        }
+    }
+    panelBackCallback = backCallback
+    overlay.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(view: View) {
+            dispatcher.addCallback(host.activity, backCallback)
+        }
+
+        override fun onViewDetachedFromWindow(view: View) {
+            backCallback.remove()
+            val panel = panelPresentation
+            if (panel == null || panel.bubble.parent === overlay) {
+                releasePanel()
+                if (host.floatingPanelBackHandler === backAction) host.floatingPanelBackHandler = null
+            }
+        }
+    })
 }
 
-private fun FloatingPageScope.closePanel() {
-    activeStylePanel?.finishMotion()
+private fun FloatingPageScope.closePanel(activation: PanelActivation) {
+    val presentation = panelPresentation ?: return
+    if (presentation.closing) return
     activeStylePanel = null
-    activePanelNavigation?.close()
-    host.interactions.panel = null
-    val overlay = focusOverlay ?: return
-    val bubble = activeBubble
     activeBubble = null
     activePanelNavigation = null
-    overlay.setOnClickListener { }
-    bubble?.endFloatingPanelChanges()
-    bubble?.animate()?.cancel()
-    overlay.animate().cancel()
+    activeDisplayScopePanelRefresh = null
+    host.interactions.panel = null
+    setBackgroundBlockedByPanel(blocked = false)
+    focusOverlay?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    presentation.close(activation)
+}
 
-    fun finishClose() {
-        if (bubble == null || overlay.getChildAt(0) === bubble) {
-            overlay.visibility = View.GONE
-            overlay.removeAllViews()
-            clearContentFocus()
-        }
-    }
-
-    if (bubble == null || !ValueAnimator.areAnimatorsEnabled() || !overlay.isAttachedToWindow ||
-        (!bubble.isInTouchMode && bubble.findFocus() != null)) {
-        finishClose()
+private fun FloatingPageScope.finishPanelClose(presentation: FloatingPanelPresentation) {
+    if (panelPresentation !== presentation) {
+        if (retiringPanels.remove(presentation)) presentation.dispose()
         return
     }
-    val (targetX, targetY) = selectedTileView
-        ?.takeIf { it.isAttachedToWindow }
-        ?.let { panelSourceOffset(it, overlay, bubble, FloatingPageTokens.PANEL_CLOSE_SCALE) }
-        ?: (0f to host.dp(10).toFloat())
-    bubble.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-    overlay.addView(View(host).apply {
-        isClickable = true
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    }, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    bubble.animate()
-        .alpha(0f)
-        .scaleX(FloatingPageTokens.PANEL_CLOSE_SCALE)
-        .scaleY(FloatingPageTokens.PANEL_CLOSE_SCALE)
-        .translationX(targetX)
-        .translationY(targetY)
-        .setDuration(FloatingPageTokens.PANEL_CLOSE_MS)
-        .setInterpolator(floatingPanelEaseOut)
-        .withEndAction(::finishClose)
-        .start()
-    overlay.animate().alpha(0f)
-        .setDuration(FloatingPageTokens.PANEL_CLOSE_MS)
-        .setInterpolator(floatingPanelEaseOut)
-        .start()
+    releasePanel()
+    val tile = presentation.anchor
+    if (tile.isAttachedToWindow && tile.isFocusable) tile.requestFocus()
 }
 
-private fun FloatingPageScope.clearContentFocus() {
-    setBackgroundBlockedByPanel(false)
-    activePanelNavigation = null
-    activeDisplayScopePanelRefresh = null
-    selectedTileView?.let { tile ->
-        tile.animate().cancel()
-        if (ValueAnimator.areAnimatorsEnabled() && tile.isAttachedToWindow) {
-            tile.animate().scaleX(1f).scaleY(1f).alpha(1f)
-                .setDuration(FloatingPageTokens.PANEL_CLOSE_MS)
-                .setInterpolator(floatingPanelEaseOut).start()
-        } else {
-            tile.scaleX = 1f
-            tile.scaleY = 1f
-            tile.alpha = 1f
-        }
-        if (tile.isAttachedToWindow && tile.isFocusable) tile.requestFocus()
+private fun FloatingPageScope.releasePanel() {
+    panelPresentation?.dispose()
+    panelPresentation = null
+    retiringPanels.forEach(FloatingPanelPresentation::dispose)
+    retiringPanels.clear()
+    focusOverlay?.apply {
+        containerMotion = null
+        visibility = View.GONE
+        removeAllViews()
+        closing = false
     }
-    selectedTileView = null
+    panelBackCallback?.isEnabled = false
+    activeBubble = null
+    activePanelNavigation = null
+    activeStylePanel = null
+    activeDisplayScopePanelRefresh = null
+    setBackgroundBlockedByPanel(blocked = false)
 }
 
-private fun FloatingPageScope.panelSourceOffset(
-    anchor: View,
-    overlay: View,
-    bubble: View,
-    scale: Float
-): Pair<Float, Float> {
-    val overlayLocation = IntArray(2)
-    val anchorLocation = IntArray(2)
-    overlay.getLocationOnScreen(overlayLocation)
-    anchor.getLocationOnScreen(anchorLocation)
-    val dx = anchorLocation[0] + anchor.width / 2f - overlayLocation[0] - overlay.width / 2f
-    val dy = anchorLocation[1] + anchor.height / 2f - overlayLocation[1] - overlay.height / 2f
-    val maxX = minOf(
-        host.dp(FloatingPageTokens.PANEL_SOURCE_OFFSET_X_DP).toFloat(),
-        (overlay.width - bubble.width * scale) / 2f - host.dp(4)
-    ).coerceAtLeast(0f)
-    val maxY = minOf(
-        host.dp(FloatingPageTokens.PANEL_SOURCE_OFFSET_Y_DP).toFloat(),
-        (overlay.height - bubble.height * scale) / 2f - host.dp(4)
-    ).coerceAtLeast(0f)
-    return dx.coerceIn(-maxX, maxX) to dy.coerceIn(-maxY, maxY)
+internal class FloatingPanelPresentation(
+    val id: FloatingPanelId,
+    val anchor: View,
+    private val overlay: FloatingPanelOverlay,
+    private val handle: FloatingFocusBubbleHandle,
+    val edits: FloatingStylePanelEdits?,
+    val navigation: FloatingPanelNavigation?,
+    private val motion: FloatingPanelContainerMotion,
+    private val spatial: Boolean,
+    private val onClosed: (FloatingPanelPresentation) -> Unit,
+) {
+    val bubble get() = handle.view
+    var closing = false
+        private set
+    private var spatialMotion = false
+    private var animator: ValueAnimator? = null
+    private var postedFrame: Runnable? = null
+    private var pendingLayout: OneShotPreDrawListener? = null
+    private var backStart = 1f
+
+    fun open(activation: PanelActivation, restored: Boolean, hint: String?) {
+        closing = false
+        overlay.closing = false
+        anchor.animate().cancel()
+        val animateHint = !restored && (motion.progress > 0f) && ValueAnimator.areAnimatorsEnabled()
+        if (hint != null) motion.setSourceHint(hint, animateReplacement = animateHint)
+        if (restored || !overlay.isAttachedToWindow) {
+            cancelClock()
+            motion.apply(1f)
+            return
+        }
+        if (motion.progress == 1f) {
+            // A close can still be queued even when its first frame has not moved yet.
+            cancelClock()
+            complete(1f)
+            return
+        }
+        if (motion.progress == 0f && (bubble.isLayoutRequested || !bubble.isLaidOut)) {
+            cancelClock()
+            motion.apply(0f)
+            pendingLayout = bubble.doOnPreDraw {
+                pendingLayout = null
+                prepareMotion()
+                animateTo(1f, activation)
+            }
+        } else {
+            if (motion.progress == 0f) prepareMotion()
+            animateTo(1f, activation)
+        }
+    }
+
+    fun close(activation: PanelActivation) {
+        closing = true
+        overlay.closing = true
+        edits?.finishMotion()
+        bubble.endFloatingPanelChanges()
+        if (motion.progress == 1f) prepareMotion()
+        animateTo(0f, activation)
+    }
+
+    fun keepClosing(shareSource: Boolean): Boolean {
+        if (!closing || !motion.hasMovingSurface) return false
+        if (shareSource) motion.leaveSourceToNextPanel()
+        overlay.keepDrawing(motion)
+        return true
+    }
+
+    fun startBack() {
+        cancelClock()
+        if (motion.progress == 1f) prepareMotion()
+        backStart = motion.progress
+        motion.apply(backStart, allowHintScroll = false)
+    }
+
+    fun seekBack(progress: Float) {
+        motion.apply(backStart * (1f - progress.coerceIn(0f, 1f)), allowHintScroll = false)
+    }
+
+    fun cancelBack() {
+        animateTo(1f, PanelActivation.TOUCH)
+    }
+
+    fun settleForLayout() {
+        cancelClock()
+        motion.measure(spatial = false)
+        complete(if (closing) 0f else 1f)
+    }
+
+    fun rebuild() {
+        if (closing) return
+        handle.rebuildContent()
+        edits?.updateActions()
+    }
+
+    fun dispose() {
+        cancelClock()
+        edits?.finishMotion()
+        navigation?.close()
+        overlay.stopDrawing(motion)
+        motion.release()
+    }
+
+    private fun prepareMotion() {
+        spatialMotion = motion.measure(spatial && ValueAnimator.areAnimatorsEnabled())
+    }
+
+    // Motion Prompt #049 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#049
+    private fun animateTo(target: Float, activation: PanelActivation) {
+        cancelClock()
+        val start = motion.progress
+        if (start == target || !overlay.isAttachedToWindow) {
+            complete(target)
+            return
+        }
+        val enabled = ValueAnimator.areAnimatorsEnabled()
+        if (!enabled && spatialMotion) {
+            motion.measure(spatial = false)
+            spatialMotion = false
+        }
+        val base = if (!spatialMotion) FloatingPageTokens.PANEL_FADE_MS else when (activation) {
+            PanelActivation.TOUCH -> FloatingPageTokens.PANEL_TOUCH_MS
+            PanelActivation.POINTER -> FloatingPageTokens.PANEL_POINTER_MS
+            PanelActivation.KEYBOARD -> FloatingPageTokens.PANEL_KEYBOARD_MS
+        }
+        val duration = (base * abs(target - start)).roundToLong().coerceAtLeast(1L)
+        val movementEase = when {
+            !spatialMotion -> null
+            target == 0f -> easeInOut
+            else -> panelEase
+        }
+
+        fun applyFrame(fraction: Float) {
+            val move = movementEase?.getInterpolation(fraction) ?: fraction
+            motion.apply(start + (target - start) * move)
+        }
+
+        applyFrame(0f)
+        if (enabled) {
+            val running = ValueAnimator.ofFloat(0f, 1f).apply {
+                this.duration = duration
+                interpolator = LinearInterpolator()
+                addUpdateListener { applyFrame(it.animatedValue as Float) }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (animator === animation) {
+                            animator = null
+                            complete(target)
+                        }
+                    }
+                })
+            }
+            animator = running
+            running.start()
+        } else {
+            // A system duration scale of zero also skips opacity in a platform animator.
+            val began = SystemClock.uptimeMillis()
+            val frame = object : Runnable {
+                override fun run() {
+                    if (postedFrame !== this) return
+                    val progress = ((SystemClock.uptimeMillis() - began) / duration.toFloat()).coerceIn(0f, 1f)
+                    applyFrame(progress)
+                    if (progress < 1f) {
+                        overlay.postOnAnimation(this)
+                    } else {
+                        postedFrame = null
+                        complete(target)
+                    }
+                }
+            }
+            postedFrame = frame
+            overlay.postOnAnimation(frame)
+        }
+    }
+
+    private fun complete(target: Float) {
+        motion.apply(target)
+        if (target == 0f) {
+            onClosed(this)
+        } else if (!overlay.isInTouchMode && overlay.findFocus() === overlay) {
+            handle.closeButton.requestFocus()
+        }
+    }
+
+    private fun cancelClock() {
+        pendingLayout?.removeListener()
+        pendingLayout = null
+        postedFrame?.let(overlay::removeCallbacks)
+        postedFrame = null
+        animator?.let {
+            it.removeAllListeners()
+            it.removeAllUpdateListeners()
+            it.cancel()
+        }
+        animator = null
+    }
+
+    private companion object {
+        val panelEase = PathInterpolator(0.32f, 0.72f, 0f, 1f)
+        val easeInOut = PathInterpolator(0.42f, 0f, 0.58f, 1f)
+    }
 }

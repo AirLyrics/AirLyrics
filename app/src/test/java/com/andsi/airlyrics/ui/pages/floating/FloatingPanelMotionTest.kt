@@ -14,14 +14,20 @@ import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.SeekBar
 import android.graphics.Color
+import androidx.activity.BackEventCompat
 import com.andsi.airlyrics.ui.components.SettingsPanelHeader
 import com.andsi.airlyrics.ui.components.SettingsSliderRow
 import com.andsi.airlyrics.app.MainActivity
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
+import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.airTonalButtonStyle
 import com.andsi.airlyrics.ui.state.FloatingPanelId
+import com.andsi.airlyrics.ui.theme.colorAccentText
+import com.andsi.airlyrics.ui.theme.colorBackground
+import com.andsi.airlyrics.ui.theme.colorCard
+import com.andsi.airlyrics.ui.theme.colorTextMuted
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -34,6 +40,7 @@ import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
+import java.io.File
 import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
@@ -74,9 +81,10 @@ class FloatingPanelMotionTest {
         .filter { it.isClickable && it.compoundDrawablesRelative[0] != null }
 
     private fun frame() {
-        page.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+        val width = activity.resources.configuration.screenWidthDp
+        page.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY))
-        page.layout(0, 0, 360, 640)
+        page.layout(0, 0, width, 640)
         page.viewTreeObserver.dispatchOnPreDraw()
     }
 
@@ -109,13 +117,481 @@ class FloatingPanelMotionTest {
         }
     }
 
-    private fun pixels(view: View): IntArray {
+    private fun pixels(view: View, screenshot: String? = null): IntArray {
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
-        val pixels = IntArray(view.width * view.height)
-        bitmap.getPixels(pixels, 0, view.width, 0, 0, view.width, view.height)
-        bitmap.recycle()
-        return pixels
+        return try {
+            val canvas = Canvas(bitmap)
+            if (screenshot != null && view === page) canvas.drawColor(host.colorBackground)
+            view.draw(canvas)
+            screenshot?.let {
+                File(System.getProperty("java.io.tmpdir"), "airlyrics-floating-$it.png").outputStream().use { output ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                }
+            }
+            IntArray(view.width * view.height).also {
+                bitmap.getPixels(it, 0, view.width, 0, 0, view.width, view.height)
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test fun panelStartsAsAnOpaqueSurfaceAtTheMeasuredTile() {
+        val tile = visiblePresetTile()
+        val start = Rect(0, 0, tile.width, tile.height)
+        (page as ViewGroup).offsetDescendantRectToMyCoords(tile, start)
+        assertTrue(tile.performClick())
+        frame()
+        val overlay = requireNotNull(scope.focusOverlay)
+        val bubble = requireNotNull(scope.activeBubble)
+
+        advanceFrames(2)
+        val early = opaqueBounds(overlay)
+        val tileVisible = Rect()
+        tile.getLocalVisibleRect(tileVisible)
+        assertFalse("The panel should be opaque near $start. Visible tile is $tileVisible, " +
+            "panel opacity is ${bubble.alpha}, viewport is ${overlay.width} × ${overlay.height}", early.isEmpty)
+        assertTrue(early.width() >= start.width() - 3)
+        assertTrue("The panel should still be expanding", early.width() < bubble.width - 8)
+        assertTrue(
+            kotlin.math.abs(early.centerY() - start.centerY()) <
+                kotlin.math.abs(early.centerY() - (bubble.top + bubble.height / 2))
+        )
+        assertEquals(0f, bubble.alpha, 0f)
+
+        advanceFrames(30)
+        assertEquals(Rect(bubble.left, bubble.top, bubble.right, bubble.bottom), opaqueBounds(overlay))
+        assertEquals(1f, bubble.alpha, 0f)
+    }
+
+    @Test fun predictingBackMovesThePanelAndCancellingRestoresTheOpenFrame() {
+        val (_, bubble) = openVisiblePresetTile()
+        val overlay = requireNotNull(scope.focusOverlay)
+        val opened = pixels(overlay)
+        val back = activity.onBackPressedDispatcher
+        back.dispatchOnBackStarted(BackEventCompat(0f, 160f, 0f, BackEventCompat.EDGE_LEFT))
+        back.dispatchOnBackProgressed(BackEventCompat(56f, 160f, 0.6f, BackEventCompat.EDGE_LEFT))
+        assertFalse("Predictive back should change the drawn panel", opened.contentEquals(pixels(overlay)))
+        assertEquals(FloatingPanelId.PRESET, host.interactions.panel)
+
+        back.dispatchOnBackCancelled()
+        advanceFrames(30)
+        frame()
+        assertSame(bubble, scope.activeBubble)
+        assertArrayEquals(opened, pixels(overlay))
+    }
+
+    @Test fun tilesInDifferentSectionsDrawFromTheSameHintPool() {
+        visiblePresetTile()
+        val samples = host.resources.getStringArray(R.array.ui_floating_tile_hints).toSet()
+        val panels = listOf(
+            FloatingPanelId.PRESET,
+            FloatingPanelId.CONTENT,
+            FloatingPanelId.ANIMATION,
+            FloatingPanelId.AUTO_HIDE,
+        )
+        val shown = List(samples.size) { index ->
+            val id = panels[index % panels.size]
+            val tile = all(page).single { it.getTag(R.id.interaction_anchor) == "panel:${id.name}" }
+            tile.requestRectangleOnScreen(Rect(0, 0, tile.width, tile.height), true)
+            frame()
+            val originalLabels = displayedTileLabels(tile)
+            val originalBounds = Rect(tile.left, tile.top, tile.right, tile.bottom)
+            assertTrue(tile.performClick())
+            frame()
+            advanceFrames(30)
+            frame()
+
+            assertEquals(id, host.interactions.panel)
+            assertEquals(originalBounds, Rect(tile.left, tile.top, tile.right, tile.bottom))
+            val hint = displayedTileLabels(tile).singleOrNull()
+            assertTrue("Expected a hint on the $id tile", hint?.text?.toString() in samples)
+            val label = requireNotNull(hint)
+            assertHintTextColor(label)
+            assertTrue("The $id hint should be visible on the page", visibleLabelPixels(label).isNotEmpty())
+            pixels(page, "shared-tile-hint-${id.name.lowercase()}")
+            val text = label.text.toString()
+
+            assertTrue(host.floatingPanelBackHandler!!.invoke())
+            advanceFrames(30)
+            frame()
+            assertEquals(originalLabels, displayedTileLabels(tile))
+            text
+        }
+        assertEquals(samples, shown.toSet())
+    }
+
+    @Test fun openingTextColorShowsDifferentHintsAndRestoresTheTileOnClose() =
+        verifyTextColorHints(width = 360, previewLocale = "en")
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w320dp-h640dp-night-mdpi")
+    fun textColorHintsFitTheNarrowChineseLayout() =
+        verifyTextColorHints(width = 320, previewLocale = "zh-cn")
+
+    @Test
+    @Config(qualifiers = "es-rES-w320dp-h640dp-mdpi")
+    fun longSpanishHintsCanBeReadWithAnimationsDisabled() = withoutAnimations {
+        verifyTextColorHints(width = 320, previewLocale = "es", automaticScroll = false)
+    }
+
+    private fun verifyTextColorHints(width: Int, previewLocale: String, automaticScroll: Boolean = true) {
+        visiblePresetTile()
+        assertEquals(width, page.width)
+        val tile = textColorTile()
+        val title = host.getString(R.string.ui_text_color)
+        val restingLabels = displayedTileLabels(tile)
+        val restingWidth = tile.width
+        val restingHeight = tile.height
+        assertTrue(restingLabels.any { it.text.toString() == title })
+        val samples = host.resources.getStringArray(R.array.ui_floating_tile_hints)
+        val shortest = samples.minBy(String::length)
+        val longest = samples.maxBy(String::length)
+        val hints = mutableSetOf<String>()
+
+        repeat(samples.size) {
+            assertTrue(tile.performClick())
+            frame()
+            advanceFrames(30)
+            frame()
+            val panel = requireNotNull(scope.activeBubble)
+            val header = all(panel).filterIsInstance<SettingsPanelHeader>().single()
+            assertEquals(title, header.titleView.text.toString())
+            val visibleLabels = displayedTileLabels(tile)
+            assertEquals("The open tile should show a single hint in the original position", 1, visibleLabels.size)
+            val label = visibleLabels.single()
+            assertHintTextColor(label)
+            val hint = label.text.toString()
+            assertTrue("Each hint should appear once before the list repeats", hints.add(hint))
+            assertEquals(restingWidth, tile.width)
+            assertEquals(restingHeight, tile.height)
+            val layout = requireNotNull(label.layout)
+            assertTrue("The whole hint should fit vertically", layout.height <= label.height)
+            assertTrue((0 until layout.lineCount).all { layout.getEllipsisCount(it) == 0 })
+            val viewport = label.parent as View
+            when (hint) {
+                shortest -> {
+                    assertFalse(viewport.canScrollVertically(1))
+                    pixels(page, "shared-tile-hint-$previewLocale-short")
+                }
+                longest -> {
+                    pixels(page, "shared-tile-hint-$previewLocale-long-start")
+                    verifyLongestHintScroll(label, viewport, automaticScroll)
+                    pixels(page, "shared-tile-hint-$previewLocale-long-reading")
+                }
+            }
+
+            val beforeClose = viewport.scrollY
+            assertTrue(host.floatingPanelBackHandler!!.invoke())
+            advanceFrames(2)
+            assertEquals("Hint scrolling should pause when the panel closes", beforeClose, viewport.scrollY)
+            advanceFrames(28)
+            frame()
+            assertEquals(restingLabels, displayedTileLabels(tile))
+        }
+        assertEquals(samples.toSet(), hints)
+    }
+
+    private fun verifyLongestHintScroll(label: TextView, viewport: View, automatic: Boolean) {
+        val end = label.height - viewport.height
+        assertTrue("The longest hint should have more text below the tile", end > 0)
+        assertEquals(0, viewport.scrollY)
+        val delayFrames = (AirUiTokens.Motion.FloatingTipScrollDelayMs / 16L).toInt()
+        advanceFrames(delayFrames + 12)
+        if (automatic) {
+            assertTrue("The hint should advance gradually", viewport.scrollY in 1 until end)
+        } else {
+            assertEquals("Disabled animations should keep the hint at the start", 0, viewport.scrollY)
+            dragHint(viewport)
+            assertTrue("The user should be able to scroll the hint by touch", viewport.scrollY > 0)
+        }
+    }
+
+    private fun dragHint(viewport: View) {
+        val bounds = Rect(0, 0, viewport.width, viewport.height)
+        (page as ViewGroup).offsetDescendantRectToMyCoords(viewport, bounds)
+        val x = bounds.exactCenterX()
+        val downTime = SystemClock.uptimeMillis()
+        fun dispatch(action: Int, fraction: Float) {
+            val event = MotionEvent.obtain(
+                downTime, SystemClock.uptimeMillis(), action, x, bounds.top + bounds.height() * fraction, 0,
+            )
+            try {
+                assertTrue(page.dispatchTouchEvent(event))
+            } finally {
+                event.recycle()
+            }
+            advanceFrames(1)
+        }
+        dispatch(MotionEvent.ACTION_DOWN, 0.75f)
+        dispatch(MotionEvent.ACTION_MOVE, 0.50f)
+        dispatch(MotionEvent.ACTION_MOVE, 0.25f)
+        dispatch(MotionEvent.ACTION_UP, 0.25f)
+    }
+
+    private fun assertHintTextColor(label: TextView) {
+        val color = label.currentTextColor
+        val (accentHue, accentSaturation) = FloatArray(3).also { ColorUtils.colorToHSL(host.colorAccentText, it) }
+        val (hintHue, hintSaturation) = FloatArray(3).also { ColorUtils.colorToHSL(color, it) }
+        val hueDifference = kotlin.math.abs(hintHue - accentHue)
+        assertTrue("The hint should stay close to the accent hue", minOf(hueDifference, 360f - hueDifference) <= 20f)
+        assertTrue(
+            "The hint should use a subtle accent",
+            hintSaturation > 0f && hintSaturation <= accentSaturation / 2f,
+        )
+        val hintContrast = ColorUtils.calculateContrast(color, host.colorCard)
+        val summaryContrast = ColorUtils.calculateContrast(host.colorTextMuted, host.colorCard)
+        assertEquals("The hint should have the contrast of a tile summary", summaryContrast, hintContrast, 0.1)
+        assertTrue("The hint should be readable on the tile", hintContrast >= 4.5)
+    }
+
+    @Test fun textColorHintIsUncoveredAndCoveredByTheMovingPanel() {
+        visiblePresetTile()
+        val tile = textColorTile()
+        val closedLabels = displayedTileLabels(tile)
+        pixels(page, "text-color-tip-before-uncover")
+        assertTrue(tile.performClick())
+        frame()
+        val samples = host.resources.getStringArray(R.array.ui_floating_tile_hints)
+        val hint = all(tile).filterIsInstance<TextView>().single { it.text.toString() in samples }
+        assertTrue(visibleLabelPixels(hint).isEmpty())
+
+        fun visibleInk(): Set<Int> {
+            val ink = visibleLabelPixels(hint)
+            if (ink.isNotEmpty()) {
+                assertEquals("The uncovered hint should be fully opaque", 1f, tileLabelOpacity(hint, tile), 0f)
+            }
+            return ink
+        }
+
+        val opening = List(30) {
+            advanceFrames(1)
+            visibleInk()
+        }
+        frame()
+        val uncovered = visibleInk()
+        assertTrue(uncovered.isNotEmpty())
+        assertTrue("The departing panel should uncover part of the hint in flight",
+            opening.any { it.isNotEmpty() && it.size < uncovered.size })
+        assertTrue("The hint should stay in its final position as it is uncovered", opening.all(uncovered::containsAll))
+        pixels(page, "text-color-tip-uncovered")
+
+        val back = activity.onBackPressedDispatcher
+        back.dispatchOnBackStarted(BackEventCompat(0f, 160f, 0f, BackEventCompat.EDGE_LEFT))
+        val remaining = checkNotNull((1..19).asSequence().map { step ->
+            back.dispatchOnBackProgressed(BackEventCompat(56f, 160f, step / 20f, BackEventCompat.EDGE_LEFT))
+            visibleInk()
+        }.firstOrNull { it.isNotEmpty() && it.size < uncovered.size }) {
+            "The returning panel should partially cover the hint"
+        }
+        val surface = pixels(requireNotNull(scope.focusOverlay))
+        assertTrue(remaining.all { it in uncovered && Color.alpha(surface[it]) < 255 })
+        assertTrue((uncovered - remaining).any { Color.alpha(surface[it]) == 255 })
+        pixels(page, "text-color-tip-partly-covered")
+        back.dispatchOnBackProgressed(BackEventCompat(56f, 160f, 0.98f, BackEventCompat.EDGE_LEFT))
+        assertTrue("The hint should be hidden under the returning panel", visibleInk().isEmpty())
+        back.onBackPressed()
+        advanceFrames(30)
+        frame()
+        assertEquals(closedLabels, displayedTileLabels(tile))
+    }
+
+    @Test fun textColorTileKeepsItsSurfaceDuringTheHandoff() {
+        visiblePresetTile()
+        val tile = textColorTile()
+        assertTrue(tile.performClick())
+        frame()
+        advanceFrames(2)
+        val overlay = requireNotNull(scope.focusOverlay)
+        val outline = opaqueBounds(overlay)
+        assertFalse(outline.isEmpty)
+        val interior = outline.centerY() * overlay.width + outline.centerX()
+        assertEquals(255, Color.alpha(pixels(overlay)[interior]))
+        assertEquals("The moving panel should leave an opaque tile behind it", 1f, tile.alpha, 0f)
+        assertEquals(1f, tile.scaleX, 0f)
+        assertEquals(1f, tile.scaleY, 0f)
+        advanceFrames(10)
+        pixels(page, "text-color-hint-handoff")
+    }
+
+    @Test fun reopeningTextColorContinuesTheHandoffAndRefreshesTheHint() {
+        visiblePresetTile()
+        val tile = textColorTile()
+        assertTrue(tile.performClick())
+        frame()
+        advanceFrames(30)
+        frame()
+        val panel = requireNotNull(scope.activeBubble)
+        val close = all(panel).single { it.contentDescription == host.getString(R.string.ui_close) }
+        for (frames in listOf(0, 3)) {
+            val previous = displayedTileLabels(tile).single().text.toString()
+            assertTrue(close.performClick())
+            advanceFrames(frames)
+            val closing = pixels(page)
+
+            assertTrue(tile.performClick())
+            frame()
+            assertSame(panel, scope.activeBubble)
+            assertArrayEquals(closing, pixels(page))
+            advanceFrames(30)
+            frame()
+            assertSame(panel, scope.activeBubble)
+            assertNotEquals(previous, displayedTileLabels(tile).single().text.toString())
+        }
+    }
+
+    private fun textColorTile() = all(page).single { it.getTag(R.id.interaction_anchor) == "panel:TEXT_COLOR" }
+
+    private fun displayedTileLabels(tile: View): List<TextView> =
+        all(tile).filterIsInstance<TextView>().filter { label ->
+            label.text.isNotBlank() && tileLabelOpacity(label, tile) > 0.99f
+        }
+
+    private fun visibleLabelPixels(label: TextView): Set<Int> {
+        if (!label.isShown) return emptySet()
+        val drawn = pixels(page)
+        val opacity = label.alpha
+        label.alpha = 0f
+        return try {
+            val withoutLabel = pixels(page)
+            drawn.indices.filterTo(mutableSetOf()) { drawn[it] != withoutLabel[it] }
+        } finally {
+            label.alpha = opacity
+        }
+    }
+
+    private fun tileLabelOpacity(label: TextView, tile: View): Float =
+        if (!label.isShown) 0f else generateSequence<View>(label) { it.parent as? View }
+            .takeWhile { it !== tile }
+            .fold(1f) { opacity, view -> opacity * view.alpha }
+
+    @Test fun colorPanelKeepsItsSwatchesVisibleWhileTheContainerIsStillShrinking() {
+        visiblePresetTile()
+        val tile = all(page).single { it.getTag(R.id.interaction_anchor) == "panel:TEXT_COLOR" }
+        pixels(page, "text-color-tile")
+        assertTrue(tile.performClick())
+        frame()
+        advanceFrames(30)
+        val overlay = requireNotNull(scope.focusOverlay)
+        val resting = opaqueBounds(overlay)
+        pixels(page, "text-color-panel")
+
+        val back = activity.onBackPressedDispatcher
+        back.dispatchOnBackStarted(BackEventCompat(0f, 160f, 0f, BackEventCompat.EDGE_LEFT))
+        back.dispatchOnBackProgressed(BackEventCompat(56f, 160f, 0.58f, BackEventCompat.EDGE_LEFT))
+        assertTrue(opaqueBounds(overlay).width() < resting.width())
+        pixels(page, "text-color-handoff-aligned")
+        val inFlight = pixels(overlay)
+        val swatchTop = inFlight.indexOfFirst { pixel ->
+            (Color.blue(pixel) > Color.red(pixel) + 20) && Color.green(pixel) > Color.red(pixel) + 8
+        }
+        val title = all(requireNotNull(scope.activeBubble)).filterIsInstance<SettingsPanelHeader>().single().titleView
+        val titleBottom = inFlight.indexOfLast { it == title.currentTextColor }
+        assertTrue("The moving panel should still show the color swatches", swatchTop >= 0)
+        assertTrue("The moving title should remain above the color swatches",
+            (titleBottom >= 0) && (swatchTop / overlay.width > titleBottom / overlay.width))
+        back.dispatchOnBackCancelled()
+        advanceFrames(30)
+        assertEquals(resting, opaqueBounds(overlay))
+    }
+
+    @Test fun tappingTheSameTileDuringCloseContinuesFromTheDrawnFrame() {
+        val (tile, bubble) = openVisiblePresetTile()
+        val overlay = requireNotNull(scope.focusOverlay)
+        val close = all(bubble).single { it.contentDescription == host.getString(R.string.ui_close) }
+        val opened = pixels(overlay)
+        close.performClick()
+        advanceFrames(5)
+        val closing = pixels(overlay)
+        assertFalse(opened.contentEquals(closing))
+
+        assertTrue(tile.performClick())
+        frame()
+        assertSame(bubble, scope.activeBubble)
+        assertArrayEquals(closing, pixels(overlay))
+
+        advanceFrames(30)
+        frame()
+        assertArrayEquals(opened, pixels(overlay))
+    }
+
+    @Test fun anotherTileOpensWhileThePreviousSurfaceContinuesClosing() {
+        val (_, original) = openVisiblePresetTile()
+        val overlay = requireNotNull(scope.focusOverlay)
+        val close = all(original).single { it.contentDescription == host.getString(R.string.ui_close) }
+        assertTrue(close.performClick())
+        advanceFrames(5)
+        val closing = pixels(overlay)
+
+        val next = all(page).single { it.getTag(R.id.interaction_anchor) == "panel:TEXT_COLOR" }
+        assertTrue(next.performClick())
+        frame()
+        assertEquals(FloatingPanelId.TEXT_COLOR, host.interactions.panel)
+        assertArrayEquals(closing, pixels(overlay))
+
+        advanceFrames(31)
+        frame()
+        assertEquals(1, overlay.childCount)
+        assertEquals(1f, requireNotNull(scope.activeBubble).alpha, 0f)
+    }
+
+    @Test fun reducedMotionFadesInPlaceAndReturnsFocusOnClose() {
+        val tile = visiblePresetTile()
+        tile.isFocusableInTouchMode = true
+        assertTrue(tile.requestFocus())
+        withoutAnimations {
+            assertTrue(tile.performClick())
+            frame()
+            val bubble = requireNotNull(scope.activeBubble)
+
+            advanceFrames(4)
+            assertTrue(bubble.alpha in 0.01f..0.99f)
+            assertEquals(0f, bubble.translationX, 0f)
+            assertEquals(0f, bubble.translationY, 0f)
+            assertEquals(1f, bubble.scaleX, 0f)
+            assertEquals(1f, bubble.scaleY, 0f)
+            assertEquals(1f, tile.alpha, 0f)
+
+            advanceFrames(10)
+            assertEquals(1f, bubble.alpha, 0f)
+            assertTrue(host.floatingPanelBackHandler!!.invoke())
+            advanceFrames(10)
+            assertNull(scope.activeBubble)
+            assertTrue(tile.isFocused)
+        }
+    }
+
+    private fun opaqueBounds(view: View): Rect {
+        val image = pixels(view)
+        val bounds = Rect()
+        image.forEachIndexed { index, value ->
+            if (Color.alpha(value) == 255) {
+                val x = index % view.width
+                val y = index / view.width
+                bounds.union(x, y, x + 1, y + 1)
+            }
+        }
+        return bounds
+    }
+
+    private fun visiblePresetTile(): View {
+        assertTrue(host.floatingPanelBackHandler!!.invoke())
+        advanceFrames(30)
+        frame()
+        scope.restoringPanel = false
+        val tile = all(page).single { it.getTag(R.id.interaction_anchor) == "panel:PRESET" }
+        tile.requestRectangleOnScreen(Rect(0, 0, tile.width, tile.height), true)
+        frame()
+        return tile
+    }
+
+    private fun openVisiblePresetTile(): Pair<View, View> {
+        val tile = visiblePresetTile()
+        assertTrue(tile.performClick())
+        frame()
+        advanceFrames(30)
+        frame()
+        return tile to requireNotNull(scope.activeBubble)
     }
 
     @Test fun fastRepeatedSelectionKeepsFinalStateAndGeometry() {

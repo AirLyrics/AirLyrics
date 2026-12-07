@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.ui.model
 
+import android.graphics.Canvas
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -17,6 +18,9 @@ import kotlinx.coroutines.flow.Flow
 
 internal data class FloatingFocusBubbleHandle(
     val view: LinearLayout,
+    val titleView: TextView,
+    val closeButton: View,
+    val drawContents: (Canvas) -> Unit,
     val rebuildContent: () -> Unit,
     val updateActions: (Boolean, SettingsUndoAction?) -> Unit,
     val animateUndo: () -> Unit,
@@ -35,7 +39,7 @@ internal data class FloatingPreviewHighlightProgress(
 
 internal interface FloatingUiHost {
     fun settingGrid(vararg items: FloatingSettingTile): LinearLayout
-    fun floatingTile(item: FloatingSettingTile): LinearLayout
+    fun floatingTile(item: FloatingSettingTile): View
     fun floatingFocusBubble(
         title: String,
         subtitle: String,

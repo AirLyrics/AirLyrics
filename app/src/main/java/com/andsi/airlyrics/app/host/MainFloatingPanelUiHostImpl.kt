@@ -1,6 +1,7 @@
 package com.andsi.airlyrics.app.host
 
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
@@ -47,7 +48,7 @@ internal fun MainUiHost.settingGridImpl(vararg items: FloatingSettingTile): Line
     }
 }
 
-internal fun MainUiHost.floatingTileImpl(item: FloatingSettingTile): LinearLayout = SettingTileLayout(this, item)
+internal fun MainUiHost.floatingTileImpl(item: FloatingSettingTile): View = SettingTileLayout(this, item)
 
 internal fun MainUiHost.floatingFocusBubbleImpl(
     title: String,
@@ -124,6 +125,8 @@ internal fun MainUiHost.floatingFocusBubbleImpl(
         addView(scrollContent, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
     val shell = object : LinearLayout(this) {
+        fun drawPanelContents(canvas: Canvas) = super.dispatchDraw(canvas)
+
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) onInteraction?.invoke()
             return super.dispatchTouchEvent(event)
@@ -163,6 +166,9 @@ internal fun MainUiHost.floatingFocusBubbleImpl(
     var contentRevision = 0
     return FloatingFocusBubbleHandle(
         view = shell,
+        titleView = header.titleView,
+        closeButton = header.closeButton,
+        drawContents = shell::drawPanelContents,
         rebuildContent = {
             val revision = ++contentRevision
             val scrollY = scroll.scrollY

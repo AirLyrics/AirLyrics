@@ -25,5 +25,5 @@ internal data class FloatingSettingTile(
     val enabled: Boolean = true,
     val onClick: (View) -> Unit,
     val onSubtitleViewCreated: ((TextView) -> Unit)? = null,
-    val onViewCreated: ((View) -> Unit)? = null
+    val onViewCreated: ((View) -> Unit)? = null,
 )

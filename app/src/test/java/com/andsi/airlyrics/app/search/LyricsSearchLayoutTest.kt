@@ -1,9 +1,13 @@
 package com.andsi.airlyrics.app.search
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.ClipboardManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Rect
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.Animation
@@ -12,6 +16,7 @@ import android.view.animation.Transformation
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.TextView
+import androidx.activity.BackEventCompat
 import androidx.core.view.ViewCompat
 import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.ConcatAdapter
@@ -41,6 +46,8 @@ import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputLayout
+import java.io.File
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -53,7 +60,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 class LyricsSearchLayoutTest {
@@ -144,6 +153,313 @@ class LyricsSearchLayoutTest {
         val values = FloatArray(9)
         frame.matrix.getValues(values)
         return values[Matrix.MTRANS_X]
+    }
+
+    @Config(sdk = [34], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun previewFollowsPredictiveBackAndCancellationRestoresItsFrame() {
+        val source = LyricsSearchSource.LRCLIB
+        val song = target.copy(title = "Voyager alternate take")
+        setPreview(source, song, LyricsProviderResult(
+            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
+        ))
+        fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            submitSearch(activity)
+            val rowTitle = visibleTextViews(fixture.row(activity, song.title)).single { it.text == song.title }
+            val rowBounds = Rect()
+            assertTrue(rowTitle.getGlobalVisibleRect(rowBounds))
+            renderPixels(content, "en-list")
+            selectRow(activity, song.title)
+            val preview = descendants(content).filterIsInstance<LyricsSearchPreviewPanel>().single()
+            val heading = visibleTextViews(appBar(content)).single { it.text == song.title }
+            val headingBounds = Rect()
+            assertTrue(heading.getGlobalVisibleRect(headingBounds))
+            assertTrue(preview.isShown)
+            val opened = renderPixels(content, "en-preview")
+
+            val back = activity.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(0f, 240f, 0f, BackEventCompat.EDGE_LEFT))
+            assertArrayEquals("Starting a drag should preserve the resting preview", opened, renderPixels(content))
+            back.dispatchOnBackProgressed(BackEventCompat(64f, 240f, 0.5f, BackEventCompat.EDGE_LEFT))
+            val frame = renderPixels(content, "en-return")
+            assertFalse("Predictive back should move the preview before it is committed", opened.contentEquals(frame))
+            val text = pixelBounds(frame, content.width, heading.currentTextColor)
+            assertFalse("The shared title must stay visible throughout the handoff", text.isEmpty)
+            val origin = IntArray(2).also(content::getLocationOnScreen)
+            val firstCenter = minOf(rowBounds.centerY(), headingBounds.centerY()) - origin[1]
+            val lastCenter = maxOf(rowBounds.centerY(), headingBounds.centerY()) - origin[1]
+            assertTrue("The one visible title should be between the row and preview",
+                text.top > firstCenter && text.bottom < lastCenter)
+            assertTrue(preview.isShown)
+
+            back.dispatchOnBackCancelled()
+            fixture.layout(content)
+            assertTrue(preview.isShown)
+            assertArrayEquals(opened, renderPixels(content))
+
+            back.dispatchOnBackStarted(BackEventCompat(0f, 240f, 0f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(64f, 240f, 0.7f, BackEventCompat.EDGE_LEFT))
+            back.onBackPressed()
+            fixture.layout(content)
+            assertTrue(fixture.row(activity, song.title).isShown)
+            assertFalse(preview.isShown)
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun committingPreviewBackPreservesTheGestureFrameUntilResultsAreLaidOut() {
+        val source = LyricsSearchSource.LRCLIB
+        val song = target.copy(title = "Voyager alternate take")
+        setPreview(source, song, LyricsProviderResult(
+            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
+        ))
+        fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            submitSearch(activity)
+            appBar(content).setExpanded(false, false)
+            fixture.layout(content)
+            selectRow(activity, song.title)
+
+            val back = activity.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(0f, 240f, 0f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(80f, 240f, 0.8f, BackEventCompat.EDGE_LEFT))
+            val beforeCommit = renderPixels(content)
+            back.onBackPressed()
+            fixture.renderPendingState()
+            assertFalse(descendants(content).filterIsInstance<LyricsSearchPreviewPanel>().single().isShown)
+            val committed = renderPixels(content)
+            assertTrue("Committing the gesture should keep the drawn frame until layout",
+                beforeCommit.contentEquals(committed))
+
+            fixture.layout(content)
+            assertTrue(fixture.row(activity, song.title).isShown)
+            assertTrue(appBar(content).bottom <= 1)
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    @Test fun fastLyricsPreviewShowsLyricsWithoutLoadingFeedback() = withPreviewFrameClock {
+        val source = LyricsSearchSource.LRCLIB
+        val song = target.copy(title = "Voyager alternate take")
+        setPreview(source, song, LyricsProviderResult(
+            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
+        ))
+        fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            submitSearch(activity)
+            assertTrue(fixture.row(activity, song.title).performClick())
+            fixture.renderPendingState()
+            fixture.layoutFrame(content)
+
+            val started = SystemClock.uptimeMillis()
+            ShadowLooper.idleMainLooper(120, TimeUnit.MILLISECONDS)
+            val elapsed = SystemClock.uptimeMillis() - started
+            assertTrue("The simulated wait must stay below 250 ms, was $elapsed ms", elapsed < 250)
+            assertTrue("A quick request should keep Loading out of the preview", visibleLoading(content).isEmpty())
+            assertFalse(fixture.button(activity, R.string.search_apply_current).isEnabled)
+
+            fixture.finishRequests()
+            fixture.layout(content)
+            assertTrue(visibleTextViews(content).any { it.text.toString().contains("Preview lyric") })
+            assertTrue(visibleLoading(content).isEmpty())
+            assertTrue(fixture.button(activity, R.string.search_apply_current).isEnabled)
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "zh-rCN-w320dp-h900dp-night-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun slowLyricsPreviewShowsLoadingInItsBodyAfterEntryWithoutShiftingTheHeader() = withPreviewFrameClock {
+        val source = LyricsSearchSource.LRCLIB
+        val song = target.copy(title = "远航之后在海面等到天亮的另一版录音")
+        setPreview(source, song, LyricsProviderResult(
+            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]海面渐渐亮起来",
+        ))
+        fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            submitSearch(activity, width = 320)
+            assertTrue(fixture.row(activity, song.title).performClick())
+            fixture.renderPendingState()
+            fixture.layoutFrame(content, width = 320)
+            val preview = descendants(content).filterIsInstance<LyricsSearchPreviewPanel>().single()
+            val scene = descendants(content).filterIsInstance<LyricsSearchSceneLayout>().single()
+            val titleHeight = appBar(content).height
+
+            ShadowLooper.idleMainLooper(260, TimeUnit.MILLISECONDS)
+            fixture.layoutFrame(content, width = 320)
+            assertTrue(scene.paneMotion?.isMoving == true)
+            assertTrue("Loading should wait until entry finishes", visibleLoading(content).isEmpty())
+
+            fixture.layout(content, width = 320)
+            ShadowLooper.idleMainLooper(144, TimeUnit.MILLISECONDS)
+            val loading = visibleLoading(content).single()
+            assertTrue(loading in descendants(preview))
+            assertEquals(titleHeight, appBar(content).height)
+            val loadingBounds = Rect()
+            val visible = loading.getGlobalVisibleRect(loadingBounds)
+            val bar = appBar(content)
+            val behavior = (bar.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams)
+                .behavior as AppBarLayout.Behavior
+            assertTrue(
+                "Expected drawn Loading, alpha=${loading.alpha}, bounds=$loadingBounds, " +
+                    "app bar=${bar.top}..${bar.bottom}, preview=${preview.top}..${preview.bottom}, " +
+                    "offset=${behavior.topAndBottomOffset}, scroll range=${bar.totalScrollRange}, " +
+                    "phase moving=${scene.paneMotion?.isMoving}",
+                visible && loading.alpha > 0f,
+            )
+            val previewTop = preview.top
+            val previewBottom = preview.bottom
+            renderPixels(content, "zh-slow-loading-aligned")
+
+            fixture.finishPendingRequests()
+            assertTrue(visibleLoading(content).isEmpty())
+            assertTrue(visibleTextViews(preview).any { it.text.toString().contains("海面渐渐亮起来") })
+            fixture.layout(content, width = 320)
+            assertEquals(titleHeight, appBar(content).height)
+            assertEquals(previewTop, preview.top)
+            assertEquals(previewBottom, preview.bottom)
+            renderPixels(content, "zh-slow-lyrics-aligned")
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    @Test fun leavingThePreviewCancelsItsPendingLoadingFeedback() = withPreviewFrameClock {
+        val source = LyricsSearchSource.LRCLIB
+        val song = target.copy(title = "Voyager alternate take")
+        setPreview(source, song, LyricsProviderResult(
+            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
+        ))
+        fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            submitSearch(activity)
+            assertTrue(fixture.row(activity, song.title).performClick())
+            fixture.renderPendingState()
+            fixture.layoutFrame(content)
+            assertTrue(visibleLoading(content).isEmpty())
+
+            activity.onBackPressedDispatcher.onBackPressed()
+            fixture.layout(content)
+            fixture.finishRequests()
+            fixture.layout(content)
+            assertTrue(fixture.row(activity, song.title).isShown)
+            assertFalse(descendants(content).filterIsInstance<LyricsSearchPreviewPanel>().single().isShown)
+            assertTrue(visibleLoading(content).isEmpty())
+        }
+    }
+
+    private fun withPreviewFrameClock(test: () -> Unit) {
+        val paused = ShadowChoreographer.isPaused()
+        val frameDelay = ShadowChoreographer.getFrameDelay()
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        try {
+            test()
+        } finally {
+            ShadowChoreographer.setFrameDelay(frameDelay)
+            ShadowChoreographer.setPaused(paused)
+        }
+    }
+
+    private fun visibleLoading(view: View): List<TextView> {
+        val label = view.context.getString(R.string.ui_loading)
+        return visibleTextViews(view).filter { it.contentDescription == label || it.text == label }
+    }
+
+    @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    @Test fun closingPreviewReturnsInputFocusToItsCandidate() {
+        val source = LyricsSearchSource.LRCLIB
+        val song = target.copy(title = "Voyager alternate take")
+        setPreview(source, song, LyricsProviderResult(
+            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
+        ))
+        fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            submitSearch(activity)
+            val trigger = fixture.row(activity, song.title).apply { isFocusableInTouchMode = true }
+            assertTrue(trigger.requestFocus())
+            selectRow(activity, song.title)
+            descendants(content).single { it.contentDescription == activity.getString(R.string.search_back) }.performClick()
+            fixture.layout(content)
+            assertTrue("Focus should return to the candidate that opened the preview", trigger.isFocused)
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "zh-rCN-w320dp-h900dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun reducedMotionPreviewFadesWithoutMovingText() {
+        val app = RuntimeEnvironment.getApplication()
+        val wasDark = ThemeSettingsStore.isDark(app)
+        val durationScale = ValueAnimator.getDurationScale()
+        fun durationScale(scale: Float) {
+            ReflectionHelpers.callStaticMethod<Any?>(
+                ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale),
+            )
+        }
+        val source = LyricsSearchSource.LRCLIB
+        val song = target.copy(title = "远航之后在海面等到天亮的另一版录音")
+        setPreview(source, song, LyricsProviderResult(
+            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]海面渐渐亮起来",
+        ))
+        ThemeSettingsStore.setDark(app, enabled = true)
+        durationScale(1f)
+        try {
+            fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
+                val activity = controller.get()
+                val content = fixture.content(activity)
+                submitSearch(activity, width = 320)
+                val results = renderPixels(content, "zh-dark-list")
+
+                selectRow(activity, song.title, width = 320)
+                durationScale(0f)
+                val opened = renderPixels(content, "zh-dark-preview")
+                val back = activity.onBackPressedDispatcher
+                back.dispatchOnBackStarted(BackEventCompat(0f, 240f, 0f, BackEventCompat.EDGE_LEFT))
+                back.dispatchOnBackProgressed(BackEventCompat(64f, 240f, 0.7f, BackEventCompat.EDGE_LEFT))
+                val frame = renderPixels(content, "zh-dark-fade-to-results")
+                assertFalse(opened.contentEquals(frame))
+                val background = results[0]
+                assertTrue("The preview is gone before the results fade in at their resting positions",
+                    frame.indices.all { i -> results[i] != background || frame[i] == background })
+                back.dispatchOnBackCancelled()
+                fixture.layout(content, width = 320)
+                assertArrayEquals(opened, renderPixels(content))
+            }
+        } finally {
+            durationScale(durationScale)
+            ThemeSettingsStore.setDark(app, enabled = wasDark)
+        }
+    }
+
+    private fun renderPixels(view: View, preview: String? = null): IntArray {
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        preview?.let {
+            File(System.getProperty("java.io.tmpdir"), "airlyrics-search-preview-$it.png").outputStream().use { output ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+            }
+        }
+        return IntArray(view.width * view.height).also {
+            bitmap.getPixels(it, 0, view.width, 0, 0, view.width, view.height)
+            bitmap.recycle()
+        }
+    }
+
+    private fun pixelBounds(pixels: IntArray, width: Int, color: Int): Rect = Rect().apply {
+        pixels.forEachIndexed { index, pixel ->
+            if (pixel == color) {
+                val x = index % width
+                val y = index / width
+                union(x, y, x + 1, y + 1)
+            }
+        }
     }
 
     @Config(qualifiers = "en-rUS-w1240dp-h775dp-land-mdpi")

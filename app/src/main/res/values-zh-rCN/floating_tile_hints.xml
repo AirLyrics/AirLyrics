@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="ui_floating_tile_hints">
+        <!-- 實用提示 -->
+        <item>字体占用的空间其实很大，不需要的字体可以删除哦</item>
+        <item>搜索歌词（包括自动搜索）不会提交任何关于你的私人信息</item>
+        <item>解除 AirLyrics 的后台电量限制，就能让应用在几乎所有情况下正常显示歌词</item>
+        <item>搜索歌词后可以直接复制歌词</item>
+        <item>你可以通过显示范围功能，让歌词仅在指定的应用中显示</item>
+        <item>每首歌的歌词偏移都会单独保存，不会影响原始歌词文件</item>
+        <item>在网易云来源页面，可以尝试搜索网易云音乐、酷狗音乐和 QQ 音乐的逐字歌词</item>
+        <item>手动搜索歌词时，支持通过 Spotify 曲目链接或 ID 在 Spicy Lyrics 中进行精准搜索，使用 Spotify 播放音乐时，获取到曲目 ID 后会自动进行精准搜索</item>
+        <item>纯文本歌词可以保存和编辑，但无法在悬浮窗中显示</item>
+        <item>由于 API 限制，来自 Spicy Lyrics 的歌词无法导出，且会在悬浮窗中显示歌词来源</item>
+        <item>点击关于页面的版本号，可以查看各版本的更新内容</item>
+        <item>如果歌词与背景难以区分，可以尝试开启悬浮窗背景模糊</item>
+        <item>如果歌词搜索不到，可以试试歌曲或歌手的其他语言名称，例如使用日文歌曲或歌手的国际通用英文名称</item>
+        <item>使用默认歌词目录时，卸载 AirLyrics 会丢失所有保存在该目录中的歌词，将歌词保存到自定义目录可以避免这一问题</item>
+        <item>我绝对不会告诉你，在设置里可以关掉这些恼人的提示</item>
+        <item>选择保存路径时，只可以选择空文件夹，要提前准备好哦</item>
+        <item>选择新的保存路径时，会自动复制上一个文件夹已经保存的歌词</item>
+
+        <!-- 廢話 -->
+        <item>开发者现在可能正在打舞萌</item>
+        <item>这是一条没有任何实际用途的提示</item>
+        <item>把手机倒过来并不会让歌曲倒着播放</item>
+        <item>下一条提示可能比这一条更有用 (大概)</item>
+        <item>这条提示是特意写来凑数的 (小声)</item>
+        <item>开发者正在努力减小应用的体积，除了这些废话</item>
+        <item>开发者对于如何写废话进行了深入研究</item>
+        <item>6…… (゜-゜)</item>
+        <item>请勿在睡着时阅读此提示</item>
+        <item>有时候，什么都不做也是一种优化</item>
+        <item>删除这条提示可以节省一些存储空间</item>
+        <item>如果你有两个 GitHub 账号，就能给 AirLyrics 点两个 Star</item>
+        <item>好想吃薯条…… (´﹃｀)</item>
+        <item>这条提示原本可以是一个新功能</item>
+        <item>麻薯猫的薪水是零，开发者也是</item>
+        <item>如果你能看到这条提示，说明你的屏幕至少有一部分是正常的</item>
+        <item>好想把电脑关掉，然后再打开</item>
+        <item>突然忘记了刚才在想什么 (・・)</item>
+        <item>我正在与棉被争夺身体的控制权</item>
+        <item>好想收到一个单纯说喜欢 AirLyrics 的 Issue (｡&gt;﹏&lt;｡)</item>
+        <item>其实只想安安静静地听歌</item>
+        <item>等等，刚才那首歌叫什么？ (ﾟｰﾟ?)</item>
+        <item>开发者似乎坚信刷推特能学习到知识</item>
+        <item>麻薯猫不会因为你连续点击它而变得更聪明</item>
+        <item>你会在意歌词的含义嘛？</item>
+        <item>如果歌词太悲伤，可以试着把字体换得可爱一点</item>
+        <item>如果你正在发呆，那这条提示来得正是时候</item>
+        <item>如果把歌词旋转九十度，你就需要歪着头阅读</item>
+        <item>麻薯猫可能比开发者更适合担任项目负责人</item>
+        <item>开发者正在考虑是否要给废话添加关闭废话的功能</item>
+        <item>麻薯猫尚未取得驾驶悬浮窗的资格</item>
+        <item>你好，这里是麻薯猫客服，喵</item>
+        <item>这条提示在其他语言里可能更好笑</item>
+        <item>我原本想在这里写一句很帅的话</item>
+        <item>如果你在笑，请不要告诉开发者，他会得意的</item>
+        <item>开发者本来想写满一百条有用的提示</item>
+        <item>这条提示的实际用途是让提示看起来多一点</item>
+        <item>谢谢你愿意看这些 Tips</item>
+        <item>喵？</item>
+        <item>等等，你能看到我？！Σ(ﾟДﾟ)</item>
+        <item>其实屏幕里面并没有住着一个负责打字的小人</item>
+        <item>我是不是应该说点有用的东西？</item>
+        <item>不可以把猫咪放进微波炉！</item>
+        <item>啊，被发现了 |･ω･｀)</item>
+        <item>我可以多嘴问一句，这条提示多嘴吗？</item>
+        <item>EEEEEEEEEEEEE</item>
+        <item>afskdjjjjj</item>
+        <item>我赌你已经忘了自己要设置什么了</item>
+        <item>你再这样看下去，我就要写新的废话了</item>
+        <item>这句话是从左往右读的，至少中文版是这样</item>
+        <item>有没有人愿意替开发者写剩下的废话？</item>
+
+        <!-- 專案趣聞 -->
+        <item>之所以叫 AirLyrics，其实是因为开发者喜欢 Airy</item>
+        <item>因为找不到好用的悬浮窗应用，所以开发者自己做了一个</item>
+        <item>麻薯猫的原型其实是兔子提比（简直就是一模一样啦）</item>
+        <item>最开始其实没打算做手动搜索功能，得感谢一位朋友提出的 Issue！</item>
+        <item>开发者曾经因为 AirLyrics 的下载量睡不着觉</item>
+        <item>最初开发者其实完全不懂 Android（虽然现在也不懂）</item>
+        <item>AirLyrics 的许多功能都源于使用者提出的建议</item>
+        <item>开发者偶尔会打开 GitHub，只是为了看看有没有新的 Star</item>
+        <item>你现在看到的这些提示，也是开发者一条一条挑选出来的</item>
+        <item>future bass是对的! ヾ(≧∇≦*)ノ</item>
+        <item>我很孤单，但是并不孤独</item>
+        <item>希望你也有一首无论听多少遍都不会腻的歌</item>
+        <item>这个项目会持续到我不再喜欢音乐</item>
+        <item>希望 AirLyrics 不会成为你需要忍受的应用，有任何想法都可以来提issue哦!</item>
+        <item>其实开发者很多时候都不敢自己审视AirLyrics</item>
+
+        <!-- 稀有彩蛋 -->
+        <item>0706</item>
+        <item>其实还有一位你从未见过的开发者，不是说AI啦</item>
+        <item>你不是看起来了不起，你本来就了不起</item>
+        <item>Fin.</item>
+        <item>10000?!!!</item>
+    </string-array>
+</resources>

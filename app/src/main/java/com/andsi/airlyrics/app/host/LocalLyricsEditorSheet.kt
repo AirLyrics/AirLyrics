@@ -27,6 +27,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -66,7 +67,11 @@ import java.util.Date
 import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
-internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSession): EditorDialogBinding {
+internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
+    session: EditorSession,
+    origin: LocalLyricsEditorOrigin? = null,
+    onDismissed: (LyricsEditorBottomSheet) -> Unit = {},
+): EditorDialogBinding {
     var showingText = session.showsTextEditor
     var timelineText = session.text.takeUnless { showingText }
     fun timelineDocument(text: String): EditableLrcDocument =
@@ -77,13 +82,21 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
         }
 
     lateinit var lineEditor: FloatingLineEditor
-    val dialog = LyricsEditorBottomSheet(this) { lineEditor.close() }
+    val dialog = LyricsEditorBottomSheet(
+        this,
+        origin,
+        lineEditorVisible = { lineEditor.isOpen },
+        closeLineEditor = { lineEditor.close() },
+    ) {
+        if (editorSession.state.value?.id == session.id) editorSession.cancel()
+    }
     val sheet = FrameLayout(this).apply {
         clipChildren = false
         clipToPadding = false
         background = GradientDrawable().apply {
             setColor(colorCard)
-            cornerRadii = floatArrayOf(dp(28).toFloat(), dp(28).toFloat(), dp(28).toFloat(), dp(28).toFloat(), 0f, 0f, 0f, 0f)
+            val radius = dp(AirUiTokens.Radius.Dialog).toFloat()
+            cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
         }
     }
     val content = LinearLayout(this).apply {
@@ -101,13 +114,15 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
     })
 
     val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-    header.addView(TextView(this).apply {
+    val songTitle = TextView(this).apply {
         text = session.item.displayTitle
         textSize = AirUiTokens.TextSize.PageTitle
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(colorTextStrong)
         maxLines = 2
-    }, LinearLayout.LayoutParams(0, -2, 1f))
+        ViewCompat.setAccessibilityHeading(this, true)
+    }
+    header.addView(songTitle, LinearLayout.LayoutParams(0, -2, 1f))
     val buttons = mutableListOf<View>()
     if (session.item.canDelete) {
         val delete = airIconView(
@@ -116,6 +131,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
             getString(R.string.ui_delete_saved_lyrics_action, session.item.displayTitle)
         ).apply {
             setOnClickListener {
+                dialog.settleForChildWindow()
                 confirmOperation(
                     action = ConfirmationAction.DeleteEditor(session.id),
                     title = getString(R.string.ui_delete_saved_lyrics_confirm, session.item.displayTitle),
@@ -258,8 +274,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
 
     val footer = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
     val cancel = sheetButton(getString(R.string.ui_cancel), AirTonalButtonTone.DEFAULT) {
-        editorSession.cancel()
-        dialog.dismiss()
+        dialog.dismissEditor()
     }
     val save = sheetButton(getString(R.string.ui_save_changes), AirTonalButtonTone.SELECTED)
     buttons += cancel
@@ -481,10 +496,14 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
         }
     }
 
-    dialog.setEditorContent(sheet)
+    dialog.setEditorContent(sheet, content)
     dialog.setOnShowListener {
         if (showingText) showText(session) else restoreTimelineScroll(session.timelineScrollY)
         updateSaveAvailability(session.busy)
+        if (origin?.visibleRow() != null) {
+            songTitle.isFocusableInTouchMode = true
+            songTitle.requestFocus()
+        }
     }
     dialog.setOnDismissListener {
         animatedPane?.animate()?.cancel()
@@ -496,6 +515,8 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(session: EditorSessio
         if (!interactionUi.releasing && !activity.isChangingConfigurations && !activity.isDestroyed &&
             editorSession.state.value?.let { it.id == session.id && it.finished == null } == true
         ) editorSession.cancel()
+        dialog.restoreOriginFocus()
+        onDismissed(dialog)
     }
     interactionUi.register(dialog, dialog::dismiss)
     dialog.show()
@@ -1421,6 +1442,8 @@ private class FloatingLineEditor(
         } else overlay.removeView(bubble)
         return true
     }
+
+    val isOpen: Boolean get() = card != null
 
     fun close(): Boolean {
         val editorCard = card ?: return false

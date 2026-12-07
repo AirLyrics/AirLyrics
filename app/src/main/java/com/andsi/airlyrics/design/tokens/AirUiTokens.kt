@@ -80,6 +80,8 @@ object AirUiTokens {
         const val TextScrollDelayMs = 700L
         const val TextScrollEndHoldMs = 1000L
         const val TextScrollDpPerSecond = 24
+        const val FloatingTipScrollDelayMs = 1800L
+        const val FloatingTipScrollDpPerSecond = 12
         const val PressDownMs = 70L
         const val PressUpMs = 150L
         const val PulseUpMs = 80L
@@ -88,9 +90,12 @@ object AirUiTokens {
         const val UndoControlMs = 280L
         const val ColorSampleSlideMs = 712L
         const val UndoArrowMs = 320L
-        const val PageEnterMs = 230L
-        const val PageExitMs = 120L
-        const val PageEnterDelayMs = 18L
+        const val MainTabTouchMs = 420L
+        const val MainTabPointerMs = 280L
+        const val MainTabKeyboardMs = 210L
+        const val MainTabReducedMotionMs = 150L
+        const val MainTabExitEnd = 0.30f
+        const val MainTabEnterStart = 0.50f
         const val ChildEnterMs = 220L
         const val ChildDelayStepMs = 24L
         const val RefreshSpinMs = 420L

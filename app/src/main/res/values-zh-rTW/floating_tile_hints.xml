@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="ui_floating_tile_hints">
+        <!-- 實用提示 -->
+        <item>字型其實很佔空間，用不到的可以刪掉喔</item>
+        <item>搜尋歌詞時，不論是手動還是自動，都不會送出任何個人資料</item>
+        <item>解除 AirLyrics 的背景電池用量限制，歌詞就能在幾乎所有情況下正常顯示</item>
+        <item>搜尋到歌詞後，可以直接複製</item>
+        <item>用「顯示範圍」就能讓歌詞只在指定的應用程式裡顯示</item>
+        <item>每首歌的歌詞偏移都會分開儲存，不會影響原本的歌詞檔案</item>
+        <item>在網易雲的來源頁面，可以試試搜尋網易雲音樂、酷狗音樂和 QQ 音樂的逐字歌詞</item>
+        <item>手動搜尋歌詞時，可以用 Spotify 曲目連結或 ID 在 Spicy Lyrics 精準找歌詞；用 Spotify 聽歌時，AirLyrics 取得曲目 ID 後也會自動進行同樣的搜尋</item>
+        <item>純文字歌詞可以儲存和編輯，但不能顯示在懸浮視窗上</item>
+        <item>受 API 限制，Spicy Lyrics 的歌詞無法匯出；懸浮視窗會標示這些歌詞的來源</item>
+        <item>點一下「關於」頁面的版本號，就能看到各版本的更新內容</item>
+        <item>歌詞和背景不容易分辨時，可以試試開啟懸浮視窗的背景模糊效果</item>
+        <item>找不到歌詞時，可以試試用其他語言的歌名或歌手名稱搜尋，例如用日文歌曲或歌手在國際上通用的英文名稱</item>
+        <item>如果用的是預設的歌詞儲存資料夾，解除安裝 AirLyrics 時，存在裡面的歌詞會全部遺失；改存到自訂資料夾就能避免這種情況</item>
+        <item>我才不會告訴你，這些煩人的提示可以在設定裡關掉</item>
+        <item>選擇歌詞儲存資料夾時，只能選空資料夾，記得先準備好喔</item>
+        <item>選好新的歌詞儲存資料夾後，原本資料夾裡存好的歌詞就會自動複製過去</item>
+
+        <!-- 廢話 -->
+        <item>開發者現在可能在打 maimai</item>
+        <item>這是一則沒有任何實際用途的提示</item>
+        <item>把手機倒過來也不會讓歌倒著播</item>
+        <item>下一則提示可能比這則更有用 (大概)</item>
+        <item>這則提示是特地寫來湊數的 (小聲)</item>
+        <item>開發者正在努力縮小 App 的體積，這些廢話除外</item>
+        <item>開發者對如何寫廢話做過深入研究</item>
+        <item>6…… (゜-゜)</item>
+        <item>請勿在睡著時閱讀這則提示</item>
+        <item>有時候，什麼都不做也是一種最佳化</item>
+        <item>刪掉這則提示可以省一點儲存空間</item>
+        <item>如果你有兩個 GitHub 帳號，就能給 AirLyrics 點兩個 Star</item>
+        <item>好想吃薯條…… (´﹃｀)</item>
+        <item>這則提示本來可以是一個新功能</item>
+        <item>麻薯貓的薪水是零，開發者的也是</item>
+        <item>如果你看得到這則提示，代表你的螢幕至少有一部分是正常的</item>
+        <item>好想把電腦關掉，然後再打開</item>
+        <item>突然忘了剛才在想什麼 (・・)</item>
+        <item>我正在跟棉被爭奪身體的控制權</item>
+        <item>好想收到一個單純說喜歡 AirLyrics 的 Issue (｡&gt;﹏&lt;｡)</item>
+        <item>其實只想安安靜靜地聽歌</item>
+        <item>等等，剛剛那首歌叫什麼？ (ﾟｰﾟ?)</item>
+        <item>開發者似乎堅信滑推特能學到知識</item>
+        <item>麻薯貓不會因為你一直點牠就變得更聰明</item>
+        <item>你會在意歌詞的意思嗎？</item>
+        <item>歌詞太悲傷的話，可以試試換個可愛一點的字型</item>
+        <item>如果你正在發呆，這則提示來得正是時候</item>
+        <item>把歌詞轉九十度，你就得歪著頭看</item>
+        <item>麻薯貓可能比開發者更適合當專案負責人</item>
+        <item>開發者正在考慮要不要幫廢話加個關掉廢話的功能</item>
+        <item>麻薯貓還沒拿到懸浮視窗駕照</item>
+        <item>你好，這裡是麻薯貓客服，喵</item>
+        <item>這則提示換成別的語言可能更好笑</item>
+        <item>我本來想在這裡寫一句很帥的話</item>
+        <item>如果你在笑，請別告訴開發者，他會得意的</item>
+        <item>開發者本來想寫滿一百則有用的提示</item>
+        <item>這則提示的實際用途是讓提示看起來多一點</item>
+        <item>謝謝你願意看這些 Tips</item>
+        <item>喵？</item>
+        <item>等等，你看得到我？！Σ(ﾟДﾟ)</item>
+        <item>其實螢幕裡並沒有住著一個負責打字的小人</item>
+        <item>我是不是該說點有用的東西？</item>
+        <item>不可以把貓咪放進微波爐！</item>
+        <item>啊，被發現了 |･ω･｀)</item>
+        <item>我多嘴問一句，這則提示算不算多嘴？</item>
+        <item>EEEEEEEEEEEEE</item>
+        <item>afskdjjjjj</item>
+        <item>我賭你已經忘了自己要設定什麼了</item>
+        <item>你再這樣看下去，我就要寫新的廢話了</item>
+        <item>這句話是從左到右讀的，至少中文版是這樣</item>
+        <item>有沒有人願意替開發者寫剩下的廢話？</item>
+
+        <!-- 專案趣聞 -->
+        <item>之所以叫 AirLyrics，其實是因為開發者喜歡 Airy</item>
+        <item>找不到好用的懸浮視窗 App，開發者就自己做了一個</item>
+        <item>麻薯貓的原型其實是兔子提比（根本就長得一模一樣啦）</item>
+        <item>一開始其實沒打算做手動搜尋，得謝謝那位開 Issue 提出建議的朋友！</item>
+        <item>開發者曾經因為 AirLyrics 的下載量睡不著</item>
+        <item>開發者一開始其實完全不懂 Android（雖然現在也不懂）</item>
+        <item>AirLyrics 有很多功能都來自使用者的建議</item>
+        <item>開發者偶爾會打開 GitHub，只是想看看有沒有新的 Star</item>
+        <item>你現在看到的這些提示，也是開發者一則一則挑出來的</item>
+        <item>future bass 就是對的! ヾ(≧∇≦*)ノ</item>
+        <item>我很孤單，但並不孤獨</item>
+        <item>希望你也有一首不管聽多少遍都不會膩的歌</item>
+        <item>這個專案會一直做下去，直到我不再喜歡音樂</item>
+        <item>希望 AirLyrics 不會是個你得忍著用的 App，有任何想法都可以來開 Issue 喔!</item>
+        <item>其實開發者很多時候都不敢自己檢視 AirLyrics</item>
+
+        <!-- 稀有彩蛋 -->
+        <item>0706</item>
+        <item>其實還有一位你從沒見過的開發者，不是在說 AI 啦</item>
+        <item>你不是看起來了不起，你本來就了不起</item>
+        <item>Fin.</item>
+        <item>10000?!!!</item>
+    </string-array>
+</resources>

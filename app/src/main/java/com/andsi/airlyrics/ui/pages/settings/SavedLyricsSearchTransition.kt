@@ -1,28 +1,35 @@
 package com.andsi.airlyrics.ui.pages.settings
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Canvas
+import android.graphics.ColorFilter
 import android.graphics.Paint
+import android.graphics.Picture
+import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import android.widget.LinearLayout
 import androidx.annotation.ColorInt
+import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
-import com.andsi.airlyrics.design.tokens.AirUiTokens
+import androidx.core.view.OneShotPreDrawListener
+import androidx.core.view.marginBottom
+import androidx.core.view.marginTop
 import com.andsi.airlyrics.ui.model.MainUiHost
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private const val SEARCH_TRANSITION_MS = 280L
-private const val SEARCH_TRANSITION_MIN_MS = 60L
 private const val SEARCH_ICON_CANVAS_DP = 24f
-private const val SEARCH_BAR_REST_SCALE_X = 0.985f
 
 @SuppressLint("ViewConstructor")
 internal class SavedLyricsSearchIconView(
@@ -38,6 +45,34 @@ internal class SavedLyricsSearchIconView(
     }
     private val ringBounds = RectF()
     private var morphProgress = if (initiallyClose) 1f else 0f
+
+    var transitionMillis = 360L
+        private set
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            transitionMillis = if (event.isFromSource(InputDevice.SOURCE_MOUSE) ||
+                event.isFromSource(InputDevice.SOURCE_TOUCHPAD)
+            ) 240L else 360L
+        }
+        if (event.actionMasked == MotionEvent.ACTION_CANCEL) transitionMillis = 360L
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        transitionMillis = 180L
+        return try {
+            super.onKeyUp(keyCode, event)
+        } finally {
+            transitionMillis = 360L
+        }
+    }
+
+    override fun performClick(): Boolean = try {
+        super.performClick()
+    } finally {
+        transitionMillis = 360L
+    }
 
     internal fun setMorphProgress(progress: Float) {
         val clamped = progress.coerceIn(0f, 1f)
@@ -109,145 +144,244 @@ internal class SavedLyricsSearchIconView(
     }
 }
 
-internal class SavedLyricsSearchTransition(
-    host: MainUiHost,
-    private val icon: SavedLyricsSearchIconView,
-    private val searchBar: ViewGroup,
-    private val expandedBottomMargin: Int,
-    initiallyExpanded: Boolean
-) {
-    private val expandedHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
-    private val contentRevealHeight = expandedHeight - host.dp(AirUiTokens.Space.Lg)
-    private val slideDistance = host.dp(AirUiTokens.Space.Lg).toFloat()
-    private var progress = if (initiallyExpanded) 1f else 0f
-    private var targetExpanded = initiallyExpanded
-    private var animator: ValueAnimator? = null
-    private var settledCallback: (() -> Unit)? = null
-
-    init {
-        applySettledState(initiallyExpanded)
-        searchBar.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(view: View) {
-                cancelAnimation()
-                progress = if (targetExpanded) 1f else 0f
-                settleAtTarget()
-            }
-
-            override fun onViewDetachedFromWindow(view: View) {
-                cancelAnimation()
-                progress = if (targetExpanded) 1f else 0f
-                settleAtTarget()
-            }
-        })
-    }
-
-    internal fun setExpanded(
-        expanded: Boolean,
-        animate: Boolean,
-        onSettled: (() -> Unit)? = null
-    ) {
-        if (targetExpanded == expanded && animator == null) {
-            onSettled?.invoke()
-            return
+internal class SavedLyricsSearchBar(context: Context) : LinearLayout(context) {
+    var drawsInTransition = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
         }
 
-        targetExpanded = expanded
-        settledCallback = null
-        cancelAnimation()
-        settledCallback = onSettled
+    override fun draw(canvas: Canvas) {
+        if (!drawsInTransition) super.draw(canvas)
+    }
 
-        val targetProgress = if (expanded) 1f else 0f
-        val distance = abs(targetProgress - progress)
-        if (!animate || !ValueAnimator.areAnimatorsEnabled() || distance < 0.001f) {
-            progress = targetProgress
-            settleAtTarget()
-            return
+    fun drawContents(canvas: Canvas) = super.dispatchDraw(canvas)
+
+    fun captureContents(): Picture = Picture().apply {
+        val canvas = beginRecording(this@SavedLyricsSearchBar.width, this@SavedLyricsSearchBar.height)
+        try {
+            drawContents(canvas)
+        } finally {
+            endRecording()
         }
-
-        applyAnimatedProgress(progress)
-        val activeAnimator = ValueAnimator.ofFloat(progress, targetProgress).apply {
-            duration = (SEARCH_TRANSITION_MS * distance)
-                .roundToInt()
-                .toLong()
-                .coerceAtLeast(SEARCH_TRANSITION_MIN_MS)
-            interpolator = if (expanded) {
-                PathInterpolator(0.2f, 0f, 0f, 1f)
-            } else {
-                PathInterpolator(0.4f, 0f, 1f, 1f)
-            }
-            addUpdateListener { valueAnimator ->
-                progress = valueAnimator.animatedValue as Float
-                applyAnimatedProgress(progress)
-            }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator !== animation || targetExpanded != expanded) return
-                    progress = targetProgress
-                    animator = null
-                    settleAtTarget()
-                }
-            })
-        }
-        animator = activeAnimator
-        activeAnimator.start()
-    }
-
-    private fun applyAnimatedProgress(progress: Float) {
-        val clamped = progress.coerceIn(0f, 1f)
-        val reveal = smoothSegment(clamped, 0f, 1f)
-        val layoutParams = searchBar.layoutParams as LinearLayout.LayoutParams
-        val visibleHeight = (expandedHeight * clamped).roundToInt()
-
-        icon.setMorphProgress(clamped)
-        searchBar.visibility = if (clamped > 0f || targetExpanded) View.VISIBLE else View.GONE
-        searchBar.alpha = reveal
-        setSearchContentAlpha(heightRevealContentAlpha(visibleHeight, contentRevealHeight, expandedHeight))
-        searchBar.translationY = -slideDistance * (1f - reveal)
-        searchBar.scaleX = lerp(SEARCH_BAR_REST_SCALE_X, 1f, reveal)
-        layoutParams.height = visibleHeight
-        layoutParams.bottomMargin = (expandedBottomMargin * clamped).roundToInt()
-        searchBar.layoutParams = layoutParams
-    }
-
-    private fun applySettledState(expanded: Boolean) {
-        val layoutParams = searchBar.layoutParams as LinearLayout.LayoutParams
-        icon.setMorphProgress(if (expanded) 1f else 0f)
-        searchBar.alpha = if (expanded) 1f else 0f
-        setSearchContentAlpha(if (expanded) 1f else 0f)
-        searchBar.translationY = if (expanded) 0f else -slideDistance
-        searchBar.scaleX = if (expanded) 1f else SEARCH_BAR_REST_SCALE_X
-        searchBar.visibility = if (expanded) View.VISIBLE else View.GONE
-        layoutParams.height = if (expanded) ViewGroup.LayoutParams.WRAP_CONTENT else 0
-        layoutParams.bottomMargin = if (expanded) expandedBottomMargin else 0
-        searchBar.layoutParams = layoutParams
-    }
-
-    private fun setSearchContentAlpha(alpha: Float) {
-        for (index in 0 until searchBar.childCount) {
-            searchBar.getChildAt(index).alpha = alpha
-        }
-    }
-
-    private fun settleAtTarget() {
-        applySettledState(targetExpanded)
-        settledCallback?.let { callback ->
-            settledCallback = null
-            callback()
-        }
-    }
-
-    private fun cancelAnimation() {
-        animator?.removeAllListeners()
-        animator?.cancel()
-        animator = null
     }
 }
 
-private fun smoothSegment(value: Float, start: Float, end: Float): Float {
+internal class SavedLyricsSearchTransition(
+    private val container: LinearLayout,
+    private val header: View,
+    private val icon: SavedLyricsSearchIconView,
+    private val searchBar: SavedLyricsSearchBar,
+    private val results: View,
+    initiallyExpanded: Boolean,
+) {
+    private val clock = SavedLyricsSearchClock(container)
+    private val curve = PathInterpolator(0.32f, 0.72f, 0f, 1f)
+    private val sourceBounds = Rect()
+    private val barBounds = Rect()
+    private val shape = requireNotNull(searchBar.background.constantState).newDrawable(container.resources).mutate()
+    private var outgoingContents: Picture? = null
+    private var nextLayout: OneShotPreDrawListener? = null
+    private var targetExpanded = initiallyExpanded
+    private var position = if (initiallyExpanded) 1f else 0f
+    private var contentOpacity = position
+    private var reducedMotion = false
+    private var hasOverlay = false
+    private var onSettled: (() -> Unit)? = null
+    private val isMoving: Boolean get() = hasOverlay
+
+    private val overlay = object : Drawable() {
+        override fun draw(canvas: Canvas) {
+            if (position <= 0f || barBounds.isEmpty) return
+            if (reducedMotion) {
+                shape.bounds = barBounds
+                shape.alpha = (255f * position).roundToInt()
+            } else {
+                shape.setBounds(
+                    lerp(sourceBounds.left.toFloat(), barBounds.left.toFloat(), position).roundToInt(),
+                    lerp(sourceBounds.top.toFloat(), barBounds.top.toFloat(), position).roundToInt().coerceAtLeast(barBounds.top),
+                    lerp(sourceBounds.right.toFloat(), barBounds.right.toFloat(), position).roundToInt(),
+                    lerp(sourceBounds.bottom.toFloat(), barBounds.bottom.toFloat(), position).roundToInt(),
+                )
+                shape.alpha = 255
+            }
+            val field = shape.bounds
+            if (field.isEmpty) return
+            val contentFit = smoothSegment(field.height().toFloat(), barBounds.height() * 0.5f, barBounds.height() * 0.8f)
+            val fieldOpacity = contentOpacity * contentFit
+            canvas.withClip(0, barBounds.top, container.width, container.height) {
+                shape.draw(this)
+                if (fieldOpacity > 0f && clipRect(field)) {
+                    val layer = saveLayerAlpha(
+                        field.left.toFloat(), field.top.toFloat(), field.right.toFloat(), field.bottom.toFloat(),
+                        (255f * fieldOpacity).roundToInt(),
+                    )
+                    translate(field.left.toFloat(), field.exactCenterY() - barBounds.height() * 0.5f)
+                    if (targetExpanded) searchBar.drawContents(this) else outgoingContents?.let(::drawPicture)
+                    restoreToCount(layer)
+                }
+            }
+        }
+
+        override fun setAlpha(alpha: Int) = Unit
+        override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+        @Suppress("OVERRIDE_DEPRECATION")
+        override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    init {
+        // A backgroundless layout can skip View.draw and its overlay on a software Canvas.
+        container.setWillNotDraw(false)
+        searchBar.visibility = if (initiallyExpanded) View.VISIBLE else View.GONE
+        container.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = Unit
+            override fun onViewDetachedFromWindow(view: View) = settle()
+        })
+        container.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (isMoving && oldRight > oldLeft && right - left != oldRight - oldLeft) settle()
+        }
+    }
+
+    fun setExpanded(expanded: Boolean, durationMs: Long, settled: (() -> Unit)? = null) {
+        if (targetExpanded == expanded) return
+        if (!expanded && searchBar.width > 0 && searchBar.height > 0) {
+            readBarBounds()
+            outgoingContents = searchBar.captureContents()
+        }
+        stop()
+        targetExpanded = expanded
+        onSettled = settled
+        reducedMotion = !ValueAnimator.areAnimatorsEnabled()
+        searchBar.visibility = if (expanded) View.VISIBLE else View.GONE
+        if (!container.isAttachedToWindow || container.width <= 0 || icon.width <= 0 ||
+            position == targetPosition() && contentOpacity == targetPosition()
+        ) {
+            settle()
+            return
+        }
+
+        searchBar.drawsInTransition = expanded
+        // Keep the lower rows available as the opening field pushes the viewport down and clips it.
+        val height = (container.height - container.paddingBottom - header.bottom - header.marginBottom)
+            .takeIf { expanded && !reducedMotion && it > 0 }
+        setResultsHeight(height)
+        if (!hasOverlay) {
+            overlay.setBounds(0, 0, container.width, container.height)
+            container.overlay.add(overlay)
+            hasOverlay = true
+        }
+        nextLayout = OneShotPreDrawListener.add(container) {
+            nextLayout = null
+            if (expanded) readBarBounds()
+            if (barBounds.isEmpty) {
+                settle()
+            } else {
+                sourceBounds.set(0, 0, icon.width, icon.height)
+                container.offsetDescendantRectToMyCoords(icon, sourceBounds)
+                overlay.setBounds(0, 0, container.width, container.height)
+                animate(durationMs)
+            }
+        }
+    }
+
+    private fun animate(durationMs: Long) {
+        val start = position
+        val startOpacity = contentOpacity
+        val end = targetPosition()
+        val duration = if (reducedMotion) 150L else (durationMs * abs(end - start)).toLong().coerceAtLeast(48L)
+        clock.play(duration, update = { fraction ->
+            val travel = if (reducedMotion) fraction else curve.getInterpolation(fraction)
+            position = lerp(start, end, travel)
+            val reveal = when {
+                reducedMotion -> travel
+                targetExpanded -> smoothSegment(travel, 0.5f, 1f)
+                else -> smoothSegment(travel, 0f, 0.3f)
+            }
+            contentOpacity = lerp(startOpacity, end, reveal)
+            icon.setMorphProgress(if (reducedMotion) end else position)
+            val slot = barBounds.height() + searchBar.marginTop + searchBar.marginBottom
+            results.translationY = if (reducedMotion) 0f else (position - end) * slot
+            overlay.invalidateSelf()
+        }, end = ::settle)
+    }
+
+    private fun readBarBounds() {
+        barBounds.set(searchBar.left, searchBar.top, searchBar.right, searchBar.bottom)
+    }
+
+    private fun targetPosition() = if (targetExpanded) 1f else 0f
+
+    private fun setResultsHeight(height: Int?) {
+        val params = results.layoutParams as LinearLayout.LayoutParams
+        val desiredHeight = height ?: 0
+        val weight = if (height == null) 1f else 0f
+        if (params.height == desiredHeight && params.weight == weight) return
+        params.height = desiredHeight
+        params.weight = weight
+        results.layoutParams = params
+    }
+
+    private fun settle() {
+        stop()
+        position = targetPosition()
+        contentOpacity = position
+        icon.setMorphProgress(position)
+        if (hasOverlay) {
+            hasOverlay = false
+            container.overlay.remove(overlay)
+        }
+        outgoingContents = null
+        searchBar.drawsInTransition = false
+        results.translationY = 0f
+        setResultsHeight(null)
+        val callback = onSettled
+        onSettled = null
+        callback?.invoke()
+    }
+
+    private fun stop() {
+        nextLayout?.removeListener()
+        nextLayout = null
+        clock.stop()
+    }
+}
+
+internal class SavedLyricsSearchClock(private val host: View) {
+    private var frame: Runnable? = null
+    val isRunning: Boolean get() = frame != null
+
+    fun play(durationMs: Long, update: (Float) -> Unit, end: () -> Unit) {
+        stop()
+        val startedAt = SystemClock.uptimeMillis()
+        val callback = object : Runnable {
+            override fun run() {
+                if (frame !== this) return
+                val progress = ((SystemClock.uptimeMillis() - startedAt).toFloat() / durationMs).coerceAtMost(1f)
+                update(progress)
+                if (frame !== this) return
+                if (progress < 1f) {
+                    host.postOnAnimation(this)
+                } else {
+                    frame = null
+                    end()
+                }
+            }
+        }
+        frame = callback
+        update(0f)
+        host.postOnAnimation(callback)
+    }
+
+    fun stop() {
+        frame?.let(host::removeCallbacks)
+        frame = null
+    }
+}
+
+internal fun smoothSegment(value: Float, start: Float, end: Float): Float {
     val normalized = ((value - start) / (end - start)).coerceIn(0f, 1f)
     return normalized * normalized * (3f - 2f * normalized)
 }
 
-private fun lerp(start: Float, end: Float, fraction: Float): Float {
-    return start + (end - start) * fraction
-}
+private fun lerp(start: Float, end: Float, fraction: Float): Float = start + (end - start) * fraction

@@ -22,6 +22,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.RadioButton
 import android.widget.TextView
+import androidx.activity.BackEventCompat
 import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.RecyclerView
 import com.andsi.airlyrics.R
@@ -32,12 +33,19 @@ import com.andsi.airlyrics.lyrics.storage.LyricsStorageTestBase
 import com.andsi.airlyrics.lyrics.storage.WordByWordLyricsStorageOps
 import com.andsi.airlyrics.testutil.awaitUiCondition as await
 import com.andsi.airlyrics.testutil.descendants
+import com.andsi.airlyrics.ui.components.LocalLyricsRowView
+import com.andsi.airlyrics.ui.navigation.Page
+import com.andsi.airlyrics.ui.navigation.SettingsSubPage
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.R as MaterialR
 import java.io.File
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,6 +72,250 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
     @After fun closeEditor() {
         if (::controller.isInitialized) controller.close()
         ShadowDialog.reset()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun editorRisesFromBelowWithoutMovingTheSavedRow() = withCaretFrameClock {
+        val (row, dialog) = openFromSavedPage()
+        val panel: View = requireNotNull(dialog.findViewById(MaterialR.id.design_bottom_sheet))
+        val title = requireNotNull(textLabel("Voyager"))
+        val firstTop = screenCenterY(title)
+        val firstX = IntArray(2).also(panel::getLocationOnScreen)[0]
+        captureHandoff(dialog, "rise-start")
+
+        ShadowLooper.idleMainLooper(80, TimeUnit.MILLISECONDS)
+        val risingTop = screenCenterY(title)
+        val risingX = IntArray(2).also(panel::getLocationOnScreen)[0]
+        captureHandoff(dialog, "rise-mid")
+        ShadowLooper.idleMainLooper(480, TimeUnit.MILLISECONDS)
+        val finalTop = screenCenterY(title)
+        assertTrue("The editor should rise from below its resting position", risingTop in (finalTop + 1) until firstTop)
+        assertEquals("The panel should remain horizontally aligned", firstX, risingX)
+        assertEquals(1f, row.alpha, 0f)
+        captureHandoff(dialog, "rise-rest")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun cancellingTheEditorRunsTheReturnAndRestoresSourceFocus() = withCaretFrameClock {
+        val (row, dialog) = openFromSavedPage()
+        ShadowLooper.idleMainLooper(560, TimeUnit.MILLISECONDS)
+        val button = requireNotNull(textLabel(activity.getString(R.string.ui_cancel)))
+        assertTrue(button.performClick())
+        assertTrue("Cancel should retain the window while the editor slides down", dialog.isShowing)
+        assertEquals(null, activity.graph.uiHost.editorSession.state.value)
+        val title = requireNotNull(textLabel("Voyager"))
+        val before = screenCenterY(title)
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        assertTrue("The title should descend with the editor when closing", screenCenterY(title) > before)
+        captureHandoff(dialog, "slide-out")
+        ShadowLooper.idleMainLooper(460, TimeUnit.MILLISECONDS)
+        assertFalse(dialog.isShowing)
+        assertEquals(null, activity.graph.uiHost.editorSession.state.value)
+        assertEquals(1f, row.alpha, 0f)
+        assertTrue("Focus should return to the same saved lyric", row.hasFocus())
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w1000dp-h700dp-land-mdpi")
+    fun predictiveBackCanBeCancelledWithoutRebuildingTheEditor() = withCaretFrameClock {
+        val (row, dialog) = openFromSavedPage(width = 1000, height = 700)
+        ShadowLooper.idleMainLooper(560, TimeUnit.MILLISECONDS)
+        val decor = requireNotNull(dialog.window).decorView
+        val before = editorPixels(decor)
+        captureHandoff(dialog, "wide-rest")
+        val state = activity.graph.uiHost.editorSession.state.value
+        val dispatcher = dialog.onBackPressedDispatcher
+        dispatcher.dispatchOnBackStarted(BackEventCompat(1f, 320f, 0f, BackEventCompat.EDGE_LEFT))
+        assertArrayEquals(before, editorPixels(decor))
+        dispatcher.dispatchOnBackProgressed(BackEventCompat(80f, 320f, 0.5f, BackEventCompat.EDGE_LEFT))
+        assertFalse("Back progress should move the editor before it is dismissed", before.contentEquals(editorPixels(decor)))
+        captureHandoff(dialog, "wide-back")
+        dispatcher.dispatchOnBackCancelled()
+        ShadowLooper.idleMainLooper(560, TimeUnit.MILLISECONDS)
+        assertTrue(dialog.isShowing)
+        assertEquals(state, activity.graph.uiHost.editorSession.state.value)
+        assertEquals(1f, row.alpha, 0f)
+        assertArrayEquals(before, editorPixels(decor))
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun downwardDragFollowsTheFingerAndCanReturnOrClose() = withCaretFrameClock {
+        val (row, dialog) = openFromSavedPage()
+        ShadowLooper.idleMainLooper(560, TimeUnit.MILLISECONDS)
+        val panel: View = requireNotNull(dialog.findViewById(MaterialR.id.design_bottom_sheet))
+        val top = panel.top
+        dragSheet(dialog, panel, distance = 72f, release = MotionEvent.ACTION_CANCEL)
+        await {
+            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+            dialog.behavior.state == BottomSheetBehavior.STATE_EXPANDED
+        }
+        assertTrue(dialog.isShowing)
+        assertEquals(top, panel.top)
+        assertEquals(BottomSheetBehavior.STATE_EXPANDED, dialog.behavior.state)
+        assertEquals(1f, row.alpha, 0f)
+
+        dragSheet(dialog, panel, distance = panel.height * 0.78f, release = MotionEvent.ACTION_UP)
+        await {
+            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+            !dialog.isShowing
+        }
+        assertFalse(dialog.isShowing)
+        assertEquals(null, activity.graph.uiHost.editorSession.state.value)
+        assertEquals(1f, row.alpha, 0f)
+        assertTrue(row.hasFocus())
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "zh-rCN-w360dp-h800dp-night-mdpi")
+    fun reducedMotionFadesTheEditorAtItsFinalPosition() = withCaretFrameClock {
+        val scale = ValueAnimator.getDurationScale()
+        setCaretAnimatorScale(0f)
+        try {
+            val (row, dialog) = openFromSavedPage(width = 360, height = 800, title = "在天亮之前写给海边的人")
+            val window = requireNotNull(dialog.window).decorView
+            val panel: View = requireNotNull(dialog.findViewById(MaterialR.id.design_bottom_sheet))
+            val startTop = panel.top
+            val first = editorPixels(window)
+            val panelLocation = IntArray(2).also(panel::getLocationOnScreen)
+            val windowLocation = IntArray(2).also(window::getLocationOnScreen)
+            val interiorX = panelLocation[0] - windowLocation[0] + panel.width / 2
+            val interiorY = panelLocation[1] - windowLocation[1] + panel.height / 2
+            val interior = interiorY * window.width + interiorX
+            assertEquals(1f, row.alpha, 0f)
+            assertEquals("The fading editor should occlude underlying lyrics", 255, Color.alpha(first[interior]))
+            ShadowLooper.idleMainLooper(65, TimeUnit.MILLISECONDS)
+            val mid = editorPixels(window)
+            assertEquals(255, Color.alpha(mid[interior]))
+            captureHandoff(dialog, "reduced-zh-opaque")
+            assertEquals(startTop, panel.top)
+            assertFalse(first.contentEquals(mid))
+            ShadowLooper.idleMainLooper(160, TimeUnit.MILLISECONDS)
+            assertEquals(startTop, panel.top)
+            assertEquals(1f, row.alpha, 0f)
+            assertFalse(mid.contentEquals(editorPixels(window)))
+        } finally {
+            setCaretAnimatorScale(scale)
+        }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun movingEditorDoesNotHideARecycledSourceView() = withCaretFrameClock {
+        val (row, dialog) = openFromSavedPage()
+        assertEquals(1f, row.alpha, 0f)
+        val original = activity.graph.uiHost.savedLyricsState().lyrics.single()
+        row.bind(original.copy(indexKey = "other-key", name = "Another", displayTitle = "Another"))
+        ShadowLooper.idleMainLooper(48, TimeUnit.MILLISECONDS)
+        assertEquals("A recycled row belongs to the new song", 1f, row.alpha, 0f)
+        assertTrue(dialog.isShowing)
+        assertEquals("Voyager", activity.graph.uiHost.editorSession.state.value?.item?.displayTitle)
+    }
+
+    private fun dragSheet(dialog: BottomSheetDialog, panel: View, distance: Float, release: Int) {
+        val window = requireNotNull(dialog.window).decorView
+        val dim = requireNotNull(dialog.window).attributes.dimAmount
+        val dimFlag = WindowManager.LayoutParams.FLAG_DIM_BEHIND
+        val windowDims = requireNotNull(dialog.window).attributes.flags and dimFlag
+        val origin = IntArray(2).also(window::getLocationOnScreen)
+        val sheet = IntArray(2).also(panel::getLocationOnScreen)
+        val x = (sheet[0] - origin[0] + panel.width / 2).toFloat()
+        val y = (sheet[1] - origin[1] + 12).toFloat()
+        val start = SystemClock.uptimeMillis()
+        val top = panel.top
+        fun dispatch(action: Int, offset: Float) {
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y + offset, 0)
+            try {
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                dialog.dispatchTouchEvent(event)
+            } finally {
+                event.recycle()
+            }
+        }
+        dispatch(MotionEvent.ACTION_DOWN, 0f)
+        for (fraction in listOf(0.25f, 0.5f, 0.75f, 1f)) {
+            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+            dispatch(MotionEvent.ACTION_MOVE, distance * fraction)
+            val attributes = requireNotNull(dialog.window).attributes
+            assertEquals("Dragging should keep the same window dim layer", windowDims, attributes.flags and dimFlag)
+            assertEquals(dim, attributes.dimAmount, 0f)
+        }
+        assertEquals(BottomSheetBehavior.STATE_DRAGGING, dialog.behavior.state)
+        assertTrue("The sheet should move down during the drag", panel.top > top)
+        dispatch(release, distance)
+    }
+
+    private fun openFromSavedPage(
+        width: Int = 400,
+        height: Int = 900,
+        title: String = "Voyager",
+    ): Pair<LocalLyricsRowView, BottomSheetDialog> {
+        assertTrue(seedPlainLyrics(context, title, "Artist", 10_000, "[00:01.00]A line"))
+        controller = Robolectric.buildActivity(MainActivity::class.java).setup().visible()
+        activity.graph.viewModel.selectPage(Page.SETTINGS)
+        activity.graph.viewModel.openSettingsSubPage(SettingsSubPage.SAVED_LYRICS)
+        activity.graph.uiInvalidator.rebuildCurrentPage(animateContent = false, animateTabs = false)
+        val decor = activity.window.decorView
+        await {
+            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+            layoutWindow(decor, width, height)
+            descendants(decor).filterIsInstance<LocalLyricsRowView>().any {
+                it.width > 0 && it.isAttachedToWindow && it.isShown
+            }
+        }
+        val row = descendants(decor).filterIsInstance<LocalLyricsRowView>().single { it.isShown }
+        row.isFocusableInTouchMode = true
+        assertTrue(row.requestFocus())
+        assertTrue(row.performClick())
+        await {
+            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+            dialogOrNull()?.window?.decorView?.isAttachedToWindow == true
+        }
+        val dialog = dialogOrNull() as BottomSheetDialog
+        val window = requireNotNull(dialog.window).decorView
+        layoutWindow(window, width, height)
+        window.viewTreeObserver.dispatchOnPreDraw()
+        return row to dialog
+    }
+
+    private fun screenCenterY(view: View): Int = IntArray(2).also(view::getLocationOnScreen)[1] + view.height / 2
+
+    private fun editorPixels(window: View): IntArray {
+        val image = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
+        return try {
+            window.draw(Canvas(image))
+            IntArray(image.width * image.height).also {
+                image.getPixels(it, 0, image.width, 0, 0, image.width, image.height)
+            }
+        } finally {
+            image.recycle()
+        }
+    }
+
+    private fun captureHandoff(dialog: BottomSheetDialog, name: String) {
+        val window = requireNotNull(dialog.window)
+        val host = activity.window.decorView
+        val editor = window.decorView
+        val image = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(image)
+        host.draw(canvas)
+        val attrs = window.attributes
+        if (attrs.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0) {
+            canvas.drawARGB((attrs.dimAmount * 255).toInt(), 0, 0, 0)
+        }
+        val from = IntArray(2).also(host::getLocationOnScreen)
+        val to = IntArray(2).also(editor::getLocationOnScreen)
+        canvas.translate((to[0] - from[0]).toFloat(), (to[1] - from[1]).toFloat())
+        editor.draw(canvas)
+        try {
+            File(System.getProperty("java.io.tmpdir"), "airlyrics-editor-handoff-$name.png").outputStream().use {
+                image.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        } finally {
+            image.recycle()
+        }
     }
 
     @Test
@@ -281,7 +533,7 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
             window.attributes.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST,
         )
         val decor = window.decorView
-        val viewport = dialog.findViewById<FrameLayout>(com.google.android.material.R.id.container)
+        val viewport = dialog.findViewById<FrameLayout>(MaterialR.id.container)
         val save = requireNotNull(textLabel(activity.getString(R.string.ui_save_changes)))
         val input = editor()
         val scroller = textScroller()
@@ -368,7 +620,7 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         ShadowLooper.idleMainLooper(350, TimeUnit.MILLISECONDS)
         val dialog = requireNotNull(dialogOrNull())
         val decor = requireNotNull(dialog.window).decorView
-        val sheet: View = requireNotNull(dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet))
+        val sheet: View = requireNotNull(dialog.findViewById(MaterialR.id.design_bottom_sheet))
         val shortHeight = textScroller().height
 
         layoutWindow(decor, 1240, 775)
@@ -431,7 +683,7 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         val title = requireNotNull(textLabel("Song"))
         val baseline = IntArray(2).also(title::getLocationOnScreen)
         val current = IntArray(2)
-        val container = requireNotNull(dialogOrNull()).findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
+        val container = requireNotNull(dialogOrNull()).findViewById<FrameLayout>(MaterialR.id.design_bottom_sheet)
         val sheet = container.getChildAt(0)
         fun geometry() = "parent=${(container.parent as View).height}, sheet=${sheet.height}, padding=${sheet.paddingBottom}, top=${container.top}"
         val before = geometry()

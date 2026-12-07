@@ -84,6 +84,14 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
     ).apply {
         isVisible = false
     }
+    val resultsArea = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        addView(loadingHint)
+        addView(emptyHint)
+        addView(noSearchResultsHint)
+        addView(listOverlay, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    }
     var allLyrics = emptyList<LocalLyricsUiItem>()
     var searchableLyrics = emptyList<Pair<LocalLyricsUiItem, String>>()
     var lyricsLoaded = false
@@ -140,7 +148,8 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
             populateSavedLyrics(true)
         })
     listBody.adapter = adapter
-    val deletionMotion = SavedLyricsDeletionMotion(activity, container, listBody, adapter)
+    val deletionMotion = SavedLyricsDeletionMotion(activity, resultsArea, listBody, adapter)
+    val searchResultsMotion = SavedLyricsSearchResultsMotion(resultsArea, listBody, adapter)
     val scrollKey = "savedLyrics.list"
     var restoringScroll = true
     var listScrollState = AbsListView.OnScrollListener.SCROLL_STATE_IDLE
@@ -159,7 +168,10 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         override fun onScrollStateChanged(view: AbsListView?, state: Int) {
             listScrollState = state
             if (state == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) restoringScroll = false
-            if (state != AbsListView.OnScrollListener.SCROLL_STATE_IDLE) deletionMotion.cancel()
+            if (state != AbsListView.OnScrollListener.SCROLL_STATE_IDLE) {
+                deletionMotion.cancel()
+                searchResultsMotion.finish()
+            }
         }
         override fun onScroll(view: AbsListView?, firstVisibleItem: Int, visibleItemCount: Int, totalItemCount: Int) = captureScroll()
     })
@@ -173,6 +185,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         }
         override fun onViewDetachedFromWindow(view: View) {
             deletionMotion.cancel()
+            searchResultsMotion.finish()
             if (activity.savedLyricsDeletionRefresh === deletionRefresh) activity.savedLyricsDeletionRefresh = null
             interactionUi.forgetSnapshot(listBody)
             if (activity.savedLyricsSelectionBackHandler === backHandler) activity.savedLyricsSelectionBackHandler = null
@@ -211,7 +224,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         }
     }
 
-    fun renderSavedLyrics(deletedKeys: Set<String> = emptySet()): Boolean {
+    fun renderSavedLyrics(deletedKeys: Set<String> = emptySet(), animateSearch: Boolean = false): Boolean {
         dragSelectionLayout?.cancelSelectionGesture()
         val terms = searchInput.text.toString()
             .trim()
@@ -220,9 +233,10 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
             .filter(String::isNotBlank)
 
         val visible = searchableLyrics.filter { (_, text) -> terms.all(text::contains) }.map { it.first }
-        val deletionStarted = if (deletedKeys.isNotEmpty() &&
-            listScrollState == AbsListView.OnScrollListener.SCROLL_STATE_IDLE
-        ) {
+        val noMatches = lyricsLoaded && allLyrics.isNotEmpty() && visible.isEmpty()
+        val idle = listScrollState == AbsListView.OnScrollListener.SCROLL_STATE_IDLE
+        val deletionStarted = if (deletedKeys.isNotEmpty() && idle) {
+            searchResultsMotion.finish()
             deletionMotion.submit(visible, deletedKeys) { completed ->
                 if (deferSelectionUi) {
                     deferSelectionUi = false
@@ -245,8 +259,16 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
                 }
             }
         } else {
-            if (adapter.items != visible) deletionMotion.cancel()
-            adapter.submit(visible)
+            if (adapter.items != visible) {
+                deletionMotion.cancel()
+                if (animateSearch && idle && !restoringScroll) {
+                    val appearingHint = noSearchResultsHint.takeIf { noMatches && !it.isVisible }
+                    searchResultsMotion.submit(visible, appearingHint)
+                } else {
+                    searchResultsMotion.finish()
+                    adapter.submit(visible)
+                }
+            }
             false
         }
         if (lyricsLoaded && restoringScroll) {
@@ -262,9 +284,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
 
         loadingHint.isVisible = !lyricsLoaded
         emptyHint.isVisible = lyricsLoaded && allLyrics.isEmpty()
-        noSearchResultsHint.isVisible = lyricsLoaded &&
-            allLyrics.isNotEmpty() &&
-            visible.isEmpty()
+        noSearchResultsHint.isVisible = noMatches
         val hint = when {
             emptyHint.isVisible -> emptyHint
             noSearchResultsHint.isVisible -> noSearchResultsHint
@@ -273,7 +293,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         if (hint != null && deletionStarted) {
             hint.alpha = 0f
             hint.translationY = dp(8).toFloat()
-        } else if (!deletionStarted && !deletionMotion.isActive) {
+        } else if (!deletionStarted && !deletionMotion.isActive && !searchResultsMotion.isActive) {
             listOf(emptyHint, noSearchResultsHint).forEach {
                 it.animate().cancel()
                 it.alpha = 1f
@@ -516,10 +536,10 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         adapter.refresh(listBody)
         selectionMotion.moveTo(if (selecting) 1f else 0f)
     }
-    val applySearchFilter = Runnable { renderSavedLyrics() }
+    val applySearchFilter = Runnable { renderSavedLyrics(animateSearch = true) }
 
     val searchBarBottomMargin = dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs)
-    val searchBar = LinearLayout(activity).apply {
+    val searchBar = SavedLyricsSearchBar(activity).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(AirUiTokens.Layout.IconTouchSize)
@@ -554,6 +574,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
     }
 
     var searchOpen = activity.savedLyricsSearchOpen
+    var closingQuery: String? = null
     lateinit var searchAction: SavedLyricsSearchIconView
     lateinit var searchTransition: SavedLyricsSearchTransition
     val showSearchKeyboard = Runnable {
@@ -571,33 +592,36 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         }
     })
 
-    fun clearCollapsedSearchQuery() {
-        if (!searchOpen && searchInput.text?.isNotEmpty() == true) {
-            searchInput.text?.clear()
-            listBody.removeCallbacks(applySearchFilter)
-            renderSavedLyrics()
-        }
+    fun applySearchQuery(query: String) {
+        if (searchInput.text?.toString() != query) searchInput.setText(query)
+        listBody.removeCallbacks(applySearchFilter)
+        renderSavedLyrics(animateSearch = true)
     }
 
     fun setSearchOpen(open: Boolean) {
         searchOpen = open
         activity.uiActions.setSavedLyricsSearchOpen(open)
-        if (open) {
-            activity.uiActions.updateSavedLyricsSearchQuery(
-                searchInput.text?.toString().orEmpty()
-            )
-        }
         searchAction.contentDescription = getString(
             if (open) R.string.ui_close_search else R.string.ui_search
         )
-        searchTransition.setExpanded(open, animate = true) {
-            if (!open) clearCollapsedSearchQuery()
-        }
         searchInput.removeCallbacks(showSearchKeyboard)
         if (open) {
+            val query = closingQuery ?: searchInput.text.toString()
+            closingQuery = null
+            searchTransition.setExpanded(expanded = true, durationMs = searchAction.transitionMillis)
+            activity.uiActions.updateSavedLyricsSearchQuery(query)
+            if (query != searchInput.text.toString()) applySearchQuery(query)
+            searchInput.requestFocus()
             searchInput.postDelayed(showSearchKeyboard, SEARCH_KEYBOARD_DELAY_MS)
         } else {
+            closingQuery = searchInput.text.toString()
+            searchTransition.setExpanded(expanded = false, durationMs = searchAction.transitionMillis) {
+                closingQuery = null
+            }
+            applySearchQuery("")
             searchInput.clearFocus()
+            searchAction.isFocusableInTouchMode = true
+            searchAction.requestFocus()
             val inputMethodManager = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
             inputMethodManager?.hideSoftInputFromWindow(searchInput.windowToken, 0)
         }
@@ -625,14 +649,6 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
             setSearchOpen(!searchOpen)
         }
     }
-    searchTransition = SavedLyricsSearchTransition(
-        host = activity,
-        icon = searchAction,
-        searchBar = searchBar,
-        expandedBottomMargin = searchBarBottomMargin,
-        initiallyExpanded = searchOpen
-    )
-
     populateSavedLyrics = { preserveContent ->
         if (!preserveContent) {
             lyricsLoaded = false
@@ -681,16 +697,15 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         adapter.refresh(listBody)
     }
     updateSelectionUi()
-    container.addView(settingsBackHeader(
+    val header = settingsBackHeader(
         title = getString(R.string.ui_saved_lyrics),
         titleAction = selectionAction,
         inlineTitleAction = searchAction
-    ))
+    )
+    searchTransition = SavedLyricsSearchTransition(container, header, searchAction, searchBar, resultsArea, searchOpen)
+    container.addView(header)
     container.addView(searchBar)
-    container.addView(loadingHint)
-    container.addView(emptyHint)
-    container.addView(noSearchResultsHint)
-    container.addView(listOverlay, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    container.addView(resultsArea)
     deletionRefresh = { keys ->
         deletionForNextRender = keys
         populateSavedLyrics(true)

@@ -15,6 +15,7 @@ lyrics-core/target/
 /.agents/skills/
 /skills-lock.json
 /.impeccable/config.local.json
+/DESIGN.md
 
 .DS_Store
 Thumbs.db

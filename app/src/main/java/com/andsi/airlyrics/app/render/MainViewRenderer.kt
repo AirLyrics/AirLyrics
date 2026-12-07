@@ -7,6 +7,7 @@ import android.animation.ValueAnimator
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import com.andsi.airlyrics.app.MainGraph
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.layout.AdaptiveWindowLayout
@@ -15,6 +16,8 @@ import com.andsi.airlyrics.ui.navigation.Page
 import com.andsi.airlyrics.ui.navigation.SettingsNavigation
 import com.andsi.airlyrics.ui.navigation.SettingsNavigationDirection
 import com.andsi.airlyrics.ui.navigation.SettingsSubPage
+import com.andsi.airlyrics.ui.navigation.prepareTabSelection
+import com.andsi.airlyrics.ui.navigation.takeTabSelectionDuration
 import com.andsi.airlyrics.ui.navigation.updateTabs
 import com.andsi.airlyrics.ui.pages.floating.createFloatingPage
 import com.andsi.airlyrics.ui.pages.media.createMediaPage
@@ -55,6 +58,11 @@ internal class MainViewRenderer(
         graph.viewRefs.feedbackAnchor = content
         return AdaptiveWindowLayout(host, content).apply {
             host.bindAppearance(this) { it.setBackgroundColor(host.colorBackground) }
+            addOnLayoutChangeListener { _, left, top, right, bottom, oldL, oldT, oldR, oldB ->
+                val widthChanged = right - left != oldR - oldL
+                val heightChanged = bottom - top != oldB - oldT
+                if (widthChanged || heightChanged) pageTransition.cancel()
+            }
         }
     }
 
@@ -66,7 +74,6 @@ internal class MainViewRenderer(
     ) {
         val container = host.contentContainer ?: return
         host.appearance.finish()
-        pageTransition.cancel(settleIncoming = false)
         settingsPageTransition.cancel(settleIncoming = false)
         graph.beginPageRebuild()
         rememberRenderedPageScroll()
@@ -80,22 +87,27 @@ internal class MainViewRenderer(
                 oldPage == Page.SETTINGS && state.currentPage == Page.SETTINGS &&
                 it.from == renderedSettingsSubPage && it.to == state.settingsSubPage
         }
-        val shouldAnimatePage = pageNavigation &&
-            container.isAttachedToWindow &&
-            ValueAnimator.areAnimatorsEnabled()
-        val shouldAnimateSettings = settingsRoute != null && outgoingPage != null &&
-            container.isAttachedToWindow &&
-            container.width > 0 && container.height > 0 &&
-            ValueAnimator.areAnimatorsEnabled()
-        val slideFromRight = (state.currentPage.ordinal > oldPage.ordinal) !=
-            (container.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+        val laidOut = container.isAttachedToWindow && container.width > 0 && container.height > 0
+        val shouldAnimatePage = pageNavigation && laidOut
+        val reducedMotion = !ValueAnimator.areAnimatorsEnabled()
+        val shouldAnimateSettings = settingsRoute != null && outgoingPage != null && laidOut && !reducedMotion
+        if (shouldAnimatePage) {
+            pageTransition.pauseForReplacement()
+        } else {
+            pageTransition.cancel(settleIncoming = !shouldAnimateSettings)
+        }
+        val duration = if (pageNavigation) host.takeTabSelectionDuration() else AirUiTokens.Motion.MainTabTouchMs
+        val vertical = host.tabRow?.orientation == LinearLayout.VERTICAL
+        val reverseAxis = !vertical && container.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val forward = (state.currentPage.ordinal > oldPage.ordinal) != reverseAxis
 
         mediaPageBinding?.finish()
         mediaPageBinding = null
         graph.viewRefs.clearPageRefs()
         if (!shouldAnimatePage && !shouldAnimateSettings) container.removeAllViews()
         if (state.currentPage != Page.MEDIA) mediaPlayerEntrance.finishActive()
-        refreshTabs(animate = animateTabs)
+        val tabMotion = if (shouldAnimatePage && animateTabs && !reducedMotion) host.prepareTabSelection() else null
+        if (tabMotion == null) refreshTabs(animate = animateTabs && !pageNavigation)
         if (state.currentPage != Page.FLOATING) {
             host.floatingPanelBackHandler = null
         }
@@ -123,12 +135,18 @@ internal class MainViewRenderer(
         if (!pageView.hasResponsivePage()) pageView.findInteractionScroll()?.let { host.bindInteractionScroll(it, scrollKey) }
         container.addView(pageView)
         if (shouldAnimatePage) {
+            val distance = host.dp(AirUiTokens.Layout.PageEnterDistance).toFloat() *
+                if (duration == AirUiTokens.Motion.MainTabTouchMs) 1f else 0.5f
             pageTransition.start(
                 container = container,
                 outgoing = outgoingPage,
                 incoming = pageView,
-                fromRight = slideFromRight,
-                distance = host.dp(AirUiTokens.Layout.PageEnterDistance).toFloat()
+                vertical = vertical,
+                distance = if (forward) distance else -distance,
+                durationMs = duration,
+                reducedMotion = reducedMotion,
+                tabs = tabMotion,
+                triggerLabel = host.tabViews[state.currentPage]
             )
         } else if (shouldAnimateSettings) {
             settingsPageTransition.start(container, outgoingPage, pageView, settingsRoute, host.colorBackground, host::dp)

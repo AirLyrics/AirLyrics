@@ -133,6 +133,7 @@ internal class MainActivityUiHost(
 
     var editorObserverInstalled = false
     var editorChangeCallback: ((LocalLyricsUiChange) -> Unit)? = null
+    var editorOrigin: LocalLyricsEditorOrigin? = null
     override val readerContent: ReaderContent by lazy {
         DraftReaderContent(LyricsDraftStore.forSession(applicationContext, interactions, "reader-drafts"))
     }
@@ -159,6 +160,7 @@ internal class MainActivityUiHost(
 
     override fun onInteractionsDestroyed(finishing: Boolean) {
         editorChangeCallback = null
+        editorOrigin = null
         if (finishing && editorObserverInstalled) editorSession.cancel()
     }
 
@@ -256,7 +258,7 @@ internal class MainActivityUiHost(
     override fun optionButton(item: OptionItem): TextView = optionButtonImpl(item)
     override fun applyOptionButtonState(button: TextView, title: String, selected: Boolean) = applyOptionButtonStateImpl(button, title, selected)
     override fun settingGrid(vararg items: FloatingSettingTile): LinearLayout = settingGridImpl(*items)
-    override fun floatingTile(item: FloatingSettingTile): LinearLayout = floatingTileImpl(item)
+    override fun floatingTile(item: FloatingSettingTile): View = floatingTileImpl(item)
     override fun floatingFocusBubble(
         title: String,
         subtitle: String,

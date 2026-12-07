@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.doOnLayout
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.color.AirColorUtils
@@ -25,6 +26,7 @@ import com.andsi.airlyrics.i18n.localizedLyricsLineModeTitle
 import com.andsi.airlyrics.i18n.localizedLyricsSwitchAnimationTitle
 import com.andsi.airlyrics.i18n.localizedOffsetDescription
 import com.andsi.airlyrics.i18n.localizedScriptPreferenceTitle
+import com.andsi.airlyrics.ui.components.FloatingPanelOverlay
 import com.andsi.airlyrics.ui.components.pageContainer
 import com.andsi.airlyrics.ui.layout.ResponsivePage
 import com.andsi.airlyrics.ui.model.FloatingSettingTile
@@ -47,14 +49,19 @@ internal class FloatingPageScope(
     internal var openingPanelId: FloatingPanelId? = null
     internal var restoringPanel = false
     internal val panelOpeners = mutableMapOf<FloatingPanelId, () -> Unit>()
+    private val tileHintSamples by lazy { host.resources.getStringArray(R.array.ui_floating_tile_hints).toList() }
+    private val pendingTileHints = ArrayDeque<String>()
+    private var lastTileHint: String? = null
 
     internal var previewHandle: FloatingPreviewCardHandle? = null
     private var previewSwitchLoop: FloatingPreviewSwitchLoop? = null
     private var previewClassicLoop: FloatingPreviewClassicLoop? = null
     private var previewStyleForAnimation: FloatingLyricsStyle? = null
-    internal var focusOverlay: FrameLayout? = null
+    internal var focusOverlay: FloatingPanelOverlay? = null
+    internal var panelPresentation: FloatingPanelPresentation? = null
+    internal val retiringPanels = mutableSetOf<FloatingPanelPresentation>()
+    internal var panelBackCallback: OnBackPressedCallback? = null
     internal var activeBubble: LinearLayout? = null
-    internal var selectedTileView: View? = null
     internal var activeStylePanel: FloatingStylePanelEdits? = null
     internal var activePanelNavigation: FloatingPanelNavigation? = null
     internal var activeDisplayScopePanelRefresh: (() -> Unit)? = null
@@ -67,8 +74,6 @@ internal class FloatingPageScope(
     }
 
     internal fun createView(): View = with(host) {
-        installBackHandler()
-
         val createdPreviewHandle = createFloatingPreviewCard(
             isExpanded = { previewExpanded },
             setExpanded = { expanded ->
@@ -139,7 +144,7 @@ internal class FloatingPageScope(
         rootFrame.addView(page,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
-        focusOverlay = FrameLayout(host).apply {
+        val overlay = FloatingPanelOverlay(host).apply {
             visibility = View.GONE
             isClickable = true
             layoutParams = FrameLayout.LayoutParams(
@@ -147,7 +152,18 @@ internal class FloatingPageScope(
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
-        rootFrame.addView(focusOverlay)
+        focusOverlay = overlay
+        rootFrame.addView(overlay)
+        installBackHandler(overlay)
+        rootFrame.addOnLayoutChangeListener { _, left, top, right, bottom, oldL, oldT, oldR, oldB ->
+            val oldWidth = oldR - oldL
+            val widthChanged = right - left != oldWidth
+            val heightChanged = bottom - top != oldB - oldT
+            if (oldWidth > 0 && (widthChanged || heightChanged)) {
+                retiringPanels.toList().forEach(FloatingPanelPresentation::settleForLayout)
+                panelPresentation?.settleForLayout()
+            }
+        }
 
         rootFrame.doOnLayout {
             val id = interactions.panel ?: return@doOnLayout
@@ -322,6 +338,17 @@ internal class FloatingPageScope(
             translation = host.getString(R.string.ui_this_is_a_lyric_preview_translation),
             isCurrent = true
         )
+    }
+
+    internal fun nextTileHint(): String {
+        if (restoringPanel) return tileHintSamples.random()
+        if (pendingTileHints.isEmpty()) {
+            pendingTileHints.addAll(tileHintSamples.shuffled())
+            if ((pendingTileHints.size > 1) && (pendingTileHints.first() == lastTileHint)) {
+                pendingTileHints.addLast(pendingTileHints.removeFirst())
+            }
+        }
+        return pendingTileHints.removeFirst().also { lastTileHint = it }
     }
 
     internal fun trackedFloatingTile(

@@ -1,6 +1,5 @@
 package com.andsi.airlyrics.app.host
 
-import android.app.Dialog
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
@@ -34,7 +33,7 @@ internal fun MainActivityUiHost.localLyricsRowImpl(
         onOpen = { row, current ->
             generateSequence(row.parent as? View) { it.parent as? View }
                 .filterIsInstance<ResponsivePage>().firstOrNull()?.rememberScrollAnchor(row)
-            openLocalLyricsEditorForItem(current, onLyricsChanged)
+            openLocalLyricsEditorForItem(row, current, onLyricsChanged)
         },
         onClickIntercept = onClickIntercept,
         badgeText = badgeText,
@@ -42,27 +41,19 @@ internal fun MainActivityUiHost.localLyricsRowImpl(
 }
 
 private fun MainActivityUiHost.openLocalLyricsEditorForItem(
+    row: LocalLyricsRowView,
     item: LocalLyricsUiItem,
-    onLyricsChanged: ((LocalLyricsUiChange) -> Unit)?
+    onLyricsChanged: ((LocalLyricsUiChange) -> Unit)?,
 ) {
-    when {
-        item.hasWordByWordLyrics -> {
-            openLocalLyricsEditor(item, LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD, onLyricsChanged)
-        }
-        else -> {
-            openLocalLyricsEditor(item, LyricsStorage.LocalLyricsEditTarget.PLAIN, onLyricsChanged)
-        }
-    }
-}
-
-private fun MainActivityUiHost.openLocalLyricsEditor(
-    item: LocalLyricsUiItem,
-    target: LyricsStorage.LocalLyricsEditTarget,
-    onLyricsChanged: ((LocalLyricsUiChange) -> Unit)?
-) {
+    if (editorSession.state.value?.busy == true) return
+    val target = if (item.hasWordByWordLyrics) LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD
+        else LyricsStorage.LocalLyricsEditTarget.PLAIN
     editorChangeCallback = onLyricsChanged
     observeEditorSession()
     editorSession.open(item, target)
+    editorOrigin = interactions.read("editor")?.getString("id")?.let { id ->
+        LocalLyricsEditorOrigin(id, row, row.editorActivation)
+    }
 }
 
 internal fun MainActivityUiHost.observeEditorSession() {
@@ -74,8 +65,11 @@ internal fun MainActivityUiHost.observeEditorSession() {
         activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
             combine(editorSession.state, windowGeneration) { session, _ -> session }.collect { session ->
                 if (session == null) {
-                    binding?.dialog?.dismiss()
-                    binding = null
+                    if (binding?.dialog?.isClosing != true) {
+                        binding?.dialog?.dismiss()
+                        binding = null
+                    }
+                    if (interactions.read("editor") == null) editorOrigin = null
                     if (editorChangeCallback != null && savedLyricsDeletionPending != null) {
                         savedLyricsDeletionPending = null
                         lyricsSettingsContentRefresh?.invoke()
@@ -103,7 +97,11 @@ internal fun MainActivityUiHost.observeEditorSession() {
                 }
                 if (binding?.id != session.id || binding?.dialog?.isShowing != true) {
                     binding?.dialog?.dismiss()
-                    binding = showLocalLyricsEditorSheet(session)
+                    val origin = editorOrigin?.takeIf { it.sessionId == session.id }
+                    if (origin != null) editorOrigin = null
+                    binding = showLocalLyricsEditorSheet(session, origin) { closed ->
+                        if (binding?.dialog === closed) binding = null
+                    }
                 }
                 binding?.setBusy?.invoke(session.busy)
                 restoreOperationConfirmation()
@@ -135,7 +133,7 @@ internal fun MainActivityUiHost.observeEditorSession() {
 
 internal data class EditorDialogBinding(
     val id: String,
-    val dialog: Dialog,
+    val dialog: LyricsEditorBottomSheet,
     val setBusy: (Boolean) -> Unit,
     val showBulkError: (List<Int>) -> Unit,
 )

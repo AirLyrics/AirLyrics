@@ -34,10 +34,16 @@ internal class SettingsPanelHeader(
             ))
         }
     }
-    private val close = action(R.drawable.ic_air_close, R.string.ui_close, onClose)
+    val closeButton = action(R.drawable.ic_air_close, R.string.ui_close, onClose)
     private var back: FrameLayout? = null
     private var accessory: FrameLayout? = null
-    private lateinit var titleView: TextView
+    val titleView = TextView(host).apply {
+        text = title
+        textSize = AirUiTokens.TextSize.Title
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(host.colorTextStrong)
+        androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+    }
     private val titleColumn: LinearLayout
     private var titleBelowActions = false
 
@@ -49,13 +55,6 @@ internal class SettingsPanelHeader(
         titleColumn = LinearLayout(host).apply {
             orientation = VERTICAL
             setPaddingRelative(0, host.dp(AirUiTokens.Space.Sm), host.dp(AirUiTokens.Space.Xl), 0)
-            titleView = TextView(host).apply {
-                text = title
-                textSize = AirUiTokens.TextSize.Title
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(host.colorTextStrong)
-                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
-            }
             addView(titleView)
             if (subtitle.isNotBlank()) addView(TextView(host).apply {
                 text = subtitle
@@ -66,7 +65,7 @@ internal class SettingsPanelHeader(
         }
         addView(titleColumn, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         undoSlot?.let { addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) }
-        addView(close)
+        addView(closeButton)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -106,7 +105,7 @@ internal class SettingsPanelHeader(
     }
 
     private val actionRowHeight: Int
-        get() = maxOf(close.measuredHeight, undoSlot?.measuredHeight ?: 0)
+        get() = maxOf(closeButton.measuredHeight, undoSlot?.measuredHeight ?: 0)
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         if (!titleBelowActions) {
@@ -164,7 +163,7 @@ internal class SettingsPanelHeader(
             FrameLayout(host).apply {
                 layoutParams = LayoutParams(host.dp(AirUiTokens.Layout.IconTouchSize), host.dp(AirUiTokens.Layout.IconTouchSize))
                 addView(action, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-            }.also { addView(it, indexOfChild(undoSlot ?: close)) }
+            }.also { addView(it, indexOfChild(undoSlot ?: closeButton)) }
         }
         requestLayout()
     }

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="ui_floating_tile_hints">
+        <!-- 實用提示 -->
+        <item>Fonts take up a surprising amount of space. You can delete any you don\'t need</item>
+        <item>Searching for lyrics, including automatic searches, doesn\'t send any of your personal information</item>
+        <item>Turn off background battery restrictions for AirLyrics so it can show lyrics in almost any situation</item>
+        <item>After searching for lyrics, you can copy them right away</item>
+        <item>Use Display scope to show lyrics only in the apps you choose</item>
+        <item>Your lyrics offset is saved separately for each song without changing the original lyrics file</item>
+        <item>On the NetEase source page, try searching for word-synced lyrics from NetEase Cloud Music, Kugou, or QQ Music</item>
+        <item>In manual search, use a Spotify track link or ID to look up that exact track on Spicy Lyrics. When you play music on Spotify, AirLyrics does the same automatically once it gets the track ID</item>
+        <item>You can save and edit plain-text lyrics, but they won\'t show in the floating lyrics window</item>
+        <item>Because of API restrictions, lyrics from Spicy Lyrics can\'t be exported. The floating lyrics window shows their source</item>
+        <item>Tap the version number on the About page to see what\'s changed in each release</item>
+        <item>If the lyrics are hard to make out against the background, try turning on background blur for the floating lyrics window</item>
+        <item>Can\'t find the lyrics? Try the song title or artist name in another language. For Japanese songs or artists, try the English name they\'re known by internationally</item>
+        <item>Uninstalling AirLyrics deletes all lyrics saved in the default folder. Use a custom folder if you want to keep them</item>
+        <item>I\'d never tell you that you can turn off these annoying tips in Settings</item>
+        <item>You can only choose an empty lyrics save folder, so have one ready</item>
+        <item>Pick a new save folder and AirLyrics automatically copies over the lyrics saved in the old one</item>
+
+        <!-- 廢話 -->
+        <item>The developer might be playing maimai right now</item>
+        <item>This tip has no practical purpose</item>
+        <item>Turning your phone upside down won\'t make the song play backwards</item>
+        <item>The next tip might be more useful than this one (probably)</item>
+        <item>This tip was written just to pad the list (whispers)</item>
+        <item>The developer is working hard to shrink the app, except for all this nonsense</item>
+        <item>The developer has done extensive research into how to write nonsense</item>
+        <item>6…… (゜-゜)</item>
+        <item>Do not read this tip while asleep</item>
+        <item>Sometimes doing nothing is a form of optimization</item>
+        <item>Deleting this tip would free up a little storage space</item>
+        <item>If you have two GitHub accounts, that\'s two potential Stars for AirLyrics</item>
+        <item>I could really go for some fries…… (´﹃｀)</item>
+        <item>This tip could\'ve been a new feature</item>
+        <item>Mochi Cat\'s salary is zero. So is the developer\'s</item>
+        <item>If you can see this tip, at least part of your screen is working</item>
+        <item>I really want to turn my computer off, then turn it back on</item>
+        <item>I just forgot what I was thinking about (・・)</item>
+        <item>I\'m fighting my blanket for control of my body</item>
+        <item>I\'d love it if someone opened an Issue just to say they like AirLyrics (｡&gt;﹏&lt;｡)</item>
+        <item>I just want to listen to music in peace</item>
+        <item>Wait, what was that last song called? (ﾟｰﾟ?)</item>
+        <item>The developer seems convinced that scrolling through Twitter is educational</item>
+        <item>Mochi Cat won\'t get any smarter if you keep tapping it</item>
+        <item>Do you care what the lyrics mean?</item>
+        <item>If the lyrics are too sad, try switching to a cuter font</item>
+        <item>If you\'re zoning out, this tip showed up at just the right time</item>
+        <item>If you rotate the lyrics 90 degrees, you\'ll have to tilt your head to read them</item>
+        <item>Mochi Cat might make a better project lead than the developer</item>
+        <item>The developer is thinking about adding a feature to the nonsense: turning off the nonsense</item>
+        <item>Mochi Cat isn\'t licensed to drive the floating lyrics window yet</item>
+        <item>Hello, you\'ve reached Mochi Cat support, meow</item>
+        <item>This tip might be funnier in other languages</item>
+        <item>I was going to write a really cool line here</item>
+        <item>If you\'re laughing, please don\'t tell the developer. It\'ll go to his head</item>
+        <item>The developer originally wanted to write a full hundred useful tips</item>
+        <item>This tip\'s real purpose is to make it look like there are more tips</item>
+        <item>Thanks for reading these Tips</item>
+        <item>Meow?</item>
+        <item>Wait, you can see me?!Σ(ﾟДﾟ)</item>
+        <item>There isn\'t actually a tiny person living inside the screen doing the typing</item>
+        <item>Should I be saying something useful?</item>
+        <item>Don\'t put cats in the microwave!</item>
+        <item>Ah, I\'ve been spotted |･ω･｀)</item>
+        <item>Can I butt in and ask if this tip is butting in?</item>
+        <item>EEEEEEEEEEEEE</item>
+        <item>afskdjjjjj</item>
+        <item>I bet you\'ve already forgotten which setting you were going to change</item>
+        <item>If you keep reading, I\'ll have to write some new nonsense</item>
+        <item>This sentence reads from left to right, at least in the Chinese version</item>
+        <item>Anyone willing to write the rest of the nonsense for the developer?</item>
+
+        <!-- 專案趣聞 -->
+        <item>It\'s called AirLyrics because the developer likes Airy</item>
+        <item>The developer couldn\'t find a good app with a floating lyrics window, so he made one himself</item>
+        <item>Mochi Cat is actually based on Tippy the rabbit (basically twins)</item>
+        <item>Manual search wasn\'t in the original plan. It\'s here thanks to a friend who suggested it in an Issue!</item>
+        <item>AirLyrics\' download numbers once kept the developer up at night</item>
+        <item>The developer knew nothing at all about Android at first (not that he understands it now)</item>
+        <item>A lot of AirLyrics features started as user suggestions</item>
+        <item>Sometimes the developer opens GitHub just to see if there are any new Stars</item>
+        <item>The developer also picked out the tips you\'re reading, one by one</item>
+        <item>future bass is the way! ヾ(≧∇≦*)ノ</item>
+        <item>I\'m alone, but I\'m not lonely</item>
+        <item>I hope you also have a song you can listen to over and over without ever getting tired of it</item>
+        <item>This project will keep going until I stop liking music</item>
+        <item>I hope AirLyrics never becomes an app you just have to put up with. If you have any thoughts, feel free to open an Issue!</item>
+        <item>Truth is, the developer often doesn\'t dare take a hard look at AirLyrics himself</item>
+
+        <!-- 稀有彩蛋 -->
+        <item>0706</item>
+        <item>There\'s actually another developer you\'ve never seen (no, not AI)</item>
+        <item>You don\'t just seem amazing. You already are</item>
+        <item>Fin.</item>
+        <item>10000?!!!</item>
+    </string-array>
+</resources>
