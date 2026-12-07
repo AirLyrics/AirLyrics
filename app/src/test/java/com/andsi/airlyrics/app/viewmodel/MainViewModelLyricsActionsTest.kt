@@ -96,7 +96,7 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
 
             assertEquals(0L, viewModel.uiState.value.lyricsDirectoryRevision)
             assertEquals(
-                listOf(MainUiEffect.ShowMessage(R.string.ui_lyrics_migration_empty_folder_required, error = true)),
+                listOf(MainUiEffect.ShowMessage(R.string.ui_lyrics_migration_needs_empty_folder, error = true)),
                 effects
             )
 

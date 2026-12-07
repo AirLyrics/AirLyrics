@@ -204,7 +204,7 @@ internal class MainViewModel(
                     showMessage(R.string.ui_lyrics_save_folder_set)
                 }
                 LyricsStorage.DirectoryChangeResult.TARGET_NOT_EMPTY ->
-                    showMessage(R.string.ui_lyrics_migration_empty_folder_required, error = true)
+                    showMessage(R.string.ui_lyrics_migration_needs_empty_folder, error = true)
                 LyricsStorage.DirectoryChangeResult.FAILED ->
                     showMessage(R.string.ui_lyrics_folder_write_failed, error = true)
                 LyricsStorage.DirectoryChangeResult.UNCHANGED -> Unit
