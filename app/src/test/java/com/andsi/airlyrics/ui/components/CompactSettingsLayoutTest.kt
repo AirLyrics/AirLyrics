@@ -14,7 +14,7 @@ import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
@@ -72,9 +72,10 @@ class CompactSettingsLayoutTest {
         for ((scale, width, columns) in sizes) {
             RuntimeEnvironment.setFontScale(scale)
             val short = host.settingGrid(*Array(columns + 1) { tile("Font") }) as AdaptiveGridLayout
-            val long = host.settingGrid(*Array(columns + 1) { index ->
+            val longTiles = Array(columns + 1) { index ->
                 tile("Opacidad de la fuente ".repeat(5), if (index == 0) "R255 G255 B255 A255" else "文字颜色")
-            }) as AdaptiveGridLayout
+            }
+            val long = host.settingGrid(*longTiles) as AdaptiveGridLayout
             for (direction in listOf(View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL)) {
                 short.layoutDirection = direction
                 long.layoutDirection = direction
@@ -83,14 +84,30 @@ class CompactSettingsLayoutTest {
                 assertEquals(columns, short.columns)
                 assertEquals(columns, long.columns)
                 assertEquals(short.height, long.height)
-                val first = long.getChildAt(0) as LinearLayout
-                val last = long.getChildAt(columns) as LinearLayout
+                val first = long.getChildAt(0)
+                val last = long.getChildAt(columns)
                 assertEquals(first.width, last.width)
                 assertEquals(first.left, last.left)
                 assertEquals(first.height, last.height)
-                assertEquals(LinearLayout.VERTICAL, first.orientation)
-                assertEquals(LinearLayout.VERTICAL, last.orientation)
-                assertTrue(descendants(long).filterIsInstance<TextView>().all { it.maxLines == 1 })
+
+                longTiles.forEachIndexed { index, (expectedTitle, expectedSubtitle) ->
+                    val card = long.getChildAt(index) as ViewGroup
+                    val content = descendants(card)
+                    val icon = content.single { it is ImageView }
+                    val labels = content.filterIsInstance<TextView>()
+                    val title = labels.single { it.text.toString() == expectedTitle }
+                    val subtitle = labels.single { it.text.toString() == expectedSubtitle }
+                    assertEquals(1, title.maxLines)
+                    assertEquals(1, subtitle.maxLines)
+
+                    fun boundsOf(view: View) = Rect().apply {
+                        view.getDrawingRect(this)
+                        card.offsetDescendantRectToMyCoords(view, this)
+                    }
+                    val titleBounds = boundsOf(title)
+                    assertTrue("Icon should be above the title", boundsOf(icon).bottom <= titleBounds.top)
+                    assertTrue("Title should be above the subtitle", titleBounds.bottom <= boundsOf(subtitle).top)
+                }
             }
         }
     }
