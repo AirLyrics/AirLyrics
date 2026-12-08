@@ -27,16 +27,6 @@ playing, with a customizable overlay and support for importing local lyrics.
 
 ---
 
-<!--suppress HtmlDeprecatedAttribute -->
-<div align="center">
-
-<!--suppress CheckImageSize -->
-<img src="docs/assets/screenshot-floating-lyrics.jpg" width="720" alt="AirLyrics floating lyrics" />
-
-</div>
-
----
-
 ## Project Status
 
 AirLyrics is ready for everyday use and is still being maintained and improved. (Updates may be a bit slow, but I am still maintaining it!)
@@ -89,63 +79,58 @@ For more settings and help with common problems, see the [User Guide](docs/USER_
     <!--suppress HtmlDeprecatedAttribute -->
     <td align="center">
       <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="240" alt="Media detection settings" />
+      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="240" alt="Current track and available media players" />
       <br />
       <sub>Media</sub>
     </td>
     <!--suppress HtmlDeprecatedAttribute -->
     <td align="center">
       <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="240" alt="Floating lyrics appearance settings" />
+      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="240" alt="Lyrics search form with the Spicy Lyrics source selected" />
+      <br />
+      <sub>Spicy Lyrics search</sub>
+    </td>
+    <!--suppress HtmlDeprecatedAttribute -->
+    <td align="center">
+      <!--suppress CheckImageSize -->
+      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="240" alt="Recently saved lyrics with source and format details" />
+      <br />
+      <sub>Recent local lyrics</sub>
+    </td>
+  </tr>
+  <tr>
+    <!--suppress HtmlDeprecatedAttribute -->
+    <td align="center">
+      <!--suppress CheckImageSize -->
+      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="240" alt="Lyrics editor showing timestamped lines in Edit all mode" />
+      <br />
+      <sub>Lyrics editor</sub>
+    </td>
+    <!--suppress HtmlDeprecatedAttribute -->
+    <td align="center">
+      <!--suppress CheckImageSize -->
+      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="240" alt="Floating lyrics appearance settings" />
       <br />
       <sub>Overlay appearance</sub>
     </td>
     <!--suppress HtmlDeprecatedAttribute -->
     <td align="center">
       <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="240" alt="Floating lyrics controls and behavior settings" />
+      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="240" alt="Overlay animation settings with the auto-hide panel open" />
       <br />
-      <sub>Overlay controls</sub>
-    </td>
-  </tr>
-  <tr>
-    <!--suppress HtmlDeprecatedAttribute -->
-    <td align="center">
-      <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="240" alt="Current lyrics and search settings" />
-      <br />
-      <sub>Current lyrics</sub>
-    </td>
-    <!--suppress HtmlDeprecatedAttribute -->
-    <td align="center">
-      <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg" width="240" alt="Lyrics sources, storage, and local lyrics management" />
-      <br />
-      <sub>Local lyrics</sub>
-    </td>
-    <!--suppress HtmlDeprecatedAttribute -->
-    <td align="center">
-      <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg" width="240" alt="Lyrics editing, format checking, and saving" />
-      <br />
-      <sub>Lyrics editor</sub>
+      <sub>Animation and auto-hide</sub>
     </td>
   </tr>
   <tr>
     <!--suppress HtmlDeprecatedAttribute -->
     <td align="center" colspan="3">
       <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.jpg" width="240" alt="System integration settings" />
+      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" width="240" alt="Floating lyrics text color picker with preset swatches" />
       <br />
-      <sub>System settings</sub>
+      <sub>Text color</sub>
     </td>
   </tr>
 </table>
-
-<!--suppress CheckImageSize -->
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.jpg" width="720" alt="AirLyrics notification and media controls" />
-<br />
-<sub>Notification controls</sub>
 
 </div>
 
@@ -178,7 +163,7 @@ For details about permissions, data storage, and online searches, see the
 | [Privacy Policy](PRIVACY.md) | Permissions, data storage, and online searches |
 | [User Guide](docs/USER_GUIDE.md) | Usage instructions and common problems |
 | [Lyrics Formats](docs/LYRICS_FORMAT.md) | Importing local LRC, TTML, and TXT files |
-| [Contributing Guide](docs/CONTRIBUTING.md) | Development setup, contribution workflow, and code locations |
+| [Contributing Guide](docs/CONTRIBUTING.md) | Feedback, localization credits, and maintenance checks |
 | [Project Architecture](docs/ARCHITECTURE.md) | Modules and how the app runs |
 
 ---
@@ -197,7 +182,7 @@ For details about permissions, data storage, and online searches, see the
   - Building with `-Pairlyrics.buildX86_64=true` also requires `x86_64-linux-android`.
 
 Android Studio is recommended for installing and configuring the Android SDK and NDK.
-For detailed setup instructions, see the [Contributing Guide](docs/CONTRIBUTING.md).
+For test and lint commands, see [Maintenance checks](docs/CONTRIBUTING.md#maintenance-checks).
 
 ### Clone the Repository
 
@@ -228,8 +213,7 @@ When reporting a bug, please include your device model, Android version, music a
 reproduce the problem if possible.
 Screenshots or a short video are helpful too.
 
-If you'd like to contribute code, the [Contributing Guide](docs/CONTRIBUTING.md) is a good place to
-start.
+For translation or documentation feedback, see the [Contributing Guide](docs/CONTRIBUTING.md).
 
 Thanks so much to everyone who has shared feedback or contributed.
 

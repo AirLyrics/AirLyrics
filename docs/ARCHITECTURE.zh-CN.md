@@ -4,16 +4,7 @@
 
 AirLyrics 使用 Kotlin 实现 Android 应用，Rust 核心负责联网歌词查询，通过 JNI 与应用交互。
 
-## 项目结构
-
-| 目录 | 职责 |
-| --- | --- |
-| `app/` | 唯一的 Gradle 模块 `:app`，包含 Android 应用和测试 |
-| `lyrics-core/` | Rust 歌词查询、匹配与解析 |
-| `scripts/` | 构建检查和开发工具 |
-| `docs/` | 使用、贡献和架构文档 |
-
-Gradle 通过 `cargo ndk` 构建 `libairlyrics_lyrics.so`，输出到 `app/src/main/jniLibs/`。已有原生库时，可用 `-Pairlyrics.skipRustBuild=true` 跳过 Rust 构建。
+原生歌词查询、解析和匹配位于 [`lyrics-core/`](../lyrics-core/)。Android 模块的构建与检查见[贡献指南](CONTRIBUTING.zh-CN.md#提交-pr-前)。
 
 ## Android 主要职责
 
@@ -63,17 +54,7 @@ apple        -> (none)
 ```
 <!-- architecture-policy:end -->
 
-- `app` 负责组装功能包；`ui` 通过接口获取数据和操作，不直接访问业务实现或设置存储。
-- `lyrics` 与 `media` 互不依赖；`floating` 可以协调二者，但不依赖主界面。
-- 授权按最精确的分组匹配，允许 `i18n` 不等于允许 `i18n.lyrics`。接口也不能暴露被禁止的实现类型。
-
-使用 JDK 17 和 Python 3.10+ 检查源码、JVM 依赖及规则一致性：
-
-```bash
-./scripts/check_architecture_boundaries.sh
-```
-
-`--source-only` 仅用于快速预检查。新增包或调整依赖时，修改规则并填写理由，再用 `--update-docs` 同步中英文表格。检查不覆盖反射字符串、原生代码和外部库内部实现，仍需代码审查。
+应用层通过面向界面的接口组装功能。使用 JDK 17 和 Python 3.10+ 运行 `./scripts/check_architecture_boundaries.sh`，检查源码、JVM 依赖和规则。`--source-only` 用于源码检查。新增包或依赖授权时，在规则中登记理由，再用 `--update-docs` 生成中英文表格。反射、原生代码和外部库的内部实现仍需审查。
 
 ## 状态与存储
 
@@ -92,14 +73,8 @@ Spicy 支持逐行、逐字和纯文本歌词，需手动启用。歌词和编�
 
 ### 手动逐字歌词搜索
 
-网易云音乐、酷狗音乐和 QQ 音乐使用独立的分页歌曲目录，只为所选歌曲获取歌词版本。
-Rust 校验 YRC、KRC 和 QRC 时间轴；Kotlin 保留各来源结果，并丢弃查询或目标歌曲已变化的回调。
-预览不写入存储，应用时沿用手动歌词选择事务；自动歌词来源不变。
-
-协议、取消和错误隔离详见[手动歌词目录与版本选择](../lyrics-core/MANUAL_WORD_LYRICS.md)。
+网易云音乐、酷狗音乐和 QQ 音乐使用独立的分页目录。预览保持只读，应用时沿用手动选择事务。 [协议、取消与错误隔离](../lyrics-core/MANUAL_WORD_LYRICS.md)
 
 ### 歌词匹配
 
-手动导入优先于缓存和联网搜索。在线来源按所选优先级查询，共用歌名、歌手、时长和专辑评分；找不到时逐步放宽条件，因此命中不保证是同一录音版本。Spicy 优先使用所选 Spotify 播放器提供或手动输入的曲目 ID，否则通过 Spotify 搜索候选歌曲。没有逐字歌词时可保留普通同步歌词；LRCLIB 和 Spicy 的纯文本结果作为同步歌词之后的兜底，单独保存，不作为同步悬浮歌词渲染。
-
-共用的匹配规则位于 `lyrics-core/src/matching.rs`，详见[歌词匹配](lyrics-matching.md)。
+手动导入优先于缓存和在线歌词。来源优先级、匹配评分与同步及纯文本兜底见[歌词匹配说明](lyrics-matching.md)。

@@ -4,16 +4,7 @@
 
 AirLyrics uses Kotlin for the Android app and a Rust core for online lyrics lookup, connected through JNI.
 
-## Project structure
-
-| Directory | Responsibility |
-| --- | --- |
-| `app/` | The single Gradle module `:app`, containing the Android app and tests |
-| `lyrics-core/` | Rust lyrics lookup, matching and parsing |
-| `scripts/` | Build checks and development tools |
-| `docs/` | User, contributor and architecture documentation |
-
-Gradle builds `libairlyrics_lyrics.so` with `cargo ndk` into `app/src/main/jniLibs/`. Use `-Pairlyrics.skipRustBuild=true` when the native library is already available.
+Native lyrics lookup, parsing and matching live in [`lyrics-core/`](../lyrics-core/). The [contributor guide](CONTRIBUTING.md#before-submitting-a-pr) covers building and checking the Android module.
 
 ## Android responsibilities
 
@@ -63,17 +54,7 @@ apple        -> (none)
 ```
 <!-- architecture-policy:end -->
 
-- `app` wires feature packages together. `ui` accesses data and operations through interfaces, without depending on feature implementations or settings storage.
-- `lyrics` and `media` are independent. `floating` can coordinate both, but cannot depend on the main UI.
-- Rules use the most specific registered group: allowing `i18n` does not allow `i18n.lyrics`. Interfaces must not expose forbidden implementation types either.
-
-Run the source, JVM dependency and policy checks with JDK 17 and Python 3.10+:
-
-```bash
-./scripts/check_architecture_boundaries.sh
-```
-
-`--source-only` is a quick precheck. Register new packages or dependency changes with a reason, then use `--update-docs` to refresh both language tables. Reflection strings, native code and external library internals remain outside the checks; code review is still required.
+The app layer wires features through UI-facing interfaces. With JDK 17 and Python 3.10+, run `./scripts/check_architecture_boundaries.sh` to check source, JVM dependencies and policy. The `--source-only` option checks source. For a new package or dependency allowance, record the rationale in the policy and run `--update-docs` to regenerate both tables. Review reflection, native code and external library internals separately.
 
 ## State and storage
 
@@ -92,16 +73,8 @@ Set `airlyrics.spicy.clientKey` in an untracked `local.properties` or user Gradl
 
 ### Manual word-by-word search
 
-NetEase Cloud Music, Kugou, and QQ Music use a separate, paginated manual catalogue. Lyric versions
-are fetched only for the selected recording. Rust validates YRC, KRC, and QRC timing; Kotlin retains
-per-source results and rejects stale query or target callbacks. Previewing does not write storage;
-applying uses the existing manual selection transaction. Automatic lyrics sources are unchanged.
-
-See [Manual lyric catalogue and version selection](../lyrics-core/MANUAL_WORD_LYRICS.md) for protocol,
-cancellation, and failure-isolation details.
+NetEase Cloud Music, Kugou and QQ Music use a separate paginated catalogue. Preview stays read-only and applying uses the manual selection transaction. [Protocol, cancellation and failure isolation](../lyrics-core/MANUAL_WORD_LYRICS.md)
 
 ### Lyrics matching
 
-Manual imports take priority over cached and online lyrics. Selected providers run in priority order and share title, artist, duration and album scoring. Queries broaden when needed, so a match may be a different recording. Spicy uses a track ID from the selected Spotify player or manual input when available; otherwise it searches Spotify for candidates. Line timing remains available when word timing is missing. LRCLIB and Spicy plain text results are retained as fallbacks after timed results; untimed content is stored separately and is not rendered as synced floating lyrics.
-
-The shared matching rules live in `lyrics-core/src/matching.rs` and are described in the [matching documentation](lyrics-matching.md).
+Manual imports take priority over cached and online lyrics. Provider priority, scoring and timed and untimed fallbacks are defined in the [matching reference](lyrics-matching.md).

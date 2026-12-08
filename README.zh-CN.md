@@ -26,16 +26,6 @@
 
 ---
 
-<!--suppress HtmlDeprecatedAttribute -->
-<div align="center">
-
-<!--suppress CheckImageSize -->
-<img src="docs/assets/screenshot-floating-lyrics.jpg" width="720" alt="AirLyrics 悬浮歌词" />
-
-</div>
-
----
-
 ## 项目状态
 
 AirLyrics 目前已可用于日常听歌，仍在持续维护和改进。(更新可能有点慢，但我有在维护！)
@@ -82,63 +72,58 @@ AirLyrics 目前已可用于日常听歌，仍在持续维护和改进。(更新
     <!--suppress HtmlDeprecatedAttribute -->
     <td align="center">
       <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/1.jpg" width="240" alt="媒体检测设置" />
+      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/1.png" width="240" alt="当前播放的歌曲和可用播放器" />
       <br />
       <sub>媒体</sub>
     </td>
     <!--suppress HtmlDeprecatedAttribute -->
     <td align="center">
       <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/2.jpg" width="240" alt="悬浮歌词外观设置" />
+      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/2.png" width="240" alt="选中 Spicy Lyrics 来源的歌词搜索表单" />
+      <br />
+      <sub>Spicy Lyrics 搜索</sub>
+    </td>
+    <!--suppress HtmlDeprecatedAttribute -->
+    <td align="center">
+      <!--suppress CheckImageSize -->
+      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/3.png" width="240" alt="显示来源和格式的最近歌词列表" />
+      <br />
+      <sub>最近歌词</sub>
+    </td>
+  </tr>
+  <tr>
+    <!--suppress HtmlDeprecatedAttribute -->
+    <td align="center">
+      <!--suppress CheckImageSize -->
+      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/4.png" width="240" alt="整段编辑模式下带时间戳的歌词" />
+      <br />
+      <sub>歌词编辑</sub>
+    </td>
+    <!--suppress HtmlDeprecatedAttribute -->
+    <td align="center">
+      <!--suppress CheckImageSize -->
+      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/5.png" width="240" alt="悬浮歌词的预设、字体和窗口布局设置" />
       <br />
       <sub>悬浮歌词外观</sub>
     </td>
     <!--suppress HtmlDeprecatedAttribute -->
     <td align="center">
       <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/3.jpg" width="240" alt="悬浮歌词控制与行为设置" />
+      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/6.png" width="240" alt="悬浮窗的动画效果和自动隐藏选项" />
       <br />
-      <sub>悬浮窗控制</sub>
-    </td>
-  </tr>
-  <tr>
-    <!--suppress HtmlDeprecatedAttribute -->
-    <td align="center">
-      <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/4.jpg" width="240" alt="当前歌词与搜索设置" />
-      <br />
-      <sub>当前歌词</sub>
-    </td>
-    <!--suppress HtmlDeprecatedAttribute -->
-    <td align="center">
-      <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/5.jpg" width="240" alt="歌词来源、存储与本地歌词管理" />
-      <br />
-      <sub>本地歌词管理</sub>
-    </td>
-    <!--suppress HtmlDeprecatedAttribute -->
-    <td align="center">
-      <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/6.jpg" width="240" alt="歌词编辑、格式检查与保存" />
-      <br />
-      <sub>歌词编辑</sub>
+      <sub>动画效果与自动隐藏</sub>
     </td>
   </tr>
   <tr>
     <!--suppress HtmlDeprecatedAttribute -->
     <td align="center" colspan="3">
       <!--suppress CheckImageSize -->
-      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/7.jpg" width="240" alt="系统集成设置" />
+      <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/7.png" width="240" alt="悬浮歌词文字颜色面板与预设色板" />
       <br />
-      <sub>系统设置</sub>
+      <sub>文字颜色</sub>
     </td>
   </tr>
 </table>
-
-<!--suppress CheckImageSize -->
-<img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/8.jpg" width="720" alt="AirLyrics 通知与媒体控制" />
-<br />
-<sub>通知栏控制</sub>
 
 </div>
 
@@ -170,7 +155,7 @@ AirLyrics 使用以下权限或系统功能：
 | [隐私政策](PRIVACY.zh-CN.md) | 权限、数据存储与联网搜索 |
 | [使用说明书](docs/USER_GUIDE.zh-CN.md) | 使用方法与常见问题 |
 | [歌词格式](docs/LYRICS_FORMAT.zh-CN.md) | 本地 LRC、TTML 与 TXT 导入说明 |
-| [贡献指南](docs/CONTRIBUTING.zh-CN.md) | 开发环境、提交流程与代码位置 |
+| [贡献指南](docs/CONTRIBUTING.zh-CN.md) | 问题反馈、本地化致谢与维护检查 |
 | [项目架构](docs/ARCHITECTURE.zh-CN.md) | 模块划分与运行流程 |
 
 ---
@@ -189,7 +174,7 @@ AirLyrics 使用以下权限或系统功能：
   - 使用 `-Pairlyrics.buildX86_64=true` 构建时，还需安装 `x86_64-linux-android`。
 
 推荐通过 Android Studio 安装和配置 Android SDK、NDK。
-开发环境的详细配置见[贡献指南](docs/CONTRIBUTING.zh-CN.md)。
+测试和 lint 命令见[维护检查](docs/CONTRIBUTING.zh-CN.md#维护检查)。
 
 ### 克隆仓库
 
@@ -218,7 +203,7 @@ app/build/outputs/apk/debug/
 反馈 Bug 时，请尽量附上设备型号、Android 版本、使用的音乐应用和复现步骤，方便排查。
 有图片或者视频也很好。
 
-想参与开发，可以先阅读[贡献指南](docs/CONTRIBUTING.zh-CN.md)。
+翻译或文档问题的反馈方式见[贡献指南](docs/CONTRIBUTING.zh-CN.md)。
 
 真的感谢所有提供反馈和参与贡献的人。
 
