@@ -1,11 +1,16 @@
-AirLyrics is a lightweight floating lyrics app.
+AirLyrics is an open-source floating lyrics app for Android. It shows synced lyrics over other apps while music plays in a compatible player.
 
-Features:
+Follow playback and hide on pause
+After you select a player and turn on the overlay, AirLyrics uses Android MediaSession to automatically detect the current track and playback state. When tracks change, the overlay updates if matching lyrics are available. With auto-hide enabled, the overlay hides on pause and returns when playback resumes.
 
-• Detect current media and show synced floating lyrics
-• Search lyrics on NetEase Cloud Music, Musixmatch, LRCLIB, Spicy Lyrics, or Apple Music (sign-in required) and preview them before applying (some sources support word-by-word lyrics)
-• Customize the floating window's fonts, colors, and animations (including word-by-word effects)
+Word-by-word highlighting and adjustable effects
+When lyrics include word timings, each word is highlighted in sync with playback. Import fonts, save color swatches, and adjust the highlight color and glow. Preview word-by-word effects and line transitions in real time.
 
-Privacy:
+Search, preview, and import
+Search for lyrics by song title, artist, or album, and preview results before applying them. You can also import local lyrics in LRC or TTML format.
 
-AirLyrics has no analytics or own server. Notification access is used on-device for media detection. Online searches go directly to the selected providers; optional Apple Music sign-in sends an account token to Apple.
+Edit lyrics and fine-tune timing
+Edit the full text of saved lyrics, adjust timing line by line, or fine-tune the timing of individual words. You can also save an overall timing offset for each song.
+
+Privacy
+AirLyrics does not collect usage analytics. Playback information is detected on your device. Online searches send the track details needed for the query directly to the selected lyrics service.

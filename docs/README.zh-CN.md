@@ -2,18 +2,14 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-这里是 AirLyrics 的项目相关文档。
-
-| 文档                             | 说明                  |
-|--------------------------------|---------------------|
-| [使用说明书](USER_GUIDE.zh-CN.md)   | 项目使用说明              |
-| [隐私政策](../PRIVACY.zh-CN.md)    | 权限、本地数据与联网歌词搜索说明    |
-| [歌词格式](LYRICS_FORMAT.zh-CN.md) | 本地 LRC、TTML 与 TXT 导入格式     |
-| [贡献指南](CONTRIBUTING.zh-CN.md)  | 问题反馈、本地化致谢与维护检查    |
-| [项目架构](ARCHITECTURE.zh-CN.md)  | 模块划分与运行流程           |
+| 文档 | 内容 |
+| --- | --- |
+| [使用说明书](USER_GUIDE.zh-CN.md) | 初次设置、悬浮歌词和故障排查 |
+| [隐私政策](../PRIVACY.zh-CN.md) | 权限、本地存储和发往在线服务的请求 |
+| [歌词格式](LYRICS_FORMAT.zh-CN.md) | 支持导入的 LRC、TTML 和 TXT 格式 |
+| [贡献指南](CONTRIBUTING.zh-CN.md) | 问题反馈、本地化致谢和维护检查 |
+| [项目架构](ARCHITECTURE.zh-CN.md) | 各包的职责、运行流程和存储 |
 
 ## 许可证
 
-AirLyrics 使用 MIT License 授权。
-
-详见 [LICENSE](../LICENSE)。
+AirLyrics 使用 [MIT 许可证](../LICENSE)。

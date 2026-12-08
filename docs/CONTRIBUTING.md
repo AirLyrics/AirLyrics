@@ -29,6 +29,9 @@ Thanks to everyone who has contributed to AirLyrics localization!
 
 ## Maintenance checks
 
+Before submitting a PR, review the entire diff yourself and verify that the changes work as intended.
+This includes any AI-generated code. See Simon Willison's [Anti-patterns](https://simonwillison.net/guides/agentic-engineering-patterns/anti-patterns/).
+
 Android lint uses the project script.
 
 ```bash

@@ -32,15 +32,15 @@ playing, with a customizable overlay and support for importing local lyrics.
 AirLyrics is ready for everyday use and is still being maintained and improved. (Updates may be a bit slow, but I am still maintaining it!)
 
 Compatibility may vary depending on the Android version, device manufacturer, and music app.
-If something isn't working or there's a feature you'd like to see, you're very welcome to open an
-[issue](https://github.com/AirLyrics/AirLyrics/issues). Many of the project's features have come from your feedback.
+If something isn't working right or there's something you'd like me to add, open an
+[issue](https://github.com/AirLyrics/AirLyrics/issues) and let me know. A lot of AirLyrics features started with suggestions from users.
 
 ---
 
 ## Quick Start
 
 1. Install AirLyrics (Android 8.0 or later required).
-2. Grant the required permissions.
+2. In **Settings > System**, enable **Notification access** and **Overlay**.
 3. Play some music, then manually select the corresponding player on the **Media** page.
 4. Open the **Floating** page and tap **Show** in the bottom bar.
 
@@ -52,20 +52,10 @@ For more settings and help with common problems, see the [User Guide](docs/USER_
 
 ## Features
 
-- **Lyrics search and import**: Follows song changes in the selected player and searches NetEase
-  Cloud Music, Musixmatch, LRCLIB, Spicy Lyrics, or Apple Music (sign-in required). You can also
-  search across sources manually, preview results, and import local LRC, TTML, and TXT files, including
-  LDDC word-timed LRC. Timed lyrics can show translations and word-by-word highlighting; plain text
-  lyrics can be saved and edited but cannot be displayed in the overlay.
-  Manual word-by-word search also supports NetEase Cloud Music, Kugou, and QQ Music.
-- **Overlay appearance**: Adjust the font, weight, colors, opacity, glow, window style, and transition
-  animations with a live preview. Manage custom fonts, including TTC collections, and blur the
-  window background on supported devices.
-- **Display controls**: Automatically hide lyrics when playback is paused, lock the window, let taps
-  pass through it, or control it from the notification. You can also limit the overlay to selected
-  apps.
-- **Lyrics management**: Save timing offsets for individual songs, and browse, search, edit, export,
-  import, or delete saved lyrics, including batch actions. Edit word text and timing in word-by-word lyrics.
+- **Floating lyrics**: Uses the system’s MediaSession to detect the selected player’s track and playback state. Lyrics update when the track changes and can hide automatically on pause.
+- **Word-by-word highlighting and appearance**: Lyrics with word timings highlight in sync. Import fonts, save color swatches, and preview highlighting, glow, and lyric transitions in real time.
+- **Search and import**: Search by title, artist, or album and preview results before applying them, or import local lyrics in LRC or TTML format.
+- **Editing and timing**: Edit an entire song’s lyrics, adjust timing line by line or word by word, and save an overall timing offset for each song.
 
 ---
 

@@ -1,16 +1,22 @@
 # Lyrics provider benchmark
 
-Test lyric availability with a song list and compare results before and after changes. A hit means usable timed lyrics were returned; verify the recording and content manually.
+Run the same song list before and after a change to compare lyric availability. A hit means a
+provider returned usable timed lyrics. Check the recording and lyrics manually for a correct match.
 
 ## Setup
 
-Requires Python 3, JDK 17, Rust and the Android build environment. Set `JAVA_HOME` to your JDK 17 installation, or make Java 17 available on `PATH`. The script checks the selected JDK and uses its Java compiler.
+Use Python 3, JDK 17, Rust, and the Android build environment. Set `JAVA_HOME` to your JDK 17
+installation or put Java 17 on `PATH`. The script checks the JDK and uses its compiler.
 
-Gradle resolves the benchmark dependencies from the project configuration and exports their classpath under `app/build/lyrics-benchmark/`. It honors `GRADLE_USER_HOME`; no cache location or dependency version is hard-coded.
+Gradle uses the project dependencies and writes their classpath to `app/build/lyrics-benchmark/`.
+It honors `GRADLE_USER_HOME`.
 
-Keep personal song lists, results, logs and run manifests under `scripts/lyrics_benchmark/.local/`, which Git ignores. Manifests retain the explicit proxy setting for resuming a run. Review song metadata, proxy addresses and error details before sharing any output.
+Keep song lists, results, logs, and run manifests in the Git-ignored
+`scripts/lyrics_benchmark/.local/` directory. The manifest stores the proxy setting for resuming a
+run. Check song metadata, proxy addresses, and errors before sharing output.
 
-Create `scripts/lyrics_benchmark/.local/` and save your songs there as `cases.json`. Use a JSON array or `{"cases": [...]}`. Only `title` is required; duration is in seconds:
+Save your song list as `cases.json` in that directory. The script accepts a JSON array or
+`{"cases": [...]}`. Only `title` is required. Enter `duration_sec` in seconds.
 
 ```json
 [
@@ -20,7 +26,7 @@ Create `scripts/lyrics_benchmark/.local/` and save your songs there as `cases.js
 
 ## Run
 
-From the project root, use a new output directory for each run:
+Run this command from the project root. Use a new output directory for each run.
 
 ```bash
 python3 scripts/lyrics_benchmark/run.py \
@@ -34,11 +40,13 @@ python3 scripts/lyrics_benchmark/run.py \
 - Add `--prepare-only --providers netease lrclib` to check the build and input without querying lyrics APIs.
 - Add `--resume` to the original command to continue an interrupted run. Keep the input, providers, proxy and matching code unchanged.
 
-Read `REPORT.zh-CN.md` for the summary and `comparison.csv` for individual results. Errors are recorded separately; incomplete runs have no full-list coverage percentage.
+Read `REPORT.zh-CN.md` for the summary and `comparison.csv` for per-song results. The runner records
+errors separately and reports full-list coverage only after the run completes.
 
 ## Compare
 
-Run the same song list into another directory after changing the matching code, then compare:
+After changing the matching code, run the same song list into another directory. Compare the two runs
+with this command.
 
 ```bash
 python3 scripts/lyrics_benchmark/compare.py \
@@ -48,4 +56,4 @@ python3 scripts/lyrics_benchmark/compare.py \
   --output scripts/lyrics_benchmark/.local/results/delta
 ```
 
-Read `DELTA.zh-CN.md` and `changes.csv`, and manually review newly matched songs. Report filenames are unchanged.
+Read `DELTA.zh-CN.md` and `changes.csv`. Manually review newly matched songs.

@@ -2,9 +2,9 @@
 
 [English](ARCHITECTURE.md) · [简体中文](ARCHITECTURE.zh-CN.md)
 
-AirLyrics uses Kotlin for the Android app and a Rust core for online lyrics lookup, connected through JNI.
+The Kotlin app calls the Rust core through JNI for native lyrics lookup, parsing, and matching. [Rust core](../lyrics-core/)
 
-Native lyrics lookup, parsing and matching live in [`lyrics-core/`](../lyrics-core/). The [contributor guide](CONTRIBUTING.md#before-submitting-a-pr) covers building and checking the Android module.
+For Android build and verification commands, see the [contributor guide](CONTRIBUTING.md#before-submitting-a-pr).
 
 ## Android responsibilities
 
@@ -26,9 +26,12 @@ Music app → media → Main UI / FloatingLyricsService
                       → FloatingLyricsRenderer → Overlay
 ```
 
-The main UI handles user actions; the floating service follows the selected player. Stale media snapshots and lookup results are discarded. Automatic lookups cannot override an active manual search.
+The main UI handles user actions. The floating service follows the selected player. AirLyrics drops
+stale media snapshots and lookup results, and gives an active manual search priority over automatic
+lookups.
 
-Imports, edits and deletions notify the UI and floating service through `LyricsChangedBroadcast`. Cross-component actions use dedicated broadcast or command objects to avoid duplicate action and extra definitions.
+After an import, edit, or deletion, `LyricsChangedBroadcast` tells the UI and floating service to
+refresh. Dedicated broadcast and command objects define the actions and extras used across components.
 
 The updater in `app/update/` checks stable GitHub releases tagged `v<version>`. It verifies the matching `AirLyrics-v<version>.apk` before passing it to Android's installer. The About UI receives release details and actions through `AppUpdateUi`.
 
@@ -54,26 +57,41 @@ apple        -> (none)
 ```
 <!-- architecture-policy:end -->
 
-The app layer wires features through UI-facing interfaces. With JDK 17 and Python 3.10+, run `./scripts/check_architecture_boundaries.sh` to check source, JVM dependencies and policy. The `--source-only` option checks source. For a new package or dependency allowance, record the rationale in the policy and run `--update-docs` to regenerate both tables. Review reflection, native code and external library internals separately.
+The app layer connects features through interfaces defined for the UI.
+
+With JDK 17 and Python 3.10+, run `./scripts/check_architecture_boundaries.sh` to check source, JVM
+dependencies, and policy. Use `--source-only` to check source. When you add a package or allow a
+dependency, record the reason in the policy and run the script with `--update-docs` to regenerate
+both tables. Review reflection, native code, and external library internals separately.
 
 ## State and storage
 
-- `MainActivity` creates `MainGraph` to wire dependencies. `MainViewModel` owns UI state, `SavedStateHandle` preserves restorable operations, and `MainGraph` handles UI effects.
-- `LyricsStorage` manages lyrics and indexes in app storage or a user-selected SAF directory. Writes are serialized; word timing and generated plain LRC are updated together, with rollback attempted on failure.
-- Desired overlay visibility is separate from actual visibility. Pausing, locking the screen or visibility restrictions do not clear the user's intent to keep it enabled.
-- Settings use `settings/store/`. UI text uses Android string resources; longer help and changelog content lives in `assets/`.
+- `MainActivity` creates `MainGraph` to wire dependencies and handle UI effects. `MainViewModel` owns
+  UI state, and `SavedStateHandle` preserves operations that can be restored.
+- `LyricsStorage` manages lyrics and indexes in app storage or a directory selected through SAF. It
+  serializes writes, updates word timing and generated plain LRC together, and attempts rollback if
+  a write fails.
+- AirLyrics stores the overlay setting separately from current visibility. A pause, locked screen,
+  or display scope rule can hide an enabled overlay.
+- `settings/store/` reads and writes settings. Android string resources supply UI text, and
+  `assets/` holds longer help text and changelogs.
 
 ## Lyrics source limits and matching
 
 ### Spicy Lyrics
 
-Spicy supports line-timed, word-by-word, and plain text lyrics and must be enabled manually. Lyrics and edits stay inside the app, expire 30 days after acquisition, and cannot be exported, shared as files or backed up. Source and contributor credits are preserved when displaying lyrics; requests are subject to rate limits. See the [Spicy API terms](https://developers.spicylyrics.org/terms).
+Spicy Lyrics is opt-in and supports line-timed, word-by-word, and plain text lyrics. AirLyrics
+keeps the lyrics and edits in app storage for up to 30 days after acquisition and excludes them from
+export, file sharing, and backup. AirLyrics displays source and contributor credits. The service rate-limits requests. [Spicy API terms](https://developers.spicylyrics.org/terms)
 
-Set `airlyrics.spicy.clientKey` in an untracked `local.properties` or user Gradle properties file, or use `AIRLYRICS_SPICY_CLIENT_KEY`. Use an `sl_pk_` key with client access enabled, never an `sl_sk_` secret key. Do not commit real keys. Without a configured key, Spicy is unavailable.
+To enable Spicy Lyrics in a build, set `airlyrics.spicy.clientKey` in an untracked `local.properties`
+or user Gradle properties file, or set `AIRLYRICS_SPICY_CLIENT_KEY`. The build accepts a publishable
+`sl_pk_` key with client access enabled. Keep real keys out of the repository.
 
 ### Manual word-by-word search
 
-NetEase Cloud Music, Kugou and QQ Music use a separate paginated catalogue. Preview stays read-only and applying uses the manual selection transaction. [Protocol, cancellation and failure isolation](../lyrics-core/MANUAL_WORD_LYRICS.md)
+NetEase Cloud Music, Kugou, and QQ Music offer a paginated catalogue for manual word-by-word search.
+AirLyrics writes the selection only when the user applies it. [Catalogue protocol](../lyrics-core/MANUAL_WORD_LYRICS.md)
 
 ### Lyrics matching
 

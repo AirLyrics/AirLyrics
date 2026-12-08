@@ -1,1 +1,1 @@
-Synced floating lyrics: online search, local imports, and word-by-word support
+Synced floating lyrics: word-by-word effects, custom styles, and timing edits

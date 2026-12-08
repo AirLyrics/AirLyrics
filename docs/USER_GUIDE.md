@@ -2,131 +2,150 @@
 
 [English](USER_GUIDE.md) · [简体中文](USER_GUIDE.zh-CN.md)
 
-Thank you for reading this guide!
+## Table of contents
 
-## Table of Contents
-
-1. [First Launch](#first-launch)
-2. [Select a Player](#select-a-player)
-3. [Use Floating Lyrics](#use-floating-lyrics)
-4. [Lyrics and Local Files](#lyrics-and-local-files)
-5. [App Updates](#app-updates)
+1. [First launch](#first-launch)
+2. [Select a player](#select-a-player)
+3. [Use floating lyrics](#use-floating-lyrics)
+4. [Lyrics and local files](#lyrics-and-local-files)
+5. [App updates](#app-updates)
 6. [Troubleshooting](#troubleshooting)
 
-## First Launch
+## First launch
 
-1. Open **Settings > System** and enable the required permissions.
-2. Start playing music, open **Media**, and manually select the player AirLyrics should follow.
-3. Open **Floating**, then tap **Show** in the bottom bar.
+1. In **Settings > System**, enable **Notification access** and **Overlay**.
+2. Play music. Open **Media** and select the player you want AirLyrics to follow.
+3. Open **Floating** and tap **Show** in the bottom bar.
 
-## Select a Player
+## Select a player
 
-Use the **Media** page to choose the player AirLyrics follows. AirLyrics remembers this choice, and
-lyrics operations for the current song also follow the selected player.
+AirLyrics remembers your selection in **Media**. Actions for the current song use the track playing
+in that player.
 
-AirLyrics only attempts to select a player automatically when it starts. After granting notification
-access, please select the player manually, even if it already appears on the **Media** page.
+AirLyrics tries to select a player automatically at startup. After granting **Notification access**,
+select the player in **Media**, even if it already appears in the list. If the list is empty, start
+playback in your music app and check **Notification access**.
 
-If no player appears, check whether a music app is running in the background or notification access
-is enabled.
+## Use floating lyrics
 
-## Use Floating Lyrics
+- When **Click-through** is on, tap **Adjustment mode** in the AirLyrics notification to drag or
+  interact with the window.
+- Turn on **Auto-hide > When playback is paused** to hide the window on pause. The window reappears
+  when you resume playback. There may be a short delay.
+- On Android 10 or later, open **Display scope** to show lyrics only over selected apps. If prompted,
+  tap **Grant usage access**. Tap **Choose apps**, select the apps, and tap **Enable**. Apps in split
+  screen, freeform windows, and picture-in-picture count as visible.
+- Use **Lyrics offset** to adjust timing for the current song. AirLyrics saves the offset separately
+  from the source file.
+- In **Highlight effects**, adjust the highlight color and the strength and spread of the glow.
+- In **Font**, import, preview, and manage custom fonts, including TTC collections.
+- On supported devices, use **Blur amount** to adjust the window's background blur.
 
-- When **Click-through** is enabled, use **Adjustment mode** in the notification to make the window
-  draggable and responsive to touch again.
-- **Auto-hide > When playback is paused** hides the window when playback is paused and shows it again when playback
-  resumes. (There may be a slight delay.)
-- **Display scope** (Android 10+) shows the window only while a selected app is visible. Tap
-  **Grant usage access**, choose apps with **Choose apps**, then tap **Enable**. Apps in split-screen,
-  freeform windows, and picture-in-picture also count as visible.
-- **Display blocked** means floating lyrics are still enabled, but current conditions prevent the
-  window from appearing. See the troubleshooting section at the bottom.
-- **Lyrics offset** is saved for each song and does not change the original lyrics file.
-- **Word-by-word lyrics** supports local imports, manual searches on NetEase Cloud Music, Kugou, and
-  QQ Music, plus Spicy Lyrics and Apple Music when timing is available.
-- **Highlight effects** lets you adjust the highlight color, glow strength, and glow spread.
-- **Font** lets you preview and manage custom fonts, including TTC collections.
-- **Blur amount** adjusts the window background blur on supported devices.
+## Lyrics and local files
 
-## Lyrics and Local Files
+Manage lyrics in **Settings > Lyrics**. AirLyrics checks imported lyrics first, then the local
+cache. If automatic search is on, it checks online sources next.
 
-Manage lyrics in **Settings > Lyrics**. AirLyrics always looks for lyrics in this order:
-manual import > local cache > online search.
+### Import and store lyrics
 
-### Edit Saved Lyrics
+In **Settings > Lyrics > Current song lyrics**, tap **Import lyrics for current song**. Choose the
+lyric type, then select the file.
 
-Open a saved lyric to edit its text and timing. Word-by-word lyrics support line and word timing,
-translations, and background vocals. The **Full line** field uses `<mm:ss.SSS>` word timestamps,
-including an end timestamp after the last word; tap **Update words**, then save the lyric.
+Import LRC or TTML files for timed lyrics, including word-by-word lyrics. You can import TXT files
+to save, read, and edit plain text lyrics in the app. The floating window requires timed lyrics.
+For examples, see [Lyrics Format](LYRICS_FORMAT.md).
 
-Use **Edit all** to edit the whole synced lyric as text or **Timeline** to edit it line by line.
+Uninstalling AirLyrics deletes its default lyrics folder. To use a different location, find
+**Local lyrics folder**, tap **Choose lyrics save folder**, and select a folder in Android's file
+picker.
 
-Plain text lyrics can be imported from TXT files, saved, and edited, but cannot be displayed in the floating window.
+### Edit saved lyrics
 
-### Manage Saved Lyrics in Batches
+Open a saved lyric. Use **Edit all** to edit the full text of a synced lyric, or **Timeline** to
+edit it line by line. Word-by-word lyrics support line and word timing, translations, and background
+vocals.
 
-In **Saved lyrics** (Recent local lyrics > View all), touch and hold a song, then drag across more
-songs to select them. You can also tap **Select multiple**.
+In **Full line**, put a `<mm:ss.SSS>` timestamp before each word and an end timestamp after the
+last word. Tap **Update words**, then save.
 
-- **Export** saves a ZIP containing LRC files, or TXT files for plain text lyrics. Edit them, then **Import and replace**. Keep `airlyrics-key` tags in LRC files to match the original entries.
-- Imports match selected songs: export tags take priority, followed by LRC title and artist tags. Without a title tag, filenames are matched; use `Title - Artist.lrc` or `Title - Artist.txt`. One selected song and one file without an export tag map directly.
-- Confirming an import replaces the original lyrics and type. Deletion includes plain and word-timed lyrics.
-- Unmatched, ambiguous, or duplicate matches are skipped. Source restrictions or read failures can prevent export (lyrics from Spicy Lyrics cannot be exported due to API restrictions).
+### Manage saved lyrics in batches
 
-### Online Lyrics Sources
+In **Settings > Lyrics**, open **Recent local lyrics > View all**. In **Saved lyrics**, touch and
+hold a song, then drag across other songs to select them. You can also tap **Select multiple**.
 
-Multiple online lyrics sources are supported. You can select them and adjust their priority in
-Settings > Lyrics. Each source tries the full track information first, then broadens the query and
-checks other related candidates if the first one has no synchronized lyrics. Timed lyrics take priority;
-LRCLIB and Spicy can return plain text when no timed lyrics are found. Plain text can be saved and read
-in the app, but cannot be displayed in the floating window. The returned version, artist tags, or
-duration may not exactly match the current track. If needed, adjust the lyrics yourself.
+- Tap **Export** to save a ZIP with LRC files for timed lyrics and TXT files for plain text lyrics.
+  Export skips Spicy Lyrics entries and files AirLyrics cannot read.
+- Extract the files before editing them, and keep the `airlyrics-key` tags in the LRC files. Tap
+  **Import and replace**, review the matches, and confirm to replace the saved lyrics and their types.
+- Tap **Delete** to remove the selected lyrics, including line-timed, word-by-word, and plain text
+  lyrics.
 
-Apple Music lyrics require sign-in under **Settings > Lyrics > Apple Music account**. Sign-in opens
-Apple's page in the app. Available word timing and translations depend on the song and storefront.
-You can sign out from the same page.
+AirLyrics matches each imported file to a selected song.
 
-### Manual Lyrics Search
+1. A file with an `airlyrics-key` tag matches by that tag.
+2. If you select one song and import one file without an `airlyrics-key` tag, the file matches that song.
+3. For other files, AirLyrics uses the LRC title and artist tags. If a file has no title tag, use a
+   filename such as `Title - Artist.lrc` or `Title - Artist.txt`.
 
-In **Settings > Lyrics > Current song lyrics**, tap **Search lyrics**. Edit the title, artist or album,
-choose sources, and search. Swipe between sources and open a result to preview it. Use the copy
-buttons to copy lyrics or translations, or tap **Apply lyrics** to use the result.
-The reset icon at the end of each edited field restores its original value.
-Searching and previewing leave existing lyrics intact; applying uses the song shown at the top of the window.
+AirLyrics skips unmatched and ambiguous files. If multiple files match the same song, it skips
+those files too.
+
+### Online lyrics sources
+
+In **Settings > Lyrics**, choose which sources AirLyrics searches automatically and in what order.
+AirLyrics prefers synced lyrics. For some sources, it broadens the search if the first match has
+no timing. LRCLIB and Spicy Lyrics may return plain text. If the result is for the wrong version of the
+song, check the artist and track length, then try adjusting your search.
+
+To use Apple Music lyrics, sign in under **Settings > Lyrics > Apple Music account**. AirLyrics
+opens Apple's sign-in page in the app. Word timing and translations depend on the song and the
+account's storefront. You can sign out from the same settings page.
+
+### Manual lyrics search
+
+1. In **Settings > Lyrics > Current song lyrics**, tap **Search lyrics**.
+2. Edit the title or artist. To edit the album, open **More conditions**. Use the reset icon beside
+   an edited field to restore its original value.
+3. Choose the sources and search. Swipe between sources and open a result to preview it. Use the
+   copy buttons to copy the lyrics or translation.
+4. Tap **Apply lyrics** to use the result for the song shown at the top of the screen.
 
 On the NetEase source page, tap **Try word-synced search** to search NetEase Cloud Music, Kugou,
-and QQ Music. Choose a recording, then a lyric version to preview and apply. Album and duration
-are optional; enter duration as `min:sec`. Tap **More songs** to load more results.
-This search does not change your automatic lyrics sources.
+and QQ Music. Choose a recording, then a lyric version to preview and apply. Album and duration are
+optional. Enter the duration as `min:sec`. Tap **Try to fetch more results** to load more recordings.
 
-On the Spicy source page, choose **Search by Spotify ID** and paste a Spotify track link or
-22-character ID. When Spotify supplies the current track ID, AirLyrics can use it automatically.
+Spicy Lyrics and Apple Music can also return word-by-word lyrics when timing is available. On the
+Spicy source page, tap **Search by Spotify ID** and paste a Spotify track link or a 22-character
+track ID. AirLyrics can use the current track ID when Spotify provides it.
 
-- Uninstalling AirLyrics also deletes the default lyrics folder. To use a custom folder, select it
-  through the system file picker.
+## App updates
 
-See [Lyrics Format](LYRICS_FORMAT.md) for supported LRC, TTML, and TXT examples. I generally do not plan to
-add support for more lyrics formats; you can use AI to convert them yourself.
+Release builds check GitHub for updates by default.
 
-## App Updates
-
-Release builds check GitHub for updates by default. Tap the version in **Settings > About**.
-If **Update available** appears, tap it, then tap **Update**. After the download finishes, tap
-**Install** and confirm in Android.
+1. In **Settings > About**, tap the version number.
+2. If **Update available** appears, open it and tap **Update**.
+3. After the download finishes, tap **Install** and confirm in Android.
 
 ## Troubleshooting
 
-**The floating window does not appear:** Check that a player is selected and overlay permission is
-enabled, then open **Floating** and tap **Show** in the bottom bar. Granting permission alone does not
-display the window.
+### The floating window does not appear
 
-**The notification says “Display blocked”:** Common causes include the current app being outside
-**Display scope**, playback being paused with **Auto-hide > When playback is paused** enabled, the screen being off or the
-device being locked, or missing **Overlay** or **Usage access** permissions. Open a selected app,
-resume playback, and check the relevant permissions.
-If **Display scope** is the cause, turning it off allows the window to appear in all apps again.
-If **Display scope** is still unreliable, set AirLyrics battery usage to **Unrestricted** in Android
-settings. (Checking Don't Kill My App would be even better, but simply removing battery restrictions
-can solve a lot of problems.)
+Select a player in **Media** and check **Overlay** in **Settings > System**. Then open **Floating**
+and tap **Show** in the bottom bar.
+
+### The notification says "Display blocked"
+
+AirLyrics shows this status when floating lyrics are enabled and the window is hidden.
+
+- If **Display scope** is on, open an app you selected. To remove the app restriction, open
+  **Display scope** and tap **Disable**.
+- If **Auto-hide > When playback is paused** is on, resume playback.
+- Turn on the screen and unlock your device.
+- Check **Overlay** in **Settings > System**. If you use **Display scope**, check **Usage access** too.
+
+If **Display scope** still behaves inconsistently, set AirLyrics battery usage to **Unrestricted**
+in Android settings.
 
 For other known issues, search [GitHub Issues](https://github.com/AirLyrics/AirLyrics/issues).
+
+Thanks for reading this guide.

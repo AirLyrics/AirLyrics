@@ -27,6 +27,8 @@ AirLyrics 仍在维护，更新以稳定性和兼容性为主。
 
 ## 维护检查
 
+提交 PR 前，请自行审阅全部改动，验证其行为；AI 生成的代码也一样。可参考 Simon Willison 的[《反模式》](https://simonwillison.net/guides/agentic-engineering-patterns/anti-patterns/)。
+
 通过项目脚本执行 Android lint。
 
 ```bash

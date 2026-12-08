@@ -6,12 +6,12 @@ AirLyrics supports local imports of `.lrc`, `.ttml`, and `.txt` files.
 
 ## Plain Text (TXT)
 
-Save lyrics as a UTF-8 `.txt` file without timestamps. Text and blank lines are preserved.
-Plain text lyrics can be saved and edited but cannot be displayed in the floating window.
+Save untimed lyrics in a UTF-8 `.txt` file. AirLyrics keeps the text and blank lines so you can
+save and edit them in the app. The floating window requires timed lyrics.
 
 ## Plain LRC
 
-One timestamp per line is recommended:
+For the simplest LRC form, use one timestamp per line.
 
 ```lrc
 [00:12.34]This is a lyric line
@@ -23,57 +23,62 @@ centiseconds.
 
 ## Translated Lyrics
 
-Original and translated lyrics can share one line, separated by ` / `:
+Put the original and translation on one line with ` / ` between them.
 
 ```lrc
 [00:12.34]大好きだって 大切だって / I love you, I love you
 ```
 
-They can also be written on separate lines with the same timestamp:
+You can also put them on separate lines with the same timestamp.
 
 ```lrc
 [00:12.34]大好きだって 大切だって
 [00:12.34]I love you, I love you
 ```
 
-During import, the first line is treated as the original lyric and later unique lines as
-translations. AirLyrics converts them to the single-line form automatically.
+When several lines have the same timestamp, AirLyrics uses the first as the original and the later
+distinct lines as translations. It saves them together on one line.
 
 ## Word-by-word LRC
 
-In enhanced LRC, each original lyric line includes a line timestamp and word timestamps:
+In enhanced LRC, add a line timestamp and a timestamp for each word of the original lyric.
 
 ```lrc
 [00:12.34]<00:12.34>I <00:12.60>love <00:12.95>you
 ```
 
-A translation uses the same line timestamp as the original lyric and does not need word timestamps:
+Put the translation on a separate line with the original lyric's line timestamp.
 
 ```lrc
 [00:12.34]<00:12.34>大<00:12.60>好き<00:12.95>だって
 [00:12.34]I love you, I love you
 ```
 
-Plain and word-by-word lyrics for the same song cannot be stored as independently managed versions.
-For the current song's import options, remove existing lyrics before importing the other type;
-**Import and replace** in **Saved lyrics** can replace the type directly. After importing word-by-word lyrics,
-AirLyrics automatically generates and synchronizes a plain LRC; edit or remove the word-by-word
-lyrics instead of the generated file.
+AirLyrics stores one editable lyric type per song. To switch types from the current song's import
+screen, remove the existing lyrics first. To switch types directly, use **Import and replace** in
+**Saved lyrics**.
 
-LDDC's verbatim LRC and enhanced LRC can both be imported through the word-by-word option. Batch imports detect them automatically:
+After you import word-by-word lyrics, AirLyrics generates a plain LRC and keeps it in sync. To
+change or remove these lyrics, edit or delete the word-by-word version.
+
+Use the word-by-word option to import LDDC's verbatim LRC or enhanced LRC. Batch import detects both
+forms automatically.
 
 ```lrc
 [00:01.000]你[00:01.500]好[00:02.000]
 [00:01.000]<00:01.000>你<00:01.500>好<00:02.000>
 ```
 
-These are two representations of the same line. Keep the final end timestamp in square-tag verbatim LRC. Word pauses and millisecond timing are preserved.
-For multilingual lines with the same start time, put the original first, then translations and romanization. Translations and romanization are merged into the plain lyrics.
+Both examples encode the same lyric line. Keep the final end timestamp in square-tag verbatim LRC.
+AirLyrics preserves pauses and millisecond timing.
+
+When lines share a start time, put the original first, then translations and romanization. AirLyrics
+merges translations and romanization into the plain lyrics.
 
 ## TTML
 
-AirLyrics supports a subset of TTML, including some timing and translation fields commonly used by
-Apple Music and AMLL.
+AirLyrics imports the TTML fields listed in this guide, including some timing and translation
+fields used by Apple Music and AMLL.
 
 Line-timed TTML puts timing on each `<p>`:
 
@@ -106,15 +111,12 @@ TTML timing accepts clock times such as `00:12.340` and `00:00:12.340`, or offse
 Supported translations include inline elements with the `x-translation` role and Apple Music head
 translations linked to lyric lines by `itunes:key`.
 
-The import option controls the result:
+- Use **Lyrics** to import line-timed or word-timed TTML as line-timed lyrics.
+- Use **Word-by-word lyrics** when every valid lyric line has timed `<span>` elements. For
+  line-timed or mixed-timing TTML, use **Lyrics**.
 
-- The **Lyrics** option accepts line- or word-timed TTML and flattens word timing to line
-  timing.
-- The **Word-by-word lyrics** option requires timed `<span>` elements on every valid lyric line.
-  Line-timed or mixed-timing TTML cannot be imported as word-by-word lyrics.
-
-After import, TTML is converted to editable lyrics without modifying the source file. Styling and
-complex multi-voice presentation data are not preserved.
+AirLyrics stores editable lyrics separately from the source TTML. It omits styling and complex
+multi-voice presentation data.
 
 ## Compatible LRC Variants
 
@@ -127,17 +129,15 @@ These common variants are also supported:
 [00:12.34][00:15.60]Repeated lyric
 ```
 
-AirLyrics also attempts to parse compact formats exported by some tools:
+AirLyrics also tries to read compact LRC exported by some tools.
 
 ```lrc
 [00:00:58]Line A[00:01:20]Line B[00:02:18]Line C
 ```
 
-This format is supported for compatibility only and should not be edited manually.
+For hand edits, first expand compact lyrics to one timestamp per line.
 
 ## Complete Support Reference
-
-The examples above are the recommended forms. This section lists the formats and variants accepted by local import. In-app help continues to show only the main examples.
 
 ### Files and Import Options
 
@@ -165,7 +165,9 @@ The same time forms work inside word tags `<…>`:
 | `[00:12.345]`, `[00:12:345]` | 12.345 seconds, three fractional digits |
 | `[1:02.34]` | Minutes may also use one digit |
 
-Minutes use one or two digits. Seconds require two digits and must be below 60; fractions allow up to three digits. The third LRC field is a fraction of a second: `[00:00:58]` means **0.58 seconds**, not 58 seconds. Hour-based timestamps are not supported.
+Use one or two digits for minutes and two digits for seconds, with seconds below 60. Use up to
+three fractional digits. The third field gives a fraction of a second, so `[00:00:58]` means
+**0.58 seconds**. Use minutes and seconds for LRC timestamps.
 
 Plain LRC also supports these forms:
 
@@ -181,7 +183,8 @@ Plain LRC also supports these forms:
 | Empty lyric line | `[00:12.34]`: preserved as an empty timed line in plain lyrics |
 | Metadata | Separate tags such as `[ar:Artist]`, `[ti:Title]`, `[al:Album]` and `[by:Creator]` are retained |
 
-`[offset:…]` is retained as metadata, but does not shift the timeline; use the in-app lyrics offset. Credit lines such as `Lyrics: A / B` are not split into translations. Nonempty lyric text needs a timestamp. A file containing only metadata or empty lines cannot be imported.
+AirLyrics retains `[offset:…]` as metadata. Use **Lyrics offset** in the app to shift timing. A
+credit line such as `Lyrics: A / B` stays together. Include at least one timed line with lyric text, and give every nonempty lyric line a timestamp.
 
 Additional word-timed LRC rules:
 
@@ -246,7 +249,7 @@ Inline and head translations can be combined, with duplicate text removed. Backg
 
 ### AirLyrics Word-Timing JSON (Compatibility Format)
 
-Import this through **Word-by-word lyrics** only. It is not a general lyrics JSON format; LRC and TTML remain recommended.
+Use **Word-by-word lyrics** to import JSON in this compatibility format. For new files, use LRC or TTML.
 
 ```json
 [
@@ -262,8 +265,14 @@ Import this through **Word-by-word lyrics** only. It is not a general lyrics JSO
 ]
 ```
 
-Times are in milliseconds. Each line needs nonempty `text`, valid start/end times and at least one valid `tokens` segment. The object form `{"metadata": ["[ar:Artist]"], "lines": [...]}` is also accepted: `lines` holds the array above and `metadata` is optional. A line may include a `background` boolean. JSON from other tools must follow this structure to be imported.
+Use milliseconds for timing. Each line needs nonempty `text`, valid start and end times, and at least
+one valid segment in `tokens`. A line may include a `background` boolean.
+
+You can also wrap the array in `{"metadata": ["[ar:Artist]"], "lines": [...]}`. Put the line array in
+`lines` and omit `metadata` if you have none. JSON from another tool must use this structure.
 
 ### Formats Requiring Conversion
 
-SRT, ASS, QRC, KRC, YRC and other encrypted or compressed lyrics files must be converted to a format listed above. Renaming the extension does not convert the contents. TTML support is limited to this reference, not the entire TTML standard.
+Convert SRT, ASS, QRC, KRC, YRC, and other unsupported files, including encrypted or compressed
+lyrics, to one of the formats above. Convert the contents and use the corresponding extension. For
+TTML, use the timing and structure described in this guide.

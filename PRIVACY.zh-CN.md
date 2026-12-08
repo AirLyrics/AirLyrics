@@ -2,7 +2,7 @@
 
 [English](PRIVACY.md) · [简体中文](PRIVACY.zh-CN.md)
 
-AirLyrics 用于在 Android 上显示同步悬浮歌词。开发者不会从应用接收个人数据。联网功能直接连接各自使用的服务。
+AirLyrics 在 Android 悬浮窗中显示同步歌词。开发者不会从应用接收个人数据。联网功能直接连接各自使用的服务。
 
 ## 数据收集
 
@@ -12,7 +12,7 @@ AirLyrics 不使用统计分析 SDK、广告 SDK、追踪 SDK、自有账号系�
 
 ## 权限说明
 
-AirLyrics 只会在功能需要时请求以下 Android 权限：
+AirLyrics 只在功能需要时请求相应的 Android 权限。
 
 | 权限 / 访问   | 用途                      |
 |-----------|-------------------------|
@@ -30,9 +30,11 @@ AirLyrics 只会在功能需要时请求以下 Android 权限：
 
 ## 本地数据
 
-AirLyrics 可能会在设备上保存应用设置、已选择的媒体源信息、“显示范围”应用选择、本地歌词记录、歌词缓存和最近下载记录。登录 Apple Music 后，AirLyrics 会加密账号令牌和地区信息，并保存在应用私有目录中。已有会话会在能够加密时迁移。Apple 登录页面可能在 Android WebView 中保存 Cookie。
+AirLyrics 可能在设备上保存应用设置、所选媒体源信息、为“显示范围”选择的应用、本地歌词记录、歌词缓存和最近歌词下载记录。
 
-这些数据用于应用功能。联网歌词请求会直接向歌词提供方和音乐目录服务发送下文所述的数据；其他本地数据保留在设备上，除非用户主动导出、分享、备份或转移。
+登录 Apple Music 后，AirLyrics 会加密账号令牌和地区信息，并将其存入应用私有目录。已有会话会在能够加密时迁移。Apple 登录页面可能在 Android WebView 中保存 Cookie。
+
+联网歌词请求会直接向歌词提供方和音乐目录服务发送下文所述的数据。其他本地数据留在设备上，除非用户主动导出、分享、备份或转移。
 
 ## 联网歌词搜索
 
@@ -44,11 +46,13 @@ AirLyrics 可能会在设备上保存应用设置、已选择的媒体源信息�
 
 除 Apple Music 账号请求外，AirLyrics 不会在歌词搜索中加入账号令牌、统计标识或广告标识。
 
-Apple Music 登录在应用内的 Apple 页面完成，AirLyrics 不读取 Apple ID 密码。应用会将保存的账号令牌直接发送给 Apple，用于验证账号和获取歌词。在 AirLyrics 中退出登录会删除应用保存的令牌和地区信息；Apple 页面在 WebView 中的 Cookie 可能仍留在设备上。保存的会话不会随 Android 备份或换机迁移。换机后，需重新登录才能获取 Apple Music 歌词。
+Apple Music 登录在应用内的 Apple 页面完成。AirLyrics 不读取 Apple ID 密码。应用将保存的账号令牌直接发送给 Apple，用于验证账号和获取歌词。
+
+从 AirLyrics 退出登录时，应用会删除保存的令牌和地区信息。Apple 在 WebView 中的 Cookie 可能留在设备上。Android 备份和换机迁移均排除保存的会话。要在新设备上获取 Apple Music 歌词，需重新登录。
 
 选择 Spicy Lyrics 后，AirLyrics 会使用所选 Spotify 播放器提供或你输入的曲目 ID，直接向 Spicy Lyrics API 请求歌词。没有 ID 时，会先向 Spotify 发送歌曲标题以匹配录音。粘贴 ID 搜索时，还会向 Spotify 查询该曲目的标题。Spicy 请求使用应用的 publishable key，这些服务也会收到 IP 地址等正常网络信息。此过程不经过 AirLyrics 服务器。
 
-Spicy 歌词及其编辑内容存放在不参与备份的应用私有目录中，从获取之日起最多可使用 30 天。到期后不可读取，并在访问、启动应用或定期清理时删除；应用停止运行时，Android 可能延迟后台清理。AirLyrics 不为这些内容提供文件导出或分享功能。
+AirLyrics 将 Spicy 歌词和编辑内容保存在应用私有目录中，从获取之日起最多保留 30 天。这些内容不参与备份、文件导出或分享。到期后无法读取，AirLyrics 会在尝试访问、应用启动或定期清理时删除它们。应用停止运行时，Android 可能延迟定期清理。
 
 ## 应用更新
 
@@ -68,6 +72,4 @@ AirLyrics 不设计用于收集任何人的个人数据，包括儿童。
 
 ## 联系方式
 
-如有问题，请通过 GitHub Issues 反馈：
-
-https://github.com/AirLyrics/AirLyrics/issues
+如有疑问或需要报告问题，请使用 [GitHub Issues](https://github.com/AirLyrics/AirLyrics/issues)。

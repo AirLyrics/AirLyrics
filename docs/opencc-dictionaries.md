@@ -7,14 +7,13 @@ is included with the app.
 
 | File | Role |
 | --- | --- |
-| `TSCharacters.txt` | character-level traditional → simplified mapping |
-| `TSPhrases.txt` | phrase overrides for characters that are ambiguous on their own (乾隆, 瞭解) |
-| `TWVariantsRevPhrases.txt` | Taiwan variant phrases that must not be rewritten (著名, 著作) |
-| `TWVariants.txt` | variant pairs; inverted at runtime to map 著 → 着 |
+| `TSCharacters.txt` | Maps traditional characters to simplified characters |
+| `TSPhrases.txt` | Uses phrase context for ambiguous characters, such as 乾隆 and 瞭解 |
+| `TWVariantsRevPhrases.txt` | Preserves Taiwan variant phrases such as 著名 and 著作 |
+| `TWVariants.txt` | Supplies variant pairs that AirLyrics reverses to map 著 to 着 |
 
-Together they reproduce OpenCC's `tw2s` configuration. Only the dictionaries are bundled, not the
-OpenCC engine: lyrics are short strings, so a longest-match lookup over these tables is enough and
-keeps the APK small.
+AirLyrics uses a longest-match lookup over the bundled dictionaries to reproduce OpenCC's
+`tw2s` conversion for short lyric lines. This keeps the APK small.
 
-They are used to compare Chinese text (is this translation a script conversion of the original?)
-and to render the simplified/traditional display preference.
+The conversion helps detect when a translation only changes the Chinese script. AirLyrics also
+uses it to display lyrics in the user's selected script.
