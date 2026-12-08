@@ -78,17 +78,25 @@ object WordByWordLrcParser {
         wordByWordLines: List<WordByWordLine>,
         metadataLines: List<String> = emptyList()
     ): String {
-        val wordByWordLrcLines = wordByWordLines
-            .sortedBy { it.startMs }
-            .map { line ->
-                val segments = line.segments.sortedBy { it.startMs }
-                val segmentText = segments.mapIndexed { index, segment ->
-                    val endTag = if (segments.getOrNull(index + 1)?.startMs == segment.endMs) ""
-                        else "<${formatLrcTimeTag(segment.endMs)}>"
-                    "<${formatLrcTimeTag(segment.startMs)}>${segment.text}$endTag"
-                }.joinToString("")
-                "[${formatLrcTimeTag(line.startMs)}]$segmentText"
+        val wordByWordLrcLines = buildList {
+            wordByWordLines.sortedBy { it.startMs }.forEach { line ->
+                val row = StringBuilder("[${formatLrcTimeTag(line.startMs)}]")
+                val segments = line.segments
+                segments.forEachIndexed { index, segment ->
+                    val nextStartMs = segments.getOrNull(index + 1)?.startMs
+                    row.append("<${formatLrcTimeTag(segment.startMs)}>${segment.text}")
+                    if (nextStartMs != segment.endMs) {
+                        row.append("<${formatLrcTimeTag(segment.endMs)}>")
+                    }
+                    // A separate row preserves overlapping timings without backward LRC tags.
+                    if (nextStartMs != null && nextStartMs < segment.endMs) {
+                        add(row.toString())
+                        row.clear().append("[${formatLrcTimeTag(nextStartMs)}]")
+                    }
+                }
+                add(row.toString())
             }
+        }
 
         return joinMetadataAndLyricLines(metadataLines, wordByWordLrcLines)
     }

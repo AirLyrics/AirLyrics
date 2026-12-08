@@ -30,6 +30,7 @@ import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.UntimedLyrics
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
+import com.andsi.airlyrics.lyrics.providers.AppleLyricsProvider
 import com.andsi.airlyrics.lyrics.providers.SpicyLyricsParser
 import com.andsi.airlyrics.lyrics.providers.spicyFixture
 import com.andsi.airlyrics.lyrics.search.LyricsCandidate
@@ -703,6 +704,50 @@ class LyricsSearchLayoutTest {
     @Config(qualifiers = "zh-rCN-w320dp-h900dp-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun narrowChinesePreviewCopiesDisplayedLyricsAndTranslation() = verifyPreviewCopy(320, "复制歌词")
+
+    @Test fun mockedApplePreviewDisplaysAndCopiesOverlappingVocalsInOrder() {
+        val source = LyricsSearchSource.APPLE
+        val song = target.copy(title = "Overlapping vocals")
+        val response = """
+            {
+              "ok": true,
+              "lrc": "[00:01.00]We go home (oh yeah)",
+              "word_by_word": [{
+                "start_ms": 1000,
+                "end_ms": 4000,
+                "text": "We go home (oh yeah)",
+                "segments": [
+                  {"text": "We ", "start_ms": 1000, "end_ms": 1500},
+                  {"text": "go ", "start_ms": 1500, "end_ms": 2000},
+                  {"text": "home", "start_ms": 2000, "end_ms": 3000},
+                  {"text": "(oh ", "start_ms": 1750, "end_ms": 2500},
+                  {"text": "yeah)", "start_ms": 2500, "end_ms": 4000}
+                ]
+              }]
+            }
+        """.trimIndent()
+        val lyrics = requireNotNull(AppleLyricsProvider.parse(response, song.title, song.artist, song.album, song.durationMs))
+        val expected = """
+            [00:01.00]<00:01.00>We <00:01.50>go <00:02.00>home<00:03.00>
+            [00:01.75]<00:01.75>(oh <00:02.50>yeah)<00:04.00>
+        """.trimIndent()
+        setPreview(source, song, lyrics)
+
+        fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            submitSearch(activity)
+            selectRow(activity, song.title)
+            val content = fixture.content(activity)
+            val displayed = visibleTextViews(content).single { it.isTextSelectable }
+            assertEquals(expected, displayed.text.toString())
+
+            val copy = descendants(content).filterIsInstance<LyricsPreviewCopyButton>()
+                .single { it.isShown && it.contentDescription == activity.getString(R.string.search_copy_lyrics) }
+            assertTrue(copy.performClick())
+            val clipboard = requireNotNull(activity.getSystemService(ClipboardManager::class.java))
+            assertEquals(expected, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+    }
 
     private fun verifyPreviewCopy(width: Int, copyLabel: String) {
         val song = target.copy(title = "あのね", durationMs = 199_000)

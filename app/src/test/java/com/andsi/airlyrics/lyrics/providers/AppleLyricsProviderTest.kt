@@ -2,6 +2,7 @@ package com.andsi.airlyrics.lyrics.providers
 
 import com.andsi.airlyrics.core.text.ChineseText
 import com.andsi.airlyrics.lyrics.WordByWordSegment
+import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -45,6 +46,23 @@ class AppleLyricsProviderTest {
             ),
             echo.translatedSegments.takeLast(2),
         )
+    }
+
+    @Test
+    fun wordByWordLrcKeepsOverlappingEchoTogetherAfterTheMainLyric() {
+        val json = requireNotNull(javaClass.getResource("/apple/rainbow-native.json")).readText()
+        val result = requireNotNull(AppleLyricsProvider.parse(json, "", "", "", 0L))
+        val echoLine = result.wordByWordLines.single { it.startMs == 141_705L }
+
+        val exported = WordByWordLrcParser.wordByWordLinesToWordByWordLrc(listOf(echoLine))
+
+        assertEquals(
+            "[02:21.705]<02:21.705>看<02:22.202>不見<02:23.018>妳的<02:23.834>笑 我" +
+                "<02:24.602>怎麼<02:25.434>睡得<02:26.234>著<02:27.836>\n" +
+                "[02:26.208]<02:26.208>(睡得<02:27.935>著)<02:28.824>",
+            exported,
+        )
+        assertTrue(WordByWordLrcParser.validateForStorage(exported).isValid)
     }
 
     private fun translationsFor(
