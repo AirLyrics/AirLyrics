@@ -493,6 +493,7 @@ internal class FloatingPageScope(
 
     internal fun renderFloatingPreview(latestStyle: FloatingLyricsStyle) {
         previewStyleForAnimation = latestStyle
+        previewHandle?.setRotationDegrees?.invoke(latestStyle.rotationDegrees)
         previewHandle?.updateText?.invoke(if (wordByWordLyricsEnabled()) {
                 wordByWordPreviewText(latestStyle)
             } else {

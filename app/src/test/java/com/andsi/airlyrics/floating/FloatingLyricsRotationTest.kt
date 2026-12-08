@@ -180,6 +180,55 @@ class FloatingLyricsRotationTest {
         assertEquals(saved, FloatingLyricsStyleStore.getRelativePosition(application))
     }
 
+    @Test fun savedManualAngleFitsLandscapeAndSurvivesConfigurationAndReopen() {
+        val saved = FloatingPosition(1f, 1f)
+        FloatingLyricsStyleStore.saveRelativePosition(application, saved)
+        rotate(true)
+        show()
+        val view = requireNotNull(service.lyricsView)
+        val params = view.rootView.layoutParams as WindowManager.LayoutParams
+        val horizontalWidth = params.width
+        val style = FloatingLyricsStyleStore.getStyle(application)
+        FloatingLyricsStyleStore.setStyle(application, style.copy(rotationDegrees = 90))
+        service.onStartCommand(FloatingServiceCommand.ApplyStyle.toIntent(application), 0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertSame(view, service.lyricsView)
+        assertEquals(90f, view.rotation, 0f)
+        assertTrue(params.width < horizontalWidth)
+        assertTrue("A wide lyric must fit the short landscape height", view.scaleX < 1f)
+        assertEquals(view.scaleX, view.scaleY, 0f)
+        assertEquals(saved, FloatingLyricsStyleStore.getRelativePosition(application))
+
+        rotate(false)
+        assertEquals(90f, view.rotation, 0f)
+        assertEquals(1f, view.scaleX, 0f)
+        service.windowController.hide()
+        show()
+        assertEquals(90f, requireNotNull(service.lyricsView).rotation, 0f)
+        assertEquals(saved, FloatingLyricsStyleStore.getRelativePosition(application))
+    }
+
+    @Test fun growingObliqueLyricsClampInPlaceWithoutRewritingTheSavedPosition() {
+        val saved = FloatingPosition(0.4f, 0.1f)
+        FloatingLyricsStyleStore.saveRelativePosition(application, saved)
+        val style = FloatingLyricsStyleStore.getStyle(application)
+        FloatingLyricsStyleStore.setStyle(application, style.copy(rotationDegrees = -35))
+        show()
+        val view = requireNotNull(service.lyricsView)
+        val params = view.rootView.layoutParams as WindowManager.LayoutParams
+        assertEquals(-35f, view.rotation, 0f)
+        val initialX = params.x
+        val initialY = params.y
+        val initialWidth = params.width
+        view.text = "First lyric\nSecond lyric\nThird lyric"
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(params.width > initialWidth)
+        assertEquals(initialX, params.x)
+        assertEquals(initialY, params.y)
+        assertEquals(saved, FloatingLyricsStyleStore.getRelativePosition(application))
+    }
+
     @Test fun lockAndClickThroughSurviveRotation() {
         show()
         service.windowController.setLocked(true)

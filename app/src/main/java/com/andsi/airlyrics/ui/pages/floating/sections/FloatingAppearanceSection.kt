@@ -6,6 +6,7 @@ import android.widget.LinearLayout
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.FloatingLyricsFontFamily
 import com.andsi.airlyrics.core.model.FloatingLyricsFontWeight
+import com.andsi.airlyrics.core.model.FloatingLyricsRotation
 import com.andsi.airlyrics.core.model.FloatingLyricsStyle
 import com.andsi.airlyrics.core.model.FloatingLyricsTextSize
 import com.andsi.airlyrics.ui.model.KeyedOptionItem
@@ -306,6 +307,7 @@ internal fun FloatingPageScope.addAppearanceSection(list: LinearLayout) = with(h
                         restoreDefaults = { current, defaults ->
                             current.copy(
                                 maxWidthPercent = defaults.maxWidthPercent,
+                                rotationDegrees = defaults.rotationDegrees,
                                 paddingHorizontalDp = defaults.paddingHorizontalDp,
                                 paddingVerticalDp = defaults.paddingVerticalDp,
                                 cornerRadiusDp = defaults.cornerRadiusDp
@@ -317,6 +319,15 @@ internal fun FloatingPageScope.addAppearanceSection(list: LinearLayout) = with(h
                             min = 45, max = 100, suffix = "%",
                             write = { applyFloatingMaxWidthPercent(it.maxWidthPercent) }
                         ) { style, value -> style.copy(maxWidthPercent = value) })
+                        addView(edits.slider(
+                            getString(R.string.ui_rotation_angle), FloatingLyricsStyle::rotationDegrees,
+                            min = FloatingLyricsRotation.MIN_DEGREES,
+                            max = FloatingLyricsRotation.MAX_DEGREES,
+                            suffix = "°",
+                            preview = { previewHandle?.setRotationDegrees?.invoke(it.rotationDegrees) }
+                        ) { style, degrees ->
+                            style.copy(rotationDegrees = degrees)
+                        }.apply { seekBar.keyProgressIncrement = 1 })
                         addView(edits.slider(
                             getString(R.string.ui_horizontal_padding), FloatingLyricsStyle::paddingHorizontalDp,
                             min = 0, max = 36, suffix = "dp",

@@ -450,6 +450,7 @@ TTML de tiempo por palabra:
     <string name="ui_white">Blanco</string>
     <string name="ui_width">Ancho</string>
     <string name="ui_window_layout">Diseño de ventana</string>
+    <string name="ui_rotation_angle">Ángulo de rotación</string>
     <string name="ui_yay">¡Genial!</string>
     <string name="ui_overlay_update_failed">Falló la actualización de la superposición</string>
     <string name="ui_scroll_text">Desplazar texto</string>

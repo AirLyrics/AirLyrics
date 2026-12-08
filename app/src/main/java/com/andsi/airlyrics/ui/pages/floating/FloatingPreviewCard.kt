@@ -20,6 +20,7 @@ import androidx.core.animation.doOnEnd
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.color.AirColorUtils
 import com.andsi.airlyrics.core.model.FloatingLyricsStyle
+import com.andsi.airlyrics.design.RotatingContentLayout
 import com.andsi.airlyrics.ui.components.canAnimateFloatingControl
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
 import com.andsi.airlyrics.ui.components.floatingPanelEaseOut
@@ -36,6 +37,7 @@ internal data class FloatingPreviewCardHandle(
     val lyricTextView: TextView,
     val bodyView: View,
     val updateText: (CharSequence) -> Unit,
+    val setRotationDegrees: (Int) -> Unit,
     val isExpanded: () -> Boolean,
     val expansionFraction: () -> Float
 ) {
@@ -54,6 +56,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
     onExpansionFrame: () -> Unit = {}
 ): FloatingPreviewCardHandle {
     lateinit var lyricView: TextView
+    lateinit var lyricLayout: RotatingContentLayout
     lateinit var lyricBody: ScrollView
     lateinit var toggleView: ImageButton
     val toggleSize = dp(FloatingPageTokens.PREVIEW_TOGGLE_TOUCH_SIZE_DP)
@@ -163,14 +166,26 @@ internal fun MainUiHost.createFloatingPreviewCard(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
+        val previewStyle = style()
         lyricView = floatingPreviewText(
             if (isWordByWordLyricsEnabled()) wordByWordPreviewText() else plainPreviewText(),
-            style()
+            previewStyle
         ).apply {
             maxLines = Int.MAX_VALUE
             includeFontPadding = false
         }
+        lyricLayout = RotatingContentLayout(lyricView).apply {
+            rotationDegrees = previewStyle.rotationDegrees
+        }
         lyricBody = object : ScrollView(this@createFloatingPreviewCard) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                lyricLayout.limitPreviewHeight(
+                    if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) null
+                    else (MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom).coerceAtLeast(0)
+                )
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
+
             override fun dispatchTouchEvent(event: MotionEvent): Boolean {
                 if (event.actionMasked == MotionEvent.ACTION_DOWN &&
                     expansionFraction < 1f && event.y >= revealClip.bottom
@@ -182,7 +197,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             isScrollbarFadingEnabled = false
             addView(
-                lyricView,
+                lyricLayout,
                 ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             )
         }
@@ -221,6 +236,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
         lyricTextView = lyricView,
         bodyView = lyricBody,
         updateText = { updateFloatingPreviewText(lyricView, it) },
+        setRotationDegrees = { lyricLayout.rotationDegrees = it },
         isExpanded = ::expanded,
         expansionFraction = { expansionFraction }
     )

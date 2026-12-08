@@ -536,6 +536,35 @@ class FloatingColorPanelTest {
         assertFalse(undo.isEnabled)
     }
 
+    @Test fun windowLayoutRotationSupportsWholeDegreesResetUndoAndColdReload() {
+        open(FloatingPanelId.WINDOW_LAYOUT, initialize = false)
+        val slider = visible(panel()).filterIsInstance<SeekBar>().singleOrNull {
+            it.contentDescription == "Rotation angle"
+        }
+        assertNotNull("Window layout must expose a rotation angle slider", slider)
+        val angle = requireNotNull(slider)
+        fun displayedAngle(): String = androidx.core.view.ViewCompat.getStateDescription(angle).toString()
+
+        assertEquals("0°", displayedAngle())
+        val right = android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+        assertTrue(angle.onKeyDown(right, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, right)))
+        assertEquals("1°", displayedAngle())
+        assertEquals(1f, scope.previewHandle!!.lyricTextView.rotation, 0f)
+        drag(angle, 0f)
+        assertEquals("-180°", displayedAngle())
+        drag(angle, 1f)
+        assertEquals("180°", displayedAngle())
+        assertEquals(180f, scope.previewHandle!!.lyricTextView.rotation, 0f)
+
+        action(R.string.ui_reset_to_default).performClick()
+        assertEquals(0f, scope.previewHandle!!.lyricTextView.rotation, 0f)
+        action(R.string.ui_undo).performClick()
+        assertEquals(180f, scope.previewHandle!!.lyricTextView.rotation, 0f)
+
+        coldRestart(FloatingPanelId.WINDOW_LAYOUT)
+        assertEquals(180f, scope.previewHandle!!.lyricTextView.rotation, 0f)
+    }
+
     @Test fun textPresetsStayInTwoRowsAndRgbKeepsBothAlphaAndHighlightColor() {
         open(FloatingPanelId.TEXT_COLOR)
         val highlight = host.floatingStyle().wordByWordHighlightColor

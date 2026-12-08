@@ -19,12 +19,21 @@ data class FloatingLyricsStyle(
     val fontWeight: Int = FloatingLyricsFontWeight.DEFAULT,
     val glow: LyricsGlowStyle = LyricsGlowStyle(),
     val backgroundBlurPercent: Int = 0,
-    val customFontId: String? = null
+    val customFontId: String? = null,
+    val rotationDegrees: Int = FloatingLyricsRotation.DEFAULT_DEGREES,
 ) {
     val fontId: String
         get() = if (fontFamily == FloatingLyricsFontFamily.CUSTOM) {
             customFontId ?: FloatingLyricsFontFamily.CUSTOM.key
         } else fontFamily.key
+}
+
+internal object FloatingLyricsRotation {
+    const val MIN_DEGREES = -180
+    const val MAX_DEGREES = 180
+    const val DEFAULT_DEGREES = 0
+
+    fun normalize(degrees: Int): Int = degrees.coerceIn(MIN_DEGREES, MAX_DEGREES)
 }
 
 internal object FloatingLyricsTextSize {

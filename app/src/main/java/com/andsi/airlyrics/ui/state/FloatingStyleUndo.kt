@@ -6,6 +6,8 @@ import com.andsi.airlyrics.core.color.AirColorUtils
 import com.andsi.airlyrics.core.model.FloatingLyricsFontFamily
 import com.andsi.airlyrics.core.model.FloatingLyricsStyle
 
+private const val KEY_ROTATION_DEGREES = "rotationDegrees"
+
 internal fun FloatingLyricsStyle.undoChangesTo(next: FloatingLyricsStyle): Bundle = Bundle().apply {
     if (presetName != next.presetName) putString("presetName", presetName)
     if (textSizeSp != next.textSizeSp) putFloat("textSizeSp", textSizeSp)
@@ -21,6 +23,7 @@ internal fun FloatingLyricsStyle.undoChangesTo(next: FloatingLyricsStyle): Bundl
     if (paddingHorizontalDp != next.paddingHorizontalDp) putInt("paddingHorizontalDp", paddingHorizontalDp)
     if (paddingVerticalDp != next.paddingVerticalDp) putInt("paddingVerticalDp", paddingVerticalDp)
     if (maxWidthPercent != next.maxWidthPercent) putInt("maxWidthPercent", maxWidthPercent)
+    if (rotationDegrees != next.rotationDegrees) putInt(KEY_ROTATION_DEGREES, rotationDegrees)
     if (gravity != next.gravity) putInt("gravity", gravity)
     if (fontFamily != next.fontFamily || customFontId != next.customFontId) {
         putString("fontFamily", fontFamily.key)
@@ -47,6 +50,7 @@ internal fun FloatingLyricsStyle.restoreFields(snapshot: Bundle): FloatingLyrics
     paddingHorizontalDp = if (snapshot.containsKey("paddingHorizontalDp")) snapshot.getInt("paddingHorizontalDp") else paddingHorizontalDp,
     paddingVerticalDp = if (snapshot.containsKey("paddingVerticalDp")) snapshot.getInt("paddingVerticalDp") else paddingVerticalDp,
     maxWidthPercent = if (snapshot.containsKey("maxWidthPercent")) snapshot.getInt("maxWidthPercent") else maxWidthPercent,
+    rotationDegrees = snapshot.getInt(KEY_ROTATION_DEGREES, rotationDegrees),
     gravity = if (snapshot.containsKey("gravity")) snapshot.getInt("gravity") else gravity,
     fontFamily = if (snapshot.containsKey("fontFamily")) FloatingLyricsFontFamily.fromKey(snapshot.getString("fontFamily")) else fontFamily,
     customFontId = if (snapshot.containsKey("customFontId")) snapshot.getString("customFontId") else customFontId,

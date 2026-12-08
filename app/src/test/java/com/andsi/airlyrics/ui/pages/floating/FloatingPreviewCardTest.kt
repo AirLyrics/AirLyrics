@@ -144,6 +144,39 @@ class FloatingPreviewCardTest {
     }
 
     @Test
+    fun angledPreviewFitsInTheSpaceUsedAtZeroDegrees() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+            .also { activityController = it }.get()
+        val host = activity.graph.uiHost
+        host.windowLayout = WindowLayoutSpec(360f, 640f, 1f)
+        val lyrics = "Original preview line\nTranslation preview"
+        val handle = host.createFloatingPreviewCard(
+            isExpanded = { true },
+            setExpanded = {},
+            style = { host.floatingStyle() },
+            isWordByWordLyricsEnabled = { false },
+            plainPreviewText = { lyrics },
+            wordByWordPreviewText = { lyrics },
+        )
+        fun layout() {
+            handle.cardView.measure(
+                View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.AT_MOST),
+            )
+            handle.cardView.layout(0, 0, 360, handle.cardView.measuredHeight)
+        }
+
+        layout()
+        val height = handle.bodyView.height
+        assertTrue(height > 0)
+        handle.setRotationDegrees(45)
+        layout()
+        assertEquals("The rotated preview must fit above the settings controls", height, handle.bodyView.height)
+        assertTrue(handle.lyricTextView.scaleX < 1f)
+        assertEquals(lyrics, handle.lyricTextView.text.toString())
+    }
+
+    @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun foldRetargetsFromTheVisibleFrameAndPreservesTheSettingsViewport() {
         ShadowChoreographer.setPaused(true)

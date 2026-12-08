@@ -3,9 +3,11 @@ package com.andsi.airlyrics.floating
 import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Rect
+import android.graphics.Region
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.provider.Settings
@@ -21,6 +23,7 @@ import androidx.core.graphics.drawable.toDrawable
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.color.AirColorUtils
 import com.andsi.airlyrics.core.model.FloatingPosition
+import com.andsi.airlyrics.design.RotatingContentLayout
 import com.andsi.airlyrics.settings.store.FloatingLyricsFontStore
 import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
 import kotlin.math.abs
@@ -43,7 +46,8 @@ class FloatingLyricsWindow internal constructor(
     private val windowManager = windowContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
-    private var lyricsView: TextView? = null
+    private var content: OverlayContent? = null
+    private val lyricsView get() = content?.lyrics
     private var overlayDialog: Dialog? = null
     private var params: WindowManager.LayoutParams? = null
     private var position: FloatingPosition? = null
@@ -159,10 +163,11 @@ class FloatingLyricsWindow internal constructor(
             }
         }
 
+        val frame = OverlayContent(view)
         view.setOnTouchListener(::handleTouch)
 
         return runCatching {
-            lyricsView = view
+            content = frame
             overlayDialog = dialog
             position = FloatingLyricsStyleStore.getRelativePosition(context)
             positionUsesLegacyBasis = position != null && FloatingLyricsStyleStore.usesLegacyVerticalPosition(context)
@@ -172,21 +177,21 @@ class FloatingLyricsWindow internal constructor(
                 val attributes = window.attributes
                 params = attributes
                 dialog.setContentView(
-                    view,
+                    frame,
                     ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
+                        ViewGroup.LayoutParams.MATCH_PARENT
                     )
                 )
-                applyStyle(view)
+                applyStyle(frame)
                 window.decorView.setPadding(0, 0, 0, 0)
-                calculateLayout(view, attributes, remap = true)
+                calculateLayout(frame, attributes, remap = true)
                 dialog.show()
             } else {
                 params = layoutParams
-                applyStyle(view)
-                calculateLayout(view, layoutParams, remap = true)
-                windowManager.addView(view, layoutParams)
+                applyStyle(frame)
+                calculateLayout(frame, layoutParams, remap = true)
+                windowManager.addView(frame, layoutParams)
             }
             view.onWindowConfigurationChanged = ::onConfigurationChanged
             view.addOnLayoutChangeListener(layoutListener)
@@ -205,12 +210,13 @@ class FloatingLyricsWindow internal constructor(
     }
 
     fun hide(notifyVisibilityChanged: Boolean = true): Boolean {
-        val view = lyricsView
+        val frame = content
+        val view = frame?.lyrics
         view?.removeCallbacks(refreshLayout)
         view?.removeCallbacks(refreshDragInsets)
         view?.removeOnLayoutChangeListener(layoutListener)
         view?.rootView?.setOnApplyWindowInsetsListener(null)
-        (view as? FloatingLyricsTextView)?.onWindowConfigurationChanged = null
+        view?.onWindowConfigurationChanged = null
         gestureActive = false
         dragRelayoutPending = false
         dragInsetsRefreshPosted = false
@@ -224,11 +230,11 @@ class FloatingLyricsWindow internal constructor(
         val removed = runCatching {
             val dialog = overlayDialog
             if (dialog != null) dialog.dismiss()
-            else if (view != null) windowManager.removeView(view)
+            else frame?.let(windowManager::removeView)
         }.isSuccess
 
         overlayDialog = null
-        lyricsView = null
+        content = null
         params = null
         if (notifyVisibilityChanged) {
             onVisibilityChanged(false)
@@ -237,11 +243,11 @@ class FloatingLyricsWindow internal constructor(
     }
 
     fun applyStyle(): Boolean {
-        val view = lyricsView ?: return true
+        val frame = content ?: return true
         val p = params ?: return true
         return runCatching {
-            applyStyle(view)
-            if (calculateLayout(view, p, remap = true)) windowManager.updateViewLayout(view.rootView, p)
+            applyStyle(frame)
+            if (calculateLayout(frame, p, remap = true)) windowManager.updateViewLayout(frame.rootView, p)
             true
         }.getOrElse {
             hideAfterFailure()
@@ -268,6 +274,7 @@ class FloatingLyricsWindow internal constructor(
     private fun handleTouch(view: View, event: MotionEvent): Boolean {
         val p = params ?: return false
         val isLocked = FloatingLyricsStyleStore.isLocked(context)
+        val screenEvent = content?.windowTouchEvent ?: event
 
         return when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -276,8 +283,8 @@ class FloatingLyricsWindow internal constructor(
                 dragRelayoutPending = false
                 startX = p.x
                 startY = p.y
-                touchStartX = event.rawX
-                touchStartY = event.rawY
+                touchStartX = screenEvent.rawX
+                touchStartY = screenEvent.rawY
                 true
             }
 
@@ -285,13 +292,13 @@ class FloatingLyricsWindow internal constructor(
                 if (isLocked || !gestureActive) {
                     true
                 } else {
-                    if (!dragging && isClick(event)) return true
+                    if (!dragging && isClick(screenEvent)) return true
                     dragging = true
                     val bounds = geometry ?: return true
-                    val dx = (event.rawX - touchStartX).toInt() *
+                    val dx = (screenEvent.rawX - touchStartX).toInt() *
                         if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
                     val x = bounds.clampX(startX + dx)
-                    val y = bounds.clampY(startY + (event.rawY - touchStartY).toInt())
+                    val y = bounds.clampY(startY + (screenEvent.rawY - touchStartY).toInt())
                     if (p.x == x && p.y == y) return true
                     p.x = x
                     p.y = y
@@ -304,7 +311,7 @@ class FloatingLyricsWindow internal constructor(
 
             MotionEvent.ACTION_UP -> {
                 if (!gestureActive) return true
-                if (!dragging && isClick(event)) {
+                if (!dragging && isClick(screenEvent)) {
                     val textView = view as? TextView
                     val layout = textView?.layout
                     val text = textView?.text as? android.text.Spanned
@@ -343,8 +350,13 @@ class FloatingLyricsWindow internal constructor(
             abs(event.rawY - touchStartY) <= threshold
     }
 
-    private fun applyStyle(view: TextView) {
+    private fun applyStyle(frame: OverlayContent) {
         val style = FloatingLyricsStyleStore.getStyle(context)
+        val view = frame.lyrics
+        if (frame.rotationDegrees != style.rotationDegrees) {
+            gestureActive = false
+            frame.rotationDegrees = style.rotationDegrees
+        }
 
         view.textSize = style.textSizeSp
         FloatingLyricsFontStore.applyTypeface(
@@ -381,13 +393,12 @@ class FloatingLyricsWindow internal constructor(
             }
         } else null
         val window = overlayDialog?.window
-        if (window == null) {
-            view.background = background
-            return
-        }
-        window.setBackgroundDrawable(background ?: Color.TRANSPARENT.toDrawable())
-        if (Build.VERSION.SDK_INT >= 31) {
-            val radius = if (style.backgroundEnabled) {
+        // System background blur follows the axis-aligned window outline.
+        val windowBackground = background?.takeIf { window != null && style.rotationDegrees % 90 == 0 }
+        view.background = if (windowBackground == null) background else null
+        window?.setBackgroundDrawable(windowBackground ?: Color.TRANSPARENT.toDrawable())
+        if (window != null && Build.VERSION.SDK_INT >= 31) {
+            val radius = if (windowBackground != null) {
                 (dp(32) * style.backgroundBlurPercent.coerceIn(0, 100) / 100f)
                     .roundToInt().coerceAtMost(150)
             } else 0
@@ -411,12 +422,12 @@ class FloatingLyricsWindow internal constructor(
     }
 
     private fun updateLayout(remap: Boolean, refreshArea: Boolean, remeasure: Boolean) {
-        val view = lyricsView ?: return
+        val frame = content ?: return
         val p = params ?: return
         runCatching {
-            if (remap) applyStyle(view)
-            if (calculateLayout(view, p, remap, refreshArea, remeasure || remap)) {
-                windowManager.updateViewLayout(view.rootView, p)
+            if (remap) applyStyle(frame)
+            if (calculateLayout(frame, p, remap, refreshArea, remeasure || remap)) {
+                windowManager.updateViewLayout(frame.rootView, p)
             }
         }.onFailure {
             Log.w("FloatingLyricsWindow", "Unable to update overlay geometry", it)
@@ -445,21 +456,17 @@ class FloatingLyricsWindow internal constructor(
         return FloatingWindowArea(size.x.coerceAtLeast(1), size.y.coerceAtLeast(1))
     }
 
-    private fun measureGeometry(view: TextView, area: FloatingWindowArea): FloatingWindowGeometry {
+    private fun measureGeometry(frame: OverlayContent, area: FloatingWindowArea): FloatingWindowGeometry {
         val width = FloatingWindowGeometry.width(
             area.width, FloatingLyricsStyleStore.getStyle(context).maxWidthPercent
         )
-        if (view.minWidth != width) view.minWidth = width
-        if (view.maxWidth != width) view.maxWidth = width
+        val view = frame.lyrics
         if (view.maxHeight != area.height) view.maxHeight = area.height
-        view.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(area.height, View.MeasureSpec.AT_MOST)
-        )
-        return FloatingWindowGeometry(area, width, view.measuredHeight)
+        frame.measureForWindow(width, area.width, area.height)
+        return FloatingWindowGeometry(area, frame.measuredWidth, frame.measuredHeight)
     }
 
-    private fun initialPosition(view: TextView, geometry: FloatingWindowGeometry): FloatingPosition {
+    private fun initialPosition(view: View, geometry: FloatingWindowGeometry): FloatingPosition {
         val area = geometry.area
         val (x, y) = FloatingLyricsStyleStore.getPosition(context)
         val initialY = y.coerceIn(0, area.height) + area.legacyTopOffset
@@ -474,31 +481,37 @@ class FloatingLyricsWindow internal constructor(
     }
 
     private fun calculateLayout(
-        view: TextView,
+        frame: OverlayContent,
         p: WindowManager.LayoutParams,
         remap: Boolean,
         refreshArea: Boolean = false,
         remeasure: Boolean = true,
     ): Boolean {
+        val view = frame.lyrics
         val previous = geometry
-        val area = if (refreshArea || previous == null) availableWindowArea(view) else previous.area
+        val area = if (refreshArea || previous == null) availableWindowArea(frame) else previous.area
         val areaChanged = previous?.area != area
-        val next = if (remeasure || areaChanged) measureGeometry(view, area) else previous
+        val previousContentWidth = view.measuredWidth
+        val next = if (remeasure || areaChanged) measureGeometry(frame, area) else previous
         if (areaChanged) gestureActive = false
 
         val saved = position
-        val migrated = if (positionUsesLegacyBasis && saved != null) next.rebaseLegacyPosition(saved) else null
+        val positionBasis = if (frame.rotationDegrees != 0 && (saved == null || positionUsesLegacyBasis)) {
+            next.copy(width = view.measuredWidth, height = view.measuredHeight)
+        } else next
+        val migrated = if (positionUsesLegacyBasis && saved != null) positionBasis.rebaseLegacyPosition(saved) else null
         if (migrated != null && view.isAttachedToWindow) saveRelativePosition(migrated)
-        val relative = migrated ?: saved ?: initialPosition(view, next)
-        val (x, y) = if (remap || areaChanged || previous.width != next.width || migrated != null) {
+        val relative = migrated ?: saved ?: initialPosition(view, positionBasis)
+        val (x, y) = if (remap || areaChanged || previousContentWidth != view.measuredWidth || migrated != null) {
             next.coordinates(relative)
         } else next.clampX(p.x) to next.clampY(p.y)
         val fitChanged = if (Build.VERSION.SDK_INT >= 30 && p.fitInsetsTypes != area.fitInsetsTypes) {
             p.fitInsetsTypes = area.fitInsetsTypes
             true
         } else false
-        val changed = fitChanged || p.width != next.width || p.x != x || p.y != y
+        val changed = fitChanged || p.width != next.width || p.height != next.height || p.x != x || p.y != y
         p.width = next.width
+        p.height = next.height
         p.x = x
         p.y = y
         geometry = next
@@ -536,6 +549,53 @@ class FloatingLyricsWindow internal constructor(
 
     private fun dp(value: Int): Int {
         return (value * windowContext.resources.displayMetrics.density).toInt()
+    }
+
+    private class OverlayContent(val lyrics: FloatingLyricsTextView) : RotatingContentLayout(lyrics) {
+        private val origin = IntArray(2)
+        private val outline = Path()
+        private val clip = Region()
+        private val touchRegion = Region()
+        private val appliedTouchRegion = Region()
+
+        var windowTouchEvent: MotionEvent? = null
+            private set
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            super.onLayout(changed, left, top, right, bottom)
+            if (Build.VERSION.SDK_INT < 33) return
+            val surface = rootSurfaceControl ?: return
+            if (rotationDegrees % 90 == 0) {
+                if (!appliedTouchRegion.isEmpty) {
+                    surface.setTouchableRegion(null)
+                    appliedTouchRegion.setEmpty()
+                }
+                return
+            }
+
+            getLocationInWindow(origin)
+            outline.rewind()
+            outline.addRect(0f, 0f, lyrics.width.toFloat(), lyrics.height.toFloat(), Path.Direction.CW)
+            outline.transform(lyrics.matrix)
+            outline.offset((origin[0] + lyrics.left).toFloat(), (origin[1] + lyrics.top).toFloat())
+            clip.set(origin[0], origin[1], origin[0] + width, origin[1] + height)
+            touchRegion.setPath(outline, clip)
+            // Setting a touch region schedules another layout pass.
+            if (touchRegion != appliedTouchRegion) {
+                surface.setTouchableRegion(touchRegion)
+                appliedTouchRegion.set(touchRegion)
+            }
+        }
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            // Some Android versions derive raw coordinates from the event's child transform.
+            windowTouchEvent = event
+            return try {
+                super.dispatchTouchEvent(event)
+            } finally {
+                windowTouchEvent = null
+            }
+        }
     }
 
     private companion object {

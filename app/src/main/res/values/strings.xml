@@ -452,6 +452,7 @@ Word-timed TTML:
     <string name="ui_white">White</string>
     <string name="ui_width">Width</string>
     <string name="ui_window_layout">Window layout</string>
+    <string name="ui_rotation_angle">Rotation angle</string>
     <string name="ui_yay">Yay!</string>
     <string name="ui_overlay_update_failed">Overlay update failed</string>
     <string name="ui_scroll_text">Scroll text</string>

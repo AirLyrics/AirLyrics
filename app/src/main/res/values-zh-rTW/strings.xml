@@ -448,6 +448,7 @@
     <string name="ui_white">白</string>
     <string name="ui_width">寬度</string>
     <string name="ui_window_layout">視窗版面</string>
+    <string name="ui_rotation_angle">旋轉角度</string>
     <string name="ui_yay">我會非常非常非常開心的！</string>
     <string name="ui_overlay_update_failed">懸浮窗更新失敗</string>
     <string name="ui_scroll_text">捲動查看</string>

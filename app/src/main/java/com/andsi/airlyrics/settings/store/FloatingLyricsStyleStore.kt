@@ -7,6 +7,7 @@ import com.andsi.airlyrics.core.model.FloatingPosition
 import com.andsi.airlyrics.core.model.FloatingLyricsFontFamily
 import com.andsi.airlyrics.core.model.FloatingLyricsFontWeight
 import com.andsi.airlyrics.core.model.FloatingLyricsPreset
+import com.andsi.airlyrics.core.model.FloatingLyricsRotation
 import com.andsi.airlyrics.core.model.FloatingLyricsStyle
 import com.andsi.airlyrics.core.model.FloatingLyricsTextSize
 import com.andsi.airlyrics.core.model.LyricsGlowStyle
@@ -35,6 +36,7 @@ object FloatingLyricsStyleStore {
     private const val KEY_PADDING_HORIZONTAL = "padding_horizontal"
     private const val KEY_PADDING_VERTICAL = "padding_vertical"
     private const val KEY_MAX_WIDTH_PERCENT = "max_width_percent"
+    private const val KEY_ROTATION_DEGREES = "rotation_degrees"
     private const val KEY_GRAVITY = "gravity"
     private const val KEY_FONT_FAMILY = "font_family"
     private const val KEY_CUSTOM_FONT_ID = "custom_font_id"
@@ -152,7 +154,10 @@ object FloatingLyricsStyleStore {
                 prefs.getInt(KEY_FONT_WEIGHT, FloatingLyricsFontWeight.DEFAULT)
             ),
             glow = getGlowStyle(context),
-            customFontId = prefs.getString(KEY_CUSTOM_FONT_ID)
+            customFontId = prefs.getString(KEY_CUSTOM_FONT_ID),
+            rotationDegrees = FloatingLyricsRotation.normalize(
+                prefs.getInt(KEY_ROTATION_DEGREES, FloatingLyricsRotation.DEFAULT_DEGREES)
+            )
         )
         val available = FloatingLyricsFontStore.normalizeStyle(context, style)
         if (available.fontFamily.key != prefs.getString(KEY_FONT_FAMILY,
@@ -208,6 +213,7 @@ object FloatingLyricsStyleStore {
             putInt(KEY_PADDING_HORIZONTAL, style.paddingHorizontalDp)
             putInt(KEY_PADDING_VERTICAL, style.paddingVerticalDp)
             putInt(KEY_MAX_WIDTH_PERCENT, style.maxWidthPercent)
+            putInt(KEY_ROTATION_DEGREES, FloatingLyricsRotation.normalize(style.rotationDegrees))
             putInt(KEY_GRAVITY, style.gravity)
             putString(KEY_FONT_FAMILY, available.fontFamily.key)
             putString(KEY_CUSTOM_FONT_ID, available.customFontId)
