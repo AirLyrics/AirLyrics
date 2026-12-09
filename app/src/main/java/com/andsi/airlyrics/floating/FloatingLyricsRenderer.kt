@@ -1,9 +1,12 @@
 package com.andsi.airlyrics.floating
 
 import android.graphics.Color
+import android.text.NoCopySpan
+import android.text.Spannable
 import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.AbsoluteSizeSpan
 import com.andsi.airlyrics.core.model.displayText
@@ -90,6 +93,8 @@ internal class FloatingLyricsRenderer(
     private var lyricsOffsetMs: Long = 0L
     private var currentMessage: (() -> String)? = null
     private var lastRenderedText: String? = null
+
+    private object RecolorableLyrics : NoCopySpan
 
     private data class SpicyCacheKey(
         val line: WordByWordLine,
@@ -703,7 +708,16 @@ internal class FloatingLyricsRenderer(
         if (!preserveTextAnimation || lastRenderedText != textKey || displayedInterlude != null) {
             resetTextAnimationState(view)
         }
-        view.text = credited(text)
+        val renderedText = credited(text)
+        val recolorable = renderedText is Spanned && isWordByWordActive() && renderedText.hasRecolorableStyles()
+        // Mark the live buffer after assignment so spans installed by TextView can stay in place.
+        val bufferType = if (recolorable) TextView.BufferType.SPANNABLE else TextView.BufferType.NORMAL
+        view.setText(renderedText, bufferType)
+        if (recolorable) {
+            (view.text as? Spannable)?.let { buffer ->
+                buffer.setSpan(RecolorableLyrics, 0, buffer.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+            }
+        }
         lastRenderedText = textKey
         displayedInterlude = null
         updateSpicyPlayback()
@@ -728,10 +742,18 @@ internal class FloatingLyricsRenderer(
             val next = text as? Spanned
             val oldSpans = old?.getSpans(0, old.length, SpicyLyricsSpan::class.java).orEmpty()
             val nextSpans = next?.getSpans(0, next.length, SpicyLyricsSpan::class.java).orEmpty()
-            if (oldSpans.isNotEmpty() && oldSpans.size == nextSpans.size && oldSpans.indices.all {
-                oldSpans[it].timing == nextSpans[it].timing && oldSpans[it].highlight == nextSpans[it].highlight && old!!.getSpanStart(oldSpans[it]) == next!!.getSpanStart(nextSpans[it])
-            }) { updateSpicyPlayback(); return }
+            if (old != null && next != null && oldSpans.isNotEmpty() &&
+                sameSpans(old, oldSpans, next, nextSpans, ::sameSpicyHighlight)
+            ) {
+                updateSpicyPlayback()
+                return
+            }
         }
+        if (isWordByWordTick && sameLyrics && access?.attribution == null && updateHighlightColors(text)) {
+            updateSpicyPlayback()
+            return
+        }
+
         val mode = switchAnimationModeProvider()
         if (isWordByWordTick || lastRenderedText == null) {
             setTextImmediately(text)
@@ -742,6 +764,49 @@ internal class FloatingLyricsRenderer(
             LyricsSwitchAnimationMode.NONE, LyricsSwitchAnimationMode.SPICY -> setTextImmediately(text)
             LyricsSwitchAnimationMode.FADE -> fadeInText(text, textKey)
         }
+    }
+
+    private fun updateHighlightColors(text: CharSequence): Boolean {
+        val next = text as? Spanned ?: return false
+        val current = textViewProvider()?.text as? Spannable ?: return false
+        if (current.getSpanStart(RecolorableLyrics) < 0 || !TextUtils.equals(current, next) ||
+            !next.hasRecolorableStyles()
+        ) return false
+
+        val currentHalos = current.getSpans(0, current.length, SpicyLyricsSpan::class.java)
+        val nextHalos = next.getSpans(0, next.length, SpicyLyricsSpan::class.java)
+        if (!sameSpans(current, currentHalos, next, nextHalos, ::sameSpicyHighlight)) return false
+
+        val currentColors = current.getSpans(0, current.length, ForegroundColorSpan::class.java)
+        val nextColors = next.getSpans(0, next.length, ForegroundColorSpan::class.java)
+        if (!sameSpans(current, currentColors, next, nextColors) { a, b -> a.foregroundColor == b.foregroundColor }) {
+            currentColors.forEach(current::removeSpan)
+            for (span in nextColors) {
+                current.setSpan(span, next.getSpanStart(span), next.getSpanEnd(span), next.getSpanFlags(span))
+            }
+        }
+        return true
+    }
+
+    private fun Spanned.hasRecolorableStyles(): Boolean =
+        getSpans(0, length, Any::class.java).all { it is ForegroundColorSpan || (it is SpicyLyricsSpan && it.haloOnly) }
+
+    private fun sameSpicyHighlight(a: SpicyLyricsSpan, b: SpicyLyricsSpan): Boolean =
+        a.timing == b.timing && a.highlight == b.highlight && a.haloOnly == b.haloOnly
+
+    private inline fun <T : Any> sameSpans(
+        current: Spanned,
+        currentSpans: Array<out T>,
+        next: Spanned,
+        nextSpans: Array<out T>,
+        sameStyle: (T, T) -> Boolean,
+    ): Boolean = currentSpans.size == nextSpans.size && currentSpans.indices.all { index ->
+        val old = currentSpans[index]
+        val new = nextSpans[index]
+        sameStyle(old, new) &&
+            current.getSpanStart(old) == next.getSpanStart(new) &&
+            current.getSpanEnd(old) == next.getSpanEnd(new) &&
+            current.getSpanFlags(old) == next.getSpanFlags(new)
     }
 
     private fun sameSpicyLineSpans(oldText: CharSequence, nextText: CharSequence): Boolean {
@@ -761,7 +826,7 @@ internal class FloatingLyricsRenderer(
     private fun fadeInText(text: CharSequence, textKey: String) {
         val view = textViewProvider() ?: return
         cancelTextAnimation(view)
-        view.text = credited(text)
+        view.setText(credited(text), TextView.BufferType.NORMAL)
         lastRenderedText = textKey
         displayedInterlude = null
         updateSpicyPlayback()

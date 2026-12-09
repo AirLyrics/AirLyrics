@@ -75,12 +75,10 @@ internal class SpicyLineDrawing(private val view: FloatingLyricsTextView) {
 
     private class Group(
         val span: SpicyLineSpan, val top: Float, val bottom: Float,
-        val left: Float, val right: Float, val rtl: Boolean, val runs: List<Run>,
-        val glow: SpicySpring
+        val left: Float, val right: Float, val rtl: Boolean, val pivotX: Float,
+        val runs: List<Run>, val glow: SpicySpring
     )
 
-    private var cachedLayout: Layout? = null
-    private var cachedText: CharSequence? = null
     private var groups = emptyList<Group>()
     private var lastPosition: Long? = null
     private var lastFrame = 0L
@@ -88,20 +86,11 @@ internal class SpicyLineDrawing(private val view: FloatingLyricsTextView) {
     fun reset() {
         for (group in groups) group.span.hidden = false
         groups = emptyList()
-        cachedLayout = null
-        cachedText = null
         lastPosition = null
         lastFrame = 0L
     }
 
-    fun invalidateLayout() {
-        cachedLayout = null
-    }
-
-    fun prepare() {
-        val layout = view.layout ?: return
-        val text = view.text as? Spanned ?: return
-        if (layout === cachedLayout && text === cachedText) return
+    fun prepare(layout: Layout, text: Spanned) {
         val previous = groups.associateBy { it.span.timing }
         for (group in groups) group.span.hidden = false
         val built = mutableListOf<Group>()
@@ -155,19 +144,21 @@ internal class SpicyLineDrawing(private val view: FloatingLyricsTextView) {
             val top = layout.getLineTop(first).toFloat()
             val bottom = layout.getLineBottom(last).toFloat()
             val rtl = layout.getParagraphDirection(first) < 0
+            val pivotX = when (layout.getParagraphAlignment(first)) {
+                Layout.Alignment.ALIGN_CENTER -> (left + right) / 2f
+                Layout.Alignment.ALIGN_OPPOSITE -> if (rtl) left else right
+                else -> if (rtl) right else left
+            }
             runs.forEach { it.configure((bottom - top).coerceAtLeast(1f), (right - left).coerceAtLeast(1f), rtl) }
-            built += Group(span, top, bottom, left, right, rtl, runs,
+            built += Group(span, top, bottom, left, right, rtl, pivotX, runs,
                 previous[span.timing]?.glow ?: SpicySpring(1.0, .5, 0f))
             span.hidden = span.animated
         }
         groups = built
-        cachedLayout = layout
-        cachedText = text
     }
 
-    fun draw(canvas: Canvas, position: Long, now: Long) {
-        prepare()
-        val text = view.text as? Spanned ?: return
+    fun draw(canvas: Canvas, text: Spanned, position: Long, now: Long) {
+        if (groups.isEmpty()) return
         val last = lastPosition
         val seek = last == null || position < last || abs(position - last) > 250
         val delta = if (lastFrame == 0L || position == last) 0.0
@@ -181,14 +172,8 @@ internal class SpicyLineDrawing(private val view: FloatingLyricsTextView) {
             if (seek || !motion) group.glow.reset(targetGlow)
             val glow = if (active) group.glow.step(targetGlow, delta).coerceIn(0f, 1f) else 0f
             val scale = if (motion && group.span.animated) lineScale(position, timing.startMs, timing.endMs) else 1f
-            val alignment = view.layout.getParagraphAlignment(view.layout.getLineForOffset(text.getSpanStart(group.span)))
-            val pivotX = when (alignment) {
-                Layout.Alignment.ALIGN_CENTER -> (group.left + group.right) / 2f
-                Layout.Alignment.ALIGN_OPPOSITE -> if (group.rtl) group.left else group.right
-                else -> if (group.rtl) group.right else group.left
-            }
             canvas.withSave {
-                scale(scale, scale, pivotX, (group.top + group.bottom) / 2f)
+                scale(scale, scale, group.pivotX, (group.top + group.bottom) / 2f)
                 for (run in group.runs) {
                     if (group.rtl) run.matrix.setTranslate(group.right - progress * (group.right - group.left), 0f)
                     else run.matrix.setTranslate(0f, group.top + progress * (group.bottom - group.top))

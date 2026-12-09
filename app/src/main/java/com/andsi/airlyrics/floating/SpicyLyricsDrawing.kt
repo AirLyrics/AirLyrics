@@ -53,18 +53,17 @@ internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
         val target = SpicyLyricsCurves.Pose()
         val halo = LyricsHalo(view, paint, span.highlight)
     }
-    private var cachedLayout: Layout? = null
-    private var cachedText: CharSequence? = null
     private var runs = emptyList<Run>()
     private var lastPosition: Long? = null
     private var lastFrame = 0L
 
     fun reset() {
         for (run in runs) run.span.hidden = false
-        cachedLayout = null; cachedText = null; runs = emptyList(); lastPosition = null
+        runs = emptyList()
+        lastPosition = null
     }
 
-    private fun rebuild(layout: Layout, text: Spanned) {
+    fun prepare(layout: Layout, text: Spanned) {
         val previous = runs.associateBy { RunKey(it.span.timing, it.start, it.end, it.span.haloOnly) }
         for (run in runs) run.span.hidden = false
         val built = mutableListOf<Run>()
@@ -116,25 +115,10 @@ internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
             }
         }
         runs = built
-        cachedLayout = layout
-        cachedText = text
     }
 
-    fun invalidateLayout() {
-        // Keep the old runs so rebuilding preserves their playback springs.
-        cachedLayout = null
-    }
-
-    fun prepare() {
-        val layout = view.layout ?: return
-        val text = view.text as? Spanned ?: return
-        if (layout !== cachedLayout || text !== cachedText) rebuild(layout, text)
-    }
-
-    fun draw(canvas: Canvas, position: Long, now: Long) {
-        val layout = view.layout ?: return
-        val text = view.text as? Spanned ?: return
-        if (layout !== cachedLayout || text !== cachedText) rebuild(layout, text)
+    fun draw(canvas: Canvas, text: Spanned, position: Long, now: Long) {
+        if (runs.isEmpty()) return
         val delta = if (lastFrame == 0L || position == lastPosition) 0.0 else ((now - lastFrame) / 1000.0).coerceIn(0.0, .05)
         val seek = lastPosition == null || position < (lastPosition ?: position) || abs(position - (lastPosition ?: position)) > 250
         val motionEnabled = ValueAnimator.areAnimatorsEnabled()

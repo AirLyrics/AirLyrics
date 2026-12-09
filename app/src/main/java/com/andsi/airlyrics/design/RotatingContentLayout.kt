@@ -17,6 +17,11 @@ internal open class RotatingContentLayout(private val content: View) : ViewGroup
     private var windowSpace: WindowSpace? = null
     private var previewHeightLimit: Int? = null
 
+    var preferredWidth = 0
+        private set
+    var preferredHeight = 0
+        private set
+
     var previewWidthPercent: Int = 100
         set(percent) {
             if (field == percent) return
@@ -108,9 +113,11 @@ internal open class RotatingContentLayout(private val content: View) : ViewGroup
         )
         content.scaleX = scale.toFloat()
         content.scaleY = content.scaleX
+        preferredWidth = ceil(rotatedWidth * scale).toInt().coerceAtMost(maxWidth)
+        preferredHeight = previewHeight ?: ceil(rotatedHeight * scale).toInt().coerceAtMost(maxHeight)
         setMeasuredDimension(
-            resolveSize(ceil(rotatedWidth * scale).toInt().coerceAtMost(maxWidth), widthMeasureSpec),
-            resolveSize(previewHeight ?: ceil(rotatedHeight * scale).toInt().coerceAtMost(maxHeight), heightMeasureSpec),
+            resolveSize(preferredWidth, widthMeasureSpec),
+            resolveSize(preferredHeight, heightMeasureSpec),
         )
     }
 

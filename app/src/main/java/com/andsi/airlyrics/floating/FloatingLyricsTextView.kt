@@ -10,6 +10,9 @@ import android.view.Gravity
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.text.Layout
+import android.text.Spanned
+import android.text.TextPaint
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.graphics.withSave
 import com.andsi.airlyrics.core.model.LyricsGlowStyle
@@ -47,8 +50,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         if (!preview || previewEffectsVisible == visible) return
         previewEffectsVisible = visible
         onPreviewVisibilityChanged?.invoke(visible)
-        spicyDrawing.reset()
-        spicyLineDrawing.reset()
+        resetSpicyDrawing()
         cancelLyricsTextAnimation()
         setLyricsTextAlpha(REST_ALPHA)
         updateSpicyPlayback(spicyPosition, spicyPlaying)
@@ -58,7 +60,10 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
     private val spicyLineDrawing = SpicyLineDrawing(this)
     private var spicyLineActive = false
     private var lineScaleInset = 0
-    private val spicyBasePaint = android.text.TextPaint()
+    private val spicyBasePaint = TextPaint()
+    private var preparedLayout: Layout? = null
+    private var preparedText: Spanned? = null
+    private var preparedTextColor = 0
     private var spicyPosition: (() -> Long)? = null
     private var spicyPlaying = false
     private var spicyRequestedPosition: Long? = null
@@ -76,7 +81,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
     }
 
     internal fun updateSpicyPlayback(position: (() -> Long)?, playing: Boolean) {
-        val lineActive = position != null && (text as? android.text.Spanned)?.getSpans(
+        val lineActive = position != null && (text as? Spanned)?.getSpans(
             0, text.length, SpicyLineSpan::class.java
         )?.any { it.animated } == true
         val changed = (spicyPosition == null) != (position == null) || lineActive != spicyLineActive
@@ -88,8 +93,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         spicyPlaying = playing
         removeCallbacks(spicyFrame)
         if (position == null) {
-            spicyDrawing.reset()
-            spicyLineDrawing.reset()
+            resetSpicyDrawing()
         }
         else if (previewEffectsVisible && playing && isShown && windowVisibility == VISIBLE && isAttachedToWindow) postOnAnimation(spicyFrame)
         if (changed) requestLayout()
@@ -114,8 +118,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         super.onLayout(changed, left, top, right, bottom)
         // TextView can reuse a BoringLayout instance after font or size changes.
         // Identity alone cannot tell the drawing caches that its paint/geometry changed.
-        spicyDrawing.invalidateLayout()
-        spicyLineDrawing.invalidateLayout()
+        preparedLayout = null
     }
 
     override fun getCompoundPaddingTop() = super.getCompoundPaddingTop() + spicyInset()
@@ -141,12 +144,20 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
     @android.annotation.SuppressLint("WrongCall")
     private fun drawLyrics(canvas: Canvas) {
         val position = spicyPosition
-        if (position == null || !previewEffectsVisible) {
+        val textLayout = layout
+        val lyrics = text as? Spanned
+        if (position == null || !previewEffectsVisible || textLayout == null || lyrics == null) {
             super.onDraw(canvas)
             return
         }
-        spicyDrawing.prepare()
-        spicyLineDrawing.prepare()
+        val textColor = currentTextColor
+        if (textLayout !== preparedLayout || lyrics !== preparedText || textColor != preparedTextColor) {
+            spicyDrawing.prepare(textLayout, lyrics)
+            spicyLineDrawing.prepare(textLayout, lyrics)
+            preparedLayout = textLayout
+            preparedText = lyrics
+            preparedTextColor = textColor
+        }
         // TextView may pass its own paint to CharacterStyle. The temporary ink mask
         // must not permanently clear the user's shadow (or leak transparent paint).
         spicyBasePaint.set(paint)
@@ -155,7 +166,6 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         } finally {
             paint.set(spicyBasePaint)
         }
-        val textLayout = layout ?: return
         val space = height - compoundPaddingTop - compoundPaddingBottom - textLayout.height
         val verticalOffset = when (gravity and Gravity.VERTICAL_GRAVITY_MASK) {
             Gravity.BOTTOM -> space
@@ -166,8 +176,8 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
             translate(compoundPaddingLeft.toFloat(), (extendedPaddingTop + verticalOffset).toFloat())
             val currentPosition = position()
             val now = SystemClock.uptimeMillis()
-            spicyDrawing.draw(this, currentPosition, now)
-            spicyLineDrawing.draw(this, currentPosition, now)
+            spicyDrawing.draw(this, lyrics, currentPosition, now)
+            spicyLineDrawing.draw(this, lyrics, currentPosition, now)
         }
     }
 
@@ -240,10 +250,16 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         }
     }
 
-    override fun onDetachedFromWindow() {
-        removeCallbacks(spicyFrame)
+    private fun resetSpicyDrawing() {
+        preparedLayout = null
+        preparedText = null
         spicyDrawing.reset()
         spicyLineDrawing.reset()
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(spicyFrame)
+        resetSpicyDrawing()
         cancelLyricsTextAnimation()
         setLyricsTextAlpha(REST_ALPHA)
         super.onDetachedFromWindow()

@@ -41,7 +41,8 @@ class SpicyLyricsInstrumentedTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var view: FloatingLyricsTextView
             lateinit var renderer: FloatingLyricsRenderer
-        val playbackClock = PlaybackClock(SystemClock::uptimeMillis)
+            val playbackClock = PlaybackClock(SystemClock::uptimeMillis)
+            var mode = WordByWordAnimationMode.SPICY
             scenario.onActivity { activity ->
                 view = FloatingLyricsTextView(activity).apply {
                     textSize = 28f
@@ -53,9 +54,12 @@ class SpicyLyricsInstrumentedTest {
                     setBackgroundColor(Color.rgb(25, 30, 40))
                 }
                 activity.setContentView(view)
-                renderer = FloatingLyricsRenderer(textViewProvider = { view }, playbackClock = playbackClock,
+                renderer = FloatingLyricsRenderer(
+                    textViewProvider = { view },
+                    playbackClock = playbackClock,
                     wordByWordLyricsEnabledProvider = { true },
-                    wordByWordAnimationModeProvider = { WordByWordAnimationMode.SPICY })
+                    wordByWordAnimationModeProvider = { mode },
+                )
                 renderer.parseAndShow("", wordByWordLines = listOf(WordByWordLine(0, 6000,
                     "Hello 星光 e\u0301 🎵 A longer held note", listOf(
                         WordByWordSegment("Hello", 0, 450), WordByWordSegment("星光", 450, 1600),
@@ -99,8 +103,29 @@ class SpicyLyricsInstrumentedTest {
             assertTrue(latch.await(2, TimeUnit.SECONDS))
             val next = screenshot(view, "spicy-next.png")
             assertFalse("Playing Spicy position must advance in committed frames", playing.sameAs(next))
+
+            scenario.onActivity {
+                mode = WordByWordAnimationMode.CLASSIC
+                playbackClock.update(positionMs = 250, isPlaying = false)
+                renderer.refresh()
+            }
+            val classicStart = screenshot(view, "classic-start.png")
+            scenario.onActivity {
+                val classicText = view.text
+                val classicLayout = view.layout
+                renderer.tick()
+                assertFalse("A paused classic highlight should not invalidate text", view.isDirty)
+
+                playbackClock.update(positionMs = 2_900, isPlaying = false)
+                renderer.tick()
+                assertSame(classicText, view.text)
+                assertSame(classicLayout, view.layout)
+                assertFalse(view.isLayoutRequested)
+            }
+            val classicSeek = screenshot(view, "classic-seek.png")
+            assertFalse("Seeking within a classic line must repaint the committed frame", classicStart.sameAs(classicSeek))
             scenario.onActivity { view.visibility = View.GONE; renderer.clear() }
-            listOf(initial, middle, paused, playing, next).forEach(Bitmap::recycle)
+            listOf(initial, middle, paused, playing, next, classicStart, classicSeek).forEach(Bitmap::recycle)
         }
     }
 

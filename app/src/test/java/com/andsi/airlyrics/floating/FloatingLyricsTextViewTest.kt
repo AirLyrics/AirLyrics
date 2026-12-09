@@ -5,12 +5,20 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.text.SpannableString
+import android.text.Spanned
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.LyricsInterludeSettings
+import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
+import com.andsi.airlyrics.lyrics.WordByWordLine
+import com.andsi.airlyrics.lyrics.WordByWordSegment
 import com.andsi.airlyrics.media.PlaybackClock
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Before
@@ -71,7 +79,88 @@ class FloatingLyricsTextViewTest {
         assertTrue("Mid-animation content must differ from rest", !middle.contentEquals(visible))
         assertEquals(backgroundColor, middle[0])
         repeat(10) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
-        org.junit.Assert.assertArrayEquals("Animation must restore the original glyph rendering", visible, pixels())
+        assertArrayEquals("Animation must restore the original glyph rendering", visible, pixels())
+    }
+
+    @Test
+    fun spicyLineAndWordInkFollowTextColorWithoutRelayout() {
+        val spans = listOf(
+            SpicyLineSpan(SpicyLineTiming(0, 0, 1_000L, 2_000L), Color.WHITE),
+            SpicyLyricsSpan(SpicyTiming(0, 6, 1_000L, 2_000L, emphasized = false, motion = false), Color.WHITE),
+        )
+        for (span in spans) {
+            val view = FloatingLyricsTextView(context).apply {
+                textSize = 24f
+                setTextColor(Color.RED)
+                text = SpannableString("Lyrics").apply {
+                    setSpan(span, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                updateSpicyPlayback({ 0L }, false)
+                measure(exactly(240), exactly(96))
+                layout(0, 0, measuredWidth, measuredHeight)
+            }
+            assertTrue(renderPixels(view).any { Color.alpha(it) > 32 && Color.red(it) > Color.blue(it) })
+            view.setTextColor(Color.BLUE)
+            assertTrue("Color changes should preserve the layout", !view.isLayoutRequested)
+            val updated = renderPixels(view).filter { Color.alpha(it) > 32 }
+            assertTrue("The new frame must contain visible blue lyrics",
+                updated.isNotEmpty() && updated.all { Color.blue(it) > Color.red(it) })
+        }
+    }
+
+    @Test
+    fun classicHighlightReusesTheLineWhilePausedAndWhenSeekingWithinIt() {
+        val view = FloatingLyricsTextView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            textSize = 24f
+            setTextColor(Color.WHITE)
+            background = ColorDrawable(Color.BLACK)
+        }
+        val clock = PlaybackClock { 0L }
+        val renderer = FloatingLyricsRenderer(
+            textViewProvider = { view },
+            playbackClock = clock,
+            lineModeProvider = { LyricsLineDisplayMode.CURRENT_ONLY },
+            wordByWordLyricsEnabledProvider = { true },
+            wordByWordHighlightColorProvider = { Color.RED },
+        )
+        val line = WordByWordLine(1_000L, 3_000L, "Sing again", listOf(
+            WordByWordSegment("Sing", 1_000L, 2_000L),
+            WordByWordSegment("again", 2_000L, 3_000L),
+        ))
+        clock.update(positionMs = 1_500L, isPlaying = false)
+        renderer.parseAndShow(
+            lineLrc = "[00:01.00]Sing again\n[00:04.00]Next line",
+            wordByWordLines = listOf(line),
+            emptyText = "",
+        )
+        view.measure(exactly(240), View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.AT_MOST))
+        view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+        assertEquals("Sing again", view.text.toString())
+        val layout = requireNotNull(view.layout)
+        val pausedPixels = renderPixels(view)
+        assertTrue(pausedPixels.any { Color.red(it) > Color.green(it) })
+
+        var replacements = 0
+        repeat(25) {
+            val text = view.text
+            renderer.tick()
+            if (view.text !== text) replacements++
+        }
+        assertEquals("A paused highlight should not replace the text", 0, replacements)
+        assertArrayEquals(pausedPixels, renderPixels(view))
+
+        clock.update(positionMs = 2_500L, isPlaying = false)
+        renderer.tick()
+        assertSame(layout, view.layout)
+        assertFalse(view.isLayoutRequested)
+        val soughtPixels = renderPixels(view)
+        assertTrue(soughtPixels.count { Color.red(it) > Color.green(it) } >
+            pausedPixels.count { Color.red(it) > Color.green(it) })
+
+        clock.update(positionMs = 4_000L, isPlaying = false)
+        renderer.tick()
+        assertEquals("Next line", view.text.toString())
     }
 
     @Test

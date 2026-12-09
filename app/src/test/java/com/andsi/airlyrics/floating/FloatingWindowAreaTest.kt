@@ -10,6 +10,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.FloatingPosition
+import com.andsi.airlyrics.media.PlaybackClock
 import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,6 +71,32 @@ class FloatingWindowAreaTest {
         assertEquals(748, windowArea(statusBarBottom = 28, reservedBarBottom = 21).height)
         assertEquals(748, windowArea(statusBarBottom = 21, reservedBarBottom = 28).height)
     }
+
+    @Test fun firstSearchStatusDoesNotDrawInsideTheShorterStartupWindow() {
+        val controller = createWindow { windowArea() }
+        assertTrue(controller.show())
+        val lyrics = requireNotNull(controller.textView)
+        val root = lyrics.rootView
+        val renderer = FloatingLyricsRenderer({ lyrics }, PlaybackClock { 0L })
+        renderer.show("Searching for lyrics…\ndrop pop candy - Hanser × 鹿乃")
+
+        val params = root.overlayParams
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(params.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(params.height, View.MeasureSpec.EXACTLY),
+        )
+        root.layout(0, 0, root.measuredWidth, root.measuredHeight)
+        assertTrue(lyrics.lineCount > 1)
+        val drawCancelled = root.viewTreeObserver.dispatchOnPreDraw()
+        assertTrue("A search status must fit if the window is about to draw it",
+            drawCancelled || lyricsFitsInParent(lyrics))
+
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("The search status must fit once the window is drawn", lyricsFitsInParent(lyrics))
+    }
+
+    private fun lyricsFitsInParent(lyrics: View): Boolean =
+        lyrics.top >= 0 && lyrics.bottom <= (lyrics.parent as View).height
 
     @Test fun shortFrameSetsTheFitMaskAndVerticalDragEndpoints() {
         FloatingLyricsStyleStore.saveRelativePosition(context, FloatingPosition(0.5f, 0f))

@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.core.graphics.drawable.toDrawable
@@ -58,7 +59,6 @@ internal class FloatingLyricsWindow(
     private var layoutRefreshPosted = false
     private var remapPending = false
     private var areaRefreshPending = false
-    private var remeasurePending = false
     private var dragRelayoutPending = false
     private var dragInsetsRefreshPosted = false
     private data class StylePreview(
@@ -74,20 +74,36 @@ internal class FloatingLyricsWindow(
     private val refreshLayout = Runnable {
         val remap = remapPending
         val refreshArea = areaRefreshPending
-        val remeasure = remeasurePending
         layoutRefreshPosted = false
         remapPending = false
         areaRefreshPending = false
-        remeasurePending = false
-        updateLayout(remap, refreshArea, remeasure)
+        updateLayout(remap, refreshArea)
     }
     private val refreshDragInsets = Runnable {
         dragInsetsRefreshPosted = false
         scheduleLayout(refreshArea = true)
     }
-    private val layoutListener = View.OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
-        if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
-            scheduleLayout(refreshArea = Build.VERSION.SDK_INT < 30, remeasure = true)
+    private val commitMeasuredSize = ViewTreeObserver.OnPreDrawListener {
+        val frame = content ?: return@OnPreDrawListener true
+        val current = geometry ?: return@OnPreDrawListener true
+        val layoutParams = params ?: return@OnPreDrawListener true
+        val width = frame.preferredWidth
+        val height = frame.preferredHeight
+        if ((width == current.width) && (height == current.height)) return@OnPreDrawListener true
+
+        // The current surface still has its old bounds. Let WindowManager resize it before drawing.
+        runCatching {
+            val area = if (Build.VERSION.SDK_INT < 30) availableWindowArea(frame) else current.area
+            val next = if (area == current.area) {
+                current.copy(width = width, height = height)
+            } else {
+                measureGeometry(frame, area)
+            }
+            !updateGeometry(frame, layoutParams, next, remap = false)
+        }.getOrElse {
+            Log.w("FloatingLyricsWindow", "Unable to resize overlay", it)
+            hideAfterFailure()
+            false
         }
     }
 
@@ -108,15 +124,10 @@ internal class FloatingLyricsWindow(
         }
     }
 
-    private fun scheduleLayout(
-        remap: Boolean = false,
-        refreshArea: Boolean = false,
-        remeasure: Boolean = false,
-    ) {
+    private fun scheduleLayout(remap: Boolean = false, refreshArea: Boolean = false) {
         val view = lyricsView ?: return
         remapPending = remapPending || remap
         areaRefreshPending = areaRefreshPending || refreshArea
-        remeasurePending = remeasurePending || remeasure
         if (refreshArea && dragInsetsRefreshPosted) {
             view.removeCallbacks(refreshDragInsets)
             dragInsetsRefreshPosted = false
@@ -199,17 +210,17 @@ internal class FloatingLyricsWindow(
                 )
                 applyStyle(frame, style)
                 window.decorView.setPadding(0, 0, 0, 0)
-                calculateLayout(frame, attributes, remap = true)
+                applyGeometry(frame, attributes, measureGeometry(frame, availableWindowArea(frame)), remap = true)
                 dialog.show()
             } else {
                 params = layoutParams
                 applyStyle(frame, style)
-                calculateLayout(frame, layoutParams, remap = true)
+                applyGeometry(frame, layoutParams, measureGeometry(frame, availableWindowArea(frame)), remap = true)
                 windowManager.addView(frame, layoutParams)
             }
             view.onWindowConfigurationChanged = ::onConfigurationChanged
-            view.addOnLayoutChangeListener(layoutListener)
             val root = view.rootView
+            root.viewTreeObserver.addOnPreDrawListener(commitMeasuredSize)
             root.setOnApplyWindowInsetsListener { windowView, insets ->
                 onInsetsApplied()
                 windowView.onApplyWindowInsets(insets)
@@ -231,7 +242,7 @@ internal class FloatingLyricsWindow(
         frame?.removeCallbacks(refreshPreviewStyle)
         stylePreview = null
         stylePreviewPosted = false
-        view?.removeOnLayoutChangeListener(layoutListener)
+        view?.rootView?.viewTreeObserver?.removeOnPreDrawListener(commitMeasuredSize)
         view?.rootView?.setOnApplyWindowInsetsListener(null)
         view?.onWindowConfigurationChanged = null
         gestureActive = false
@@ -240,7 +251,6 @@ internal class FloatingLyricsWindow(
         layoutRefreshPosted = false
         remapPending = false
         areaRefreshPending = false
-        remeasurePending = false
         geometry = null
         position = null
         positionUsesLegacyBasis = false
@@ -264,7 +274,7 @@ internal class FloatingLyricsWindow(
         val p = params ?: return true
         return runCatching {
             applyStyle(frame)
-            if (calculateLayout(frame, p, remap = true)) windowManager.updateViewLayout(frame.rootView, p)
+            updateLayout(frame, p, remap = true)
             true
         }.getOrElse {
             hideAfterFailure()
@@ -293,7 +303,7 @@ internal class FloatingLyricsWindow(
             if (previous == next) return
             val remeasure = renderStyle(frame, next)
             onPreviewStyleChanged?.invoke(previous, next)
-            if (remeasure && calculateLayout(frame, p, remap = true)) windowManager.updateViewLayout(frame.rootView, p)
+            if (remeasure) updateLayout(frame, p, remap = true)
         }.onFailure {
             Log.w("FloatingLyricsWindow", "Unable to preview overlay style", it)
             hideAfterFailure()
@@ -501,18 +511,39 @@ internal class FloatingLyricsWindow(
         positionUsesLegacyBasis = usesLegacyBasis
     }
 
-    private fun updateLayout(remap: Boolean, refreshArea: Boolean, remeasure: Boolean) {
+    private fun updateLayout(remap: Boolean, refreshArea: Boolean) {
         val frame = content ?: return
         val p = params ?: return
         runCatching {
             if (remap) renderStyle(frame, frame.style, force = true)
-            if (calculateLayout(frame, p, remap, refreshArea, remeasure || remap)) {
-                windowManager.updateViewLayout(frame.rootView, p)
-            }
+            updateLayout(frame, p, remap, refreshArea)
         }.onFailure {
             Log.w("FloatingLyricsWindow", "Unable to update overlay geometry", it)
             hideAfterFailure()
         }
+    }
+
+    private fun updateLayout(
+        frame: OverlayContent,
+        p: WindowManager.LayoutParams,
+        remap: Boolean,
+        refreshArea: Boolean = false,
+    ) {
+        val previous = geometry
+        val area = if (refreshArea || previous == null) availableWindowArea(frame) else previous.area
+        val next = if (!remap && previous?.area == area) previous else measureGeometry(frame, area)
+        updateGeometry(frame, p, next, remap)
+    }
+
+    private fun updateGeometry(
+        frame: OverlayContent,
+        p: WindowManager.LayoutParams,
+        next: FloatingWindowGeometry,
+        remap: Boolean,
+    ): Boolean {
+        if (!applyGeometry(frame, p, next, remap)) return false
+        windowManager.updateViewLayout(frame.rootView, p)
+        return true
     }
 
     @Suppress("DEPRECATION")
@@ -543,7 +574,7 @@ internal class FloatingLyricsWindow(
         val view = frame.lyrics
         if (view.maxHeight != area.height) view.maxHeight = area.height
         frame.measureForWindow(width, area.width, area.height)
-        return FloatingWindowGeometry(area, frame.measuredWidth, frame.measuredHeight)
+        return FloatingWindowGeometry(area, frame.preferredWidth, frame.preferredHeight)
     }
 
     private fun initialPosition(view: View, geometry: FloatingWindowGeometry): FloatingPosition {
@@ -560,19 +591,15 @@ internal class FloatingLyricsWindow(
         return initial
     }
 
-    private fun calculateLayout(
+    private fun applyGeometry(
         frame: OverlayContent,
         p: WindowManager.LayoutParams,
+        next: FloatingWindowGeometry,
         remap: Boolean,
-        refreshArea: Boolean = false,
-        remeasure: Boolean = true,
     ): Boolean {
         val view = frame.lyrics
-        val previous = geometry
-        val area = if (refreshArea || previous == null) availableWindowArea(frame) else previous.area
-        val areaChanged = previous?.area != area
-        val previousContentWidth = view.measuredWidth
-        val next = if (remeasure || areaChanged) measureGeometry(frame, area) else previous
+        val area = next.area
+        val areaChanged = geometry?.area != area
         if (areaChanged) gestureActive = false
 
         val saved = position
@@ -582,7 +609,7 @@ internal class FloatingLyricsWindow(
         val migrated = if (positionUsesLegacyBasis && saved != null) positionBasis.rebaseLegacyPosition(saved) else null
         if (migrated != null && view.isAttachedToWindow) saveRelativePosition(migrated)
         val relative = migrated ?: saved ?: initialPosition(view, positionBasis)
-        val (x, y) = if (remap || areaChanged || previousContentWidth != view.measuredWidth || migrated != null) {
+        val (x, y) = if (remap || areaChanged || migrated != null) {
             next.coordinates(relative)
         } else next.clampX(p.x) to next.clampY(p.y)
         val fitChanged = if (Build.VERSION.SDK_INT >= 30 && p.fitInsetsTypes != area.fitInsetsTypes) {
