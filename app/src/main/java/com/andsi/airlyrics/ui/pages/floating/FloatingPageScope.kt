@@ -85,11 +85,14 @@ internal class FloatingPageScope(
             isWordByWordLyricsEnabled = ::wordByWordLyricsEnabled,
             plainPreviewText = { previewLyricsText(style()) },
             wordByWordPreviewText = { wordByWordPreviewText(style()) },
-            onVisibilityChanged = ::syncPreviewAnimations,
+            onPlaybackChanged = ::syncPreviewAnimations,
             onExpansionFrame = { backgroundPage?.renderHeaderExpansion() }
         )
         previewHandle = createdPreviewHandle
-        val isPreviewVisible = createdPreviewHandle::isPreviewVisible
+        val isLyricPreviewVisible = {
+            createdPreviewHandle.isPreviewVisible() && !createdPreviewHandle.playback.showingInterlude
+        }
+        val shouldRepeatLyrics = { !createdPreviewHandle.playback.loopsWithInterlude }
         previewClassicLoop = FloatingPreviewClassicLoop(
             view = createdPreviewHandle.lyricTextView,
             sampleLine = {
@@ -108,7 +111,8 @@ internal class FloatingPageScope(
             },
             progressForLine = host::classicPreviewProgressForLine,
             onPositionChanged = { position -> host.updateFloatingPreviewPlayback(createdPreviewHandle.lyricTextView, position) },
-            isVisible = isPreviewVisible
+            shouldRepeat = shouldRepeatLyrics,
+            isVisible = isLyricPreviewVisible
         )
         previewSwitchLoop = FloatingPreviewSwitchLoop(
             view = createdPreviewHandle.lyricTextView,
@@ -118,7 +122,8 @@ internal class FloatingPageScope(
                     !hasAnimatedPreview()
             },
             play = ::playPreviewSwitchAnimation,
-            isVisible = isPreviewVisible
+            shouldRepeat = shouldRepeatLyrics,
+            isVisible = isLyricPreviewVisible
         )
         createdPreviewHandle.cardView.setTag(R.id.interaction_anchor, "floating.preview")
         val list = pageContainer(host).apply {
@@ -507,11 +512,10 @@ internal class FloatingPageScope(
 
     internal fun renderFloatingPreview(latestStyle: FloatingLyricsStyle) {
         previewStyleForAnimation = latestStyle
-        previewHandle?.updateText?.invoke(if (wordByWordLyricsEnabled()) {
-                wordByWordPreviewText(latestStyle)
-            } else {
-                previewLyricsText(latestStyle)
-            })
+        previewHandle?.updateText(
+            if (wordByWordLyricsEnabled()) wordByWordPreviewText(latestStyle)
+            else previewLyricsText(latestStyle)
+        )
         applyPreviewAppearance(latestStyle)
         syncPreviewAnimations()
     }
@@ -524,7 +528,11 @@ internal class FloatingPageScope(
 
     private fun syncPreviewAnimations() {
         previewHandle?.let { preview ->
-            host.syncFloatingPreviewVisibility(preview.lyricTextView, preview.isPreviewVisible())
+            preview.playback.syncVisibility(
+                visible = preview.isPreviewVisible(),
+                interludeEnabled = host.lyricsInterludeSettings().enabled,
+                collapsing = !preview.isExpanded() && (preview.expansionFraction() > 0f)
+            )
         }
         previewClassicLoop?.sync()
         previewSwitchLoop?.sync()

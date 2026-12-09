@@ -8,10 +8,15 @@ import android.view.View
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.appcompat.widget.SwitchCompat
+import com.andsi.airlyrics.R
 import com.andsi.airlyrics.app.MainActivity
+import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
+import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.ui.layout.WindowLayoutSpec
+import com.andsi.airlyrics.ui.state.FloatingPanelId
 import com.andsi.airlyrics.ui.state.findInteractionScroll
 import com.andsi.airlyrics.ui.theme.colorTextMuted
 import java.time.Duration
@@ -45,6 +50,168 @@ class FloatingPreviewCardTest {
             .clear()
             .commit()
     }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun enablingInterludeCyclesWithTheLyricsPreview() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        try {
+            RuntimeEnvironment.setQualifiers("en-rUS-w390dp-h720dp-mdpi")
+            val activity = Robolectric.buildActivity(MainActivity::class.java).setup().visible()
+                .also { activityController = it }.get()
+            val host = activity.graph.uiHost
+            host.windowLayout = WindowLayoutSpec(390f, 720f, 1f)
+            host.setFloatingPreviewExpanded(true)
+            host.setInterludeAnimationEnabled(false)
+            host.setInterludeMinimumIntervalSeconds(15)
+            host.setLyricsContentDisplayMode(LyricsContentDisplayMode.ORIGINAL_ONLY)
+            host.setLyricsLineDisplayMode(LyricsLineDisplayMode.CURRENT_ONLY)
+            host.setLyricsSwitchAnimationMode(LyricsSwitchAnimationMode.SPICY)
+            host.setWordByWordLyricsEnabled(false)
+            val scope = FloatingPageScope(host)
+            val page = scope.createView()
+            activity.setContentView(page)
+
+            fun layoutPage() {
+                page.measure(
+                    View.MeasureSpec.makeMeasureSpec(390, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
+                )
+                page.layout(0, 0, 390, 720)
+                page.viewTreeObserver.dispatchOnGlobalLayout()
+            }
+
+            val looper = shadowOf(Looper.getMainLooper())
+            layoutPage()
+            looper.idleFor(Duration.ofMillis(16))
+            layoutPage()
+            val preview = requireNotNull(scope.previewHandle)
+            val body = preview.bodyView
+            val visibleRect = android.graphics.Rect()
+            body.getLocalVisibleRect(visibleRect)
+            assertTrue(
+                "Preview should be visible. Expanded ${preview.isExpanded()}, fraction ${preview.expansionFraction()}, " +
+                    "attached ${body.isAttachedToWindow}, shown ${body.isShown}, window ${body.windowVisibility}, " +
+                    "size ${body.width}x${body.height}, visible ${visibleRect.toShortString()}",
+                preview.isPreviewVisible()
+            )
+            val lyrics = host.getString(R.string.ui_this_is_a_lyric_preview)
+            assertEquals(lyrics, visiblePreviewText(preview))
+
+            scope.restoringPanel = true
+            scope.panelOpeners.getValue(FloatingPanelId.INTERLUDE_ANIMATION).invoke()
+            val switches = arrayListOf<View>()
+            requireNotNull(scope.activeBubble).findViewsWithText(
+                switches, host.getText(R.string.ui_show_interlude_dots), View.FIND_VIEWS_WITH_TEXT
+            )
+            val toggle = switches.filterIsInstance<SwitchCompat>().single()
+            toggle.performClick()
+            layoutPage()
+            assertEquals("•••", visiblePreviewText(preview))
+
+            looper.idleFor(Duration.ofMillis(1_000))
+            scope.refreshFloatingPreview()
+            layoutPage()
+            looper.idleFor(Duration.ofMillis(1_999))
+            assertEquals("•••", visiblePreviewText(preview))
+            looper.idleFor(Duration.ofMillis(1))
+            assertEquals(lyrics, visiblePreviewText(preview))
+
+            layoutPage()
+            looper.idleFor(Duration.ofMillis(4_799))
+            assertEquals(lyrics, visiblePreviewText(preview))
+            looper.idleFor(Duration.ofMillis(1))
+            assertEquals("•••", visiblePreviewText(preview))
+            looper.idleFor(Duration.ofSeconds(3))
+            assertEquals(lyrics, visiblePreviewText(preview))
+
+            toggle.performClick()
+            toggle.performClick()
+            assertEquals("•••", visiblePreviewText(preview))
+            looper.idleFor(Duration.ofMillis(1_000))
+            toggle.performClick()
+            assertEquals(lyrics, visiblePreviewText(preview))
+            looper.idleFor(Duration.ofSeconds(3))
+            assertEquals(lyrics, visiblePreviewText(preview))
+        } finally {
+            ShadowChoreographer.setPaused(false)
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun expandingInterludePreviewStartsWithDotsAndKeepsItsHeightThroughTheHandoff() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        try {
+            RuntimeEnvironment.setQualifiers("en-rUS-w390dp-h720dp-mdpi")
+            val activity = Robolectric.buildActivity(MainActivity::class.java).setup().visible()
+                .also { activityController = it }.get()
+            val host = activity.graph.uiHost
+            host.windowLayout = WindowLayoutSpec(390f, 720f, 1f)
+            host.setFloatingPreviewExpanded(false)
+            host.setInterludeAnimationEnabled(true)
+            host.setLyricsLineDisplayMode(LyricsLineDisplayMode.CURRENT_ONLY)
+            host.setLyricsContentDisplayMode(LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION)
+            host.setLyricsSwitchAnimationMode(LyricsSwitchAnimationMode.NONE)
+            host.setWordByWordLyricsEnabled(false)
+            val scope = FloatingPageScope(host)
+            val page = scope.createView()
+            activity.setContentView(page)
+            val preview = requireNotNull(scope.previewHandle)
+
+            fun layoutPage() {
+                page.measure(
+                    View.MeasureSpec.makeMeasureSpec(390, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
+                )
+                page.layout(0, 0, 390, 720)
+                page.viewTreeObserver.dispatchOnGlobalLayout()
+            }
+
+            val looper = shadowOf(Looper.getMainLooper())
+            fun advanceFrames(count: Int) {
+                repeat(count) { looper.idleFor(Duration.ofMillis(16)) }
+                layoutPage()
+            }
+
+            layoutPage()
+            advanceFrames(20)
+            val toggle = (preview.cardView as LinearLayout).getChildAt(1) as ImageButton
+            toggle.isFocusable = false
+            toggle.performClick()
+            layoutPage()
+            advanceFrames(4)
+            val fraction = preview.expansionFraction()
+            assertTrue(
+                "The preview should be partway open at fraction $fraction",
+                fraction in (0.01f..0.99f)
+            )
+            assertEquals(
+                "The first visible content should already be the countdown",
+                "•••",
+                visiblePreviewText(preview)
+            )
+
+            advanceFrames(20)
+            assertTrue(preview.isPreviewVisible())
+            assertEquals("•••", visiblePreviewText(preview))
+            val countdownHeight = preview.bodyView.height
+
+            looper.idleFor(Duration.ofSeconds(3))
+            layoutPage()
+            val lyrics = visiblePreviewText(preview)
+            assertTrue(lyrics.contains(host.getString(R.string.ui_this_is_a_lyric_preview)))
+            assertTrue(lyrics.contains(host.getString(R.string.ui_this_is_a_lyric_preview_translation)))
+            assertEquals("Lyrics and dots should occupy the same preview area", countdownHeight, preview.bodyView.height)
+        } finally {
+            ShadowChoreographer.setPaused(false)
+        }
+    }
+
+    private fun visiblePreviewText(preview: FloatingPreviewCardHandle): String =
+        preview.lyricTextView.createAccessibilityNodeInfo().text.toString()
 
     @Test
     fun shortWindowCollapseRetainsStyledTextAndDoesNotChangeSavedExpansion() {

@@ -17,11 +17,13 @@ internal class FloatingPreviewSwitchLoop(
     private val view: TextView,
     private val shouldAnimate: () -> Boolean,
     private val play: () -> Unit,
+    private val shouldRepeat: () -> Boolean = { true },
     private val isVisible: () -> Boolean = {
         view.isPreviewFullyVisible()
     }
 ) {
     private var running = false
+    private var repeating = true
     private val tick = object : Runnable {
         override fun run() {
             if (!running || !canRun()) {
@@ -29,15 +31,22 @@ internal class FloatingPreviewSwitchLoop(
                 return
             }
             play()
-            view.postDelayed(this, FloatingPageTokens.PREVIEW_LOOP_INTERVAL_MS)
+            if (repeating) view.postDelayed(this, FloatingPageTokens.PREVIEW_LOOP_INTERVAL_MS)
         }
     }
 
     fun sync() {
+        val nextRepeating = shouldRepeat()
+        if (repeating != nextRepeating) stop()
+        repeating = nextRepeating
         if (canRun()) {
             if (!running) {
                 running = true
-                view.postDelayed(tick, FloatingPageTokens.PREVIEW_LOOP_START_DELAY_MS)
+                if (repeating) {
+                    view.postDelayed(tick, FloatingPageTokens.PREVIEW_LOOP_START_DELAY_MS)
+                } else {
+                    play()
+                }
             }
         } else {
             stop()
@@ -55,12 +64,13 @@ internal class FloatingPreviewSwitchLoop(
 }
 
 internal fun FloatingPageScope.playPreviewSwitchAnimation() {
-    val view = previewHandle?.lyricTextView ?: return
+    val preview = previewHandle ?: return
+    if (preview.playback.showingInterlude) return
 
     val durationMs = when (switchAnimationMode()) {
         LyricsSwitchAnimationMode.NONE, LyricsSwitchAnimationMode.SPICY -> 0L
         LyricsSwitchAnimationMode.FADE -> FloatingPageTokens.PREVIEW_FADE_MS
     }
 
-    host.animateFloatingPreviewText(view, durationMs)
+    host.animateFloatingPreviewText(preview.lyricTextView, durationMs)
 }

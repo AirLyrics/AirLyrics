@@ -12,7 +12,10 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.text.Layout
 import android.text.Spanned
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.graphics.withSave
 import com.andsi.airlyrics.core.model.LyricsGlowStyle
@@ -45,6 +48,21 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
     internal var previewEffectsVisible = !preview
         private set
     internal var onPreviewVisibilityChanged: ((Boolean) -> Unit)? = null
+
+    private var previewInterlude: CharSequence? = null
+    private var previewInterludeLayout: StaticLayout? = null
+
+    internal fun setPreviewInterlude(dots: CharSequence?) {
+        if (previewInterlude === dots) return
+        previewInterlude = dots
+        previewInterludeLayout = null
+        invalidate()
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        previewInterlude?.let { info.text = it }
+    }
 
     internal fun syncPreviewVisibility(visible: Boolean) {
         if (!preview || previewEffectsVisible == visible) return
@@ -119,6 +137,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         // TextView can reuse a BoringLayout instance after font or size changes.
         // Identity alone cannot tell the drawing caches that its paint/geometry changed.
         preparedLayout = null
+        previewInterludeLayout = null
     }
 
     override fun getCompoundPaddingTop() = super.getCompoundPaddingTop() + spicyInset()
@@ -229,12 +248,40 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         animator.start()
     }
 
+    private fun drawPreviewInterlude(canvas: Canvas, dots: CharSequence) {
+        val lyricLayout = layout ?: return
+        if (lyricLayout.width <= 0) return
+        val dotLayout = previewInterludeLayout ?: StaticLayout.Builder
+            .obtain(dots, 0, dots.length, TextPaint(paint), lyricLayout.width)
+            .setAlignment(lyricLayout.alignment)
+            .setIncludePad(includeFontPadding)
+            .setTextDirection(
+                if (lyricLayout.getParagraphDirection(0) < 0) TextDirectionHeuristics.RTL
+                else TextDirectionHeuristics.LTR
+            )
+            .build()
+            .also { previewInterludeLayout = it }
+        dotLayout.paint.color = currentTextColor
+
+        val space = (height - extendedPaddingTop - extendedPaddingBottom - dotLayout.height).coerceAtLeast(0)
+        val offset = when (gravity and Gravity.VERTICAL_GRAVITY_MASK) {
+            Gravity.BOTTOM -> space
+            Gravity.CENTER_VERTICAL -> space / 2
+            else -> 0
+        }
+        canvas.translate(compoundPaddingLeft.toFloat(), (extendedPaddingTop + offset).toFloat())
+        dotLayout.draw(canvas)
+    }
+
     override fun onDraw(canvas: Canvas) {
-        if (lyricContentAlpha <= 0f) return
+        val dots = previewInterlude
+        if ((dots == null) && (lyricContentAlpha <= 0f)) return
 
         canvas.withSave {
             clipRect(0, 0, width, height)
-            if (lyricContentAlpha >= REST_ALPHA) {
+            if (dots != null) {
+                drawPreviewInterlude(this, dots)
+            } else if (lyricContentAlpha >= REST_ALPHA) {
                 drawLyrics(this)
             } else {
                 val layerSaveCount = saveLayerAlpha(

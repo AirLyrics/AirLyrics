@@ -15,6 +15,7 @@ internal class FloatingPreviewClassicLoop(
     private val highlightColor: () -> Int,
     private val progressForLine: (String) -> (Long) -> FloatingPreviewHighlightProgress,
     private val onPositionChanged: (Long) -> Unit = {},
+    private val shouldRepeat: () -> Boolean = { true },
     private val isVisible: () -> Boolean = {
         view.isPreviewFullyVisible()
     }
@@ -60,12 +61,14 @@ internal class FloatingPreviewClassicLoop(
         }
 
         if (ValueAnimator.areAnimatorsEnabled()) {
+            val repeats = if (shouldRepeat()) ValueAnimator.INFINITE else 0
+            if (animator?.repeatCount != repeats) stopAnimator()
             if (animator == null) {
                 highlighter?.renderAt(0L)
                 onPositionChanged(0L)
                 animator = ValueAnimator.ofInt(0, FloatingPageTokens.PREVIEW_CLASSIC_CYCLE_MS.toInt()).apply {
                     duration = FloatingPageTokens.PREVIEW_CLASSIC_CYCLE_MS
-                    repeatCount = ValueAnimator.INFINITE
+                    repeatCount = repeats
                     interpolator = LinearInterpolator()
                     addUpdateListener { animation ->
                         val position = (animation.animatedValue as Int).toLong()

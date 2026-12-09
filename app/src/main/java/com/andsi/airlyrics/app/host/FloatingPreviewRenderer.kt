@@ -2,11 +2,17 @@ package com.andsi.airlyrics.app.host
 
 import android.animation.ValueAnimator
 import android.os.SystemClock
+import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
 import com.andsi.airlyrics.floating.FloatingLyricsTextView
+import com.andsi.airlyrics.floating.INTERLUDE_COUNTDOWN_MS
+import com.andsi.airlyrics.floating.INTERLUDE_DOTS
+import com.andsi.airlyrics.floating.InterludeDotsSpan
+import com.andsi.airlyrics.floating.InterludeLine
+import com.andsi.airlyrics.floating.LyricsInterlude
 import com.andsi.airlyrics.floating.LyricsTextAnimationTarget
 import com.andsi.airlyrics.floating.SpicyLyricsSpan
 import com.andsi.airlyrics.floating.SpicyLineSpan
@@ -16,6 +22,7 @@ import com.andsi.airlyrics.floating.wordByWordHighlightProgress
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
 import com.andsi.airlyrics.ui.model.FloatingPreviewHighlightProgress
+import com.andsi.airlyrics.ui.model.FloatingPreviewPlayback
 import com.andsi.airlyrics.ui.pages.floating.FloatingPageTokens
 
 internal fun applyPreviewLyricsHighlight(
@@ -57,27 +64,138 @@ internal fun applyPreviewLyricsLine(
         start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 }
 
-internal fun updatePreviewLyricsText(view: TextView, text: CharSequence) {
+internal fun updatePreviewLyricsText(
+    view: TextView,
+    text: CharSequence,
+    shouldRepeat: () -> Boolean = { true }
+): Long {
     view.text = text
-    if (view !is FloatingLyricsTextView) return
+    val defaultCycleMs = FloatingPageTokens.PREVIEW_CLASSIC_CYCLE_MS
+    if (view !is FloatingLyricsTextView) return defaultCycleMs
     val spans = (view.text as? Spanned)?.getSpans(0, view.text.length, SpicyLyricsSpan::class.java).orEmpty()
     val endMs = spans.maxOfOrNull { it.timing.endMs } ?: 0L
     val lineSpans = (view.text as? Spanned)?.getSpans(0, view.text.length, SpicyLineSpan::class.java).orEmpty()
     val lineEnd = lineSpans.firstOrNull { it.timing.startMs == 0L }?.timing?.endMs ?: 0L
     val clock = when {
-        lineEnd > 0 -> FloatingPreviewPlaybackClock(lineEnd + 800, lineEnd - 1)
-        endMs > 0 -> FloatingPreviewPlaybackClock(endMs + 1000)
+        lineEnd > 0 -> FloatingPreviewPlaybackClock(lineEnd + 800, lineEnd - 1, shouldRepeat)
+        endMs > 0 -> FloatingPreviewPlaybackClock(endMs + 1000, shouldRepeat = shouldRepeat)
         else -> null
     }
+    val classic = spans.any { it.haloOnly }
     view.onPreviewVisibilityChanged = clock?.let { it::setVisible }
     clock?.setVisible(view.previewEffectsVisible)
-    view.updateSpicyPlayback(clock?.let { it::position }, spans.none { it.haloOnly })
+    view.updateSpicyPlayback(clock?.let { it::position }, !classic)
+    return if (classic) defaultCycleMs else clock?.cycleMs ?: defaultCycleMs
+}
+
+internal class FloatingPreviewPlaybackController(
+    override val view: FloatingLyricsTextView,
+    initialLyrics: CharSequence,
+    private val onPlaybackChanged: () -> Unit
+) : FloatingPreviewPlayback {
+    private sealed interface Phase {
+        data object LyricsOnly : Phase
+        data object InterludeReady : Phase
+        data class Interlude(val startedAtMs: Long) : Phase
+        data class Lyrics(val startedAtMs: Long) : Phase
+    }
+
+    private var phase: Phase = Phase.LyricsOnly
+    private var visible = false
+    private var lyricsCycleMs = updatePreviewLyricsText(view, initialLyrics) { !loopsWithInterlude }
+
+    override val showingInterlude: Boolean get() = (phase == Phase.InterludeReady) || (phase is Phase.Interlude)
+    override val loopsWithInterlude: Boolean get() = phase != Phase.LyricsOnly
+
+    private val dots = SpannableString(INTERLUDE_DOTS).apply {
+        setSpan(
+            InterludeDotsSpan(view, PREVIEW_INTERLUDE, ::interludePositionMs) { visible && (phase is Phase.Interlude) },
+            0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+    }
+
+    private val nextBoundary = Runnable {
+        if (!visible) return@Runnable
+        val now = SystemClock.uptimeMillis()
+        when (val current = phase) {
+            is Phase.Interlude -> {
+                if (now - current.startedAtMs >= INTERLUDE_COUNTDOWN_MS) {
+                    enter(Phase.Lyrics(now))
+                    onPlaybackChanged()
+                } else {
+                    view.invalidate()
+                    scheduleNextBoundary()
+                }
+            }
+            is Phase.Lyrics -> {
+                enter(Phase.Interlude(now))
+                onPlaybackChanged()
+            }
+            else -> Unit
+        }
+    }
+
+    override fun updateLyrics(text: CharSequence) {
+        lyricsCycleMs = updatePreviewLyricsText(view, text) { !loopsWithInterlude }
+        scheduleNextBoundary()
+    }
+
+    override fun syncVisibility(visible: Boolean, interludeEnabled: Boolean, collapsing: Boolean) {
+        val wasVisible = this.visible
+        this.visible = visible
+        when {
+            !interludeEnabled -> enter(Phase.LyricsOnly)
+            visible -> {
+                if ((phase == Phase.LyricsOnly) || (phase == Phase.InterludeReady)) {
+                    enter(Phase.Interlude(SystemClock.uptimeMillis()))
+                } else if (!wasVisible) {
+                    scheduleNextBoundary()
+                }
+            }
+            collapsing -> view.removeCallbacks(nextBoundary)
+            else -> enter(Phase.InterludeReady)
+        }
+        view.syncPreviewVisibility(visible && !showingInterlude)
+    }
+
+    private fun enter(next: Phase) {
+        if (phase == next) return
+        phase = next
+        view.setPreviewInterlude(dots.takeIf { showingInterlude })
+        scheduleNextBoundary()
+    }
+
+    private fun interludePositionMs(): Long =
+        (phase as? Phase.Interlude)?.let { SystemClock.uptimeMillis() - it.startedAtMs } ?: 0L
+
+    private fun scheduleNextBoundary() {
+        view.removeCallbacks(nextBoundary)
+        if (!visible) return
+        val delayMs = when (val current = phase) {
+            is Phase.Interlude -> {
+                val position = interludePositionMs()
+                PREVIEW_INTERLUDE.nextBoundaryMs(position) - position
+            }
+            is Phase.Lyrics -> lyricsCycleMs - (SystemClock.uptimeMillis() - current.startedAtMs)
+            else -> return
+        }
+        view.postDelayed(nextBoundary, delayMs.coerceAtLeast(0L))
+    }
+
+    private companion object {
+        val PREVIEW_INTERLUDE = LyricsInterlude(
+            previousLine = null,
+            nextLine = InterludeLine(0, INTERLUDE_COUNTDOWN_MS),
+            wordOnly = false
+        )
+    }
 }
 
 /** Restart preview time when it returns, rather than catching up on hidden frames. */
 internal class FloatingPreviewPlaybackClock(
-    private val cycleMs: Long,
+    val cycleMs: Long,
     private val holdAtMs: Long = Long.MAX_VALUE,
+    private val shouldRepeat: () -> Boolean = { true },
     private val uptime: () -> Long = SystemClock::uptimeMillis
 ) {
     private var visible = false
@@ -89,8 +207,12 @@ internal class FloatingPreviewPlaybackClock(
         started = uptime()
     }
 
-    fun position(): Long = if (visible) ((uptime() - started).coerceAtLeast(0L) % cycleMs)
-        .coerceAtMost(holdAtMs) else 0L
+    fun position(): Long {
+        if (!visible) return 0L
+        val elapsed = (uptime() - started).coerceAtLeast(0L)
+        val position = if (shouldRepeat()) elapsed % cycleMs else elapsed.coerceAtMost(cycleMs - 1)
+        return position.coerceAtMost(holdAtMs)
+    }
 }
 
 internal fun hasAnimatedPreviewLyricsHighlight(view: TextView): Boolean {

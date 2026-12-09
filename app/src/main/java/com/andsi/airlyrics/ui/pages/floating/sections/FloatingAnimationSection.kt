@@ -220,7 +220,7 @@ private fun FloatingPageScope.addInterludeAnimationControls(panel: LinearLayout)
         setInterludeAnimationEnabled(enabled)
         intervalControls.beginFloatingPanelChange()
         intervalControls.visibility = if (enabled) View.VISIBLE else View.GONE
-        refreshFloatingSettingTiles()
+        refreshFloatingPreview()
         notifyFloatingTextChanged()
     })
     intervalControls.addView(panelSectionLabel(host, getString(R.string.ui_interlude_minimum_interval)))

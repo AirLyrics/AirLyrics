@@ -13,7 +13,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private const val DOT_COUNT = 3
-private const val COUNTDOWN_MS = 3_000L
+internal const val INTERLUDE_COUNTDOWN_MS = 3_000L
 internal const val INTERLUDE_DOTS = "•••"
 
 internal data class InterludeLine(val index: Int, val timeMs: Long)
@@ -25,7 +25,7 @@ internal data class LyricsInterlude(
 ) {
     val intervalStartMs: Long get() = previousLine?.timeMs ?: 0L
     val intervalMs: Long get() = nextLine.timeMs - intervalStartMs
-    val countdownStartMs: Long get() = if (previousLine == null) 0L else nextLine.timeMs - COUNTDOWN_MS
+    val countdownStartMs: Long get() = if (previousLine == null) 0L else nextLine.timeMs - INTERLUDE_COUNTDOWN_MS
 
     fun dotBoundaryMs(index: Int): Long {
         val durationMs = nextLine.timeMs - countdownStartMs

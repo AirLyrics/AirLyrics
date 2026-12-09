@@ -37,6 +37,14 @@ internal data class FloatingPreviewHighlightProgress(
     val hasActiveCharacter: Boolean
 )
 
+internal interface FloatingPreviewPlayback {
+    val view: TextView
+    val showingInterlude: Boolean
+    val loopsWithInterlude: Boolean
+    fun updateLyrics(text: CharSequence)
+    fun syncVisibility(visible: Boolean, interludeEnabled: Boolean, collapsing: Boolean)
+}
+
 internal interface FloatingUiHost {
     fun settingGrid(vararg items: FloatingSettingTile): LinearLayout
     fun floatingTile(item: FloatingSettingTile): View
@@ -72,9 +80,11 @@ internal interface FloatingUiHost {
     fun displayScopeSelectedCount(): Int
     fun displayScopeSummary(): String
     fun hasUsageStatsAccess(): Boolean
-    fun floatingPreviewText(text: CharSequence, style: FloatingLyricsStyle): TextView
-    fun updateFloatingPreviewText(view: TextView, text: CharSequence)
-    fun syncFloatingPreviewVisibility(view: TextView, visible: Boolean)
+    fun createFloatingPreviewPlayback(
+        text: CharSequence,
+        style: FloatingLyricsStyle,
+        onPlaybackChanged: () -> Unit
+    ): FloatingPreviewPlayback
     fun hasAnimatedFloatingPreviewHighlight(view: TextView): Boolean
     fun animateFloatingPreviewText(view: TextView, durationMs: Long)
     fun classicPreviewProgressForLine(lineText: String): (Long) -> FloatingPreviewHighlightProgress

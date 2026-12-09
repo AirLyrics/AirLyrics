@@ -76,6 +76,7 @@ import com.andsi.airlyrics.ui.model.CurrentLyricsUiState
 import com.andsi.airlyrics.ui.model.CurrentMediaUiInfo
 import com.andsi.airlyrics.ui.model.FloatingFocusBubbleHandle
 import com.andsi.airlyrics.ui.model.FloatingPreviewHighlightProgress
+import com.andsi.airlyrics.ui.model.FloatingPreviewPlayback
 import com.andsi.airlyrics.ui.model.FloatingSettingTile
 import com.andsi.airlyrics.ui.model.KeyedOptionItem
 import com.andsi.airlyrics.ui.model.LanguageOptionUiItem
@@ -326,9 +327,12 @@ internal class MainActivityUiHost(
         )
     }
 
-    override fun floatingPreviewText(text: CharSequence, style: FloatingLyricsStyle): TextView {
-        return FloatingLyricsTextView(this, preview = true).apply {
-            updateFloatingPreviewText(this, text)
+    override fun createFloatingPreviewPlayback(
+        text: CharSequence,
+        style: FloatingLyricsStyle,
+        onPlaybackChanged: () -> Unit
+    ): FloatingPreviewPlayback {
+        val view = FloatingLyricsTextView(this, preview = true).apply {
             val params = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -337,13 +341,7 @@ internal class MainActivityUiHost(
             layoutParams = params
             applyFloatingPreviewStyle(style)
         }
-    }
-
-    override fun updateFloatingPreviewText(view: TextView, text: CharSequence) =
-        updatePreviewLyricsText(view, text)
-
-    override fun syncFloatingPreviewVisibility(view: TextView, visible: Boolean) {
-        (view as? FloatingLyricsTextView)?.syncPreviewVisibility(visible)
+        return FloatingPreviewPlaybackController(view, text, onPlaybackChanged)
     }
 
     override fun hasAnimatedFloatingPreviewHighlight(view: TextView): Boolean =

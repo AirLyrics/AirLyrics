@@ -24,6 +24,7 @@ import com.andsi.airlyrics.design.RotatingContentLayout
 import com.andsi.airlyrics.ui.components.canAnimateFloatingControl
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
 import com.andsi.airlyrics.ui.components.floatingPanelEaseOut
+import com.andsi.airlyrics.ui.model.FloatingPreviewPlayback
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.bindAppearance
 import com.andsi.airlyrics.ui.theme.colorSurfaceLight
@@ -34,14 +35,17 @@ import kotlin.math.roundToLong
 
 internal data class FloatingPreviewCardHandle(
     val cardView: View,
-    val lyricTextView: TextView,
+    val playback: FloatingPreviewPlayback,
     val bodyView: View,
-    val updateText: (CharSequence) -> Unit,
     val setRotationDegrees: (Int) -> Unit,
     val setWidthPercent: (Int) -> Unit,
     val isExpanded: () -> Boolean,
     val expansionFraction: () -> Float
 ) {
+    val lyricTextView: TextView get() = playback.view
+
+    fun updateText(text: CharSequence) = playback.updateLyrics(text)
+
     fun isPreviewVisible(): Boolean =
         isExpanded() && expansionFraction() == 1f && bodyView.isPreviewFullyVisible()
 }
@@ -53,10 +57,10 @@ internal fun MainUiHost.createFloatingPreviewCard(
     isWordByWordLyricsEnabled: () -> Boolean,
     plainPreviewText: () -> CharSequence,
     wordByWordPreviewText: () -> CharSequence,
-    onVisibilityChanged: () -> Unit = {},
+    onPlaybackChanged: () -> Unit = {},
     onExpansionFrame: () -> Unit = {}
 ): FloatingPreviewCardHandle {
-    lateinit var lyricView: TextView
+    lateinit var previewPlayback: FloatingPreviewPlayback
     lateinit var lyricLayout: RotatingContentLayout
     lateinit var lyricBody: ScrollView
     lateinit var toggleView: ImageButton
@@ -117,7 +121,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
             doOnEnd {
                 expansionAnimator = null
                 settleExpansion(target)
-                onVisibilityChanged()
+                onPlaybackChanged()
             }
         }
         expansionAnimator = animator
@@ -125,13 +129,13 @@ internal fun MainUiHost.createFloatingPreviewCard(
     }
 
     val card = object : LinearLayout(this) {
-        private val scrollListener = ViewTreeObserver.OnScrollChangedListener(onVisibilityChanged)
+        private val scrollListener = ViewTreeObserver.OnScrollChangedListener(onPlaybackChanged)
         private var scrollObserver: ViewTreeObserver? = null
 
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
             scrollObserver = viewTreeObserver.also { it.addOnScrollChangedListener(scrollListener) }
-            onVisibilityChanged()
+            onPlaybackChanged()
         }
 
         override fun onDetachedFromWindow() {
@@ -139,19 +143,19 @@ internal fun MainUiHost.createFloatingPreviewCard(
             scrollObserver = null
             super.onDetachedFromWindow()
             if (expansionAnimator != null) updateExpansion(expanded(), animate = false)
-            onVisibilityChanged()
+            onPlaybackChanged()
         }
 
         override fun onVisibilityAggregated(isVisible: Boolean) {
             super.onVisibilityAggregated(isVisible)
             if (!isVisible && expansionAnimator != null) updateExpansion(expanded(), animate = false)
-            onVisibilityChanged()
+            onPlaybackChanged()
         }
 
         override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
             super.onLayout(changed, left, top, right, bottom)
             renderExpansion()
-            onVisibilityChanged()
+            onPlaybackChanged()
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -168,10 +172,12 @@ internal fun MainUiHost.createFloatingPreviewCard(
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
         val previewStyle = style()
-        lyricView = floatingPreviewText(
+        previewPlayback = createFloatingPreviewPlayback(
             if (isWordByWordLyricsEnabled()) wordByWordPreviewText() else plainPreviewText(),
-            previewStyle
-        ).apply {
+            previewStyle,
+            onPlaybackChanged
+        )
+        val lyricView = previewPlayback.view.apply {
             maxLines = Int.MAX_VALUE
             includeFontPadding = false
         }
@@ -227,7 +233,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
                     setExpanded(next)
                 }
                 updateExpansion(next, animate = canAnimateFloatingControl())
-                onVisibilityChanged()
+                onPlaybackChanged()
             }
         }
         addView(toggleView)
@@ -235,9 +241,8 @@ internal fun MainUiHost.createFloatingPreviewCard(
 
     return FloatingPreviewCardHandle(
         cardView = card,
-        lyricTextView = lyricView,
+        playback = previewPlayback,
         bodyView = lyricBody,
-        updateText = { updateFloatingPreviewText(lyricView, it) },
         setRotationDegrees = { lyricLayout.rotationDegrees = it },
         setWidthPercent = { lyricLayout.previewWidthPercent = it },
         isExpanded = ::expanded,
