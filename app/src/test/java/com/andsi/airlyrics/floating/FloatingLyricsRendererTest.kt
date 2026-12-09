@@ -1,7 +1,13 @@
 package com.andsi.airlyrics.floating
 
 import android.animation.TimeInterpolator
+import android.animation.ValueAnimator
+import android.app.Activity
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.view.View
 import android.text.style.URLSpan
 import com.andsi.airlyrics.core.model.LyricsAttribution
 import com.andsi.airlyrics.core.model.LyricsCredit
@@ -27,7 +33,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 class FloatingLyricsRendererTest {
@@ -257,6 +266,103 @@ class FloatingLyricsRendererTest {
 
         playbackClock.update(positionMs = 5_989L, isPlaying = true)
         assertEquals(1L, renderer.nextSyncDelayMs(300L))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun interludeDots_riseAndBrightenThroughEachCountdownStep() {
+        Robolectric.buildActivity(Activity::class.java).setup().use { controller ->
+            var requestedFrames = 0
+            val view = object : TextView(controller.get()) {
+                override fun postInvalidateOnAnimation() {
+                    requestedFrames++
+                    super.postInvalidateOnAnimation()
+                }
+            }
+            controller.get().setContentView(view)
+            controller.visible()
+            val renderer = renderer(textView = view) { LyricsInterludeSettings(enabled = true) }
+            playbackClock.update(0L, true)
+            renderer.parseAndShow("[00:09.00]First lyric", emptyText = "empty")
+
+            fun frameAt(positionMs: Long): List<DrawnDot> {
+                playbackClock.update(positionMs, true)
+                renderer.tick()
+                return view.drawnDots()
+            }
+
+            val opening = frameAt(0L)
+            assertEquals(3, opening.size)
+            val baseline = opening.map { it.y }
+            assertEquals(1, baseline.distinct().size)
+
+            for ((index, stepMs) in listOf(0L, 3_000L, 6_000L).withIndex()) {
+                val start = frameAt(stepMs)
+                assertEquals(baseline, start.map { it.y })
+                val early = frameAt(stepMs + 600L)[index]
+                val framesBeforeMiddle = requestedFrames
+                val middle = frameAt(stepMs + 1_500L)
+                val middleDot = middle[index]
+                assertTrue("The dot should keep rising and brightening through its turn. Early $early, middle $middleDot",
+                    (middleDot.y < early.y) && (middleDot.alpha > early.alpha))
+                assertTrue("The dot should already be rising while it is still dim",
+                    (early.y < start[index].y) && (early.alpha > start[index].alpha))
+                assertEquals(
+                    "Other dots should stay at their current height and brightness",
+                    start.filterIndexed { dot, _ -> dot != index },
+                    middle.filterIndexed { dot, _ -> dot != index }
+                )
+                assertTrue("The active dot should request more frames at its midpoint", requestedFrames > framesBeforeMiddle)
+
+                val framesBeforePause = requestedFrames
+                playbackClock.pause()
+                assertEquals(middle, view.drawnDots())
+                assertEquals("Pausing should stop requesting animation frames", framesBeforePause, requestedFrames)
+
+                val late = frameAt(stepMs + 2_250L)[index]
+                assertTrue("The dot should continue its gradual lift and fill",
+                    (late.y < middleDot.y) && (late.alpha > middleDot.alpha))
+                val landing = frameAt(stepMs + 2_999L)[index]
+                assertEquals("The dot should settle at the end of its turn", baseline[index], landing.y, 0.01f)
+                assertTrue("The dot should end fully lit", landing.alpha > late.alpha)
+            }
+
+            playbackClock.update(9_000L, true)
+            renderer.tick()
+            assertEquals("First lyric", view.text.toString())
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun interludeDots_drawLargerCirclesAndStayLevelWhenSystemAnimationsAreOff() {
+        val view = TextView(context)
+        val renderer = renderer(textView = view) { LyricsInterludeSettings(enabled = true) }
+        val scale = ValueAnimator.getDurationScale()
+        try {
+            setAnimationScale(0f)
+            renderer.parseAndShow("[00:09.00]First lyric", emptyText = "empty")
+            val opening = view.drawnDots()
+            assertEquals(3, opening.size)
+            assertTrue("Dot diameter should be at least a third of the text size",
+                opening.all { 2f * it.radius >= view.textSize / 3f })
+            for (index in 1 until opening.size) {
+                val left = opening[index - 1]
+                val right = opening[index]
+                assertTrue("Adjacent dots should stay separate", left.x + left.radius < right.x - right.radius)
+            }
+            assertTrue("The last dot should fit in the measured span",
+                opening.last().x + opening.last().radius <= view.layout.getLineRight(0))
+
+            playbackClock.update(3_250L, false)
+            renderer.tick()
+            val later = view.drawnDots()
+            assertEquals(opening.map { it.y }, later.map { it.y })
+            assertTrue("Countdown should still light up the next dot", later[1].alpha > opening[1].alpha)
+            assertEquals(opening[2].alpha, later[2].alpha)
+        } finally {
+            setAnimationScale(scale)
+        }
     }
 
     @Test
@@ -578,6 +684,35 @@ class FloatingLyricsRendererTest {
         renderer.tick()
         assertTrue(view.text.contains("Lead"))
         assertFalse(view.text.contains("Background"))
+    }
+
+    private data class DrawnDot(val x: Float, val y: Float, val radius: Float, val alpha: Int)
+
+    private fun TextView.drawnDots(): List<DrawnDot> {
+        measure(
+            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        layout(0, 0, measuredWidth, measuredHeight)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val dots = mutableListOf<DrawnDot>()
+        try {
+            draw(object : Canvas(bitmap) {
+                override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) {
+                    dots += DrawnDot(cx, cy, radius, paint.alpha)
+                }
+            })
+        } finally {
+            bitmap.recycle()
+        }
+        return dots
+    }
+
+    private fun setAnimationScale(scale: Float) {
+        ReflectionHelpers.callStaticMethod<Unit>(
+            ValueAnimator::class.java, "setDurationScale",
+            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale)
+        )
     }
 
     private class RecordingAnimationView(context: Context) : TextView(context), LyricsTextAnimationTarget {

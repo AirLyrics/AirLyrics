@@ -18,6 +18,7 @@ import com.andsi.airlyrics.test.ExtendedInstrumentationTest
 import com.andsi.airlyrics.test.HardwareFrameTest
 import com.andsi.airlyrics.test.InstrumentationFailureDiagnostics
 import com.andsi.airlyrics.app.MainActivity
+import com.andsi.airlyrics.core.model.LyricsInterludeSettings
 import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.media.PlaybackClock
@@ -126,6 +127,61 @@ class SpicyLyricsInstrumentedTest {
             assertFalse("Seeking within a classic line must repaint the committed frame", classicStart.sameAs(classicSeek))
             scenario.onActivity { view.visibility = View.GONE; renderer.clear() }
             listOf(initial, middle, paused, playing, next, classicStart, classicSeek).forEach(Bitmap::recycle)
+        }
+    }
+
+    @Test fun interludeDotsGraduallyRiseAndBrightenWithinTheSameLayout() {
+        val playbackClock = PlaybackClock { 0L }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var view: FloatingLyricsTextView
+            lateinit var renderer: FloatingLyricsRenderer
+            scenario.onActivity { activity ->
+                view = FloatingLyricsTextView(activity).apply {
+                    textSize = 28f
+                    includeFontPadding = false
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    setBackgroundColor(Color.rgb(25, 30, 40))
+                }
+                activity.setContentView(view)
+                renderer = FloatingLyricsRenderer(
+                    textViewProvider = { view },
+                    playbackClock = playbackClock,
+                ) { LyricsInterludeSettings(enabled = true) }
+                playbackClock.update(7_000L, isPlaying = false)
+                renderer.parseAndShow("[00:01.00]First lyric\n[00:10.00]Next lyric", emptyText = "")
+            }
+
+            val frames = mutableListOf<Bitmap>()
+            fun frameAt(positionMs: Long, name: String): Bitmap {
+                scenario.onActivity {
+                    playbackClock.update(positionMs, isPlaying = false)
+                    renderer.tick()
+                }
+                return screenshot(view, name).also(frames::add)
+            }
+
+            try {
+                val early = frameAt(7_450L, "interlude-early.png")
+                lateinit var layout: android.text.Layout
+                scenario.onActivity { layout = view.layout }
+
+                val late = frameAt(7_750L, "interlude-late.png")
+                assertFalse("The first dot must keep changing throughout its turn", early.sameAs(late))
+                val firstLit = frameAt(8_000L, "interlude-first-lit.png")
+                assertFalse("The first dot must finish its rise and settle", late.sameAs(firstLit))
+
+                val rightRise = frameAt(9_750L, "interlude-last-rise.png")
+                val beforeLyric = frameAt(9_999L, "interlude-last-lit.png")
+                assertFalse("The last dot must finish its rise and settle", rightRise.sameAs(beforeLyric))
+                scenario.onActivity { assertSame(layout, view.layout) }
+
+                val nextLyric = frameAt(10_000L, "interlude-next-lyric.png")
+                scenario.onActivity { assertEquals("Next lyric", view.text.toString()) }
+                assertFalse("The next lyric must replace the dots", beforeLyric.sameAs(nextLyric))
+            } finally {
+                frames.forEach(Bitmap::recycle)
+            }
         }
     }
 

@@ -6,10 +6,9 @@ import android.graphics.Paint
 import android.os.Build
 import android.text.style.ReplacementSpan
 import android.view.View
-import android.view.animation.PathInterpolator
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.TextView
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.design.tokens.AirUiTokens
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -28,7 +27,7 @@ internal data class LyricsInterlude(
     val intervalMs: Long get() = nextLine.timeMs - intervalStartMs
     val countdownStartMs: Long get() = if (previousLine == null) 0L else nextLine.timeMs - COUNTDOWN_MS
 
-    fun dotStartMs(index: Int): Long {
+    fun dotBoundaryMs(index: Int): Long {
         val durationMs = nextLine.timeMs - countdownStartMs
         val baseOffsetMs = (durationMs / DOT_COUNT) * index
         val remainderOffsetMs = ((durationMs % DOT_COUNT) * index) / DOT_COUNT
@@ -37,7 +36,7 @@ internal data class LyricsInterlude(
 
     fun nextBoundaryMs(positionMs: Long): Long {
         for (index in 0 until DOT_COUNT) {
-            val boundaryMs = dotStartMs(index)
+            val boundaryMs = dotBoundaryMs(index)
             if (boundaryMs > positionMs) return boundaryMs
         }
         return nextLine.timeMs
@@ -83,28 +82,41 @@ internal class InterludeDotsSpan(
     ) {
         val position = positionMs()
         val animate = ValueAnimator.areAnimatorsEnabled()
-        val radius = paint.textSize * RADIUS_EM
-        val spacing = paint.textSize * SPACING_EM
+        val textSize = paint.textSize
+        val radius = textSize * RADIUS_EM
+        val spacing = textSize * SPACING_EM
         paint.getFontMetrics(fontMetrics)
         val centerY = y + ((fontMetrics.ascent + fontMetrics.descent) / 2f)
+        val peakRise = (centerY - radius - top).coerceIn(0f, textSize * RISE_EM)
         dotPaint.color = paint.color
 
-        var lightingDot = false
+        var animatingDot = false
         for (index in 0 until DOT_COUNT) {
-            val sinceDotStartMs = position - interlude.dotStartMs(index)
-            val fill = if (animate) {
-                if (sinceDotStartMs in (0L until LIGHT_UP_MS)) lightingDot = true
-                val fraction = (sinceDotStartMs.toFloat() / LIGHT_UP_MS).coerceIn(0f, 1f)
-                easeOut.getInterpolation(fraction)
-            } else if (sinceDotStartMs >= 0L) 1f else 0f
+            val startMs = interlude.dotBoundaryMs(index)
+            val endMs = interlude.dotBoundaryMs(index + 1)
+            val fill: Float
+            val rise: Float
+            if (animate && (position in (startMs until endMs))) {
+                animatingDot = true
+                val progress = (position - startMs).toFloat() / (endMs - startMs)
+                fill = easeInOut.getInterpolation(progress)
+                val liftProgress = if (progress < RISE_PEAK_PROGRESS) {
+                    progress / RISE_PEAK_PROGRESS
+                } else {
+                    (1f - progress) / (1f - RISE_PEAK_PROGRESS)
+                }
+                rise = peakRise * easeInOut.getInterpolation(liftProgress)
+            } else {
+                fill = if (position >= startMs) 1f else 0f
+                rise = 0f
+            }
             val opacity = DIM_ALPHA + ((1f - DIM_ALPHA) * fill)
             dotPaint.alpha = (paint.alpha * opacity).roundToInt()
-            val rise = if (animate) radius * RISE_FACTOR * fill else 0f
             val centerX = x + radius + (index * spacing)
             canvas.drawCircle(centerX, centerY - rise, radius, dotPaint)
         }
 
-        if (lightingDot && isPlaying() && view.isAttachedToWindow && view.isShown &&
+        if (animatingDot && isPlaying() && view.isAttachedToWindow && view.isShown &&
             (view.windowVisibility == View.VISIBLE)
         ) {
             view.postInvalidateOnAnimation()
@@ -112,12 +124,12 @@ internal class InterludeDotsSpan(
     }
 
     private companion object {
-        const val RADIUS_EM = 0.13f
-        const val SPACING_EM = 0.42f
+        const val RADIUS_EM = 0.18f
+        const val SPACING_EM = 0.48f
         const val WIDTH_EM = (2 * RADIUS_EM) + ((DOT_COUNT - 1) * SPACING_EM)
         const val DIM_ALPHA = 0.35f
-        const val RISE_FACTOR = 0.45f
-        const val LIGHT_UP_MS = AirUiTokens.Layout.LyricsFadeMs
-        val easeOut = PathInterpolator(0.23f, 1f, 0.32f, 1f)
+        const val RISE_EM = 0.14f
+        const val RISE_PEAK_PROGRESS = 0.8f
+        val easeInOut = AccelerateDecelerateInterpolator()
     }
 }
