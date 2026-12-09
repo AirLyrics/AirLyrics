@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.view.Gravity
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.LyricsGlowStyle
@@ -19,6 +20,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
+import kotlin.math.abs
+import kotlin.math.ceil
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -69,6 +72,39 @@ class FloatingPreviewRenderingTest {
     }
 
     @Test
+    fun softWrappedWordPreviewKeepsInkAndShadowAtNativePositionsWhenResized() {
+        val firstRow = "これは歌詞プレビューの一行"
+        val lyrics = firstRow + "です"
+        val animated = preview(
+            SpannableStringBuilder(lyrics).apply {
+                applyPreviewLyricsHighlight(this, lyrics, 0, Color.WHITE)
+            },
+        )
+        val native = preview(lyrics)
+        for (view in listOf(animated, native)) {
+            view.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            view.setShadowLayer(2f, 4f, 2f, Color.RED)
+        }
+        animated.syncPreviewVisibility(visible = true)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1800))
+
+        val narrow = ceil(animated.paint.measureText(firstRow)).toInt() + 1 +
+            animated.compoundPaddingLeft + animated.compoundPaddingRight
+        for (width in listOf(narrow, narrow * 2, narrow)) {
+            measure(animated, width)
+            measure(native, width)
+            assertEquals(if (width == narrow) firstRow.length else lyrics.length, animated.layout.getLineEnd(0))
+
+            val (nativeInk, nativeShadow) = firstRowRightEdges(native)
+            val (animatedInk, animatedShadow) = firstRowRightEdges(animated)
+            assertTrue("Native ink must be visible", nativeInk >= 0)
+            assertTrue("Native shadow must extend beyond the ink", nativeShadow > nativeInk)
+            assertTrue("Ink at width $width ended at $animatedInk instead of $nativeInk", abs(animatedInk - nativeInk) <= 1)
+            assertTrue("Shadow at width $width ended at $animatedShadow instead of $nativeShadow", abs(animatedShadow - nativeShadow) <= 2)
+        }
+    }
+
+    @Test
     fun glowInkCannotPaintOutsideTheViewDuringFade() {
         val view = preview(SpannableStringBuilder("Glow").apply {
             applyPreviewLyricsHighlight(this, toString(), 0, Color.CYAN)
@@ -101,10 +137,25 @@ class FloatingPreviewRenderingTest {
         measure(this)
     }
 
-    private fun measure(view: View) {
-        view.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+    private fun measure(view: View, width: Int = 300) {
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+    }
+
+    private fun firstRowRightEdges(view: FloatingLyricsTextView): Pair<Int, Int> {
+        val image = pixels(view)
+        val bottom = view.extendedPaddingTop + view.layout.getLineBottom(0)
+        var ink = -1
+        var shadow = -1
+        for (index in 0 until bottom * view.width) {
+            val pixel = image[index]
+            if (Color.alpha(pixel) < 24) continue
+            val x = index % view.width
+            if (Color.green(pixel) > 128) ink = maxOf(ink, x)
+            else if (Color.red(pixel) > 128) shadow = maxOf(shadow, x)
+        }
+        return ink to shadow
     }
 
     private fun pixels(view: View): IntArray {

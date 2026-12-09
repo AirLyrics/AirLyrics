@@ -255,7 +255,9 @@ class SpicyLineAnimationTest {
         try {
             ReflectionHelpers.callStaticMethod<Unit>(ValueAnimator::class.java, "setDurationScale",
                 ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, 0f))
-            for (text in listOf("مرحبا world 123 عالم", "Hello مرحبا 123 world", "世界 Hello")) {
+            val wrapped = "مرحبا123456789012345678901234567890"
+            for ((text, width) in listOf("مرحبا world 123 عالم" to 280, "Hello مرحبا 123 world" to 280,
+                "世界 Hello" to 280, wrapped to 180)) {
                 val animated = view()
                 val renderer = FloatingLyricsRenderer({ animated }, playbackClock,
                     switchAnimationModeProvider = { LyricsSwitchAnimationMode.SPICY },
@@ -264,16 +266,21 @@ class SpicyLineAnimationTest {
                 playbackClock.update(3999, false)
                 renderer.updateSpicyPlayback()
                 renderer.parseAndShow("[00:00.00]$text\n[00:04.00]Next", emptyText = "")
-                measure(animated)
+                measure(animated, width)
+                if (text == wrapped) {
+                    val end = animated.layout.getLineEnd(0)
+                    assertTrue("The first row must break inside the digits",
+                        end in 1 until text.length && text[end - 1].isDigit() && text[end].isDigit())
+                }
                 val native = androidx.appcompat.widget.AppCompatTextView(context).apply {
-                    layoutParams = android.view.ViewGroup.LayoutParams(280, 200)
+                    layoutParams = android.view.ViewGroup.LayoutParams(width, 200)
                     setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, animated.textSize)
                     setTextColor(Color.WHITE)
                     setPadding(animated.compoundPaddingLeft, animated.compoundPaddingTop,
                         animated.compoundPaddingRight, animated.compoundPaddingBottom)
                     this.text = text
                 }
-                measure(native)
+                measure(native, width)
                 val actual = pixels(animated)
                 val expected = pixels(native)
                 val nativeInk = expected.count { Color.alpha(it) > 20 }

@@ -94,8 +94,7 @@ internal class SpicyLineDrawing(private val view: FloatingLyricsTextView) {
         val previous = groups.associateBy { it.span.timing }
         for (group in groups) group.span.hidden = false
         val built = mutableListOf<Group>()
-        val selectionPath = android.graphics.Path()
-        val selectionBounds = android.graphics.RectF()
+        val runBounds = SpicyRunBounds()
         val maxLines = view.maxLines.takeIf { it >= 0 } ?: Int.MAX_VALUE
         for (span in text.getSpans(0, text.length, SpicyLineSpan::class.java)) {
             span.hidden = false
@@ -120,23 +119,23 @@ internal class SpicyLineDrawing(private val view: FloatingLyricsTextView) {
                         layout.getPrimaryHorizontal(runEnd) == layout.getSecondaryHorizontal(runEnd)) runEnd++
                     // A bidi boundary has two caret positions. Native selection geometry
                     // resolves the actual visual run, including nested numbers inside RTL text.
-                    selectionPath.reset()
-                    layout.getSelectionPath(from, runEnd, selectionPath)
-                    selectionPath.computeBounds(selectionBounds, true)
+                    val bounds = runBounds.measure(layout, row, from, runEnd)
                     val paint = TextPaint(view.paint).apply { color = view.currentTextColor }
                     for (style in text.getSpans(from, runEnd, CharacterStyle::class.java)) {
                         if (style !is SpicyLineSpan) style.updateDrawState(paint)
                     }
-                    val x = selectionBounds.left
-                    val width = selectionBounds.width()
+                    val x = bounds.left
+                    val width = bounds.width()
                     left = minOf(left, x)
                     right = maxOf(right, x + width)
                     val opacity = if (Color.alpha(view.currentTextColor) == 0) 0f else
                         Color.alpha(paint.color).toFloat() / Color.alpha(view.currentTextColor)
                     val highlight = (span.highlight and 0x00ffffff) or
                         ((Color.alpha(span.highlight) * opacity).toInt().coerceIn(0, 255) shl 24)
-                    runs += Run(from, runEnd, layout.getLineStart(row), layout.getLineEnd(row),
-                        x, layout.getLineBaseline(row).toFloat(), width, rtl, paint, highlight)
+                    runs += Run(
+                        from, runEnd, layout.getLineStart(row), layout.getLineEnd(row),
+                        x, layout.getLineBaseline(row).toFloat(), width, rtl, paint, highlight,
+                    )
                     from = runEnd
                 }
             }

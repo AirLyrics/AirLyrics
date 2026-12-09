@@ -67,8 +67,7 @@ internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
         val previous = runs.associateBy { RunKey(it.span.timing, it.start, it.end, it.span.haloOnly) }
         for (run in runs) run.span.hidden = false
         val built = mutableListOf<Run>()
-        val selection = android.graphics.Path()
-        val bounds = android.graphics.RectF()
+        val runBounds = SpicyRunBounds()
         // TextView reports -1 when height is constrained in pixels (as in the overlay).
         // In that mode there is no line-count limit; the window clips to its pixel height.
         val maxLines = view.maxLines.takeIf { it >= 0 } ?: Int.MAX_VALUE
@@ -93,17 +92,17 @@ internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
                 var runEnd = from + 1
                 while (runEnd < to && layout.isRtlCharAt(runEnd) == rtl &&
                     layout.getPrimaryHorizontal(runEnd) == layout.getSecondaryHorizontal(runEnd)) runEnd++
-                selection.reset()
-                layout.getSelectionPath(from, runEnd, selection)
-                selection.computeBounds(bounds, true)
+                val bounds = runBounds.measure(layout, line, from, runEnd)
                 val width = bounds.width()
                 val paint = TextPaint(view.paint)
                 paint.color = view.currentTextColor
                 for (style in text.getSpans(from, runEnd, CharacterStyle::class.java)) {
                     if (style !is SpicyLyricsSpan) style.updateDrawState(paint)
                 }
-                pieces += Run(from, runEnd, layout.getLineStart(line), layout.getLineEnd(line), bounds.left,
-                    layout.getLineBaseline(line).toFloat(), width, rtl, offset, 0f, span, paint).also { run ->
+                pieces += Run(
+                    from, runEnd, layout.getLineStart(line), layout.getLineEnd(line), bounds.left,
+                    layout.getLineBaseline(line).toFloat(), width, rtl, offset, 0f, span, paint,
+                ).also { run ->
                     previous[RunKey(span.timing, from, runEnd, span.haloOnly)]?.let { run.glow = it.glow }
                 }
                 offset += width
