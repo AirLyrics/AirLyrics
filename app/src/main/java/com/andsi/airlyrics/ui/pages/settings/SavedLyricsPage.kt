@@ -40,7 +40,6 @@ import com.andsi.airlyrics.ui.components.normalText
 import com.andsi.airlyrics.ui.components.pageContainer
 import com.andsi.airlyrics.ui.components.setAirTopIcon
 import com.andsi.airlyrics.ui.model.LocalLyricsUiItem
-import com.andsi.airlyrics.ui.model.LocalLyricsUiChange
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.colorAccent
 import com.andsi.airlyrics.ui.theme.colorAccentText
@@ -142,11 +141,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         updateSelectionUi()
         return true
     }
-    val adapter = SavedLyricsListAdapter(activity, { selecting }, { it in selection }, ::toggleSelection,
-        { change, key ->
-            if (change == LocalLyricsUiChange.DELETED) deletionForNextRender = setOf(key)
-            populateSavedLyrics(true)
-        })
+    val adapter = SavedLyricsListAdapter(activity, { selecting }, { it in selection }, ::toggleSelection)
     listBody.adapter = adapter
     val deletionMotion = SavedLyricsDeletionMotion(activity, resultsArea, listBody, adapter)
     val searchResultsMotion = SavedLyricsSearchResultsMotion(resultsArea, listBody, adapter)

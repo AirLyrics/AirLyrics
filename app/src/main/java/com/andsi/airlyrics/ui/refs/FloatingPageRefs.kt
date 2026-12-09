@@ -7,6 +7,7 @@ internal class FloatingPageRefs {
     var displayControlSubtitle: TextView? = null
     var lockButton: TextView? = null
     var clickThroughButton: TextView? = null
+    var refreshPreview: (() -> Unit)? = null
     var refreshDisplayScopeControls: (() -> Unit)? = null
     var refreshFonts: ((String) -> Unit)? = null
 
@@ -19,6 +20,7 @@ internal class FloatingPageRefs {
         displayControlSubtitle = null
         lockButton = null
         clickThroughButton = null
+        refreshPreview = null
         refreshDisplayScopeControls = null
         refreshFonts = null
     }

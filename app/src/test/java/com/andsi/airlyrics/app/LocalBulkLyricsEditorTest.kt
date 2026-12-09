@@ -20,7 +20,9 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ListView
 import android.widget.RadioButton
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.BackEventCompat
 import androidx.core.widget.NestedScrollView
@@ -212,6 +214,72 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         assertEquals("A recycled row belongs to the new song", 1f, row.alpha, 0f)
         assertTrue(dialog.isShowing)
         assertEquals("Voyager", activity.graph.uiHost.editorSession.state.value?.item?.displayTitle)
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun savingFromRecentLyricsKeepsTheScrolledSettingsPageVisible() {
+        val title = "Voyager"
+        val original = "[00:01.00]A line"
+        val edited = "[00:01.00]A longer line saved from the editor on the lyrics settings page"
+        assertTrue(seedPlainLyrics(context, title, "Artist", 10_000, original))
+        controller = Robolectric.buildActivity(MainActivity::class.java).setup().visible()
+        activity.graph.viewModel.selectPage(Page.SETTINGS)
+        activity.graph.viewModel.openSettingsSubPage(SettingsSubPage.LYRICS)
+        activity.graph.uiInvalidator.rebuildCurrentPage(animateContent = false, animateTabs = false)
+        val decor = activity.window.decorView
+        await {
+            layoutWindow(decor, 400, 900)
+            descendants(decor).any { it is LocalLyricsRowView && it.isAttachedToWindow && it.width > 0 }
+        }
+
+        val row = descendants(decor).filterIsInstance<LocalLyricsRowView>().single()
+        val scroll = generateSequence<View>(row) { it.parent as? View }.filterIsInstance<ScrollView>().first()
+        scroll.scrollTo(0, scroll.getChildAt(0).height)
+        val scrollBeforeSave = scroll.scrollY
+        assertTrue(scrollBeforeSave > 0)
+        assertTrue("The recent lyric must be visible before it is opened", row.getGlobalVisibleRect(Rect()))
+        val rowY = screenCenterY(row)
+        val metaBeforeSave = activity.graph.uiHost.recentLyricsState(8).recentLyrics.single().metaText
+        assertTrue(row.performClick())
+        await { dialogOrNull() is BottomSheetDialog }
+        mode(R.string.ui_lyrics_mode_text).performClick()
+        editor().setText(edited)
+
+        save()
+
+        assertTrue("Saving should keep the scrolled settings panel attached", scroll.isAttachedToWindow)
+        assertEquals(scrollBeforeSave, scroll.scrollY)
+        assertEquals(edited, LyricsStorage.readLyricsText(context, title, "Artist", 10_000))
+        val updatedMeta = activity.graph.uiHost.recentLyricsState(8).recentLyrics.single().metaText
+        assertTrue(metaBeforeSave != updatedMeta)
+        await("The edited song should show its new file metadata in the same row") {
+            layoutWindow(decor, 400, 900)
+            descendants(row).filterIsInstance<TextView>().any { it.text.toString() == updatedMeta }
+        }
+        assertEquals(scrollBeforeSave, scroll.scrollY)
+        assertEquals(rowY, screenCenterY(row))
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun deletingFromTheEditorUpdatesTheMountedSavedLyricsList() = withCaretFrameClock {
+        val (_, dialog) = openFromSavedPage()
+        val list = descendants(activity.window.decorView).filterIsInstance<ListView>().single()
+        assertEquals(1, list.count)
+        val delete = descendants(requireNotNull(dialog.window).decorView).single {
+            it.contentDescription == activity.getString(R.string.ui_delete_saved_lyrics_action, "Voyager")
+        }
+        assertTrue(delete.performClick())
+        await { dialogOrNull()?.let { it !== dialog } == true }
+        assertTrue(requireNotNull(textLabel(activity.getString(R.string.ui_delete))).performClick())
+        await("The open library should reflect the confirmed deletion") {
+            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+            !dialog.isShowing && list.count == 0
+        }
+
+        assertTrue(list.isAttachedToWindow)
+        assertTrue(LyricsStorage.listAllLyrics(context).isEmpty())
     }
 
     private fun dragSheet(dialog: BottomSheetDialog, panel: View, distance: Float, release: Int) {

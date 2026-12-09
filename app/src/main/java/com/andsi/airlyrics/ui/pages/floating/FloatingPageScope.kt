@@ -70,6 +70,7 @@ internal class FloatingPageScope(
 
     init {
         host.floatingPageRefs = pageRefs
+        pageRefs.refreshPreview = ::refreshFloatingPreview
         pageRefs.refreshDisplayScopeControls = ::refreshDisplayScopeControls
     }
 

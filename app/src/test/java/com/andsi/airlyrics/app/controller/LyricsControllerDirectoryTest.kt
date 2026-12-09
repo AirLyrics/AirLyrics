@@ -1,21 +1,29 @@
 package com.andsi.airlyrics.app.controller
 
+import android.app.Activity
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ProviderInfo
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.graphics.Rect
 import android.media.session.MediaController
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.view.View
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.core.os.BundleCompat
 import androidx.documentfile.provider.DocumentFile
+import com.andsi.airlyrics.R
+import com.andsi.airlyrics.app.MainActivity
 import com.andsi.airlyrics.app.contracts.MediaControllerProvider
 import com.andsi.airlyrics.core.model.LyricsSearchMode
 import com.andsi.airlyrics.core.model.SongIdentity
@@ -28,17 +36,25 @@ import com.andsi.airlyrics.lyrics.storage.LyricsFileNaming
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.lyrics.storage.LyricsStorageTestBase
 import com.andsi.airlyrics.lyrics.storage.ManualLyricsSelectionStore
+import com.andsi.airlyrics.testutil.awaitUiCondition
+import com.andsi.airlyrics.testutil.descendants
 import com.andsi.airlyrics.testutil.seedPlainLyrics
+import com.andsi.airlyrics.ui.navigation.Page
+import com.andsi.airlyrics.ui.navigation.SettingsSubPage
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.CancellationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowContentResolver
 
 @RunWith(RobolectricTestRunner::class)
@@ -192,6 +208,57 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
         assertEquals(original, controller.lyricsDirectoryPath())
         assertEquals(listOf(existing.name), target.list().orEmpty().toList())
         assertEquals("existing file", existing.readText())
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h840dp-mdpi")
+    fun choosingASaveFolderUpdatesTheExistingSettingsPage() {
+        assertTrue(seedPlainLyrics(context, song.title, song.artist, song.durationMs, lyric))
+        val originalPath = controller.lyricsDirectoryPath()
+        val target = tree(provider.folder("new-library").name)
+
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { activityController ->
+            val activity = activityController.get()
+            val graph = activity.graph
+            graph.viewModel.selectPage(Page.SETTINGS)
+            graph.viewModel.openSettingsSubPage(SettingsSubPage.LYRICS)
+            graph.uiInvalidator.rebuildCurrentPage(animateContent = false, animateTabs = false)
+            val decor = activity.window.decorView
+            fun label(text: String) = descendants(decor).asSequence().filterIsInstance<TextView>()
+                .singleOrNull { it.text == text }
+            val prefix = activity.getString(R.string.ui_save_folder)
+            val pathView = requireNotNull(label(prefix + originalPath))
+            val choose = requireNotNull(label(activity.getString(R.string.ui_choose_lyrics_save_folder)))
+            val scroll = generateSequence<View>(choose) { it.parent as? View }.filterIsInstance<ScrollView>().first()
+            awaitUiCondition {
+                descendants(scroll).none { it.getTag(R.id.interaction_loading) == true }
+            }
+            val exact = View.MeasureSpec.EXACTLY
+            decor.measure(View.MeasureSpec.makeMeasureSpec(400, exact), View.MeasureSpec.makeMeasureSpec(840, exact))
+            decor.layout(0, 0, 400, 840)
+            decor.viewTreeObserver.dispatchOnGlobalLayout()
+            val bounds = Rect(0, 0, choose.width, choose.height)
+            scroll.offsetDescendantRectToMyCoords(choose, bounds)
+            scroll.scrollTo(0, bounds.top - (scroll.height / 2))
+            val initialScroll = scroll.scrollY
+            assertTrue("The folder action should be reached by scrolling", initialScroll > 0)
+            assertTrue(choose.getGlobalVisibleRect(Rect()))
+
+            assertTrue(choose.performClick())
+            val shadow = shadowOf(activity)
+            val request = shadow.nextStartedActivityForResult.intent
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE, request.action)
+            val access = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            activity.grantUriPermission(activity.packageName, target, access or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+            shadow.receiveResult(request, Activity.RESULT_OK, Intent().setData(target).addFlags(access))
+
+            val updatedLabel = prefix + target
+            awaitUiCondition("The settings page should show the chosen folder") { label(updatedLabel) != null }
+            assertTrue("Changing the folder should keep the scroll container attached", scroll.isAttachedToWindow)
+            assertSame(pathView, label(updatedLabel))
+            assertEquals(initialScroll, scroll.scrollY)
+            assertEquals(lyric, LyricsStorage.readLyricsText(context, song.title, song.artist, song.durationMs))
+        }
     }
 
     private fun libraryFiles(directory: File): Map<String, String> =

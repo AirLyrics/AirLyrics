@@ -19,6 +19,8 @@ internal interface UiInvalidator {
 
     fun refreshFloatingControls()
 
+    fun refreshFloatingPreview()
+
     fun refreshFloatingDisplayScope()
 
     fun refreshLyricsSettingsContent()

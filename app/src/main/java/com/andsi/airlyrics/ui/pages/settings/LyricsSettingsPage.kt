@@ -73,10 +73,12 @@ internal fun createLyricsSettingsPage(activity: MainUiHost): View  = with(activi
         }
     )
 
+    val directoryLabel = getString(R.string.ui_save_folder)
+    val directoryPath = normalText(activity, directoryLabel + settings.lyricsDirectoryPath)
     cards.addView(
         card(activity) {
             addView(bigText(activity, getString(R.string.ui_local_lyrics_folder)))
-            addView(normalText(activity, getString(R.string.ui_save_folder) + settings.lyricsDirectoryPath))
+            addView(directoryPath)
             addView(smallHint(activity, getString(R.string.ui_lyrics_folder_scope_hint)))
             addView(actionButton(activity, getString(R.string.ui_choose_lyrics_save_folder)) {
                 uiActions.selectLyricsDirectory()
@@ -123,6 +125,8 @@ internal fun createLyricsSettingsPage(activity: MainUiHost): View  = with(activi
     )
 
     lyricsSettingsContentRefresh = {
+        val latestPath = directoryLabel + lyricsSettingsState().lyricsDirectoryPath
+        if (directoryPath.text != latestPath) directoryPath.text = latestPath
         currentLyricsCard.refreshContent()
         recentLyricsCard.refreshContent()
     }

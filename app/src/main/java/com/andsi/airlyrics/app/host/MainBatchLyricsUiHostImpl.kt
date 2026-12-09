@@ -120,9 +120,9 @@ internal fun MainActivityUiHost.observeBatchLyricsSession() {
                         }
                     }
                 ).apply { setCancelable(!busy); setCanceledOnTouchOutside(!busy) }
-                if (state.stage == BatchLyricsStage.FINISHED && !savedDeleteFinish) {
+                if (state.stage == BatchLyricsStage.FINISHED && !savedDeleteFinish && !state.exporting) {
                     savedLyricsDeletionPending = null
-                    rebuildCurrentPage(animateContent = false, animateTabs = false)
+                    lyricsSettingsContentRefresh?.invoke()
                 }
             }
         }

@@ -65,29 +65,37 @@ internal fun MainActivityUiHost.observeEditorSession() {
         activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
             combine(editorSession.state, windowGeneration) { session, _ -> session }.collect { session ->
                 if (session == null) {
+                    val hadEditor = binding != null
                     if (binding?.dialog?.isClosing != true) {
                         binding?.dialog?.dismiss()
                         binding = null
                     }
                     if (interactions.read("editor") == null) editorOrigin = null
-                    if (editorChangeCallback != null && savedLyricsDeletionPending != null) {
+                    if (hadEditor && (savedLyricsDeletionPending != null)) {
                         savedLyricsDeletionPending = null
                         lyricsSettingsContentRefresh?.invoke()
                     }
                     return@collect
                 }
-                if (session.finished != null) {
+                val change = session.finished
+                if (change != null) {
                     binding?.dialog?.dismiss()
                     binding = null
                     editorSession.acknowledgeCompletion()
-                    if (session.finished == LocalLyricsUiChange.SAVED) showMessage(R.string.ui_saved)
-                    val keepSavedList = session.finished == LocalLyricsUiChange.DELETED &&
-                        editorChangeCallback != null && currentPage == Page.SETTINGS &&
-                        settingsSubPage == SettingsSubPage.SAVED_LYRICS && savedLyricsDeletionRefresh != null
+                    val deletedKeys = savedLyricsDeletionPending
                     savedLyricsDeletionPending = null
-                    editorChangeCallback?.invoke(session.finished)
+                    when (change) {
+                        LocalLyricsUiChange.SAVED -> showMessage(R.string.ui_saved)
+                        LocalLyricsUiChange.DELETED -> {
+                            if (deletedKeys != null && currentPage == Page.SETTINGS &&
+                                settingsSubPage == SettingsSubPage.SAVED_LYRICS
+                            ) {
+                                savedLyricsDeletionRefresh?.invoke(deletedKeys)
+                            }
+                        }
+                    }
+                    editorChangeCallback?.invoke(change)
                     editorChangeCallback = null
-                    if (!keepSavedList) rebuildCurrentPage(animateContent = false, animateTabs = false)
                     return@collect
                 }
                 if (session.notice == EditorNotice.READ_FAILED && interactions.read("editor") == null) {

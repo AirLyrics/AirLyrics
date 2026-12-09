@@ -72,6 +72,7 @@ internal class MainGraph(
         val refreshTabs: Boolean = false,
         val refreshFloatingChrome: Boolean = false,
         val refreshFloatingControls: Boolean = false,
+        val refreshFloatingPreview: Boolean = false,
         val refreshFloatingDisplayScope: Boolean = false,
         val refreshLyricsContent: Boolean = false
     )
@@ -446,6 +447,8 @@ internal class MainGraph(
         val floatingControlsChanged =
             previous.foreground.floating.locked != latest.foreground.floating.locked ||
                 previous.foreground.floating.clickThrough != latest.foreground.floating.clickThrough
+        val floatingContentChanged = latest.currentPage == Page.FLOATING &&
+            (previous.floatingStructureRevision != latest.floatingStructureRevision)
 
         val permissionRebuildRequired = when (latest.currentPage) {
             Page.MEDIA -> notificationListenerChanged
@@ -457,12 +460,6 @@ internal class MainGraph(
 
         val rebuildReason = when {
             permissionRebuildRequired -> PageRebuildReason.PERMISSION_CHANGED
-            latest.currentPage == Page.SETTINGS &&
-                latest.settingsSubPage == SettingsSubPage.LYRICS &&
-                lyricsDirectoryChanged -> PageRebuildReason.LYRICS_DIRECTORY_CHANGED
-            latest.currentPage == Page.FLOATING &&
-                previous.floatingStructureRevision != latest.floatingStructureRevision ->
-                PageRebuildReason.FLOATING_STRUCTURE_CHANGED
             latest.currentPage == Page.MEDIA && mediaChanged ->
                 PageRebuildReason.MEDIA_CONTENT_CHANGED
             else -> null
@@ -482,11 +479,12 @@ internal class MainGraph(
             refreshTabs = overlayPermissionChanged &&
                 !floatingVisibilityChanged && !floatingDesiredVisibilityChanged,
             refreshFloatingChrome = floatingVisibilityChanged || floatingDesiredVisibilityChanged,
-            refreshFloatingControls = floatingControlsChanged,
+            refreshFloatingControls = floatingControlsChanged || floatingContentChanged,
+            refreshFloatingPreview = floatingContentChanged,
             refreshFloatingDisplayScope =
                 latest.currentPage == Page.FLOATING && usageStatsChanged,
             refreshLyricsContent = lyricsPageMounted &&
-                (lyricsChanged ||
+                (lyricsChanged || lyricsDirectoryChanged ||
                     (mediaChanged && latest.settingsSubPage == SettingsSubPage.LYRICS))
         )
     }
@@ -601,6 +599,9 @@ internal class MainGraph(
         }
         if (plan.refreshFloatingControls && !plan.refreshFloatingChrome) {
             uiInvalidator.refreshFloatingControls()
+        }
+        if (plan.refreshFloatingPreview) {
+            uiInvalidator.refreshFloatingPreview()
         }
         if (plan.refreshFloatingDisplayScope) {
             uiInvalidator.refreshFloatingDisplayScope()

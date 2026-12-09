@@ -32,6 +32,7 @@ import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.testutil.MainDispatcherRule
 import com.andsi.airlyrics.testutil.fontCollectionFixture
 import com.andsi.airlyrics.ui.model.MainUiHost
+import com.andsi.airlyrics.ui.navigation.Page
 import com.andsi.airlyrics.ui.theme.colorBackground
 import java.io.File
 import java.io.IOException
@@ -177,6 +178,51 @@ class FloatingFontPanelTest {
         f.openFontTile()
         assertTrue(f.tag("floating.font.row.$secondFontId").isSelected)
         assertNull(f.find("floating.font.row.$firstFontId"))
+    }
+
+    @Test fun fontImportOpensTheNewCollectionInTheExistingPanel() = runTest(mainDispatcherRule.dispatcher) {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+            val activity = controller.get()
+            activity.graph.viewModel.selectPage(Page.FLOATING)
+            scheduler.runCurrent()
+            activity.graph.uiInvalidator.rebuildCurrentPage(animateContent = false, animateTabs = false)
+            val decor = activity.window.decorView
+            fun control(key: String) = all(decor).single { it.getTag(R.id.interaction_anchor) == key }
+            fun drawFrame() {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+                layout(decor, 360)
+            }
+            await {
+                drawFrame()
+                control("floating.settings").isAttachedToWindow
+            }
+            val page = control("floating.settings")
+            assertTrue(control("panel:FONT").performClick())
+            await {
+                drawFrame()
+                control("floating.font.manager").isAttachedToWindow
+            }
+            val manager = control("floating.font.manager")
+            val source = fontCollectionFixture(
+                activity, File(activity.cacheDir, "Imported typefaces.ttc"),
+                R.font.font_preview_swei_gothic_sc, R.font.font_preview_wenkai, version = 1
+            )
+            assertTrue(control("floating.font.import").performClick())
+            scheduler.runCurrent()
+            val shadow = shadowOf(activity)
+            val request = shadow.nextStartedActivityForResult.intent
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, request.action)
+            shadow.receiveResult(request, Activity.RESULT_OK, Intent().setData(Uri.fromFile(source)))
+
+            val deleteCollection = activity.getString(R.string.ui_delete_font_collection)
+            await {
+                drawFrame()
+                all(decor).any { it.isShown && it.contentDescription == deleteCollection }
+            }
+            assertTrue("Import should keep the floating settings page attached", page.isAttachedToWindow)
+            assertSame(manager, control("floating.font.manager"))
+            assertEquals("system_default", activity.graph.uiHost.floatingStyle().fontId)
+        }
     }
 
     @Test fun collectionImportOpensMemberChooserAndDeletionKeepsSelectionConsistent() =
@@ -411,14 +457,14 @@ class FloatingFontPanelTest {
                 Case("zh-rCN", 360, 1f, true, "zh-normal-imports"),
                 Case("zh-rTW", 320, 2f, true, "zh-narrow-imports")
             )
-            for (case in cases) {
-                val f = fixture(case.locale, case.width, case.scale, case.dark)
+            for ((locale, width, scale, dark, name) in cases) {
+                val f = fixture(locale, width, scale, dark)
                 assertEquals("16.3 MB", f.text("floating.font.size.swei_gothic_sc"))
                 assertEquals("25.9 MB", f.text("floating.font.size.wenkai"))
                 assertNull(f.find("floating.font.size.system_default"))
                 assertNull(f.find("floating.font.size.serif"))
                 assertTrue(f.tag("floating.font.row.swei_gothic_sc").contentDescription.contains("16.3 MB"))
-                if (case.scale == 1f) capture(f, "${case.name}-presets")
+                if (scale == 1f) capture(f, "$name-presets")
                 val firstName = "MyImportedFontWithoutAnyBreakOpportunitiesABCDEFGHIJKLMNOPQRSTUVWXYZ.ttf"
                 val secondName = "我自己匯入的字體 中文字幕與日本語 Mixed-language font.otf"
                 val firstFontId = importFontId(f, firstName, R.font.font_preview_swei_gothic_sc)
@@ -441,7 +487,7 @@ class FloatingFontPanelTest {
                 all(f.bubble).filterIsInstance<ScrollView>().single().fullScroll(View.FOCUS_DOWN)
                 f.settle()
                 assertLayout(f)
-                capture(f, case.name)
+                capture(f, name)
                 f.closePanel()
             }
         }
@@ -520,35 +566,35 @@ class FloatingFontPanelTest {
                 Case("zh-rCN", 360, 1f, true, "zh", "zh-cn-dark-normal-zh"),
                 Case("zh-rTW", 320, 2f, true, "ja", "zh-tw-dark-narrow-ja")
             )
-            for (case in cases) {
-                val f = fixture(case.locale, case.width, case.scale, case.dark)
+            for ((locale, width, scale, dark, language, name, fontId) in cases) {
+                val f = fixture(locale, width, scale, dark)
                 assertLayout(f)
-                if (case.scale == 1f) {
-                    capture(f, "${case.name}-list")
+                if (scale == 1f) {
+                    capture(f, "$name-list")
                     f.click("floating.font.row.serif")
-                    capture(f, "${case.name}-trash")
+                    capture(f, "$name-trash")
                     f.click("floating.font.delete")
-                    capture(f, "${case.name}-confirm")
+                    capture(f, "$name-confirm")
                     f.back()
                     f.click("floating.font.row.serif")
                     assertEquals(f.host.getString(R.string.ui_delete),
                         f.tag("floating.font.delete").contentDescription)
                     f.back()
                 }
-                f.click("floating.font.row.${case.fontId}")
-                f.click("floating.font.language.${case.language}")
-                val expected = when (case.language) {
+                f.click("floating.font.row.$fontId")
+                f.click("floating.font.language.$language")
+                val expected = when (language) {
                     "zh" -> "这是一行歌词预览"
                     "en" -> "This is a lyric preview"
                     else -> "これは歌詞プレビューの一行です"
                 }
                 assertEquals(expected, f.text("floating.font.sample"))
                 assertLayout(f)
-                capture(f, case.name)
-                if (case.scale == 2f) {
+                capture(f, name)
+                if (scale == 2f) {
                     all(f.bubble).filterIsInstance<ScrollView>().single().fullScroll(View.FOCUS_DOWN)
                     f.settle()
-                    capture(f, "${case.name}-bottom")
+                    capture(f, "$name-bottom")
                     assertTrue(f.tag("floating.font.apply").getGlobalVisibleRect(android.graphics.Rect()))
                 }
                 f.closePanel()

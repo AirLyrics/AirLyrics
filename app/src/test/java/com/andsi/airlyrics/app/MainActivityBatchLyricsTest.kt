@@ -24,6 +24,7 @@ import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.testutil.awaitUiCondition
 import com.andsi.airlyrics.testutil.descendants
 import com.andsi.airlyrics.testutil.resetLyricsStorage
+import com.andsi.airlyrics.ui.model.LocalLyricsUiItem
 import com.andsi.airlyrics.ui.pages.settings.SavedLyricsDragSelectionLayout
 import com.andsi.airlyrics.ui.pages.settings.SavedLyricsSelectionIconView
 import com.andsi.airlyrics.ui.pages.settings.SavedLyricsSelectionPanel
@@ -334,8 +335,11 @@ class MainActivityBatchLyricsTest {
         assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, intent.action)
         assertEquals("application/zip", intent.type)
         controller!!.recreate()
-        val session = controller!!.get().graph.uiHost.batchLyricsSession
+        val recreated = controller!!.get()
+        val session = recreated.graph.uiHost.batchLyricsSession
         assertEquals(BatchLyricsStage.EXPORT_PICKING, session.state.value?.stage)
+        val list = descendants(recreated.window.decorView).filterIsInstance<ListView>().single()
+        awaitUiCondition { list.isAttachedToWindow && list.count == 2 }
         val destination = File(context.cacheDir, "selected.zip")
         try {
             session.exportDestinationSelected(Uri.fromFile(destination))
@@ -343,6 +347,7 @@ class MainActivityBatchLyricsTest {
             awaitUiCondition { session.state.value?.stage == BatchLyricsStage.FINISHED }
             assertEquals(1, session.state.value!!.completed)
             assertFalse(session.state.value!!.exportFailed)
+            assertTrue("Export should keep the open lyrics list attached", list.isAttachedToWindow)
             java.util.zip.ZipFile(destination).use { assertEquals(1, it.size()) }
             assertNotNull(controller!!.get().graph.uiHost.interactions.read("savedLyricsSelection"))
             assertEquals(2, LyricsStorage.listAllLyrics(context).size)
@@ -378,6 +383,8 @@ class MainActivityBatchLyricsTest {
 
     @Test fun previewSurvivesRotationAndChangedSourceIsSkippedAtCommit() {
         val activity = launch()
+        descendants(activity.window.decorView).filterIsInstance<SavedLyricsSelectionIconView>().single().performClick()
+        rows(activity).forEach { assertTrue(it.performClick()) }
         val selected = activity.graph.uiHost.savedLyricsState().lyrics
         val session = activity.graph.uiHost.batchLyricsSession
         assertTrue(session.begin(selected, delete = false))
@@ -387,17 +394,26 @@ class MainActivityBatchLyricsTest {
         awaitUiCondition { session.state.value?.stage == BatchLyricsStage.PREVIEW }
         assertEquals(listOf("Two", "One"), session.state.value!!.rows.map { it.target?.title })
         controller!!.recreate()
-        val retained = controller!!.get().graph.uiHost.batchLyricsSession
+        val recreated = controller!!.get()
+        val retained = recreated.graph.uiHost.batchLyricsSession
         assertSame(session, retained)
         assertEquals(BatchLyricsStage.PREVIEW, retained.state.value?.stage)
+        val list = descendants(recreated.window.decorView).filterIsInstance<ListView>().single()
+        awaitUiCondition { list.isAttachedToWindow && list.count == 2 }
         two.writeText("[00:01.00]changed after preview")
-        clickDialogButton(controller!!.get().getString(R.string.ui_batch_replace))
+        clickDialogButton(recreated.getString(R.string.ui_batch_replace))
         awaitUiCondition { retained.state.value?.stage == BatchLyricsStage.FINISHED }
         assertEquals(1, retained.state.value!!.completed)
         assertEquals(BatchLyricsProblem.CHANGED, retained.state.value!!.failures.single().problem)
         assertTrue(LyricsStorage.hasWordByWordLyrics(context, "One", "Artist", 180_000))
         assertEquals("[00:01.00]old Two", LyricsStorage.readLyricsText(context, "Two", "Artist", 180_000))
-        awaitUiCondition { dialogTexts().any { it.text == controller!!.get().getString(R.string.ui_batch_result) } }
+        awaitUiCondition { dialogTexts().any { it.text == recreated.getString(R.string.ui_batch_result) } }
+        assertTrue("Batch replacement should keep the open lyrics list attached", list.isAttachedToWindow)
+        awaitUiCondition("The existing list should show the imported word timings and leave selection mode") {
+            (0 until list.count).map { list.adapter.getItem(it) as LocalLyricsUiItem }
+                .single { it.title == "One" }.hasWordByWordLyrics &&
+                checkboxes(recreated).isEmpty()
+        }
     }
 
     @Test fun backingOutOfImportPreviewLeavesNoLoadingWindow() {

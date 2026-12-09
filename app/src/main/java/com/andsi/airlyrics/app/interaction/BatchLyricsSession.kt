@@ -254,9 +254,9 @@ internal class BatchLyricsSession(
                 }
                 snapshot.copy(stage = BatchLyricsStage.FINISHED, completed = completed, failures = failures)
             }
-            current.value = result
             releaseOwnedGrants()
             interactions.remove("savedLyricsSelection")
+            current.value = result
             persist()
         }
     }

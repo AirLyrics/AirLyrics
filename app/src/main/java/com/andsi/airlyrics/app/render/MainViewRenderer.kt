@@ -182,6 +182,10 @@ internal class MainViewRenderer(
         refs.clickThroughButton?.text = host.floatingClickThroughButtonText()
     }
 
+    override fun refreshFloatingPreview() {
+        graph.viewRefs.floatingPageRefs?.refreshPreview?.invoke()
+    }
+
     override fun refreshFloatingDisplayScope() {
         graph.viewRefs.floatingPageRefs?.refreshDisplayScopeControls?.invoke()
     }

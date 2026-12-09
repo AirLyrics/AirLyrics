@@ -191,13 +191,6 @@ internal class MainActivityUiHost(
     override val mediaRefreshHandler
         get() = graph.mediaRefreshHandler
 
-    override fun rebuildCurrentPage(
-        animateContent: Boolean,
-        animateTabs: Boolean
-    ) {
-        graph.uiInvalidator.rebuildCurrentPage(animateContent, animateTabs)
-    }
-
     override fun refreshMediaContent() {
         graph.uiInvalidator.refreshMediaContent()
     }

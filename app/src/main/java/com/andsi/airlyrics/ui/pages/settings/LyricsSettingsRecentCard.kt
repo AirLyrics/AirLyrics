@@ -52,16 +52,12 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
     var currentItemBinding: LocalLyricsUiItem? = null
     var fallbackMediaText: TextView? = null
     var recentRows = emptyMap<String, Pair<LocalLyricsUiItem, LocalLyricsRowView>>()
-    val loadingView = normalText(activity, getString(R.string.ui_loading))
     val emptyHint = normalText(activity, getString(R.string.ui_recent_lyrics_empty_hint))
-    listBody.addView(loadingView)
-
-    lateinit var populateRecentLyrics: (Boolean, Boolean) -> Unit
+    listBody.addView(normalText(activity, getString(R.string.ui_loading)))
 
     fun createRow(item: LocalLyricsUiItem, badgeText: String? = null): LocalLyricsRowView =
         localLyricsRow(item, onLyricsChanged = { change ->
             closeHeaderHint()
-            populateRecentLyrics(false, false)
             if (change == LocalLyricsUiChange.SAVED) {
                 playLocalRefreshFeedback(activity, listBody, feedback, getString(R.string.ui_applied), animateTarget = false)
             }
@@ -215,11 +211,8 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
         }
     }
 
-    populateRecentLyrics = { showRefreshFeedback, preserveContent ->
-        if (!showRefreshFeedback) {
-            refreshFeedback?.cancel()
-            if (!preserveContent && renderedState == null) loadingView.text = getString(R.string.ui_loading)
-        }
+    fun populateRecentLyrics(showRefreshFeedback: Boolean = false) {
+        if (!showRefreshFeedback) refreshFeedback?.cancel()
 
         listBody.setTag(R.id.interaction_loading, true)
         loadRecentLyrics(force = showRefreshFeedback) { state, readSucceeded ->
@@ -229,7 +222,7 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
         }
     }
 
-    populateRecentLyrics(false, false)
+    populateRecentLyrics()
 
     val createdCard = card(activity) {
         val hintText = TextView(activity).apply {
@@ -268,7 +261,7 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
         refresh.view.setOnClickListener {
             closeHeaderHint()
             refresh.start()
-            populateRecentLyrics(true, true)
+            populateRecentLyrics(showRefreshFeedback = true)
         }
         val icons = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -282,7 +275,7 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
     cardView = createdCard
     return RefreshableSettingsCard(
         view = createdCard,
-        refreshContent = { populateRecentLyrics(false, true) }
+        refreshContent = { populateRecentLyrics() }
     )
 }
 

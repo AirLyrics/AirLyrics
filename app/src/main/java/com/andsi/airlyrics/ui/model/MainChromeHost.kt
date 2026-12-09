@@ -20,11 +20,6 @@ internal interface MainChromeHost {
     var lyricsSettingsContentRefresh: (() -> Unit)?
     val mediaRefreshHandler: Handler
 
-    fun rebuildCurrentPage(
-        animateContent: Boolean = true,
-        animateTabs: Boolean = true
-    )
-
     fun refreshMediaContent()
 
     fun rebuildMainView()

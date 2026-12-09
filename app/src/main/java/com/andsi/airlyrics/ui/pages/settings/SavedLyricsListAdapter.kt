@@ -18,7 +18,6 @@ import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.LocalLyricsRowView
 import com.andsi.airlyrics.ui.model.LocalLyricsUiItem
-import com.andsi.airlyrics.ui.model.LocalLyricsUiChange
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.*
 import kotlin.math.roundToInt
@@ -30,7 +29,6 @@ internal class SavedLyricsListAdapter(
     private val selecting: () -> Boolean,
     private val selected: (String) -> Boolean,
     private val toggle: (LocalLyricsUiItem) -> Unit,
-    private val changed: (LocalLyricsUiChange, String) -> Unit
 ) : BaseAdapter() {
     var items: List<LocalLyricsUiItem> = emptyList()
         private set
@@ -71,11 +69,11 @@ internal class SavedLyricsListAdapter(
 
     private inner class Holder(initial: LocalLyricsUiItem) {
         var item = initial
-        private var openedKey = initial.selectionKey()
-        val row = (host.localLyricsRow(initial, onLyricsChanged = { changed(it, openedKey) }, onClickIntercept = {
-            openedKey = item.selectionKey()
-            if (selecting()) { toggle(item); true } else false
-        }) as LocalLyricsRowView).apply {
+        val row = (host.localLyricsRow(initial) {
+            if (!selecting()) return@localLyricsRow false
+            toggle(item)
+            true
+        } as LocalLyricsRowView).apply {
             ViewCompat.replaceAccessibilityAction(this, AccessibilityActionCompat.ACTION_LONG_CLICK, null) { _, _ ->
                 toggle(item)
                 true
