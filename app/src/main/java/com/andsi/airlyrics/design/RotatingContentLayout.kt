@@ -3,6 +3,7 @@ package com.andsi.airlyrics.design
 import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
+import com.andsi.airlyrics.core.model.FloatingLyricsLayout
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -15,6 +16,13 @@ internal open class RotatingContentLayout(private val content: View) : ViewGroup
 
     private var windowSpace: WindowSpace? = null
     private var previewHeightLimit: Int? = null
+
+    var previewWidthPercent: Int = 100
+        set(percent) {
+            if (field == percent) return
+            field = percent
+            requestLayout()
+        }
 
     var rotationDegrees: Int
         get() = content.rotation.toInt()
@@ -50,7 +58,13 @@ internal open class RotatingContentLayout(private val content: View) : ViewGroup
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val window = windowSpace
         if (window == null) {
-            content.measure(widthMeasureSpec, heightMeasureSpec)
+            val contentWidthSpec = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+                widthMeasureSpec
+            } else {
+                val width = FloatingLyricsLayout.width(MeasureSpec.getSize(widthMeasureSpec), previewWidthPercent)
+                MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
+            }
+            content.measure(contentWidthSpec, heightMeasureSpec)
         } else {
             content.measure(
                 MeasureSpec.makeMeasureSpec(window.contentWidth, MeasureSpec.EXACTLY),

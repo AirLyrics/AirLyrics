@@ -124,23 +124,15 @@ internal fun FloatingPageScope.addAnimationSection(list: LinearLayout) = with(ho
                             if (userChange) glowControls.beginFloatingPanelChange()
                             glowControls.visibility = if (enabled) View.VISIBLE else View.GONE
                         }
-                        fun refreshGlow() {
-                            previewFloatingGlow(style().glow)
-                            refreshFloatingSettingTiles()
-                        }
                         glowControls.addView(edits.slider(
                             title = getString(R.string.ui_glow_strength_short),
                             read = { it.glow.strengthPercent },
-                            min = 0, max = 200, suffix = "%", step = 10, compact = true,
-                            preview = { previewFloatingGlow(it.glow) },
-                            refreshPreview = ::refreshGlow
+                            min = 0, max = 200, suffix = "%", step = 10, compact = true
                         ) { current, value -> current.copy(glow = current.glow.copy(strengthPercent = value)) })
                         glowControls.addView(edits.slider(
                             title = getString(R.string.ui_glow_spread_short),
                             read = { it.glow.spreadPercent },
-                            min = 50, max = 200, suffix = "%", step = 10, compact = true,
-                            preview = { previewFloatingGlow(it.glow) },
-                            refreshPreview = ::refreshGlow
+                            min = 50, max = 200, suffix = "%", step = 10, compact = true
                         ) { current, value -> current.copy(glow = current.glow.copy(spreadPercent = value)) })
                         val effects = LinearLayout(host).apply {
                             orientation = LinearLayout.VERTICAL

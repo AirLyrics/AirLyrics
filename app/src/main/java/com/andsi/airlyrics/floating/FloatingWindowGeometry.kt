@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.view.WindowInsets
 import androidx.annotation.RequiresApi
+import com.andsi.airlyrics.core.model.FloatingLyricsLayout
 import com.andsi.airlyrics.core.model.FloatingPosition
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -115,6 +116,6 @@ internal data class FloatingWindowGeometry(
 
     companion object {
         fun width(available: Int, percent: Int): Int =
-            (available * percent.coerceIn(45, 100) / 100f).roundToInt().coerceAtLeast(1)
+            FloatingLyricsLayout.width(available, percent)
     }
 }

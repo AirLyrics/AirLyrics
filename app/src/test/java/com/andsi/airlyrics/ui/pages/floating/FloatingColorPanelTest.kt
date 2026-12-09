@@ -7,10 +7,13 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Looper
 import android.os.SystemClock
+import android.text.Spanned
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -19,6 +22,11 @@ import androidx.appcompat.widget.SwitchCompat
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.app.MainActivity
 import com.andsi.airlyrics.core.model.LyricsGlowStyle
+import com.andsi.airlyrics.core.model.WordByWordAnimationMode
+import com.andsi.airlyrics.floating.FloatingLyricsService
+import com.andsi.airlyrics.floating.SpicyLyricsSpan
+import com.andsi.airlyrics.lyrics.WordByWordLine
+import com.andsi.airlyrics.lyrics.WordByWordSegment
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.settings.store.FloatingColorSwatchStore
 import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
@@ -36,10 +44,13 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSettings
 import java.io.File
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-rUS-w360dp-h640dp-mdpi")
@@ -129,7 +140,7 @@ class FloatingColorPanelTest {
     private fun awaitUi(completed: () -> Boolean) {
         val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
         while (!completed()) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            shadowOf(Looper.getMainLooper()).idle()
             check(System.nanoTime() < deadline) { "Color operation did not complete" }
             Thread.sleep(1)
         }
@@ -536,6 +547,209 @@ class FloatingColorPanelTest {
         assertFalse(undo.isEnabled)
     }
 
+    @Test fun windowLayoutDragUpdatesTheVisibleOverlayBeforeCommitAndCanBeCancelled() {
+        open(FloatingPanelId.WINDOW_LAYOUT, initialize = false)
+        ShadowSettings.setCanDrawOverlays(true)
+        val service = Robolectric.buildService(FloatingLyricsService::class.java).create()
+        try {
+            assertTrue(service.get().windowController.show())
+            val window = requireNotNull(service.get().lyricsView)
+            val params = window.rootView.layoutParams as WindowManager.LayoutParams
+            val initialWidth = params.width
+            val preview = requireNotNull(scope.previewHandle).lyricTextView
+            val initialPreviewWidth = preview.width
+            val initialStyle = host.floatingStyle()
+            val widthSlider = visible(panel()).filterIsInstance<SeekBar>().single {
+                it.contentDescription == host.getString(R.string.ui_max_width)
+            }
+            val leftOfTrack = -0.15f
+            var downTime = SystemClock.uptimeMillis()
+            fun touch(action: Int, fraction: Float) {
+                val time = SystemClock.uptimeMillis()
+                if (action == MotionEvent.ACTION_DOWN) downTime = time
+                val trackWidth = widthSlider.width - widthSlider.paddingLeft - widthSlider.paddingRight
+                val x = widthSlider.paddingLeft + trackWidth * fraction
+                val event = MotionEvent.obtain(downTime, time, action, x, widthSlider.height / 2f, 0)
+                try {
+                    assertTrue(widthSlider.dispatchTouchEvent(event))
+                } finally {
+                    event.recycle()
+                }
+            }
+            fun drawFrame() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+
+            touch(MotionEvent.ACTION_DOWN, 0.7f)
+            touch(MotionEvent.ACTION_MOVE, 0f)
+            drawFrame()
+            layout()
+            assertTrue("The visible overlay must resize while the finger is still down", params.width < initialWidth)
+            assertTrue("The page preview must also show the narrower width", preview.width < initialPreviewWidth)
+            assertEquals(initialStyle, host.floatingStyle())
+            assertFalse(action(R.string.ui_undo).isEnabled)
+
+            touch(MotionEvent.ACTION_CANCEL, 0f)
+            drawFrame()
+            layout()
+            assertEquals(initialWidth, params.width)
+            assertEquals(initialPreviewWidth, preview.width)
+            assertEquals(initialStyle, host.floatingStyle())
+
+            touch(MotionEvent.ACTION_DOWN, 0.7f)
+            touch(MotionEvent.ACTION_MOVE, leftOfTrack)
+            touch(MotionEvent.ACTION_UP, leftOfTrack)
+            drawFrame()
+            assertEquals(45, host.floatingStyle().maxWidthPercent)
+            assertTrue(params.width < initialWidth)
+            assertSame(window, service.get().lyricsView)
+            assertTrue(action(R.string.ui_undo).isEnabled)
+        } finally {
+            service.destroy()
+        }
+    }
+
+    @Test fun fontSizeDragUpdatesBothPreviewsAndCommitsOneUndoEntry() {
+        open(FloatingPanelId.TEXT_SIZE)
+        withVisibleOverlay { window ->
+            val initialStyle = host.floatingStyle()
+            val initialWindowSize = window.textSize
+            val preview = requireNotNull(scope.previewHandle).lyricTextView
+            val initialPreviewSize = preview.textSize
+            val sizeSlider = visible(panel()).filterIsInstance<SeekBar>().single {
+                it.contentDescription == host.getString(R.string.ui_size)
+            }
+            val gesture = SliderGesture(sizeSlider)
+            val undo = action(R.string.ui_undo)
+
+            gesture.touch(MotionEvent.ACTION_DOWN, 0.4f)
+            gesture.touch(MotionEvent.ACTION_MOVE, 0.65f)
+            gesture.touch(MotionEvent.ACTION_MOVE, 1.15f)
+            drawSliderFrame()
+            assertTrue("The overlay font size must follow the slider before release", window.textSize > initialWindowSize)
+            assertTrue(preview.textSize > initialPreviewSize)
+            assertEquals(initialStyle, host.floatingStyle())
+            assertFalse(undo.isEnabled)
+
+            val draftWindowSize = window.textSize
+            gesture.touch(MotionEvent.ACTION_UP, 1.15f)
+            drawSliderFrame()
+            assertTrue(host.floatingStyle().textSizeSp > initialStyle.textSizeSp)
+            assertEquals(draftWindowSize, window.textSize, 0f)
+            assertTrue(undo.isEnabled)
+
+            undo.performClick()
+            assertEquals(initialStyle, host.floatingStyle())
+            assertFalse(undo.isEnabled)
+        }
+    }
+
+    @Test fun rgbDragUpdatesBothPreviewsAndRestoresTheSavedColorOnCancel() {
+        open(FloatingPanelId.TEXT_COLOR)
+        action(R.string.ui_custom_color).performClick()
+        layout()
+        withVisibleOverlay { window ->
+            val initialStyle = host.floatingStyle()
+            val preview = requireNotNull(scope.previewHandle).lyricTextView
+            val red = rgb("R")
+            val gesture = SliderGesture(red)
+
+            gesture.touch(MotionEvent.ACTION_DOWN, 0.15f)
+            gesture.touch(MotionEvent.ACTION_MOVE, 1.15f)
+            drawSliderFrame()
+            val expected = Color.argb(
+                Color.alpha(initialStyle.textColor), red.progress,
+                Color.green(initialStyle.textColor), Color.blue(initialStyle.textColor)
+            )
+            assertTrue(expected != initialStyle.textColor)
+            assertEquals("The overlay color must follow the RGB slider before release", expected, window.currentTextColor)
+            assertEquals(expected, preview.currentTextColor)
+            assertEquals(initialStyle, host.floatingStyle())
+            assertFalse(action(R.string.ui_undo).isEnabled)
+
+            gesture.touch(MotionEvent.ACTION_CANCEL, 1.15f)
+            drawSliderFrame()
+            assertEquals(initialStyle.textColor, window.currentTextColor)
+            assertEquals(initialStyle.textColor, preview.currentTextColor)
+            assertEquals(initialStyle, host.floatingStyle())
+            assertFalse(action(R.string.ui_undo).isEnabled)
+        }
+    }
+
+    @Test fun highlightRgbDragRecolorsPausedLyricsAndResetsWhenLeavingTheEditor() {
+        open(FloatingPanelId.HIGHLIGHT_COLOR)
+        host.setWordByWordLyricsEnabled(true)
+        host.setWordByWordAnimationMode(WordByWordAnimationMode.SPICY)
+        action(R.string.ui_custom_color).performClick()
+        layout()
+        withVisibleOverlay { window ->
+            playbackClock.update(positionMs = 1_500L, isPlaying = false)
+            val line = WordByWordLine(1_000L, 2_000L, "Hello", listOf(WordByWordSegment("Hello", 1_000L, 2_000L)))
+            renderer.parseAndShow(
+                lineLrc = "[00:01.00]Hello",
+                wordByWordLines = listOf(line),
+                emptyText = "empty"
+            )
+            fun displayedHighlight(): Int {
+                val text = window.text as Spanned
+                return text.getSpans(0, text.length, SpicyLyricsSpan::class.java)
+                    .map { it.highlight }
+                    .distinct()
+                    .single()
+            }
+            val initialStyle = host.floatingStyle()
+            val initialHighlight = displayedHighlight()
+            val red = rgb("R")
+            val gesture = SliderGesture(red)
+            gesture.touch(MotionEvent.ACTION_DOWN, 0.4f)
+            gesture.touch(MotionEvent.ACTION_MOVE, 1.15f)
+            drawSliderFrame()
+
+            val previewColor = displayedHighlight()
+            assertNotEquals(initialHighlight, previewColor)
+            assertEquals(red.progress, Color.red(previewColor))
+            assertEquals(Color.alpha(initialHighlight), Color.alpha(previewColor))
+            assertEquals("Hello", window.text.toString())
+            assertEquals(1_500L, renderer.getEstimatedPositionMs())
+            assertEquals(initialStyle, host.floatingStyle())
+
+            assertTrue(requireNotNull(host.floatingPanelBackHandler).invoke())
+            drawSliderFrame()
+            assertEquals(initialHighlight, displayedHighlight())
+            assertEquals(initialStyle, host.floatingStyle())
+            assertFalse(action(R.string.ui_undo).isEnabled)
+        }
+    }
+
+    private fun withVisibleOverlay(check: FloatingLyricsService.(TextView) -> Unit) {
+        ShadowSettings.setCanDrawOverlays(true)
+        val service = Robolectric.buildService(FloatingLyricsService::class.java).create()
+        try {
+            val overlayService = service.get()
+            assertTrue(overlayService.windowController.show())
+            overlayService.check(requireNotNull(overlayService.lyricsView))
+        } finally {
+            service.destroy()
+        }
+    }
+
+    private fun drawSliderFrame() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+
+    private class SliderGesture(private val slider: SeekBar) {
+        private var downTime = 0L
+
+        fun touch(action: Int, fraction: Float) {
+            val time = SystemClock.uptimeMillis()
+            if (action == MotionEvent.ACTION_DOWN) downTime = time
+            val trackWidth = slider.width - slider.paddingLeft - slider.paddingRight
+            val x = slider.paddingLeft + trackWidth * fraction
+            val event = MotionEvent.obtain(downTime, time, action, x, slider.height / 2f, 0)
+            try {
+                assertTrue(slider.dispatchTouchEvent(event))
+            } finally {
+                event.recycle()
+            }
+        }
+    }
+
     @Test fun windowLayoutRotationSupportsWholeDegreesResetUndoAndColdReload() {
         open(FloatingPanelId.WINDOW_LAYOUT, initialize = false)
         val slider = visible(panel()).filterIsInstance<SeekBar>().singleOrNull {
@@ -855,8 +1069,8 @@ class FloatingColorPanelTest {
             }.visibility)
             input.setText("a85350")
             if (id == FloatingPanelId.HIGHLIGHT_COLOR) {
-                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-                    .idleFor(java.time.Duration.ofMillis(220))
+                shadowOf(Looper.getMainLooper())
+                    .idleFor(Duration.ofMillis(220))
                 val decor = dialog.window!!.decorView
                 decor.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
@@ -864,8 +1078,8 @@ class FloatingColorPanelTest {
                 captureView(decor, "hex-editor")
             }
             dialog.findViewById<View>(android.R.id.button1).performClick()
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-                .idleFor(java.time.Duration.ofMillis(250))
+            shadowOf(Looper.getMainLooper())
+                .idleFor(Duration.ofMillis(250))
             val after = host.floatingStyle()
             if (id == FloatingPanelId.TEXT_COLOR) {
                 assertEquals(Color.argb(173, 168, 83, 80), after.textColor)
@@ -998,8 +1212,8 @@ class FloatingColorPanelTest {
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
             frame.layout(0, 0, width, height)
             frame.viewTreeObserver.dispatchOnPreDraw()
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-                .idleFor(java.time.Duration.ofMillis(millis))
+            shadowOf(Looper.getMainLooper())
+                .idleFor(Duration.ofMillis(millis))
         }
         advance(220)
         action(R.string.ui_custom_color).performClick()
@@ -1058,8 +1272,8 @@ class FloatingColorPanelTest {
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
             frame.layout(0, 0, width, height)
             frame.viewTreeObserver.dispatchOnPreDraw()
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-                .idleFor(java.time.Duration.ofMillis(220))
+            shadowOf(Looper.getMainLooper())
+                .idleFor(Duration.ofMillis(220))
         }
         settle()
         action(R.string.ui_custom_color).performClick()
@@ -1068,8 +1282,8 @@ class FloatingColorPanelTest {
         frame.layout(0, 0, width, height)
         frame.viewTreeObserver.dispatchOnPreDraw()
         captureView(frame, "transition-start")
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-            .idleFor(java.time.Duration.ofMillis(80))
+        shadowOf(Looper.getMainLooper())
+            .idleFor(Duration.ofMillis(80))
         captureView(frame, "transition-middle")
         settle()
         captureView(frame, "transition-end")

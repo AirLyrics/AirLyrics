@@ -222,8 +222,8 @@ internal class FloatingLyricsRenderer(
         }
     }
 
-    fun refresh() {
-        spicyTextCache.clear()
+    fun refresh(preserveTextAnimation: Boolean = false) {
+        if (!preserveTextAnimation) spicyTextCache.clear()
         if (expireIfNeeded() || renderInterlude(force = true)) return
         val text = if (currentPlainLines.isEmpty() && currentWordByWordLines.isEmpty()) {
             currentMessage?.invoke() ?: return
@@ -233,7 +233,7 @@ internal class FloatingLyricsRenderer(
                 ?: currentMessage?.invoke()
                 ?: return
         }
-        setTextImmediately(text)
+        setTextImmediately(text, preserveTextAnimation)
     }
 
     private fun rebuildInterludes() {
@@ -697,11 +697,14 @@ internal class FloatingLyricsRenderer(
         return result
     }
 
-    private fun setTextImmediately(text: CharSequence) {
+    private fun setTextImmediately(text: CharSequence, preserveTextAnimation: Boolean = false) {
         val view = textViewProvider() ?: return
-        resetTextAnimationState(view)
+        val textKey = text.toString()
+        if (!preserveTextAnimation || lastRenderedText != textKey || displayedInterlude != null) {
+            resetTextAnimationState(view)
+        }
         view.text = credited(text)
-        lastRenderedText = text.toString()
+        lastRenderedText = textKey
         displayedInterlude = null
         updateSpicyPlayback()
     }

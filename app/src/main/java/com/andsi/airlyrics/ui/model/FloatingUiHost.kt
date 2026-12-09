@@ -93,6 +93,7 @@ internal interface FloatingUiHost {
     fun TextView.applyFloatingPreviewStyle(style: FloatingLyricsStyle)
     fun applyFloatingPreset(preset: String)
     fun applyFloatingStyle(style: FloatingLyricsStyle)
+    fun previewFloatingStyle(source: Any, transform: ((FloatingLyricsStyle) -> FloatingLyricsStyle)?)
     fun applyFloatingTextSize(textSizeSp: Float, refreshPage: Boolean = true)
     fun applyFloatingTextColor(color: Int, refreshPage: Boolean = true)
     fun applyFloatingTextAlpha(alpha: Int, refreshPage: Boolean = true)

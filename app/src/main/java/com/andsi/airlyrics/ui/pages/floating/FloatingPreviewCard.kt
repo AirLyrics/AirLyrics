@@ -38,6 +38,7 @@ internal data class FloatingPreviewCardHandle(
     val bodyView: View,
     val updateText: (CharSequence) -> Unit,
     val setRotationDegrees: (Int) -> Unit,
+    val setWidthPercent: (Int) -> Unit,
     val isExpanded: () -> Boolean,
     val expansionFraction: () -> Float
 ) {
@@ -176,6 +177,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
         }
         lyricLayout = RotatingContentLayout(lyricView).apply {
             rotationDegrees = previewStyle.rotationDegrees
+            previewWidthPercent = previewStyle.maxWidthPercent
         }
         lyricBody = object : ScrollView(this@createFloatingPreviewCard) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -237,6 +239,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
         bodyView = lyricBody,
         updateText = { updateFloatingPreviewText(lyricView, it) },
         setRotationDegrees = { lyricLayout.rotationDegrees = it },
+        setWidthPercent = { lyricLayout.previewWidthPercent = it },
         isExpanded = ::expanded,
         expansionFraction = { expansionFraction }
     )

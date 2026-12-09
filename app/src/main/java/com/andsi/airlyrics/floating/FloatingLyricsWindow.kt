@@ -22,6 +22,8 @@ import android.widget.TextView
 import androidx.core.graphics.drawable.toDrawable
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.color.AirColorUtils
+import com.andsi.airlyrics.core.model.FloatingLyricsLayout
+import com.andsi.airlyrics.core.model.FloatingLyricsStyle
 import com.andsi.airlyrics.core.model.FloatingPosition
 import com.andsi.airlyrics.design.RotatingContentLayout
 import com.andsi.airlyrics.settings.store.FloatingLyricsFontStore
@@ -29,14 +31,12 @@ import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-class FloatingLyricsWindow internal constructor(
+internal class FloatingLyricsWindow(
     private val context: Context,
-    private val windowAreaProvider: (() -> FloatingWindowArea)?,
+    private val windowAreaProvider: (() -> FloatingWindowArea)? = null,
+    private val onPreviewStyleChanged: ((FloatingLyricsStyle, FloatingLyricsStyle) -> Unit)? = null,
     private val onVisibilityChanged: (Boolean) -> Unit,
 ) {
-    constructor(context: Context, onVisibilityChanged: (Boolean) -> Unit) :
-        this(context, null, onVisibilityChanged)
-
     private val windowContext = if (Build.VERSION.SDK_INT >= 30) {
         val manager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         @Suppress("DEPRECATION")
@@ -61,6 +61,16 @@ class FloatingLyricsWindow internal constructor(
     private var remeasurePending = false
     private var dragRelayoutPending = false
     private var dragInsetsRefreshPosted = false
+    private data class StylePreview(
+        val source: Any,
+        val transform: (FloatingLyricsStyle) -> FloatingLyricsStyle,
+    )
+    private var stylePreview: StylePreview? = null
+    private var stylePreviewPosted = false
+    private val refreshPreviewStyle = Runnable {
+        stylePreviewPosted = false
+        updatePreviewStyle()
+    }
     private val refreshLayout = Runnable {
         val remap = remapPending
         val refreshArea = areaRefreshPending
@@ -125,6 +135,9 @@ class FloatingLyricsWindow internal constructor(
     val isVisible: Boolean
         get() = lyricsView != null
 
+    internal val renderedStyle: FloatingLyricsStyle?
+        get() = content?.style
+
     fun show(): Boolean {
         if (!Settings.canDrawOverlays(context)) {
             hideAfterFailure()
@@ -163,10 +176,11 @@ class FloatingLyricsWindow internal constructor(
             }
         }
 
-        val frame = OverlayContent(view)
         view.setOnTouchListener(::handleTouch)
 
         return runCatching {
+            val style = FloatingLyricsStyleStore.getStyle(context)
+            val frame = OverlayContent(view, style)
             content = frame
             overlayDialog = dialog
             position = FloatingLyricsStyleStore.getRelativePosition(context)
@@ -183,13 +197,13 @@ class FloatingLyricsWindow internal constructor(
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
                 )
-                applyStyle(frame)
+                applyStyle(frame, style)
                 window.decorView.setPadding(0, 0, 0, 0)
                 calculateLayout(frame, attributes, remap = true)
                 dialog.show()
             } else {
                 params = layoutParams
-                applyStyle(frame)
+                applyStyle(frame, style)
                 calculateLayout(frame, layoutParams, remap = true)
                 windowManager.addView(frame, layoutParams)
             }
@@ -214,6 +228,9 @@ class FloatingLyricsWindow internal constructor(
         val view = frame?.lyrics
         view?.removeCallbacks(refreshLayout)
         view?.removeCallbacks(refreshDragInsets)
+        frame?.removeCallbacks(refreshPreviewStyle)
+        stylePreview = null
+        stylePreviewPosted = false
         view?.removeOnLayoutChangeListener(layoutListener)
         view?.rootView?.setOnApplyWindowInsetsListener(null)
         view?.onWindowConfigurationChanged = null
@@ -252,6 +269,34 @@ class FloatingLyricsWindow internal constructor(
         }.getOrElse {
             hideAfterFailure()
             false
+        }
+    }
+
+    internal fun previewStyle(source: Any, transform: ((FloatingLyricsStyle) -> FloatingLyricsStyle)?) {
+        val frame = content ?: return
+        if (transform == null && stylePreview?.source !== source) return
+        stylePreview = transform?.let { StylePreview(source, it) }
+        if (!stylePreviewPosted) {
+            stylePreviewPosted = true
+            frame.postOnAnimation(refreshPreviewStyle)
+        }
+    }
+
+    private fun updatePreviewStyle() {
+        val frame = content ?: return
+        val p = params ?: return
+        runCatching {
+            val preview = stylePreview
+            if (preview == null) frame.savedStyle = FloatingLyricsStyleStore.getStyle(context)
+            val next = preview?.transform?.invoke(frame.savedStyle) ?: frame.savedStyle
+            val previous = frame.style
+            if (previous == next) return
+            val remeasure = renderStyle(frame, next)
+            onPreviewStyleChanged?.invoke(previous, next)
+            if (remeasure && calculateLayout(frame, p, remap = true)) windowManager.updateViewLayout(frame.rootView, p)
+        }.onFailure {
+            Log.w("FloatingLyricsWindow", "Unable to preview overlay style", it)
+            hideAfterFailure()
         }
     }
 
@@ -350,55 +395,90 @@ class FloatingLyricsWindow internal constructor(
             abs(event.rawY - touchStartY) <= threshold
     }
 
-    private fun applyStyle(frame: OverlayContent) {
-        val style = FloatingLyricsStyleStore.getStyle(context)
+    private fun applyStyle(frame: OverlayContent, style: FloatingLyricsStyle = FloatingLyricsStyleStore.getStyle(context)) {
+        frame.savedStyle = style
+        renderStyle(frame, stylePreview?.transform?.invoke(style) ?: style, force = true)
+    }
+
+    private fun renderStyle(frame: OverlayContent, style: FloatingLyricsStyle, force: Boolean = false): Boolean {
+        val previous = frame.style.takeUnless { force }
+        val previousLayout = frame.layout.takeUnless { force }
+        frame.style = style
         val view = frame.lyrics
-        if (frame.rotationDegrees != style.rotationDegrees) {
+        val sizeChanged = previous?.textSizeSp != style.textSizeSp
+        if (sizeChanged) view.textSize = style.textSizeSp
+        val fontChanged = previous?.fontFamily != style.fontFamily ||
+            previous.fontWeight != style.fontWeight || previous.customFontId != style.customFontId
+        if (fontChanged) {
+            FloatingLyricsFontStore.applyTypeface(view, style.fontFamily, style.fontWeight, style.customFontId)
+        }
+        if (previous?.textColor != style.textColor) view.setTextColor(style.textColor)
+        if (previous?.gravity != style.gravity) {
+            view.gravity = style.gravity
+            view.textAlignment = View.TEXT_ALIGNMENT_GRAVITY
+        }
+        val textAlpha = Color.alpha(style.textColor)
+        if (previous?.shadowRadius != style.shadowRadius ||
+            previous.shadowColor != style.shadowColor || Color.alpha(previous.textColor) != textAlpha
+        ) {
+            if (style.shadowRadius > 0f) {
+                view.setShadowLayer(style.shadowRadius, 0f, 0f, AirColorUtils.multiplyAlpha(style.shadowColor, textAlpha))
+            } else {
+                view.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
+            }
+        }
+        val glowChanged = previous?.glow != style.glow
+        if (glowChanged) view.updateLyricsGlow(style.glow)
+
+        val layout = style.layout
+        val layoutChanged = previousLayout != layout
+        if (layoutChanged) applyWindowLayout(frame, layout)
+
+        val backgroundPlacementChanged =
+            previous?.backgroundEnabled != style.backgroundEnabled || previousLayout?.isAxisAligned != layout.isAxisAligned
+        if (backgroundPlacementChanged ||
+            (style.backgroundEnabled && (previous.backgroundColor != style.backgroundColor ||
+                previous.backgroundAlpha != style.backgroundAlpha || previousLayout.cornerRadiusDp != layout.cornerRadiusDp))
+        ) {
+            applyBackground(frame)
+        }
+        if (backgroundPlacementChanged || previous.backgroundBlurPercent != style.backgroundBlurPercent) {
+            applyBackgroundBlur(frame)
+        }
+        return sizeChanged || fontChanged || glowChanged || layoutChanged
+    }
+
+    private fun applyWindowLayout(frame: OverlayContent, layout: FloatingLyricsLayout) {
+        frame.layout = layout
+        if (frame.rotationDegrees != layout.rotationDegrees) {
             gestureActive = false
-            frame.rotationDegrees = style.rotationDegrees
+            frame.rotationDegrees = layout.rotationDegrees
         }
+        val horizontal = dp(layout.paddingHorizontalDp)
+        val vertical = dp(layout.paddingVerticalDp)
+        frame.lyrics.setPadding(horizontal, vertical, horizontal, vertical)
+    }
 
-        view.textSize = style.textSizeSp
-        FloatingLyricsFontStore.applyTypeface(
-            view,
-            style.fontFamily,
-            style.fontWeight,
-            style.customFontId
-        )
-        view.setTextColor(style.textColor)
-        view.gravity = style.gravity
-        view.textAlignment = View.TEXT_ALIGNMENT_GRAVITY
-        view.setPadding(
-            dp(style.paddingHorizontalDp),
-            dp(style.paddingVerticalDp),
-            dp(style.paddingHorizontalDp),
-            dp(style.paddingVerticalDp)
-        )
-
-        if (style.shadowRadius > 0f) {
-            view.setShadowLayer(
-                style.shadowRadius,
-                0f,
-                0f,
-                AirColorUtils.multiplyAlpha(style.shadowColor, Color.alpha(style.textColor))
-            )
-        } else {
-            view.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
-        }
-
+    private fun applyBackground(frame: OverlayContent) {
+        val style = frame.style
         val background = if (style.backgroundEnabled) {
             GradientDrawable().apply {
-                cornerRadius = dp(style.cornerRadiusDp).toFloat()
+                cornerRadius = dp(frame.layout.cornerRadiusDp).toFloat()
                 setColor(AirColorUtils.withAlpha(style.backgroundColor, style.backgroundAlpha))
             }
         } else null
         val window = overlayDialog?.window
         // System background blur follows the axis-aligned window outline.
-        val windowBackground = background?.takeIf { window != null && style.rotationDegrees % 90 == 0 }
-        view.background = if (windowBackground == null) background else null
+        val windowBackground = background?.takeIf { window != null && frame.layout.isAxisAligned }
+        frame.lyrics.background = if (windowBackground == null) background else null
         window?.setBackgroundDrawable(windowBackground ?: Color.TRANSPARENT.toDrawable())
-        if (window != null && Build.VERSION.SDK_INT >= 31) {
-            val radius = if (windowBackground != null) {
+    }
+
+    private fun applyBackgroundBlur(frame: OverlayContent) {
+        val window = overlayDialog?.window ?: return
+        if (Build.VERSION.SDK_INT >= 31) {
+            val style = frame.style
+            val radius = if (style.backgroundEnabled && frame.layout.isAxisAligned) {
                 (dp(32) * style.backgroundBlurPercent.coerceIn(0, 100) / 100f)
                     .roundToInt().coerceAtMost(150)
             } else 0
@@ -425,7 +505,7 @@ class FloatingLyricsWindow internal constructor(
         val frame = content ?: return
         val p = params ?: return
         runCatching {
-            if (remap) applyStyle(frame)
+            if (remap) renderStyle(frame, frame.style, force = true)
             if (calculateLayout(frame, p, remap, refreshArea, remeasure || remap)) {
                 windowManager.updateViewLayout(frame.rootView, p)
             }
@@ -458,7 +538,7 @@ class FloatingLyricsWindow internal constructor(
 
     private fun measureGeometry(frame: OverlayContent, area: FloatingWindowArea): FloatingWindowGeometry {
         val width = FloatingWindowGeometry.width(
-            area.width, FloatingLyricsStyleStore.getStyle(context).maxWidthPercent
+            area.width, frame.layout.maxWidthPercent
         )
         val view = frame.lyrics
         if (view.maxHeight != area.height) view.maxHeight = area.height
@@ -551,7 +631,13 @@ class FloatingLyricsWindow internal constructor(
         return (value * windowContext.resources.displayMetrics.density).toInt()
     }
 
-    private class OverlayContent(val lyrics: FloatingLyricsTextView) : RotatingContentLayout(lyrics) {
+    private class OverlayContent(
+        val lyrics: FloatingLyricsTextView,
+        var savedStyle: FloatingLyricsStyle,
+    ) : RotatingContentLayout(lyrics) {
+        var style = savedStyle
+        var layout = style.layout
+
         private val origin = IntArray(2)
         private val outline = Path()
         private val clip = Region()
@@ -565,7 +651,7 @@ class FloatingLyricsWindow internal constructor(
             super.onLayout(changed, left, top, right, bottom)
             if (Build.VERSION.SDK_INT < 33) return
             val surface = rootSurfaceControl ?: return
-            if (rotationDegrees % 90 == 0) {
+            if (layout.isAxisAligned) {
                 if (!appliedTouchRegion.isEmpty) {
                     surface.setTouchableRegion(null)
                     appliedTouchRegion.setEmpty()

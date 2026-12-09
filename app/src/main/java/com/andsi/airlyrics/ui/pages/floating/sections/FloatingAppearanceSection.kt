@@ -324,7 +324,6 @@ internal fun FloatingPageScope.addAppearanceSection(list: LinearLayout) = with(h
                             min = FloatingLyricsRotation.MIN_DEGREES,
                             max = FloatingLyricsRotation.MAX_DEGREES,
                             suffix = "°",
-                            preview = { previewHandle?.setRotationDegrees?.invoke(it.rotationDegrees) }
                         ) { style, degrees ->
                             style.copy(rotationDegrees = degrees)
                         }.apply { seekBar.keyProgressIncrement = 1 })

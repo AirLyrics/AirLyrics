@@ -78,9 +78,13 @@ internal class SettingsSliderRow(
         range?.finishAnimation()
     }
 
+    fun cancelRangeDrag() {
+        range?.cancelDrag()
+    }
+
     override fun onDetachedFromWindow() {
         range?.finishAnimation()
-        range?.cancelDrag()
+        cancelRangeDrag()
         super.onDetachedFromWindow()
     }
 
@@ -93,7 +97,7 @@ internal class SettingsSliderRow(
                 }
                 MotionEvent.ACTION_UP -> parent?.requestDisallowInterceptTouchEvent(false)
                 MotionEvent.ACTION_CANCEL -> {
-                    range?.cancelDrag()
+                    cancelRangeDrag()
                     parent?.requestDisallowInterceptTouchEvent(false)
                 }
             }

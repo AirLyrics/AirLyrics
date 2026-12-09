@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.app.host
 
+import com.andsi.airlyrics.floating.FloatingStylePreview
 import com.andsi.airlyrics.floating.FloatingLyricsTextView
 
 import com.andsi.airlyrics.app.interaction.DraftReaderContent
@@ -415,6 +416,9 @@ internal class MainActivityUiHost(
 
     override fun applyFloatingPreset(preset: String) = graph.floatingController.applyPreset(preset)
     override fun applyFloatingStyle(style: FloatingLyricsStyle) = graph.floatingController.applyStyle(style)
+
+    override fun previewFloatingStyle(source: Any, transform: ((FloatingLyricsStyle) -> FloatingLyricsStyle)?) =
+        FloatingStylePreview.update(source, transform)
     override fun applyFloatingTextSize(textSizeSp: Float, refreshPage: Boolean) {
         graph.floatingController.applyTextSize(textSizeSp)
         if (refreshPage) graph.viewModel.notifyFloatingStructureChanged()

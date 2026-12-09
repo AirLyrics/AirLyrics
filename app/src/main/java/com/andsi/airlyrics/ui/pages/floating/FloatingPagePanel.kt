@@ -126,7 +126,9 @@ private fun FloatingPageScope.openFloatingPanel(
     }
     host.interactions.panel = id
 
-    val edits = restoreDefaults?.let { FloatingStylePanelEdits(this, it) }
+    val edits = restoreDefaults?.let {
+        FloatingStylePanelEdits(this, it)
+    }
     val handle = host.floatingFocusBubble(
         title, subtitle,
         onReset = edits?.let { it::reset },

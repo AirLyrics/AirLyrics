@@ -482,29 +482,36 @@ internal class FloatingPageScope(
     internal fun highlightEffectsSubtitle(current: FloatingLyricsStyle = style()): String =
         compactColorSummary(current.wordByWordHighlightColor)
 
-    internal fun previewFloatingGlow(glow: com.andsi.airlyrics.core.model.LyricsGlowStyle) {
-        val previewStyle = style().copy(glow = glow)
-        previewStyleForAnimation = previewStyle
-        previewHandle?.lyricTextView?.let { view ->
-            with(host) { view.applyFloatingPreviewStyle(previewStyle) }
+    internal fun renderFloatingStylePreview(style: FloatingLyricsStyle) {
+        val previous = previewStyleForAnimation
+        if (previous == style) return
+        if (previous?.textColor != style.textColor ||
+            previous.wordByWordHighlightColor != style.wordByWordHighlightColor ||
+            previous.glow.enabled != style.glow.enabled
+        ) {
+            renderFloatingPreview(style)
+        } else {
+            previewStyleForAnimation = style
+            applyPreviewAppearance(style)
         }
-        previewHandle?.bodyView?.requestLayout()
+    }
+
+    private fun applyPreviewAppearance(style: FloatingLyricsStyle) {
+        val preview = previewHandle ?: return
+        preview.setRotationDegrees(style.rotationDegrees)
+        preview.setWidthPercent(style.maxWidthPercent)
+        with(host) { preview.lyricTextView.applyFloatingPreviewStyle(style) }
+        preview.bodyView.requestLayout()
     }
 
     internal fun renderFloatingPreview(latestStyle: FloatingLyricsStyle) {
         previewStyleForAnimation = latestStyle
-        previewHandle?.setRotationDegrees?.invoke(latestStyle.rotationDegrees)
         previewHandle?.updateText?.invoke(if (wordByWordLyricsEnabled()) {
                 wordByWordPreviewText(latestStyle)
             } else {
                 previewLyricsText(latestStyle)
             })
-        previewHandle?.lyricTextView?.apply {
-            with(host) {
-                applyFloatingPreviewStyle(latestStyle)
-            }
-        }
-        previewHandle?.bodyView?.requestLayout()
+        applyPreviewAppearance(latestStyle)
         syncPreviewAnimations()
     }
 

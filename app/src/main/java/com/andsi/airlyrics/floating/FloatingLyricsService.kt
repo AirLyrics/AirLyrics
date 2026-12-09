@@ -38,6 +38,7 @@ import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 
 open class FloatingLyricsService : Service() {
     internal lateinit var windowController: FloatingLyricsWindow
+    private var stylePreviewObservation: AutoCloseable? = null
     private val feedbackDelegate = lazy(LazyThreadSafetyMode.NONE) {
         ToastAirFeedback(
             context = this,
@@ -48,6 +49,9 @@ open class FloatingLyricsService : Service() {
 
     internal val lyricsView
         get() = if (::windowController.isInitialized) windowController.textView else null
+
+    private val renderedStyle
+        get() = if (::windowController.isInitialized) windowController.renderedStyle else null
 
     internal fun isWindowControllerReady(): Boolean = ::windowController.isInitialized
 
@@ -62,7 +66,7 @@ open class FloatingLyricsService : Service() {
         wordByWordAnimationModeProvider = { LyricsSettingsStore.getWordByWordAnimationMode(this) },
         wordByWordLyricsEnabledProvider = { LyricsSettingsStore.isWordByWordLyricsEnabled(this) },
         wordByWordHighlightColorProvider = {
-            val style = FloatingLyricsStyleStore.getStyle(this)
+            val style = renderedStyle ?: FloatingLyricsStyleStore.getStyle(this)
             AirColorUtils.multiplyAlpha(
                 style.wordByWordHighlightColor,
                 Color.alpha(style.textColor)
@@ -70,7 +74,7 @@ open class FloatingLyricsService : Service() {
         },
         noTranslationTextProvider = { getString(R.string.ui_no_translation_for_this_lyric) },
         durationMsProvider = { currentMedia.durationMs },
-        glowStyleProvider = { FloatingLyricsStyleStore.getGlowStyle(this) },
+        glowStyleProvider = { renderedStyle?.glow ?: FloatingLyricsStyleStore.getGlowStyle(this) },
         interludeSettingsProvider = { LyricsSettingsStore.getInterludeSettings(this) }
     )
     internal val syncHandler = Handler(Looper.getMainLooper())
@@ -191,7 +195,17 @@ open class FloatingLyricsService : Service() {
 
         selectedSourcePackage = MediaSourceStore.getSelectedPackage(this)
         displayScopeMonitor = DisplayScopeMonitor(this, ::applyDisplayScopeSnapshot)
-        windowController = FloatingLyricsWindow(this) { visible ->
+        windowController = FloatingLyricsWindow(
+            this,
+            onPreviewStyleChanged = { previous, current ->
+                if (previous.textColor != current.textColor ||
+                    previous.wordByWordHighlightColor != current.wordByWordHighlightColor ||
+                    previous.glow.enabled != current.glow.enabled
+                ) {
+                    renderer.refresh(preserveTextAnimation = true)
+                }
+            },
+        ) { visible ->
             if (!visible) {
                 syncHandler.removeCallbacks(mediaRestoreRunnable)
                 mediaRestoreAttempt = 0
@@ -201,6 +215,7 @@ open class FloatingLyricsService : Service() {
             broadcastWindowVisibility(visible)
         }
 
+        stylePreviewObservation = FloatingStylePreview.observe(windowController::previewStyle)
         prepareDisplayScopeStateForServiceStart()
         startForeground(FloatingServiceNotification.NOTIFICATION_ID, FloatingServiceNotification.create(this, currentQuickControlState()))
         registerMediaReceiver()
@@ -261,6 +276,8 @@ open class FloatingLyricsService : Service() {
     }
 
     override fun onDestroy() {
+        stylePreviewObservation?.close()
+        stylePreviewObservation = null
         manualSearchObservation?.close()
         manualSearchObservation = null
         if (feedbackDelegate.isInitialized()) feedback.dismiss()

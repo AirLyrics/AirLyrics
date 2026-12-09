@@ -230,18 +230,23 @@ internal class FloatingColorPanelContent(
             val initial = channelValue(currentColor(), channel)
             val row = SettingsSliderRow(host, name, initial.toString(), compact = true)
             row.seekBar.setTag(R.id.interaction_anchor, "floating.color.rgb.$name")
+            val preview = edits.sliderPreview()
             row.bindRange(
                 initial, min = 0, max = 255, format = Int::toString,
                 onPreview = { value ->
-                    val color = replaceChannel(currentColor(), channel, value)
-                    draftRgb = AirColorUtils.opaqueRgb(color)
-                    edits.preview { withColor(it, color) }
+                    val draft = preview.update { style ->
+                        withColor(style, replaceChannel(readColor(style), channel, value))
+                    }
+                    draftRgb = AirColorUtils.opaqueRgb(readColor(draft))
                     renderColor()
                 },
-                onCommit = { value -> applyRgb(replaceChannel(currentColor(), channel, value)) },
+                onCommit = { value ->
+                    applyRgb(replaceChannel(currentColor(), channel, value))
+                    preview.finish()
+                },
                 onCancel = {
                     draftRgb = null
-                    edits.preview { it }
+                    preview.finish()
                     renderColor()
                 }
             )
@@ -370,7 +375,6 @@ internal class FloatingColorPanelContent(
 
     private fun applyRgb(rgb: Int, animateSample: Boolean = false) {
         clearPendingDeletion()
-        val hadDraft = draftRgb != null
         draftRgb = null
         val current = currentColor()
         val next = AirColorUtils.withAlpha(rgb, Color.alpha(current))
@@ -380,10 +384,7 @@ internal class FloatingColorPanelContent(
                 onColorChanged(next)
                 displayed
             }
-        } else {
-            if (hadDraft) edits.preview { it }
-            null
-        }
+        } else null
         renderColor(previousSample)
     }
 
@@ -467,6 +468,7 @@ internal class FloatingColorPanelContent(
     private fun showEditor(editing: Boolean) {
         if (editingRgb == editing) return
         finishColorMotion()
+        if (!editing) rgbRows.forEach(SettingsSliderRow::cancelRangeDrag)
         clearPendingDeletion()
         // Prepare hidden content before the transition captures it, so only the page enters.
         if (!editing) refreshSavedSwatches()

@@ -14,7 +14,7 @@ import com.andsi.airlyrics.ui.state.undoChangesTo
 
 internal class FloatingStylePanelEdits(
     private val page: FloatingPageScope,
-    private val restoreDefaults: (FloatingLyricsStyle, FloatingLyricsStyle) -> FloatingLyricsStyle
+    private val restoreDefaults: (FloatingLyricsStyle, FloatingLyricsStyle) -> FloatingLyricsStyle,
 ) {
     private val host = page.host
     private val interaction = host.interactions
@@ -78,8 +78,20 @@ internal class FloatingStylePanelEdits(
         return result
     }
 
-    fun preview(transform: (FloatingLyricsStyle) -> FloatingLyricsStyle) {
-        page.renderFloatingPreview(transform(page.style()))
+    fun sliderPreview(): SliderPreview = SliderPreview()
+
+    inner class SliderPreview {
+        fun update(transform: (FloatingLyricsStyle) -> FloatingLyricsStyle): FloatingLyricsStyle {
+            val draft = transform(page.style())
+            page.renderFloatingStylePreview(draft)
+            host.previewFloatingStyle(this, transform)
+            return draft
+        }
+
+        fun finish() {
+            host.previewFloatingStyle(this, null)
+            page.renderFloatingStylePreview(page.style())
+        }
     }
 
     fun reset() {
@@ -173,23 +185,26 @@ internal class FloatingStylePanelEdits(
         step: Int = 1,
         compact: Boolean = false,
         write: (FloatingLyricsStyle) -> Unit = host::applyFloatingStyle,
-        preview: (FloatingLyricsStyle) -> Unit = page::renderFloatingPreview,
-        refreshPreview: () -> Unit = page::refreshFloatingPreview,
         withValue: (FloatingLyricsStyle, Int) -> FloatingLyricsStyle
     ): SettingsSliderRow {
         fun format(value: Int) = String.format(host.resources.configuration.locales[0], "%d%s", value, suffix)
         val value = read(page.style())
         val row = SettingsSliderRow(host, title, format(value), compact)
+        val preview = sliderPreview()
+        fun finishPreview() {
+            preview.finish()
+            page.refreshFloatingSettingTiles()
+        }
         row.bindRange(
             value, min, max, step, ::format,
-            onPreview = { preview(withValue(page.style(), it)) },
+            onPreview = { next -> preview.update { withValue(it, next) } },
             onCommit = { next ->
                 val current = page.style()
                 // Legacy alpha and size values can round to the same position on this slider.
                 if (next != read(current)) edit { write(withValue(current, next)) }
-                refreshPreview()
+                finishPreview()
             },
-            onCancel = refreshPreview
+            onCancel = ::finishPreview
         )
         bindControl(read, { SettingsUndoTarget(title, format(it)) }, row::finishRangeAnimation) {
             val apply = row.captureRestore()

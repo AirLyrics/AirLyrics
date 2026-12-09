@@ -1,5 +1,7 @@
 package com.andsi.airlyrics.core.model
 
+import kotlin.math.roundToInt
+
 data class FloatingLyricsStyle(
     val presetName: String,
     val textSizeSp: Float,
@@ -22,10 +24,31 @@ data class FloatingLyricsStyle(
     val customFontId: String? = null,
     val rotationDegrees: Int = FloatingLyricsRotation.DEFAULT_DEGREES,
 ) {
+    internal val layout: FloatingLyricsLayout
+        get() = FloatingLyricsLayout(
+            maxWidthPercent, paddingHorizontalDp, paddingVerticalDp, cornerRadiusDp, rotationDegrees,
+        )
+
     val fontId: String
         get() = if (fontFamily == FloatingLyricsFontFamily.CUSTOM) {
             customFontId ?: FloatingLyricsFontFamily.CUSTOM.key
         } else fontFamily.key
+}
+
+internal data class FloatingLyricsLayout(
+    val maxWidthPercent: Int,
+    val paddingHorizontalDp: Int,
+    val paddingVerticalDp: Int,
+    val cornerRadiusDp: Int,
+    val rotationDegrees: Int,
+) {
+    val isAxisAligned: Boolean
+        get() = rotationDegrees % 90 == 0
+
+    companion object {
+        fun width(available: Int, percent: Int): Int =
+            (available * percent.coerceIn(45, 100) / 100f).roundToInt().coerceAtLeast(1)
+    }
 }
 
 internal object FloatingLyricsRotation {
