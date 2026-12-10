@@ -452,7 +452,9 @@ internal class FloatingLyricsWindow(
         ) {
             applyBackground(frame)
         }
-        if (backgroundPlacementChanged || previous.backgroundBlurPercent != style.backgroundBlurPercent) {
+        if (backgroundPlacementChanged || previous.backgroundBlurPercent != style.backgroundBlurPercent ||
+            previousLayout.cornerRadiusDp != layout.cornerRadiusDp
+        ) {
             applyBackgroundBlur(frame)
         }
         return sizeChanged || fontChanged || glowChanged || layoutChanged
@@ -488,11 +490,16 @@ internal class FloatingLyricsWindow(
         val window = overlayDialog?.window ?: return
         if (Build.VERSION.SDK_INT >= 31) {
             val style = frame.style
-            val radius = if (style.backgroundEnabled && frame.layout.isAxisAligned) {
+            val radius = if (style.backgroundEnabled) {
                 (dp(32) * style.backgroundBlurPercent.coerceIn(0, 100) / 100f)
                     .roundToInt().coerceAtMost(150)
             } else 0
-            window.setBackgroundBlurRadius(radius)
+            val axisAligned = frame.layout.isAxisAligned
+            frame.setObliqueBlur(
+                radius = if (axisAligned) 0 else radius,
+                cornerRadius = dp(frame.layout.cornerRadiusDp).toFloat()
+            )
+            window.setBackgroundBlurRadius(if (axisAligned) radius else 0)
         }
     }
 
@@ -670,12 +677,44 @@ internal class FloatingLyricsWindow(
         private val clip = Region()
         private val touchRegion = Region()
         private val appliedTouchRegion = Region()
+        private var obliqueBlur: FloatingBubbleBlurView? = null
 
         var windowTouchEvent: MotionEvent? = null
             private set
 
+        fun setObliqueBlur(radius: Int, cornerRadius: Float) {
+            // SurfaceView blur regions became available in Android 17 QPR2.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN ||
+                Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.CINNAMON_BUN + 2
+            ) return
+            if (radius == 0) {
+                obliqueBlur?.let { removeView(it) }
+                obliqueBlur = null
+                return
+            }
+            val blur = obliqueBlur ?: FloatingBubbleBlurView(context).also {
+                obliqueBlur = it
+                addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            }
+            blur.setEffect(radius, cornerRadius)
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            obliqueBlur?.measure(
+                MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)
+            )
+        }
+
         override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
             super.onLayout(changed, left, top, right, bottom)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+                obliqueBlur?.let { blur ->
+                    blur.layout(0, 0, width, height)
+                    blur.updateRegion(lyrics)
+                }
+            }
             if (Build.VERSION.SDK_INT < 33) return
             val surface = rootSurfaceControl ?: return
             if (layout.isAxisAligned) {
