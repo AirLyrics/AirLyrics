@@ -12,6 +12,7 @@ import com.andsi.airlyrics.core.model.LyricsSettings
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.providers.SpicyLyricsParser
+import com.andsi.airlyrics.lyrics.providers.UnisonLyricsClient
 import com.andsi.airlyrics.lyrics.providers.spicyFixture
 import com.andsi.airlyrics.lyrics.search.ManualLyricsSearch
 import com.andsi.airlyrics.lyrics.storage.LyricsFileStore
@@ -19,10 +20,12 @@ import com.andsi.airlyrics.lyrics.storage.LyricsIndexStore
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.lyrics.storage.ManualLyricsSelectionStore
 import com.andsi.airlyrics.lyrics.storage.SpicyLyricsCache
+import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -175,6 +178,109 @@ class LyricsRepositoryPersistenceTest {
             assertTrue(protectedEntry.wordByWordFile.isNotBlank())
             assertEquals("local-karaoke", protectedEntry.wordByWordProviderId)
         }
+    }
+
+    @Test
+    fun unisonAutomaticLookupKeepsVersionCreditsAndWordTimingOnOfflineReload() {
+        val song = SongIdentity(STORED_TITLE, ARTIST, ALBUM, STORED_DURATION_MS)
+        val track = JSONObject().put("id", "42").put("title", song.title).put("artist", song.artist)
+            .put("album", song.album).put("duration_ms", song.durationMs)
+        val submitterKey = "ab".repeat(32)
+        val ttml = """
+            <tt xmlns="http://www.w3.org/ns/ttml"><body><div>
+            <p begin="1s" end="2s">
+                <span begin="1s" end="1.5s">Hello</span> <span begin="1.5s" end="2s">sky</span>
+            </p>
+            </div></body></tt>
+        """.trimIndent()
+        val response = JSONObject().put("ok", true).put("track", track)
+            .put("video_id", "testVideoId").put("matched_by", "song_artist")
+            .put("submitter", JSONObject().put("keyId", submitterKey).put("displayName", "Test contributor"))
+            .put("format", "ttml").put("lyrics", ttml)
+        val requests = mutableListOf<JSONObject>()
+        val unison = UnisonLyricsClient { payload, _ ->
+            requests += JSONObject(payload)
+            response.toString()
+        }
+        val providers = mapOf(LyricsSearchSource.UNISON to unison)
+        fun playback(): LyricsProviderResult? = LyricsRepository.lookupLyricsWithProviders(
+            context, providers, LyricsSettingsStore.getSettings(context),
+            song.title, song.artist, song.album, song.durationMs,
+        ).getOrThrow()
+
+        LyricsSettingsStore.setWordByWordLyricsEnabled(context, enabled = true)
+        val before = durableState()
+        assertNull(playback())
+        LyricsSettingsStore.setLyricsSearchSources(context, listOf(LyricsSearchSource.UNISON))
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, false)
+        assertNull(playback())
+        assertTrue(requests.isEmpty())
+
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, true)
+        LyricsSettingsStore.setAutoSaveLocalEnabled(context, false)
+        val unsaved = requireNotNull(playback())
+        assertEquals("unison", unsaved.providerId)
+        assertEquals("lookup", requests.single().getString("operation"))
+        val requestedTrack = requests.single().getJSONObject("track")
+        assertEquals(song.album, requestedTrack.getString("album"))
+        assertEquals(song.durationMs, requestedTrack.getLong("duration_ms"))
+        assertEquals(
+            listOf(WordByWordSegment("Hello ", 1_000L, 1_500L), WordByWordSegment("sky", 1_500L, 2_000L)),
+            unsaved.wordByWordLines.single().segments,
+        )
+        val origin = UnisonLyricsOrigin(42L, "testVideoId", submitterKey, "Test contributor")
+        assertEquals(origin, unsaved.unisonOrigin)
+        assertEquals(before, durableState())
+
+        LyricsSettingsStore.setAutoSaveLocalEnabled(context, true)
+        val saved = requireNotNull(playback())
+        assertEquals(origin, saved.unisonOrigin)
+        assertEquals(2, requests.size)
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, false)
+
+        val offline = requireNotNull(LyricsRepository.lookupLyricsForPlayback(
+            context, LyricsSettingsStore.getSettings(context),
+            song.title, song.artist, song.album, song.durationMs,
+        ).getOrThrow())
+        assertEquals("local", offline.providerId)
+        assertEquals("[00:01.00]Hello sky", offline.lineLrc)
+        assertEquals(saved.wordByWordLines, offline.wordByWordLines)
+        assertEquals(origin, offline.unisonOrigin)
+        val credit = requireNotNull(offline.unisonOrigin).attribution("Lyrics from Unison")
+        assertEquals("https://unison.betterlyrics.org/song/testVideoId", credit.providerUrl)
+        assertEquals("https://unison.betterlyrics.org/curator/$submitterKey", credit.credits.single().url)
+    }
+
+    @Test
+    fun unisonRateLimitLetsPlaybackUseTheNextSource() {
+        var unisonRequests = 0
+        val unison = UnisonLyricsClient { _, _ ->
+            unisonRequests++
+            """{"ok":false,"error_type":"RateLimited"}"""
+        }
+        val lyrics = providerResult("[00:01.00]Fallback", "")
+        val fallback = object : LyricsProvider {
+            override val id = lyrics.providerId
+            override val name = lyrics.providerName
+            override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> = Result.success(lyrics)
+        }
+
+        val result = LyricsRepository.lookupLyricsWithProviders(
+            context = context,
+            onlineLyricsProviders = mapOf(LyricsSearchSource.UNISON to unison, LyricsSearchSource.NETEASE to fallback),
+            settings = onlineAutoSaveSettings().copy(
+                lyricsSearchSources = listOf(LyricsSearchSource.UNISON, LyricsSearchSource.NETEASE),
+                autoSaveLocal = false,
+                wordByWordLyricsEnabled = true,
+            ),
+            title = STORED_TITLE,
+            artist = ARTIST,
+            album = ALBUM,
+            durationMs = STORED_DURATION_MS,
+        ).getOrThrow()
+
+        assertEquals(lyrics, result)
+        assertEquals(1, unisonRequests)
     }
 
     private val appleWords = listOf(WordByWordLine(1000, 2000, "hello",

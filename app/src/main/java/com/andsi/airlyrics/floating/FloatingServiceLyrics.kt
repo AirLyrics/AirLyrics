@@ -5,11 +5,13 @@ import com.andsi.airlyrics.lyrics.LyricsSearchCoordinator
 import com.andsi.airlyrics.core.model.SongIdentity
 import android.os.SystemClock
 import com.andsi.airlyrics.R
+import com.andsi.airlyrics.i18n.lyrics.localizedUnisonAttributionTitle
 import com.andsi.airlyrics.i18n.lyrics.localizedLyricsLookupMessage
 import com.andsi.airlyrics.lyrics.LyricsChange
 import com.andsi.airlyrics.lyrics.LyricsChangeKind
 import com.andsi.airlyrics.lyrics.LyricsLookupException
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
+import com.andsi.airlyrics.lyrics.lyricsAttribution
 import com.andsi.airlyrics.media.displayText
 import com.andsi.airlyrics.media.model.CurrentMediaInfo
 import com.andsi.airlyrics.media.toSongIdentity
@@ -135,7 +137,8 @@ internal fun FloatingLyricsService.applyLyricsResult(
         return
     }
     val lineLrc = lyricsResult?.lineLrc
-    renderer.setLyricsAccess(lyricsResult?.access)
+    val attribution = lyricsAttribution(lyricsResult?.unisonOrigin, lyricsResult?.access) { localizedUnisonAttributionTitle() }
+    renderer.setLyricsAccess(lyricsResult?.access, attribution)
 
     if (lineLrc != null) {
         renderer.setLyricsOffset(LyricsOffsetStore.getOffsetMs(this, media.toSongIdentity()))

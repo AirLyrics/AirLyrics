@@ -48,6 +48,7 @@ impl Server {
                     .set_write_timeout(Some(Duration::from_secs(1)))
                     .unwrap();
                 let mut reader = BufReader::new((&mut stream).take(16 * 1024));
+                let mut request = String::new();
                 loop {
                     assert!(Instant::now() < deadline, "HTTP headers exceeded deadline");
                     let mut line = String::new();
@@ -55,13 +56,12 @@ impl Server {
                         reader.read_line(&mut line).expect("request headers") > 0,
                         "Missing complete headers within 16 KiB"
                     );
-                    if line.starts_with("GET ") {
-                        captured.lock().unwrap().push(line.clone());
-                    }
+                    request.push_str(&line);
                     if line == "\r\n" {
                         break;
                     }
                 }
+                captured.lock().unwrap().push(request);
                 stream.write_all(response.as_bytes()).expect("response");
             }
         });
@@ -74,6 +74,15 @@ impl Server {
     }
 
     pub(crate) fn requests(&self) -> Vec<String> {
+        self.requests
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|request| request.split_inclusive('\n').next().unwrap().to_owned())
+            .collect()
+    }
+
+    pub(crate) fn request_headers(&self) -> Vec<String> {
         self.requests.lock().unwrap().clone()
     }
 

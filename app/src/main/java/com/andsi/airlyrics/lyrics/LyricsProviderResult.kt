@@ -14,7 +14,8 @@ data class LyricsProviderResult(
     val manualLocal: Boolean = false,
     val selectedManually: Boolean = false,
     val pendingSpicyLyrics: PendingSpicyLyrics? = null,
-    val untimedLyrics: UntimedLyrics? = null
+    val untimedLyrics: UntimedLyrics? = null,
+    val unisonOrigin: UnisonLyricsOrigin? = null,
 ) {
     init {
         require(untimedLyrics == null || (lineLrc.isEmpty() && translatedLrc.isNullOrEmpty() && wordByWordLines.isEmpty())) {

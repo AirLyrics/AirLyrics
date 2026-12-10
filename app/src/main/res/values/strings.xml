@@ -474,6 +474,8 @@ Word-timed TTML:
     <string name="ui_apple_login_not_found">Finish signing in, then try again.</string>
     <string name="ui_apple_login_capture">Finish sign-in</string>
     <string name="provider_apple">Apple Music</string>
+    <string name="provider_unison" translatable="false">Unison</string>
+    <string name="provider_unison_attribution">Lyrics from Unison</string>
     <string name="ui_script_preference">Chinese script</string>
     <string name="ui_script_simplified">Simplified Chinese</string>
     <string name="ui_script_traditional">Traditional Chinese</string>

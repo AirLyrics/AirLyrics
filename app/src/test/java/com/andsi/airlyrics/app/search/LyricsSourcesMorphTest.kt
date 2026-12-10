@@ -204,6 +204,7 @@ class LyricsSourcesMorphTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w320dp-h640dp-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun compactLargeTypeAndBothThemesKeepControlsInsideThePanel() {
         RuntimeEnvironment.setFontScale(2f)
@@ -221,8 +222,14 @@ class LyricsSourcesMorphTest {
                 assertFalse(Rect.intersects(action, Rect(title.left, title.top, title.right, title.bottom)))
                 val sheet = show(activity, setOf(LyricsSearchSource.NETEASE), 320, 640)
                 val morph = sheetViews(sheet).filterIsInstance<LyricsSourcesMorphView>().single()
+                assertEquals(320, morph.width)
+                assertEquals(640, morph.height)
                 assertTrue(morph.panelBounds.left >= 0)
-                assertTrue(morph.panelBounds.bottom <= 640)
+                assertTrue(
+                    "Panel ${morph.panelBounds} in ${morph.width}x${morph.height} window, " +
+                        "content height ${morph.getChildAt(0).measuredHeight}",
+                    morph.panelBounds.bottom <= 640,
+                )
                 assertTrue(apply(sheet).isShown)
                 assertTrue(sheetViews(sheet).filterIsInstance<ScrollView>().single().height >= 48)
                 val bitmap = Bitmap.createBitmap(320, 640, Bitmap.Config.ARGB_8888)

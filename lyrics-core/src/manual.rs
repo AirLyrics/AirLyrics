@@ -122,11 +122,10 @@ fn error_response(request: &str, error: &str) -> Value {
 }
 fn execute(raw: &str, key: &str, lookup: i64) -> Result<Value, String> {
     let request: Request = serde_json::from_str(raw).map_err(|_| "ParseError")?;
-    if !matches!(
-        request.operation.as_str(),
-        "search" | "fetch" | "word_catalog" | "word_options" | "word_download"
-    ) {
-        return Err("ParseError".into());
+    match request.operation.as_str() {
+        "search" | "fetch" | "word_catalog" | "word_options" | "word_download" => {}
+        "lookup" if request.provider == "unison" => {}
+        _ => return Err("ParseError".into()),
     }
     let _guard = begin_lookup_cancellation(lookup)?;
     if request.provider == "lrclib" {
@@ -155,6 +154,7 @@ fn execute(raw: &str, key: &str, lookup: i64) -> Result<Value, String> {
                         "netease" => netease(&request, lookup).await,
                         "musixmatch" => crate::musixmatch::manual(&request, lookup).await,
                         "spicy" => crate::spicy::manual(&request, key).await,
+                        "unison" => crate::unison::request(&request).await,
                         _ => Err("ParseError".into()),
                     }
                 })
@@ -338,6 +338,30 @@ mod tests {
         assert_eq!(search_term(&original), "アリア ナナツカゼ");
         assert_eq!(search_term(&international), "Aria Nanatsukaze");
     }
+    #[test]
+    fn unison_empty_queries_return_no_lyrics_without_contacting_the_provider() {
+        let payload = |operation| {
+            json!({
+                "provider": "unison",
+                "operation": operation,
+                "track": {
+                    "id": "",
+                    "title": "",
+                    "artist": "",
+                    "album": "",
+                    "duration_ms": 0
+                }
+            })
+            .to_string()
+        };
+
+        assert_eq!(
+            execute(&payload("search"), "", 0),
+            Ok(json!({"ok": true, "candidates": []}))
+        );
+        assert_eq!(execute(&payload("lookup"), "", 0), Err("NotFound".into()));
+    }
+
     #[test]
     fn unknown_operation_and_provider_are_rejected() {
         let raw =

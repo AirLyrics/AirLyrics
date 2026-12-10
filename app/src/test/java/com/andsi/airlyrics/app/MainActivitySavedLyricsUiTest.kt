@@ -7,6 +7,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.media.session.MediaSessionManager
+import android.text.Spanned
+import android.text.method.LinkMovementMethod
+import android.text.style.URLSpan
 import android.view.View
 import android.widget.EditText
 import android.widget.ListView
@@ -15,12 +18,17 @@ import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsSettings
 import com.andsi.airlyrics.core.model.LyricsSearchSource
+import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.LyricsChange
 import com.andsi.airlyrics.lyrics.LyricsChangedBroadcast
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.LyricsRepository
 import com.andsi.airlyrics.lyrics.LyricsProvider
 import com.andsi.airlyrics.lyrics.LyricsLookupRequest
+import com.andsi.airlyrics.lyrics.LyricsLookupCancellationToken
+import com.andsi.airlyrics.lyrics.LyricsResultCommitter
+import com.andsi.airlyrics.lyrics.UnisonLyricsOrigin
+import com.andsi.airlyrics.lyrics.UntimedLyrics
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.media.MediaSourceStore
 import com.andsi.airlyrics.testutil.awaitUiCondition
@@ -44,6 +52,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowChoreographer
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.util.ReflectionHelpers
 import java.io.File
@@ -125,6 +134,49 @@ class MainActivitySavedLyricsUiTest {
         assertEquals(2, providerCalls)
         assertEquals(before.lyricsChangeSequence + 1L, activity.graph.state.lyricsChangeSequence)
         assertEquals(savedChanges, announcedChanges())
+    }
+
+    @Test fun reopeningSavedUnisonTextShowsTheSongAndContributorLinks() {
+        val song = SongIdentity("Saved song", "Artist", durationMs = 10_000L)
+        val keyId = "0123456789abcdef".repeat(4)
+        val lyrics = LyricsProviderResult(
+            "unison", "Unison", "",
+            untimedLyrics = UntimedLyrics("Saved lyrics"),
+            unisonOrigin = UnisonLyricsOrigin(42L, "testVideoId", keyId, "Contributor"),
+        )
+        assertTrue(LyricsResultCommitter(context).applySelection(
+            song, lyrics, LyricsLookupCancellationToken(song.storageKey(), 1L), approvedRevision = null,
+        ))
+
+        val owner = launchActivity()
+        val activity = owner.get()
+        val host = activity.graph.uiHost
+        val item = host.savedLyricsState().lyrics.single()
+        assertTrue(host.localLyricsRow(item).performClick())
+
+        fun creditLabel(): TextView? = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView
+            ?.let { root ->
+                descendants(root).filterIsInstance<TextView>().singleOrNull {
+                    it.text.toString().endsWith(" · Contributor")
+                }
+            }
+
+        fun assertCredits() {
+            awaitUiCondition { creditLabel() != null }
+            val credit = requireNotNull(creditLabel())
+            val text = credit.text as Spanned
+            assertEquals(
+                setOf("https://unison.betterlyrics.org/song/testVideoId", "https://unison.betterlyrics.org/curator/$keyId"),
+                text.getSpans(0, text.length, URLSpan::class.java).map { it.url }.toSet(),
+            )
+            assertTrue(credit.movementMethod is LinkMovementMethod)
+        }
+
+        assertCredits()
+        val firstDialog = ShadowDialog.getLatestDialog()
+        owner.recreate()
+        awaitUiCondition { ShadowDialog.getLatestDialog() !== firstDialog && creditLabel() != null }
+        assertCredits()
     }
 
     @Config(sdk = [34], qualifiers = "en-rUS-w1240dp-h775dp-land-mdpi")

@@ -66,6 +66,7 @@ internal object ManualLyricsSelectionStore {
                 val json = if (ref != null && entry != null &&
                     entry.key == ref.optString("key") && entry.wordByWordFile == ref.optString("path") &&
                     entry.wordByWordProviderId == ref.optString("provider") &&
+                    entry.wordByWordUnisonOrigin == local.unisonOrigin &&
                     digest(lyricsText) == ref.optString("plainDigest")) {
                     LyricsFileStore.readManagedLyrics(context, entry.wordByWordFile)
                         ?.takeIf { digest(it) == ref.optString("digest") }
@@ -76,7 +77,8 @@ internal object ManualLyricsSelectionStore {
                     wordByWordLines = json?.let { WordByWordLyricsJsonCodec.parseWordByWordLinesJson(it) }.orEmpty(),
                     matchedTitle = song.title, matchedArtist = song.artist, matchedAlbum = song.album,
                     matchedDurationMs = song.durationMs, manualLocal = true, selectedManually = true,
-                    untimedLyrics = if (local.isUntimed) com.andsi.airlyrics.lyrics.UntimedLyrics(lyricsText, local.untimedTranslation) else null), local)
+                    untimedLyrics = if (local.isUntimed) com.andsi.airlyrics.lyrics.UntimedLyrics(lyricsText, local.untimedTranslation) else null,
+                    unisonOrigin = local.unisonOrigin), local)
             }
         }.getOrNull()
         if (selected == null) selectionFile.delete()
@@ -145,7 +147,8 @@ internal object ManualLyricsSelectionStore {
                 check(LyricsTextStorageOps.saveLyricsText(context, song.title, song.artist, song.durationMs,
                     result.storageText,
                     song.album, LyricsStorage.PROVENANCE_DOWNLOADED, result.providerId, overwrite = true,
-                    isUntimed = result.isUntimed, untimedTranslation = result.untimedLyrics?.translatedText)) { "Lyrics save failed" }
+                    isUntimed = result.isUntimed, untimedTranslation = result.untimedLyrics?.translatedText,
+                    unisonOrigin = result.unisonOrigin)) { "Lyrics save failed" }
                 if (result.wordByWordLines.isNotEmpty()) {
                     val json = JSONObject().put("lines", org.json.JSONArray(WordByWordLyricsJsonCodec.wordByWordLinesToJson(result.wordByWordLines)))
                         .put("originalLrc", result.lineLrc).put("translatedLrc", result.translatedLrc.orEmpty()).toString()
@@ -153,7 +156,8 @@ internal object ManualLyricsSelectionStore {
                     check(LyricsFileStore.writeManagedLyrics(context, wordFileName, json)) { "Word lyrics save failed" }
                     val entries = LyricsIndexStore.read(context).map { entry ->
                         if (entry.key == song.storageKey()) entry.copy(wordByWordFile = wordPath,
-                            wordByWordProviderId = result.providerId) else entry
+                            wordByWordProviderId = result.providerId,
+                            wordByWordUnisonOrigin = result.unisonOrigin) else entry
                     }
                     beforeCommitStep?.invoke("wordIndex")
                     check(LyricsIndexStore.write(context, entries)) { "Word lyrics index save failed" }

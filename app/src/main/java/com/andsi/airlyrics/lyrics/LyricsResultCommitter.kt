@@ -63,7 +63,7 @@ internal class LyricsResultCommitter(context: Context) {
     ): LyricsProviderResult? {
         val local = LocalLyricsProvider.fetch(request).getOrNull() ?: return null
         if (!wordByWordEnabled) return local
-        val words = LyricsStorage.readWordByWordLyrics(context, target.title, target.artist, target.durationMs)
+        val words = LyricsStorage.readPlaybackWords(context, target.title, target.artist, target.durationMs, local.unisonOrigin)
         return if (words.isEmpty()) local else local.copy(wordByWordLines = words)
     }
 

@@ -41,6 +41,8 @@ import com.andsi.airlyrics.app.interaction.EditorSession
 import com.andsi.airlyrics.core.model.ButtonStyle
 import com.andsi.airlyrics.core.model.displayText
 import com.andsi.airlyrics.design.tokens.AirUiTokens
+import com.andsi.airlyrics.i18n.lyrics.localizedUnisonAttributionTitle
+import com.andsi.airlyrics.lyrics.lyricsAttribution
 import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
@@ -254,14 +256,17 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     }
     content.addView(bulkError, LinearLayout.LayoutParams(-1, -2))
 
-    session.access?.let { access ->
+    val attribution = lyricsAttribution(session.unisonOrigin, session.access) { localizedUnisonAttributionTitle() }
+    if (attribution != null) {
         content.addView(TextView(this).apply {
-            text = access.attribution.displayText()
+            text = attribution.displayText()
             textSize = AirUiTokens.TextSize.Tiny
             setTextColor(colorTextMuted)
             movementMethod = android.text.method.LinkMovementMethod.getInstance()
             setPadding(0, dp(7), 0, 0)
         })
+    }
+    session.access?.let { access ->
         content.addView(TextView(this).apply {
             text = getString(
                 R.string.ui_spicy_expiry,

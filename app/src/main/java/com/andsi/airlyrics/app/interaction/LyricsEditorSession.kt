@@ -6,6 +6,7 @@ import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.BroadcastLyricsChangedPublisher
 import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.lyrics.LyricsAccess
+import com.andsi.airlyrics.lyrics.UnisonLyricsOrigin
 import com.andsi.airlyrics.lyrics.WordByWordBulkText
 import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
 import com.andsi.airlyrics.lyrics.storage.WordByWordEditorStorage
@@ -41,6 +42,7 @@ internal data class EditorSession(
     val untimedTranslation: String? = null,
     val bulkEditing: Boolean = false,
     val timelineScrollY: Int = 0,
+    val unisonOrigin: UnisonLyricsOrigin? = null,
 ) {
     val showsTextEditor: Boolean get() = item.isUntimed || bulkEditing
 }
@@ -74,23 +76,18 @@ internal class LyricsEditorSession(
             val draft = if (item.provenance == LyricsStorage.PROVENANCE_PROVIDER_CACHE) null else withContext(Dispatchers.IO) {
                 runCatching { drafts.readDraft(id).get() }.getOrNull()
             }
-            val text = draft?.text ?: withContext(Dispatchers.IO) { runCatching { readText(item, target) }.getOrNull() }
-            val access = withContext(Dispatchers.IO) { LyricsStorage.restrictedLyricsAccess(context, item.indexKey) }
-            val translation = withContext(Dispatchers.IO) { LyricsStorage.untimedTranslation(context, item.toStorageItem()) }
-            if (text == null || (item.provenance == LyricsStorage.PROVENANCE_PROVIDER_CACHE && access == null)) {
+            val session = loadEditor(id, item, target, draft?.text)
+            if (session == null) {
                 interactions.remove("editor")
                 current.value = EditorSession(id, item, target, "", notice = EditorNotice.READ_FAILED)
             } else {
-                current.value = EditorSession(
-                    id, item, target, text,
+                current.value = session.copy(
                     selectionStart = saved.getInt("start"),
                     selectionEnd = saved.getInt("end"),
                     scrollY = saved.getInt("scroll"),
                     notice = if ((draft == null) && (item.provenance != LyricsStorage.PROVENANCE_PROVIDER_CACHE)) {
                         EditorNotice.READ_FAILED
                     } else null,
-                    access = access,
-                    untimedTranslation = translation,
                     bulkEditing = draft?.bulkEditing == true,
                     timelineScrollY = saved.getInt("timelineScroll", if (item.isUntimed) 0 else saved.getInt("scroll"))
                 )
@@ -108,17 +105,36 @@ internal class LyricsEditorSession(
             putString("id", id); putBundle("item", item.toEditorBundle()); putString("target", target.name)
         }
         loading = scope.launch {
-            val text = withContext(Dispatchers.IO) { runCatching { readText(item, target) }.getOrNull() }
-            val access = withContext(Dispatchers.IO) { LyricsStorage.restrictedLyricsAccess(context, item.indexKey) }
-            val translation = withContext(Dispatchers.IO) { LyricsStorage.untimedTranslation(context, item.toStorageItem()) }
-            if (text == null || (item.provenance == LyricsStorage.PROVENANCE_PROVIDER_CACHE && access == null)) {
+            val session = loadEditor(id, item, target)
+            if (session == null) {
                 interactions.remove("editor")
                 current.value = null
                 return@launch
             }
-            current.value = EditorSession(id, item, target, text, access = access, untimedTranslation = translation)
+            current.value = session
             watchExpiry()
             flush()
+        }
+    }
+
+    private suspend fun loadEditor(
+        id: String,
+        item: LocalLyricsUiItem,
+        target: LyricsStorage.LocalLyricsEditTarget,
+        draftText: String? = null,
+    ): EditorSession? = withContext(Dispatchers.IO) {
+        LyricsStorage.withStorageLock {
+            val access = LyricsStorage.restrictedLyricsAccess(context, item.indexKey)
+            if (item.provenance == LyricsStorage.PROVENANCE_PROVIDER_CACHE && access == null) {
+                return@withStorageLock null
+            }
+            val text = draftText ?: runCatching { readText(item, target) }.getOrNull() ?: return@withStorageLock null
+            EditorSession(
+                id, item, target, text,
+                access = access,
+                untimedTranslation = LyricsStorage.untimedTranslation(context, item.toStorageItem()),
+                unisonOrigin = LyricsStorage.unisonOriginForItem(context, item.indexKey, target),
+            )
         }
     }
 

@@ -3,6 +3,7 @@ package com.andsi.airlyrics.lyrics.storage
 import android.content.Context
 import android.net.Uri
 import com.andsi.airlyrics.core.model.SongIdentity
+import com.andsi.airlyrics.lyrics.UnisonLyricsOrigin
 import com.andsi.airlyrics.lyrics.importer.LyricsFormatDetector
 import com.andsi.airlyrics.lyrics.importer.LyricsImportParsers
 import com.andsi.airlyrics.lyrics.importer.LyricsTextParseResult
@@ -30,7 +31,8 @@ internal object LyricsTextStorageOps {
                 matchedArtist = indexed.matchedArtist,
                 matchedDurationMs = indexed.matchedDurationMs,
                 isUntimed = indexed.isUntimed,
-                untimedTranslation = indexed.untimedTranslation
+                untimedTranslation = indexed.untimedTranslation,
+                unisonOrigin = indexed.unisonOrigin,
             )
         }
 
@@ -56,7 +58,7 @@ internal object LyricsTextStorageOps {
         val entry = LyricsIndexStore.find(context, title, artist, durationMs)
         if (entry?.lyricsTextFile?.isNotBlank() == true) {
             val managed = LyricsFileStore.readManagedLyrics(context, entry.lyricsTextFile)
-            if (managed != null || entry.isUntimed) return managed
+            if (managed != null || entry.isUntimed || entry.unisonOrigin != null) return managed
         }
         return LyricsFileStore.readLegacyPlainLyrics(context, title, artist, durationMs)
     }
@@ -75,7 +77,8 @@ internal object LyricsTextStorageOps {
         matchedArtist: String = "",
         matchedDurationMs: Long = 0L,
         isUntimed: Boolean = false,
-        untimedTranslation: String? = null
+        untimedTranslation: String? = null,
+        unisonOrigin: UnisonLyricsOrigin? = null,
     ): Boolean {
         val identity = SongIdentity(title = title, artist = artist, album = album, durationMs = durationMs)
         val normalizedKey = identity.storageKey()
@@ -115,7 +118,9 @@ internal object LyricsTextStorageOps {
             matchedArtist = matchedArtist.ifBlank { existing?.matchedArtist.orEmpty() },
             matchedDurationMs = matchedDurationMs.takeIf { it > 0L } ?: existing?.matchedDurationMs ?: 0L,
             isUntimed = isUntimed,
-            untimedTranslation = untimedTranslation.takeIf { isUntimed }
+            untimedTranslation = untimedTranslation.takeIf { isUntimed },
+            unisonOrigin = unisonOrigin,
+            wordByWordUnisonOrigin = existing?.wordByWordUnisonOrigin,
         )
 
         var committed = false

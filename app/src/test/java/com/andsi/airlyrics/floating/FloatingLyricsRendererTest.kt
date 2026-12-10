@@ -670,6 +670,30 @@ class FloatingLyricsRendererTest {
         renderer.refresh()
         assertFalse(view.text.contains("Test"))
     }
+    @Test fun unisonCreditLinksAreClearedWhenTheSameLineReloadsFromAnotherSource() {
+        val view = TextView(context)
+        val renderer = renderer(textView = view)
+        val songUrl = "https://unison.betterlyrics.org/song/testVideoId"
+        val curatorUrl = "https://unison.betterlyrics.org/curator/contributor"
+        val attribution = LyricsAttribution(
+            provider = "Lyrics from Unison",
+            credits = listOf(LyricsCredit("Contributor", curatorUrl)),
+            providerUrl = songUrl,
+        )
+        renderer.setLyricsAccess(null, attribution)
+        renderer.parseAndShow("[00:01.00]Test", emptyText = "empty")
+        val credited = view.text as Spanned
+        assertEquals("Test\nLyrics from Unison · Contributor", credited.toString())
+        assertEquals(
+            setOf(songUrl, curatorUrl),
+            credited.getSpans(0, credited.length, URLSpan::class.java).map { it.url }.toSet(),
+        )
+
+        renderer.setLyricsAccess(null)
+        renderer.parseAndShow("[00:01.00]Test", emptyText = "empty")
+        assertEquals("Test", view.text.toString())
+    }
+
     @Test fun backgroundDoesNotReplaceLeadOrBecomeTranslation() {
         val view = TextView(context)
         val renderer = renderer(textView = view, wordByWordEnabled = true)

@@ -11,6 +11,7 @@ import com.andsi.airlyrics.lyrics.providers.LocalLyricsProvider
 import com.andsi.airlyrics.lyrics.providers.LrclibLyricsProvider
 import com.andsi.airlyrics.lyrics.providers.MusixmatchLyricsProvider
 import com.andsi.airlyrics.lyrics.providers.NeteaseLyricsProvider
+import com.andsi.airlyrics.lyrics.providers.UnisonLyricsClient
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.lyrics.storage.SongAliasStore
 import com.andsi.airlyrics.core.model.SongIdentity
@@ -26,6 +27,7 @@ object LyricsRepository {
         LyricsSearchSource.LRCLIB to LrclibLyricsProvider,
         LyricsSearchSource.SPICY to SpicyLyricsProvider,
         LyricsSearchSource.APPLE to AppleLyricsProvider,
+        LyricsSearchSource.UNISON to UnisonLyricsClient(),
     )
 
     fun lookupLyricsForPlayback(
@@ -297,7 +299,8 @@ internal class LyricsRepositoryEngine(
             context = context,
             title = title,
             artist = artist,
-            durationMs = durationMs
+            durationMs = durationMs,
+            unisonOrigin = result.unisonOrigin,
         )
         if (cachedWordByWordLines.isEmpty()) return result
 
@@ -306,7 +309,13 @@ internal class LyricsRepositoryEngine(
 }
 
 internal fun interface WordByWordLyricsReader {
-    fun read(context: Context, title: String, artist: String, durationMs: Long): List<WordByWordLine>
+    fun read(
+        context: Context,
+        title: String,
+        artist: String,
+        durationMs: Long,
+        unisonOrigin: UnisonLyricsOrigin?,
+    ): List<WordByWordLine>
 }
 
 internal fun interface LyricsLookupLogger {
@@ -336,14 +345,13 @@ internal enum class LyricsLookupProviderStage(val logValue: String) {
 }
 
 private object AndroidWordByWordLyricsReader : WordByWordLyricsReader {
-    override fun read(context: Context, title: String, artist: String, durationMs: Long): List<WordByWordLine> {
-        return LyricsStorage.readWordByWordLyrics(
-            context = context,
-            title = title,
-            artist = artist,
-            durationMs = durationMs
-        )
-    }
+    override fun read(
+        context: Context,
+        title: String,
+        artist: String,
+        durationMs: Long,
+        unisonOrigin: UnisonLyricsOrigin?,
+    ): List<WordByWordLine> = LyricsStorage.readPlaybackWords(context, title, artist, durationMs, unisonOrigin)
 }
 
 internal object AndroidLyricsLookupLogger : LyricsLookupLogger {

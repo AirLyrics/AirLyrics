@@ -44,6 +44,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.*
 import com.andsi.airlyrics.design.tokens.AirUiTokens
+import com.andsi.airlyrics.i18n.lyrics.localizedUnisonAttributionTitle
 import com.andsi.airlyrics.i18n.lyrics.localizedLyricsLookupMessage
 import com.andsi.airlyrics.i18n.lyrics.localizedLyricsProviderName
 import com.andsi.airlyrics.lyrics.*
@@ -689,8 +690,12 @@ class LyricsSearchActivity : AppCompatActivity() {
                 if (p.lyrics.isUntimed) preview.addView(text(getString(R.string.search_untimed_notice)).apply {
                     setTextColor(palette.textMuted)
                 })
-                p.lyrics.access?.attribution?.let { attribution ->
-                    preview.addView(text("").apply { text=attribution.displayText();movementMethod=LinkMovementMethod.getInstance() })
+                val attribution = lyricsAttribution(p.lyrics.unisonOrigin, p.lyrics.access) { localizedUnisonAttributionTitle() }
+                if (attribution != null) {
+                    preview.addView(text("").apply {
+                        text = attribution.displayText()
+                        movementMethod = LinkMovementMethod.getInstance()
+                    })
                 }
                 preview.addView(text(content).apply { setTextIsSelectable(true) })
                 (p.lyrics.untimedLyrics?.translatedText ?: p.lyrics.translatedLrc)

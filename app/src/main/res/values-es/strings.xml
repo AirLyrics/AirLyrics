@@ -469,6 +469,7 @@ TTML de tiempo por palabra:
     <string name="ui_apple_login_not_found">Completa el inicio de sesión e inténtalo de nuevo.</string>
     <string name="ui_apple_login_capture">Completar inicio de sesión</string>
     <string name="provider_apple">Apple Music</string>
+    <string name="provider_unison_attribution">Letras de Unison</string>
     <string name="ui_script_preference">Escritura china</string>
     <string name="ui_script_simplified">Chino simplificado</string>
     <string name="ui_script_traditional">Chino tradicional</string>

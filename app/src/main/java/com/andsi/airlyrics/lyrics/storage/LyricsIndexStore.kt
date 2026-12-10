@@ -2,6 +2,7 @@ package com.andsi.airlyrics.lyrics.storage
 
 import android.content.Context
 import com.andsi.airlyrics.core.model.SongIdentity
+import com.andsi.airlyrics.lyrics.UnisonLyricsOrigin
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -16,6 +17,24 @@ internal object LyricsIndexStore {
         object Unreadable : RawSnapshot()
         class Present(val bytes: ByteArray) : RawSnapshot()
     }
+
+    private fun JSONObject.unisonOrigin(field: String): UnisonLyricsOrigin? =
+        optJSONObject(field)?.let { value ->
+            runCatching {
+                UnisonLyricsOrigin(
+                    value.getLong("versionId"),
+                    value.getString("videoId"),
+                    value.getString("submitterKeyId"),
+                    value.getString("submitterName"),
+                )
+            }.getOrNull()
+        }
+
+    private fun UnisonLyricsOrigin.toJson(): JSONObject = JSONObject()
+        .put("versionId", versionId)
+        .put("videoId", videoId)
+        .put("submitterKeyId", submitterKeyId)
+        .put("submitterName", submitterName)
 
     fun read(context: Context): List<LyricsIndexEntry> {
         val text = if (LyricsStoragePaths.getLyricsDirUri(context) != null) {
@@ -50,7 +69,9 @@ internal object LyricsIndexStore {
                     matchedArtist = obj.optString("matchedArtist", ""),
                     matchedDurationMs = obj.optLong("matchedDurationMs", 0L),
                     isUntimed = obj.optString("plainType") == "text" || LyricsFileNaming.isUntimedFile(obj.optString("file")),
-                    untimedTranslation = obj.optString("untimedTranslation").takeIf { it.isNotEmpty() }
+                    untimedTranslation = obj.optString("untimedTranslation").takeIf { it.isNotEmpty() },
+                    unisonOrigin = obj.unisonOrigin("unison"),
+                    wordByWordUnisonOrigin = obj.unisonOrigin("wordByWordUnison"),
                 )
             }.filter { it.key.isNotBlank() && (it.lyricsTextFile.isNotBlank() || it.wordByWordFile.isNotBlank()) }
         }.getOrDefault(emptyList())
@@ -68,6 +89,8 @@ internal object LyricsIndexStore {
                 put("file", entry.lyricsTextFile)
                 if (entry.isUntimed) put("plainType", "text")
                 entry.untimedTranslation?.let { put("untimedTranslation", it) }
+                entry.unisonOrigin?.let { put("unison", it.toJson()) }
+                entry.wordByWordUnisonOrigin?.let { put("wordByWordUnison", it.toJson()) }
                 put(WORD_BY_WORD_FILE_JSON_FIELD, entry.wordByWordFile)
                 put("source", entry.provenance)
                 put("provider", entry.providerId)

@@ -9,6 +9,7 @@ import android.text.Spanned
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.AbsoluteSizeSpan
+import com.andsi.airlyrics.core.model.LyricsAttribution
 import com.andsi.airlyrics.core.model.displayText
 import com.andsi.airlyrics.lyrics.LyricsAccess
 import android.view.animation.DecelerateInterpolator
@@ -55,13 +56,15 @@ internal class FloatingLyricsRenderer(
     private val interludeSettingsProvider: () -> LyricsInterludeSettings = { LyricsInterludeSettings() },
 ) {
     private var access: LyricsAccess? = null
+    private var attribution: LyricsAttribution? = null
 
     private val expiryHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val expiryCheck = Runnable { expireIfNeeded() }
 
-    fun setLyricsAccess(value: LyricsAccess?) {
+    fun setLyricsAccess(value: LyricsAccess?, attribution: LyricsAttribution? = value?.attribution) {
         expiryHandler.removeCallbacks(expiryCheck)
         access = value
+        this.attribution = attribution
         value?.let { expiryHandler.postDelayed(expiryCheck, (it.expiresAtMs - System.currentTimeMillis()).coerceAtLeast(0)) }
     }
 
@@ -73,7 +76,7 @@ internal class FloatingLyricsRenderer(
     }
 
     private fun credited(text: CharSequence): CharSequence {
-        val credit = access?.attribution ?: return text
+        val credit = attribution ?: return text
         val view = textViewProvider() ?: return text
         return SpannableStringBuilder(text).apply {
             append("\n")
@@ -749,7 +752,7 @@ internal class FloatingLyricsRenderer(
                 return
             }
         }
-        if (isWordByWordTick && sameLyrics && access?.attribution == null && updateHighlightColors(text)) {
+        if (isWordByWordTick && sameLyrics && attribution == null && updateHighlightColors(text)) {
             updateSpicyPlayback()
             return
         }

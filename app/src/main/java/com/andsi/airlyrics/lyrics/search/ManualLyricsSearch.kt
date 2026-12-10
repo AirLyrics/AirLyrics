@@ -22,18 +22,24 @@ internal data class SpotifyIdLyricsResult(val candidate: LyricsCandidate, val ly
 internal class ManualLyricsSearch(
     private val context: Context,
     private val nativeCall: (String, LyricsLookupCancellationToken) -> String = { request, token ->
-        if (JSONObject(request).getString("provider") == LyricsSearchSource.APPLE.key) {
+        val provider = JSONObject(request).getString("provider")
+        if (provider == LyricsSearchSource.APPLE.key) {
             AppleManualLyricsRequest.execute(context, request, token)
         } else {
+            val key = if (provider == LyricsSearchSource.SPICY.key) BuildConfig.SPICY_CLIENT_KEY else ""
             withNativeLyricsCancellation(token) { lookup ->
-                ManualLyricsNative.requestJson(request, BuildConfig.SPICY_CLIENT_KEY, lookup)
+                ManualLyricsNative.requestJson(request, key, lookup)
             }
         }
     }
 ) {
     private val committer = LyricsResultCommitter(context)
+    private val unison = UnisonLyricsClient { request, token -> nativeCall(request, requireNotNull(token)) }
 
     fun searchCandidates(source: LyricsSearchSource, query: SongIdentity, token: LyricsLookupCancellationToken): List<LyricsCandidate> {
+        if (source == LyricsSearchSource.UNISON) {
+            return unison.search(query, token).map { LyricsCandidate(source, it.id.toString(), it.song, it.score) }
+        }
         val json = request(source, "search", "", query, token)
         val array = json.getJSONArray("candidates")
         return (0 until array.length()).map { index ->
@@ -72,6 +78,11 @@ internal class ManualLyricsSearch(
 
     fun fetchCandidateLyrics(candidate: LyricsCandidate, target: SongIdentity, token: LyricsLookupCancellationToken): ManualLyricsFetchResult {
         try {
+            if (candidate.source == LyricsSearchSource.UNISON) {
+                val version = unison.fetchVersion(candidate.id.toLong(), token)
+                    ?: return ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.UNKNOWN)
+                return ManualLyricsFetchResult.Available(version.lyrics)
+            }
             val response = request(candidate.source, "fetch", candidate.id, candidate.song, token, candidate.storefront)
             if (response.optString("content_state") == "empty") {
                 val reason = LyricsUnavailableReason.fromWire(response.optString("reason"))

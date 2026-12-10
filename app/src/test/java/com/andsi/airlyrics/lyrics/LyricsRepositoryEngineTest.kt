@@ -344,7 +344,7 @@ class LyricsRepositoryEngineTest {
         val engine = engine(
             local = FakePlainLyricsProvider("local", Result.success(result("local", "[00:01.00]hello"))),
             settings = settings(wordByWordLyricsEnabled = true),
-            wordByWordLyricsReader = WordByWordLyricsReader { _, _, _, _ -> listOf(wordByWordLine) }
+            wordByWordLyricsReader = WordByWordLyricsReader { _, _, _, _, _ -> listOf(wordByWordLine) }
         )
 
         val found = engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180_000L).getOrThrow()
@@ -650,7 +650,7 @@ class LyricsRepositoryEngineTest {
                 val other = FakePlainLyricsProvider("lrclib", Result.success(later))
                 val found = engine(onlineProviders = mapOf(sources[0] to spicy, sources[1] to other),
                     settings = settings(lyricsSearchSources = sources, wordByWordLyricsEnabled = wordsEnabled),
-                    wordByWordLyricsReader = WordByWordLyricsReader { _,_,_,_ -> spicyResult().wordByWordLines })
+                    wordByWordLyricsReader = WordByWordLyricsReader { _, _, _, _, _ -> spicyResult().wordByWordLines })
                     .lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180000).getOrThrow()
                 if (later == null) assertSame(text, found)
                 else assertEquals(timed.lineLrc, found?.lineLrc)
@@ -680,7 +680,7 @@ class LyricsRepositoryEngineTest {
             mapOf(LyricsSearchSource.NETEASE to online),
         settings: LyricsSettings = settings(),
         committer: RecordingCommitter = RecordingCommitter(),
-        wordByWordLyricsReader: WordByWordLyricsReader = WordByWordLyricsReader { _, _, _, _ -> emptyList() },
+        wordByWordLyricsReader: WordByWordLyricsReader = WordByWordLyricsReader { _, _, _, _, _ -> emptyList() },
         cachedOnlineLyricsReader: (LyricsProvider, LyricsLookupRequest) -> LyricsProviderResult? = { _, _ -> null },
         lookupLogger: LyricsLookupLogger = RecordingLogger()
     ): LyricsRepositoryEngine {

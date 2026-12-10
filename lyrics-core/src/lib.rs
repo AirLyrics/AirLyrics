@@ -34,6 +34,7 @@ mod qq;
 mod qrc_crypto;
 mod recording;
 mod spicy;
+mod unison;
 
 const NETEASE_LOOKUP_TIMEOUT: Duration = Duration::from_secs(12);
 const NETEASE_MAX_REQUESTS: usize = 8;

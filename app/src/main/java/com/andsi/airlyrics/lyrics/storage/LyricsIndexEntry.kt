@@ -1,6 +1,7 @@
 package com.andsi.airlyrics.lyrics.storage
 
 import com.andsi.airlyrics.core.model.SongIdentity
+import com.andsi.airlyrics.lyrics.UnisonLyricsOrigin
 
 internal data class LyricsIndexEntry(
     val key: String,
@@ -19,7 +20,9 @@ internal data class LyricsIndexEntry(
     val matchedArtist: String = "",
     val matchedDurationMs: Long = 0L,
     val isUntimed: Boolean = false,
-    val untimedTranslation: String? = null
+    val untimedTranslation: String? = null,
+    val unisonOrigin: UnisonLyricsOrigin? = null,
+    val wordByWordUnisonOrigin: UnisonLyricsOrigin? = null,
 )
 
 internal fun LyricsIndexEntry.toSongIdentity(): SongIdentity {

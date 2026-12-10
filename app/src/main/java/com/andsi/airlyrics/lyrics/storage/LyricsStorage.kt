@@ -6,6 +6,7 @@ import kotlin.concurrent.withLock
 import com.andsi.airlyrics.core.model.SongIdentity
 import android.content.Context
 import android.net.Uri
+import com.andsi.airlyrics.lyrics.UnisonLyricsOrigin
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import java.util.concurrent.atomic.AtomicLong
 
@@ -120,7 +121,8 @@ object LyricsStorage {
         val matchedArtist: String = "",
         val matchedDurationMs: Long = 0L,
         val isUntimed: Boolean = lyricsTextFileName.endsWith(".txt", ignoreCase = true),
-        val untimedTranslation: String? = null
+        val untimedTranslation: String? = null,
+        val unisonOrigin: UnisonLyricsOrigin? = null,
     ) {
         val friendlyTitle: String
             get() = if (title.isNotBlank()) {
@@ -274,6 +276,18 @@ object LyricsStorage {
         WordByWordLyricsStorageOps.readWordByWordLyrics(context, title, artist, durationMs)
     }
 
+    internal fun readPlaybackWords(
+        context: Context,
+        title: String,
+        artist: String,
+        durationMs: Long,
+        unisonOrigin: UnisonLyricsOrigin?,
+    ): List<WordByWordLine> = withStorageLock {
+        val cachedOrigin = LyricsIndexStore.find(context, title, artist, durationMs)?.wordByWordUnisonOrigin
+        if (cachedOrigin == unisonOrigin) readWordByWordLyrics(context, title, artist, durationMs)
+        else emptyList()
+    }
+
     fun importWordByWordLyricsFromUriWithResult(
         context: Context,
         uri: Uri,
@@ -404,6 +418,19 @@ object LyricsStorage {
     }
     fun restrictedLyricsAccess(context: Context, itemKey: String): com.andsi.airlyrics.lyrics.LyricsAccess? =
         if (itemKey.startsWith(SpicyLyricsCache.PREFIX)) SpicyLyricsCache.forContext(context).read(itemKey.removePrefix(SpicyLyricsCache.PREFIX))?.access else null
+
+    internal fun unisonOriginForItem(
+        context: Context,
+        itemKey: String,
+        target: LocalLyricsEditTarget,
+    ): UnisonLyricsOrigin? = withStorageLock {
+        if (itemKey.isBlank()) return@withStorageLock null
+        val entry = LyricsIndexStore.read(context).singleOrNull { it.key == itemKey }
+        when (target) {
+            LocalLyricsEditTarget.PLAIN -> entry?.unisonOrigin
+            LocalLyricsEditTarget.WORD_BY_WORD -> entry?.wordByWordUnisonOrigin
+        }
+    }
 
     fun pruneOnlineCache(context: Context) = SpicyLyricsCache.forContext(context).prune()
 

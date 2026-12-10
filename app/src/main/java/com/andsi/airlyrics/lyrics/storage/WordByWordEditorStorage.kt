@@ -62,6 +62,7 @@ internal object WordByWordEditorStorage {
                 check(LyricsIndexStore.write(context, LyricsIndexStore.read(context).map {
                     if (it.key == entry.key) it.copy(lyricsTextFile = plainPath,
                         provenance = LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK, providerId = "local",
+                        unisonOrigin = it.wordByWordUnisonOrigin,
                         updatedAt = System.currentTimeMillis()) else it
                 }))
                 committed = true

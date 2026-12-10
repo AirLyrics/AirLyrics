@@ -209,6 +209,8 @@ internal object LocalLyricsDeleteOps {
                 entry.copy(
                     lyricsTextFile = lyricsTextFile,
                     wordByWordFile = wordByWordFile,
+                    unisonOrigin = entry.unisonOrigin.takeIf { lyricsTextFile.isNotBlank() },
+                    wordByWordUnisonOrigin = entry.wordByWordUnisonOrigin.takeIf { wordByWordFile.isNotBlank() },
                     updatedAt = now
                 )
             }

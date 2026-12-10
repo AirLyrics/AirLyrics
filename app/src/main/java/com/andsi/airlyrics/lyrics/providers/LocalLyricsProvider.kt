@@ -11,23 +11,22 @@ object LocalLyricsProvider : LyricsProvider {
     override val id: String = "local"
     override val name: String = "Local lyrics"
 
-    override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> {
-        return runCatching {
+    override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> = runCatching {
+        LyricsStorage.withStorageLock {
             request.cancellationToken?.throwIfCancellationRequested()
-            ManualLyricsSelectionStore.read(request.context,
-                SongIdentity(request.title, request.artist, request.album, request.durationMs))
-                ?.let { return@runCatching it.result }
+            val song = SongIdentity(request.title, request.artist, request.album, request.durationMs)
+            ManualLyricsSelectionStore.read(request.context, song)?.let { return@withStorageLock it.result }
             val info = LyricsStorage.readLyricsTextInfo(request.context, request.title, request.artist, request.durationMs)
             if (info?.providerId == "spicy" && info.indexKey.startsWith("spicy:")) {
-                return@runCatching com.andsi.airlyrics.lyrics.storage.SpicyLyricsCache.forContext(request.context)
+                return@withStorageLock com.andsi.airlyrics.lyrics.storage.SpicyLyricsCache.forContext(request.context)
                     .read(info.indexKey.removePrefix("spicy:"))
             }
             val lyricsText = LyricsStorage.readLyricsText(
                 context = request.context,
                 title = request.title,
                 artist = request.artist,
-                durationMs = request.durationMs
-            ) ?: return@runCatching null
+                durationMs = request.durationMs,
+            ) ?: return@withStorageLock null
             request.cancellationToken?.throwIfCancellationRequested()
 
             LyricsProviderResult(
@@ -39,7 +38,8 @@ object LocalLyricsProvider : LyricsProvider {
                 matchedArtist = info?.matchedArtist?.takeIf { it.isNotBlank() } ?: request.artist,
                 matchedAlbum = request.album,
                 matchedDurationMs = request.durationMs,
-                manualLocal = info?.provenance != LyricsStorage.PROVENANCE_DOWNLOADED
+                manualLocal = info?.provenance != LyricsStorage.PROVENANCE_DOWNLOADED,
+                unisonOrigin = info?.unisonOrigin,
             )
         }
     }

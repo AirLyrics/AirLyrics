@@ -8,6 +8,9 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.os.SystemClock
+import android.text.Spanned
+import android.text.method.LinkMovementMethod
+import android.text.style.URLSpan
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.Animation
@@ -27,6 +30,7 @@ import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.i18n.lyrics.localizedLyricsProviderName
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
+import com.andsi.airlyrics.lyrics.UnisonLyricsOrigin
 import com.andsi.airlyrics.lyrics.UntimedLyrics
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
@@ -41,6 +45,7 @@ import com.andsi.airlyrics.lyrics.search.ManualWordRecording
 import com.andsi.airlyrics.lyrics.search.ManualWordSource
 import com.andsi.airlyrics.lyrics.search.ManualWordVersion
 import com.andsi.airlyrics.lyrics.search.SpotifyIdLyricsResult
+import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.testutil.descendants
 import com.google.android.material.appbar.AppBarLayout
@@ -672,6 +677,44 @@ class LyricsSearchLayoutTest {
                     assertTrue(lyricText.endsWith("<00:03.789>"))
                 }
             }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w320dp-h900dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun choosingUnisonShowsLinkedCreditsInTheNarrowPreview() {
+        val source = LyricsSearchSource.UNISON
+        val song = target.copy(title = "Unison candidate")
+        val keyId = "0123456789abcdef".repeat(4)
+        setPreview(source, song, LyricsProviderResult(
+            "unison", "Unison", "[00:01.00]A line",
+            unisonOrigin = UnisonLyricsOrigin(42L, "testVideoId", keyId, "Contributor"),
+        ))
+
+        fixture.launch(emptyList(), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val sheet = fixture.showSources(activity)
+            val picker = descendants(sheet.requireDialog().window!!.decorView)
+            val choice = picker.single { it.contentDescription == activity.getString(R.string.provider_unison) }
+            assertTrue(choice.performClick())
+            assertTrue(picker.filterIsInstance<MaterialButton>()
+                .single { it.text == activity.getString(R.string.search_sources_use) }.performClick())
+            assertTrue(LyricsSettingsStore.getLyricsSearchSources(activity).isEmpty())
+
+            submitSearch(activity, width = 320)
+            selectRow(activity, song.title, width = 320)
+
+            val credit = visibleTextViews(fixture.content(activity)).single {
+                it.text.toString() == activity.getString(R.string.provider_unison_attribution) + " · Contributor"
+            }
+            val linked = credit.text as Spanned
+            assertEquals(
+                setOf("https://unison.betterlyrics.org/song/testVideoId", "https://unison.betterlyrics.org/curator/$keyId"),
+                linked.getSpans(0, linked.length, URLSpan::class.java).map { it.url }.toSet(),
+            )
+            assertTrue(credit.movementMethod is LinkMovementMethod)
+            assertTrue(fixture.button(activity, R.string.search_apply_current).isEnabled)
         }
     }
 

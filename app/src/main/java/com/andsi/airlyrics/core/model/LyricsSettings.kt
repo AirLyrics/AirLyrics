@@ -29,10 +29,11 @@ enum class LyricsSearchSource(val key: String, val supportsWordTiming: Boolean =
     MUSIXMATCH("musixmatch"),
     LRCLIB("lrclib"),
     SPICY("spicy", supportsWordTiming = true),
-    APPLE("apple", supportsWordTiming = true);
+    APPLE("apple", supportsWordTiming = true),
+    UNISON("unison", supportsWordTiming = true);
 
     companion object {
-        val onlineSources: List<LyricsSearchSource> = listOf(NETEASE, MUSIXMATCH, LRCLIB, SPICY, APPLE)
+        val onlineSources: List<LyricsSearchSource> = listOf(NETEASE, MUSIXMATCH, LRCLIB, SPICY, APPLE, UNISON)
 
         fun fromKeyOrNull(key: String?): LyricsSearchSource? {
             return entries.firstOrNull { it.key == key }

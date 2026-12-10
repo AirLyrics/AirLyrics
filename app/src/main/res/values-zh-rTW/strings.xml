@@ -469,6 +469,7 @@
     <string name="ui_apple_login_not_found">請先完成登入，再重試。</string>
     <string name="ui_apple_login_capture">完成登入</string>
     <string name="provider_apple">Apple Music</string>
+    <string name="provider_unison_attribution">歌詞來自 Unison</string>
     <string name="ui_script_preference">簡繁顯示</string>
     <string name="ui_script_simplified">簡體優先</string>
     <string name="ui_script_traditional">繁體優先</string>

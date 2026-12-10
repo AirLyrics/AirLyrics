@@ -4,8 +4,11 @@ import com.andsi.airlyrics.testutil.seedPlainLyrics
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.text.Spanned
+import android.text.style.URLSpan
 import androidx.core.content.ContextCompat
 import com.andsi.airlyrics.core.model.*
+import com.andsi.airlyrics.i18n.lyrics.localizedUnisonAttributionTitle
 import com.andsi.airlyrics.lyrics.*
 import com.andsi.airlyrics.lyrics.providers.LocalLyricsProvider
 import com.andsi.airlyrics.lyrics.providers.spicyFixture
@@ -91,6 +94,113 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         assertTrue(runCatching { service.fetchCandidateLyrics(candidate,target,token()) }.isFailure)
         assertTrue(LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
     }
+    @Test fun unisonPreviewAppliesTheSelectedVersionAndSurvivesOfflineReload() = observeCommits { changes ->
+        val source = requireNotNull(LyricsSearchSource.fromKeyOrNull("unison")) { "Unison is missing from lyrics sources" }
+        val requests = mutableListOf<JSONObject>()
+        val selectedLyrics = "[00:03.00]Selected version"
+        val expectedOrigin = unisonOrigin(42L, "Contributor")
+        val service = ManualLyricsSearch(context) { request, _ ->
+            val payload = JSONObject(request)
+            requests += payload
+            assertEquals("unison", payload.getString("provider"))
+            when (payload.getString("operation")) {
+                "search" -> JSONObject().put("ok", true)
+                    .put("candidates", org.json.JSONArray().put(unisonTrack("41")).put(unisonTrack("42")))
+                    .toString()
+                "fetch" -> JSONObject().put("ok", true)
+                    .put("track", unisonTrack("42"))
+                    .put("video_id", "testVideoId")
+                    .put("submitter", JSONObject().put("keyId", "0123456789abcdef".repeat(4)).put("displayName", "Contributor"))
+                    .put("format", "lrc")
+                    .put("lyrics", selectedLyrics)
+                    .toString()
+                else -> error("Unexpected Unison operation")
+            }
+        }
+        saveLocal()
+
+        val candidates = service.searchCandidates(source, target, token())
+        assertEquals(listOf("41", "42"), candidates.map { it.id })
+        val preview = service.fetchCandidateLyrics(candidates[1], target, token()) as ManualLyricsFetchResult.Available
+        assertEquals("42", requests.last().getJSONObject("track").getString("id"))
+        assertEquals(selectedLyrics, preview.lyrics.lineLrc)
+        assertEquals(expectedOrigin, preview.lyrics.unisonOrigin)
+        assertEquals("[00:01.00]Existing lyrics", LyricsStorage.readLyricsText(context, target.title, target.artist, target.durationMs))
+        assertNull(LyricsStorage.readLyricsTextInfo(context, target.title, target.artist, target.durationMs)?.unisonOrigin)
+        assertFalse(service.apply(target, preview.lyrics, token(), null))
+        ShadowLooper.idleMainLooper()
+        assertTrue(changes.isEmpty())
+
+        val revision = requireNotNull(service.protectedRevision(target))
+        assertTrue(service.apply(target, preview.lyrics, token(), revision))
+        ShadowLooper.idleMainLooper()
+
+        val lookup = LyricsLookupRequest(context, target.title, target.artist, target.album, target.durationMs)
+        val reloaded = requireNotNull(LocalLyricsProvider.fetch(lookup).getOrThrow())
+        assertEquals(selectedLyrics, reloaded.lineLrc)
+        assertEquals(expectedOrigin, reloaded.unisonOrigin)
+        assertEquals("unison", LyricsStorage.readLyricsTextInfo(context, target.title, target.artist, target.durationMs)?.providerId)
+        assertEquals(listOf(LyricsChange.updated(target) to selectedLyrics), changes)
+        assertEquals(listOf("search", "fetch"), requests.map { it.getString("operation") })
+
+        val attribution = requireNotNull(lyricsAttribution(reloaded.unisonOrigin, reloaded.access) {
+            context.localizedUnisonAttributionTitle()
+        })
+        val credits = attribution.displayText() as Spanned
+        assertEquals(
+            setOf(
+                "https://unison.betterlyrics.org/song/testVideoId",
+                "https://unison.betterlyrics.org/curator/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            ),
+            credits.getSpans(0, credits.length, URLSpan::class.java).map { it.url }.toSet(),
+        )
+        val item = LyricsStorage.listAllLyrics(context).single()
+        val plain = LyricsStorage.LocalLyricsEditTarget.PLAIN
+        assertEquals(expectedOrigin, LyricsStorage.unisonOriginForItem(context, item.indexKey, plain))
+        val edited = "[00:03.00]Edited version"
+        assertTrue(LyricsStorage.updateLyricsItemTextWithResult(context, item, edited).saved)
+        val editedResult = requireNotNull(LocalLyricsProvider.fetch(lookup).getOrThrow())
+        assertEquals(edited, editedResult.lineLrc)
+        assertEquals(expectedOrigin, editedResult.unisonOrigin)
+    }
+
+    @Test fun aSavedLineVersionKeepsItsCreditWhenAnotherUnisonVersionHasWordTiming() {
+        val earlier = unisonOrigin(41L, "Earlier contributor")
+        val chosen = unisonOrigin(42L, "Later contributor")
+        val word = WordByWordLine(1_000L, 2_000L, "Earlier", listOf(WordByWordSegment("Earlier", 1_000L, 2_000L)))
+        val service = ManualLyricsSearch(context)
+        assertTrue(service.apply(target, LyricsProviderResult(
+            "unison", "Unison", "[00:01.00]Earlier", wordByWordLines = listOf(word), unisonOrigin = earlier,
+        ), token(), null))
+        assertTrue(service.apply(target, LyricsProviderResult(
+            "unison", "Unison", "[00:01.00]Later", unisonOrigin = chosen,
+        ), token(), service.protectedRevision(target)))
+
+        val item = LyricsStorage.listAllLyrics(context).single()
+        assertEquals(earlier, LyricsStorage.unisonOriginForItem(context, item.indexKey, LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD))
+        ManualLyricsSelectionStore.forget(context, target)
+
+        val playback = requireNotNull(LyricsRepository.lookupLyricsForPlayback(
+            context,
+            LyricsSettings(emptyList(), autoSearchOnline = false, autoSaveLocal = false, wordByWordLyricsEnabled = true),
+            target.title, target.artist, target.album, target.durationMs,
+        ).getOrThrow())
+        assertEquals("[00:01.00]Later", playback.lineLrc)
+        assertEquals(chosen, playback.unisonOrigin)
+        assertTrue(playback.wordByWordLines.isEmpty())
+    }
+
+    private fun unisonOrigin(id: Long, name: String) =
+        UnisonLyricsOrigin(id, "testVideoId", "0123456789abcdef".repeat(4), name)
+
+    private fun unisonTrack(id: String): JSONObject = JSONObject()
+        .put("id", id)
+        .put("title", "Matched recording")
+        .put("artist", target.artist)
+        .put("album", target.album)
+        .put("duration_ms", target.durationMs)
+        .put("score", 0.9)
+
     @Test fun protectedFileRequiresApprovalAndSelectionSurvivesNewReader() = observeCommits { changes ->
         saveLocal()
         val service=ManualLyricsSearch(context)

@@ -321,16 +321,29 @@ tasks.register<Exec>("buildRustLyrics") {
             File(System.getProperty("user.home"), ".rustup"),
             lyricsCoreDir
         )
-        val cargoTargetDir = File("/tmp/airlyrics-cargo-target")
+        val cargoTargetDir = resolvedEnvironmentPath(
+            environment["CARGO_TARGET_DIR"],
+            layout.buildDirectory.dir("cargo-target").get().asFile,
+            lyricsCoreDir
+        ).canonicalFile
 
-        if (!cargoTargetDir.exists() && !cargoTargetDir.mkdirs()) {
-            throw GradleException(
-                "Unable to create reproducible Cargo target directory: " +
-                        cargoTargetDir.absolutePath
-            )
+        // rustc and the linker also create scratch files outside CARGO_TARGET_DIR by default.
+        val rustTempDir = cargoTargetDir.resolve("tmp")
+        if (!rustTempDir.mkdirs() && !rustTempDir.isDirectory) {
+            throw GradleException("Unable to create Rust temporary directory: ${rustTempDir.absolutePath}")
         }
 
         environment("CARGO_TARGET_DIR", cargoTargetDir.absolutePath)
+        environment("TMPDIR", rustTempDir.absolutePath)
+        environment("TMP", rustTempDir.absolutePath)
+        environment("TEMP", rustTempDir.absolutePath)
+
+        // Vendored static OpenSSL disables loadable engines and modules. Use its config
+        // directory for those unused paths so libcrypto does not embed the Cargo target path.
+        val opensslPathFlags = "-Wp,-UENGINESDIR,-DENGINESDIR=OPENSSLDIR " +
+                "-Wp,-UMODULESDIR,-DMODULESDIR=OPENSSLDIR"
+        val inheritedTargetCFlags = environment["TARGET_CFLAGS"]?.toString().orEmpty()
+        environment("TARGET_CFLAGS", "$inheritedTargetCFlags $opensslPathFlags".trim())
 
         // rustc applies the last matching remap. Keep broad roots first and more
         // specific roots last so generated objects never retain machine paths.

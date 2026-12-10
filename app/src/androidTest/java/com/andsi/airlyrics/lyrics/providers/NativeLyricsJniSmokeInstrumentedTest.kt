@@ -1,10 +1,13 @@
 package com.andsi.airlyrics.lyrics.providers
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.LyricsLookupErrorType
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.model.MultipleFailureException
@@ -131,6 +134,15 @@ class NativeLyricsJniSmokeInstrumentedTest {
         } finally {
             LyricsNativeCancellation.clearLookup(lookupId)
         }
+    }
+
+    @Test
+    fun unisonClientRoutesSearchAndLookupThroughJniOffline() {
+        val client = UnisonLyricsClient()
+        val emptyQuery = SongIdentity("", "", durationMs = 0L)
+
+        assertTrue(client.search(emptyQuery).isEmpty())
+        assertNull(client.lookup(emptyQuery))
     }
 
     private fun fetchNeteasePlainLyricsValidation(lookupId: Long): NativeLyricsJsonResult {
