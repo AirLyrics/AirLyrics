@@ -67,6 +67,7 @@ jobs:
         run: python3 -B -m unittest discover -s scripts/test_reports -p 'test_*.py'
 
       - name: Run JVM unit tests
+        id: unit-tests
         run: ./gradlew :app:testDebugUnitTest -Pairlyrics.skipRustBuild=true --stacktrace
 
       - name: Test localization checker
@@ -86,7 +87,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Summarize JVM results
-        if: always()
+        if: ${{ always() && (steps.unit-tests.outcome == 'success' || steps.unit-tests.outcome == 'failure') }}
         run: >-
           python3 -B scripts/test_reports/summary.py app/build/test-results/testDebugUnitTest
           --strict
@@ -105,13 +106,14 @@ jobs:
           if-no-files-found: ignore
 
       - name: Run updater-enabled JVM test
+        id: updater-test
         run: >-
           ./gradlew :app:testDebugUnitTest -Pairlyrics.skipRustBuild=true
           -Pairlyrics.enableAppUpdateInstaller=true
           --tests "$UPDATER_TEST_CLASS.$UPDATER_TEST_METHOD" --stacktrace
 
       - name: Summarize updater-enabled JVM result
-        if: always()
+        if: ${{ always() && (steps.updater-test.outcome == 'success' || steps.updater-test.outcome == 'failure') }}
         run: >-
           python3 -B scripts/test_reports/summary.py app/build/test-results/testDebugUnitTest-updater-enabled
           --strict --min-tests 1 --require-test "$UPDATER_TEST_CLASS#$UPDATER_TEST_METHOD"

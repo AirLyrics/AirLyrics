@@ -176,25 +176,25 @@ class FloatingLyricsTextViewTest {
             playbackClock = clock,
         ) { LyricsInterludeSettings(enabled = true, minimumIntervalSeconds = 7) }
 
-        clock.update(positionMs = 5_250L, isPlaying = false)
+        clock.update(positionMs = 5_000L, isPlaying = false)
         renderer.parseAndShow("[00:01.00]First\n[00:08.00]Second", emptyText = "empty")
         view.measure(exactly(160), exactly(64))
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
-        fun brightPixels() = renderPixels(view).count { Color.red(it) > 180 }
-        val first = brightPixels()
+        val layout = requireNotNull(view.layout)
 
-        clock.update(positionMs = 6_250L, isPlaying = false)
-        renderer.tick()
-        val second = brightPixels()
+        fun brightnessAt(positionMs: Long): List<Int> {
+            clock.update(positionMs, isPlaying = false)
+            renderer.tick()
+            return dotBrightness(view)
+        }
 
-        clock.update(positionMs = 7_250L, isPlaying = false)
-        renderer.tick()
-        val third = brightPixels()
-
-        assertTrue("The first dot must render when it occupies the whole line", first > 0)
-        assertTrue(second > first)
-        assertTrue(third > second)
-        assertTrue(!view.isLayoutRequested)
+        for ((dot, startMs) in listOf(5_000L, 6_000L, 7_000L).withIndex()) {
+            assertDotBrightensDuringItsTurn(
+                dot, brightnessAt(startMs), brightnessAt(startMs + 250L), brightnessAt(startMs + 999L)
+            )
+            assertSame(layout, view.layout)
+            assertFalse(view.isLayoutRequested)
+        }
     }
 
     @Test
@@ -220,30 +220,70 @@ class FloatingLyricsTextViewTest {
         view.measure(exactly(160), exactly(64))
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
 
-        fun brightPixelsAt(positionMs: Long): Int {
+        val layout = requireNotNull(view.layout)
+        fun brightnessAt(positionMs: Long): List<Int> {
             clock.update(positionMs, isPlaying = true)
             renderer.tick()
-            return renderPixels(view).count { Color.red(it) > 180 }
+            return dotBrightness(view)
         }
 
-        val first = brightPixelsAt(250L)
-        assertTrue(first > 0)
-        assertEquals(first, brightPixelsAt(2_999L))
-        assertEquals(1L, renderer.nextSyncDelayMs(300L))
-
-        val second = brightPixelsAt(3_250L)
-        assertTrue(second > first)
-        assertEquals(second, brightPixelsAt(5_999L))
-        assertEquals(1L, renderer.nextSyncDelayMs(300L))
-
-        val third = brightPixelsAt(6_250L)
-        assertTrue(third > second)
-        assertEquals(third, brightPixelsAt(8_999L))
-        assertEquals(1L, renderer.nextSyncDelayMs(300L))
+        for ((dot, startMs) in listOf(0L, 3_000L, 6_000L).withIndex()) {
+            assertDotBrightensDuringItsTurn(
+                dot, brightnessAt(startMs), brightnessAt(startMs + 250L), brightnessAt(startMs + 2_999L)
+            )
+            assertEquals(1L, renderer.nextSyncDelayMs(300L))
+            assertSame(layout, view.layout)
+            assertFalse(view.isLayoutRequested)
+        }
 
         clock.update(positionMs = 9_000L, isPlaying = true)
         renderer.tick()
         assertEquals("First lyric", view.text.toString())
+    }
+
+    private fun assertDotBrightensDuringItsTurn(
+        activeDot: Int,
+        start: List<Int>,
+        early: List<Int>,
+        end: List<Int>,
+    ) {
+        assertEquals("All three dots should be visible at the start of a turn", 3, start.size)
+        assertEquals("All three dots should remain visible during a turn", 3, early.size)
+        assertEquals("All three dots should remain visible at the end of a turn", 3, end.size)
+        for (dot in start.indices) {
+            if (dot == activeDot) {
+                assertTrue(
+                    "Dot ${dot + 1} should keep brightening during its turn: ${start[dot]}, ${early[dot]}, ${end[dot]}",
+                    start[dot] < early[dot] && early[dot] < end[dot],
+                )
+            } else {
+                if (dot < activeDot) {
+                    assertEquals("A completed dot should stay fully lit", end[activeDot], start[dot])
+                }
+                assertEquals("An inactive dot should keep its brightness", start[dot], early[dot])
+                assertEquals("An inactive dot should keep its brightness", start[dot], end[dot])
+            }
+        }
+    }
+
+    private fun dotBrightness(view: View): List<Int> {
+        val pixels = renderPixels(view)
+        val dots = mutableListOf<Int>()
+        var dotPeak = 0
+        for (x in 0 until view.width) {
+            var columnPeak = 0
+            for (index in x until pixels.size step view.width) {
+                columnPeak = maxOf(columnPeak, Color.red(pixels[index]))
+            }
+            if (columnPeak > 0) {
+                dotPeak = maxOf(dotPeak, columnPeak)
+            } else if (dotPeak > 0) {
+                dots.add(dotPeak)
+                dotPeak = 0
+            }
+        }
+        if (dotPeak > 0) dots.add(dotPeak)
+        return dots
     }
 
     private fun renderPixels(view: View): IntArray {
