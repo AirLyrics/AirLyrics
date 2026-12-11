@@ -25,6 +25,7 @@
     <string name="ui_about">About</string>
     <string name="ui_active_players">Available players</string>
     <string name="ui_adjustment_mode">Adjustment mode</string>
+    <string name="ui_advance">Advance</string>
     <string name="ui_advance_0_1s">Advance 0.1s</string>
     <string name="ui_advance_1s">Advance 1s</string>
     <string name="ui_airlyrics_floating_lyrics">AirLyrics Floating Lyrics</string>
@@ -83,8 +84,6 @@
     <string name="ui_choose_apps">Choose apps</string>
     <string name="ui_clean_letters">Clean</string>
     <string name="ui_click_through">Click-through</string>
-    <string name="ui_click_through_off">Click-through: Off</string>
-    <string name="ui_click_through_on">Click-through: On</string>
     <string name="ui_clickable">Clickable</string>
     <string name="ui_expand_text">Expand text</string>
     <string name="ui_collapse_text">Collapse text</string>
@@ -105,8 +104,10 @@
     <string name="ui_current_song_lyrics">Current song lyrics</string>
     <string name="ui_custom">Custom</string>
     <string name="ui_cyan">Cyan</string>
+    <string name="ui_delay">Delay</string>
     <string name="ui_delay_0_1s">Delay 0.1s</string>
     <string name="ui_delay_1s">Delay 1s</string>
+    <string name="ui_offset_step_seconds">%1$s s</string>
     <string name="ui_delete">Delete</string>
     <string name="ui_delete_all_saved_lyrics">Delete all saved lyrics</string>
     <string name="ui_delete_all_saved_lyrics_confirm">Delete all saved lyrics?</string>
@@ -122,8 +123,7 @@
     <string name="ui_display_scope_usage_hint">“Usage access” only checks whether selected apps are visible. It does not read or upload app content.</string>
     <string name="ui_disable_display_scope">Disable</string>
     <string name="ui_enable_display_scope">Enable</string>
-    <string name="ui_drag_lock_off">Drag lock: Off</string>
-    <string name="ui_drag_lock_on">Drag lock: On</string>
+    <string name="ui_drag_lock">Drag lock</string>
     <string name="ui_draggable">Draggable</string>
     <string name="ui_draggable_click_through">Draggable · click-through</string>
     <string name="ui_english">English</string>
@@ -263,8 +263,12 @@
     <string name="ui_opacity">Opacity</string>
     <string name="ui_grant_usage_access">Grant usage access</string>
     <string name="ui_orange">Orange</string>
+    <string name="ui_content_original">Original</string>
+    <string name="ui_content_translation">Translation</string>
+    <string name="ui_content_both">Both</string>
     <string name="ui_original_only">Original only</string>
     <string name="ui_original_translation">Original + translation</string>
+    <string name="ui_translation_original">Translation + original</string>
     <string name="ui_overlay">Overlay</string>
     <string name="ui_overlay_and_notification_permissions">Permissions and language</string>
     <string name="ui_overlay_description">Display lyrics over other apps</string>
@@ -378,10 +382,12 @@ Word-timed TTML:
     <string name="ui_stopped">Stopped</string>
     <string name="ui_switch_animation">Switch animation</string>
     <string name="ui_interlude_animation">Interlude animation</string>
-    <string name="ui_show_interlude_dots">Show interlude dots</string>
-    <string name="ui_interlude_minimum_interval">Minimum interval</string>
+    <string name="ui_enable">Enable</string>
+    <string name="ui_interlude_minimum_interval">Lyrics gap</string>
+    <string name="ui_interlude_effect">Effect</string>
+    <string name="ui_interlude_dots">Dots</string>
     <string name="ui_interlude_low_interval_warning">With short intervals, long lines may be mistaken for interludes.</string>
-    <string name="ui_interlude_interval_value">%1$d s</string>
+    <string name="ui_interlude_interval_value">≥ %1$d s</string>
     <string name="ui_interlude_decrease_interval">Decrease interval</string>
     <string name="ui_interlude_increase_interval">Increase interval</string>
     <string name="ui_lyrics_interlude">Interlude</string>
@@ -515,7 +521,7 @@ Word-timed TTML:
     <string name="ui_batch_export_failed">Export failed. Try another location.</string>
     <string name="ui_batch_export_restricted">Export unavailable</string>
     <string name="ui_batch_deselect_all">Deselect all</string>
-    <string name="ui_word_animation">Word animation</string>
+    <string name="ui_word_animation">Style</string>
     <string name="ui_animation_classic">Classic</string>
     <string name="ui_animation_spicy">Spicy</string>
     <string name="search_lyrics">Search lyrics</string>

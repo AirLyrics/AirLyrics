@@ -100,7 +100,8 @@ internal fun FloatingPageScope.addAppearanceSection(list: LinearLayout) = with(h
                                 backgroundEnabled = defaults.backgroundEnabled,
                                 backgroundColor = defaults.backgroundColor,
                                 backgroundAlpha = defaults.backgroundAlpha,
-                                backgroundBlurPercent = defaults.backgroundBlurPercent
+                                backgroundBlurPercent = defaults.backgroundBlurPercent,
+                                cornerRadiusDp = defaults.cornerRadiusDp
                             )
                         }
                     ) { edits ->
@@ -123,6 +124,11 @@ internal fun FloatingPageScope.addAppearanceSection(list: LinearLayout) = with(h
                                 min = 0, max = 100, suffix = "%",
                                 write = { applyFloatingBackgroundBlurPercent(it.backgroundBlurPercent) }
                             ) { style, value -> style.copy(backgroundBlurPercent = value) })
+                            addView(edits.slider(
+                                getString(R.string.ui_corner_radius), FloatingLyricsStyle::cornerRadiusDp,
+                                min = 0, max = 36, suffix = "dp",
+                                write = { applyFloatingCornerRadius(it.cornerRadiusDp) }
+                            ) { style, value -> style.copy(cornerRadiusDp = value) })
                         }
                         addView(FloatingColorPanelContent(
                             host = host,
@@ -309,8 +315,7 @@ internal fun FloatingPageScope.addAppearanceSection(list: LinearLayout) = with(h
                                 maxWidthPercent = defaults.maxWidthPercent,
                                 rotationDegrees = defaults.rotationDegrees,
                                 paddingHorizontalDp = defaults.paddingHorizontalDp,
-                                paddingVerticalDp = defaults.paddingVerticalDp,
-                                cornerRadiusDp = defaults.cornerRadiusDp
+                                paddingVerticalDp = defaults.paddingVerticalDp
                             )
                         }
                     ) { edits ->
@@ -337,11 +342,6 @@ internal fun FloatingPageScope.addAppearanceSection(list: LinearLayout) = with(h
                             min = 0, max = 28, suffix = "dp",
                             write = { applyFloatingPaddingVertical(it.paddingVerticalDp) }
                         ) { style, value -> style.copy(paddingVerticalDp = value) })
-                        addView(edits.slider(
-                            getString(R.string.ui_corner_radius), FloatingLyricsStyle::cornerRadiusDp,
-                            min = 0, max = 36, suffix = "dp",
-                            write = { applyFloatingCornerRadius(it.cornerRadiusDp) }
-                        ) { style, value -> style.copy(cornerRadiusDp = value) })
                     }
                 }
             )

@@ -178,8 +178,9 @@ internal class MainViewRenderer(
     override fun refreshFloatingControls() {
         val refs = graph.viewRefs.floatingPageRefs ?: return
         refs.displayControlSubtitle?.text = host.floatingDisplaySummary()
-        refs.lockButton?.text = host.floatingLockButtonText()
-        refs.clickThroughButton?.text = host.floatingClickThroughButtonText()
+        refs.dragLockSwitch?.isChecked = host.uiState.locked
+        refs.clickThroughSwitch?.isChecked = host.uiState.clickThrough
+        refs.refreshLyricsOffset?.invoke()
     }
 
     override fun refreshFloatingPreview() {

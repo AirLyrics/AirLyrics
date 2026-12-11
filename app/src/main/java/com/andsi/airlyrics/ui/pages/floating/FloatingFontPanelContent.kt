@@ -666,7 +666,6 @@ private class FontDeleteButton(
     init {
         isFocusable = true
         contentDescription = host.getString(deleteLabel)
-        tooltipText = contentDescription
         setTag(R.id.interaction_anchor, "floating.font.delete")
         val size = host.dp(AirUiTokens.Layout.DialogCloseSize)
         addView(View(host).apply { background = fill }, LayoutParams(size, size, Gravity.CENTER))
@@ -680,7 +679,6 @@ private class FontDeleteButton(
     fun setArmed(armed: Boolean) {
         val target = if (armed) 1f else 0f
         contentDescription = host.getString(if (armed) confirmLabel else deleteLabel)
-        tooltipText = contentDescription
         animator?.cancel()
         if (canAnimateFloatingControl() && amount != target) {
             animator = ValueAnimator.ofFloat(amount, target).apply {

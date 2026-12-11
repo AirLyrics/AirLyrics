@@ -249,7 +249,8 @@ internal class MainActivityUiHost(
     override fun mediaSourceCard(controller: MediaController, selected: Boolean): com.andsi.airlyrics.ui.model.MediaSourceCardBinding =
         mediaSourceCardImpl(controller, selected)
 
-    override fun liveOptionGrid(items: List<KeyedOptionItem>): LinearLayout = liveOptionGridImpl(items)
+    override fun liveOptionGrid(items: List<KeyedOptionItem>, comfortableLines: Int): LinearLayout =
+        liveOptionGridImpl(items, comfortableLines)
     override fun optionButton(item: OptionItem): TextView = optionButtonImpl(item)
     override fun applyOptionButtonState(button: TextView, title: String, selected: Boolean) = applyOptionButtonStateImpl(button, title, selected)
     override fun settingGrid(vararg items: FloatingSettingTile): LinearLayout = settingGridImpl(*items)
@@ -287,14 +288,6 @@ internal class MainActivityUiHost(
             lockedText,
             clickThroughText
         ).joinToString(" · ")
-    }
-
-    override fun floatingLockButtonText(): String {
-        return getString(if (uiState.locked) R.string.ui_drag_lock_on else R.string.ui_drag_lock_off)
-    }
-
-    override fun floatingClickThroughButtonText(): String {
-        return getString(if (uiState.clickThrough) R.string.ui_click_through_on else R.string.ui_click_through_off)
     }
 
     override fun autoHideWhenPausedEnabled(): Boolean {

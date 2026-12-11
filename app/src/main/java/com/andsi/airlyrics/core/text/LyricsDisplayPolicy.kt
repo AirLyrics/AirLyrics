@@ -5,8 +5,20 @@ import com.andsi.airlyrics.core.model.LyricsScriptPreference
 
 object LyricsDisplayPolicy {
 
-    data class Rendered(val primary: String, val secondary: String? = null) {
+    data class Rendered(
+        val primary: String,
+        val secondary: String? = null,
+        private val secondaryFirst: Boolean = false,
+    ) {
         fun isBlank(): Boolean = primary.isBlank() && secondary.isNullOrBlank()
+
+        internal inline fun forEachDisplayPart(action: (partIndex: Int, text: String) -> Unit) {
+            // Keep timing and emphasis attached to each part when the display order changes.
+            val secondaryText = secondary?.takeIf { it.isNotBlank() }
+            if (secondaryFirst && (secondaryText != null)) action(1, secondaryText)
+            if (primary.isNotBlank()) action(0, primary)
+            if (!secondaryFirst && (secondaryText != null)) action(1, secondaryText)
+        }
     }
 
     fun render(
@@ -18,8 +30,14 @@ object LyricsDisplayPolicy {
         val text = original.trim()
         val translated = translation.orEmpty().trim()
         return when (contentMode) {
-            LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION ->
-                renderOriginalWithTranslation(text, translated, scriptPreference)
+            LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
+            LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL ->
+                renderBilingual(
+                    text,
+                    translated,
+                    scriptPreference,
+                    secondaryFirst = contentMode == LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL,
+                )
 
             LyricsContentDisplayMode.ORIGINAL_ONLY -> Rendered(text)
 
@@ -27,27 +45,22 @@ object LyricsDisplayPolicy {
         }
     }
 
-    private fun renderOriginalWithTranslation(
+    private fun renderBilingual(
         original: String,
         translation: String,
-        preference: LyricsScriptPreference
+        preference: LyricsScriptPreference,
+        secondaryFirst: Boolean
     ): Rendered {
         if (translation.isBlank()) return Rendered(original)
         if (original.isBlank()) return Rendered(translation)
-        return when (preference) {
-            LyricsScriptPreference.NONE -> Rendered(original, translation)
-            LyricsScriptPreference.SIMPLIFIED, LyricsScriptPreference.TRADITIONAL -> {
-                if (!ChineseText.isScriptConversion(original, translation)) {
-                    Rendered(original, translation)
-                } else {
-                    Rendered(if (preference == LyricsScriptPreference.SIMPLIFIED) {
-                        simplifiedCopy(original, translation)
-                    } else {
-                        traditionalCopy(original, translation)
-                    })
-                }
-            }
+        if ((preference == LyricsScriptPreference.NONE) || !ChineseText.isScriptConversion(original, translation)) {
+            return Rendered(original, translation, secondaryFirst)
         }
+        return Rendered(if (preference == LyricsScriptPreference.SIMPLIFIED) {
+            simplifiedCopy(original, translation)
+        } else {
+            traditionalCopy(original, translation)
+        })
     }
 
     private fun simplifiedCopy(original: String, translation: String): String = when {

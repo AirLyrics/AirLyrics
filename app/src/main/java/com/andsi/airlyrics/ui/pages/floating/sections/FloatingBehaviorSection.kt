@@ -12,8 +12,6 @@ import com.andsi.airlyrics.ui.components.horizontalButtons
 import com.andsi.airlyrics.ui.components.settingRow
 import com.andsi.airlyrics.ui.components.panelSwitch
 import com.andsi.airlyrics.ui.components.panelSectionLabel
-import com.andsi.airlyrics.ui.components.AirTonalButtonTone
-import com.andsi.airlyrics.ui.components.styleAirTonalButton
 import com.andsi.airlyrics.ui.components.smallHint
 import com.andsi.airlyrics.ui.pages.floating.FloatingPageScope
 import com.andsi.airlyrics.ui.pages.floating.floatingSectionTitle
@@ -43,27 +41,25 @@ internal fun FloatingPageScope.addBehaviorSection(list: LinearLayout) = with(hos
                             }
                         ))
 
-                        val lockButton = actionButton(host, floatingLockButtonText()) { }.apply {
-                            host.styleAirTonalButton(this, AirTonalButtonTone.DEFAULT)
+                        val dragLock = panelSwitch(host, getString(R.string.ui_drag_lock), uiState.locked) { checked ->
+                            if (checked != uiState.locked) {
+                                uiActions.toggleLock()
+                                pageRefs.dragLockSwitch?.isChecked = uiState.locked
+                                refreshFloatingSettingTiles()
+                            }
                         }
-                        pageRefs.lockButton = lockButton
-                        lockButton.setOnClickListener {
-                            uiActions.toggleLock()
-                            lockButton.text = floatingLockButtonText()
-                            refreshFloatingPreview()
-                        }
-                        addView(lockButton)
+                        pageRefs.dragLockSwitch = dragLock
+                        addView(dragLock)
 
-                        val clickThroughButton = actionButton(host, floatingClickThroughButtonText()) { }.apply {
-                            host.styleAirTonalButton(this, AirTonalButtonTone.DEFAULT)
+                        val clickThrough = panelSwitch(host, getString(R.string.ui_click_through), uiState.clickThrough) { checked ->
+                            if (checked != uiState.clickThrough) {
+                                uiActions.toggleClickThrough()
+                                pageRefs.clickThroughSwitch?.isChecked = uiState.clickThrough
+                                refreshFloatingSettingTiles()
+                            }
                         }
-                        pageRefs.clickThroughButton = clickThroughButton
-                        clickThroughButton.setOnClickListener {
-                            uiActions.toggleClickThrough()
-                            clickThroughButton.text = floatingClickThroughButtonText()
-                            refreshFloatingPreview()
-                        }
-                        addView(clickThroughButton)
+                        pageRefs.clickThroughSwitch = clickThrough
+                        addView(clickThrough)
                     }
                 }
             ),
@@ -194,10 +190,10 @@ private fun FloatingPageScope.addSetupSummaryButton(list: LinearLayout) = with(h
             addView(settingRow(host, getString(R.string.ui_content), localizedLyricsContentModeTitle(contentDisplayMode())))
             addView(settingRow(host, getString(R.string.ui_range), localizedLyricsLineModeTitle(lineDisplayMode())))
             addView(settingRow(host, getString(R.string.ui_alignment), localizedGravityTitle(style().gravity)))
-            addView(settingRow(host, getString(R.string.ui_lyrics_offset), uiActions.currentLyricsOffsetSummary()))
+            addView(settingRow(host, getString(R.string.ui_lyrics_offset), currentLyricsOffsetSummary()))
             addView(panelSectionLabel(host, getString(R.string.ui_animation)))
             addView(settingRow(host, getString(R.string.ui_animation), localizedLyricsSwitchAnimationTitle(switchAnimationMode())))
-            addView(settingRow(host, getString(R.string.ui_word_by_word_lyrics), getString(if (wordByWordLyricsEnabled()) R.string.ui_preferred else R.string.ui_off)))
+            addView(settingRow(host, getString(R.string.ui_word_by_word_lyrics), wordByWordLyricsSubtitle()))
             addView(panelSectionLabel(host, getString(R.string.ui_behavior)))
             addView(settingRow(host, getString(R.string.ui_locked), onOff(uiState.locked)))
             addView(settingRow(host, getString(R.string.ui_click_through), onOff(uiState.clickThrough)))

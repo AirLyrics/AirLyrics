@@ -103,7 +103,7 @@ class FloatingPreviewCardTest {
             scope.panelOpeners.getValue(FloatingPanelId.INTERLUDE_ANIMATION).invoke()
             val switches = arrayListOf<View>()
             requireNotNull(scope.activeBubble).findViewsWithText(
-                switches, host.getText(R.string.ui_show_interlude_dots), View.FIND_VIEWS_WITH_TEXT
+                switches, host.getText(R.string.ui_enable), View.FIND_VIEWS_WITH_TEXT
             )
             val toggle = switches.filterIsInstance<SwitchCompat>().single()
             toggle.performClick()

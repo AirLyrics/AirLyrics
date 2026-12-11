@@ -56,6 +56,15 @@ class LineLyricsDisplayFormatterTest {
     @Test
     fun format_contentModesRenderCurrentLineAndTranslationFallback() {
         assertEquals(
+            "第一句\nfirst\n第二句\nsecond\nthird",
+            LineLyricsDisplayFormatter.format(
+                plainLines = plainLines,
+                currentIndex = 1,
+                contentMode = LyricsContentDisplayMode.fromKey("translation_with_original"),
+                lineMode = LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT
+            )
+        )
+        assertEquals(
             "second\n第二句",
             LineLyricsDisplayFormatter.format(
                 plainLines = plainLines,

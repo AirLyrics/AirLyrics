@@ -98,7 +98,6 @@ internal class SettingsPanelUndoButton(
         clipChildren = false
         isFocusable = true
         setTag(R.id.interaction_anchor, "floating.panel.undo")
-        tooltipText = host.getString(R.string.ui_undo)
         val wrap = LayoutParams.WRAP_CONTENT
         addView(LinearLayout(host).apply {
             gravity = Gravity.CENTER

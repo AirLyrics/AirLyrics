@@ -134,10 +134,11 @@ class FloatingLyricsRendererTest {
     @Test
     fun spicyTranslationUsesItsOwnTiming() {
         val view = FloatingLyricsTextView(context)
+        var contentMode = LyricsContentDisplayMode.TRANSLATION_ONLY
         val renderer = FloatingLyricsRenderer(
             textViewProvider = { view },
             playbackClock = playbackClock,
-            contentModeProvider = { LyricsContentDisplayMode.TRANSLATION_ONLY },
+            contentModeProvider = { contentMode },
             wordByWordLyricsEnabledProvider = { true },
             wordByWordAnimationModeProvider = { WordByWordAnimationMode.SPICY }
         )
@@ -148,11 +149,19 @@ class FloatingLyricsRendererTest {
                 translatedText = "你好",
                 translatedSegments = listOf(WordByWordSegment("你好", 3_000L, 3_800L))
             )), emptyText = "")
-        val text = view.text as Spanned
-        assertEquals("你好", text.toString())
-        val timing = text.getSpans(0, text.length, SpicyLyricsSpan::class.java).single().timing
-        assertEquals(3_000L, timing.startMs)
-        assertEquals(3_800L, timing.endMs)
+
+        fun timings(expected: String): List<Pair<Long, Long>> {
+            val text = view.text as Spanned
+            assertEquals(expected, text.toString())
+            return text.getSpans(0, text.length, SpicyLyricsSpan::class.java)
+                .sortedBy(text::getSpanStart)
+                .map { it.timing.startMs to it.timing.endMs }
+        }
+
+        assertEquals(listOf(3_000L to 3_800L), timings("你好"))
+        contentMode = LyricsContentDisplayMode.fromKey("translation_with_original")
+        renderer.tick()
+        assertEquals(listOf(3_000L to 3_800L, 1_000L to 1_800L), timings("你好\nHello"))
     }
 
     @Test

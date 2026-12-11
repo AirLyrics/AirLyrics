@@ -439,7 +439,6 @@ private fun MainUiHost.dialogCloseButton(onClick: () -> Unit): ImageButton {
         imageTintList = ColorStateList.valueOf(colorTextMuted)
         scaleType = ImageView.ScaleType.CENTER
         contentDescription = getString(R.string.ui_close)
-        tooltipText = contentDescription
         isFocusable = true
         enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
         setOnClickListener { onClick() }

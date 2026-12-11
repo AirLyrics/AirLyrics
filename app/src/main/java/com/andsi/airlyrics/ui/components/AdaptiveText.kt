@@ -162,7 +162,6 @@ internal class ExpandableTextLayout(
 
     private fun updateActionLabel() {
         action.contentDescription = host.getString(if (expanded) R.string.ui_collapse_text else R.string.ui_expand_text)
-        action.tooltipText = action.contentDescription
     }
 
     private fun targetRotation() = if (expanded) -90f else 90f

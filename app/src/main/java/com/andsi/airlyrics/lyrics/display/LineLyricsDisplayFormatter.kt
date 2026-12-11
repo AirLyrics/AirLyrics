@@ -57,15 +57,14 @@ object LineLyricsDisplayFormatter {
                 .firstOrNull { !it.isMetadata && it.timeMs > line.timeMs }?.timeMs
                 ?: durationMs.takeIf { it > line.timeMs }
                 ?: (line.timeMs + LAST_LINE_MS)
-            listOfNotNull(rendered.primary.takeIf { it.isNotBlank() }, rendered.secondary?.takeIf { it.isNotBlank() })
-                .forEachIndexed { partIndex, part ->
-                    if (text.isNotEmpty()) text.append('\n')
-                    val start = text.length
-                    text.append(part)
-                    if (!line.isMetadata) {
-                        ranges += PlainLyricsTextRange(start, text.length, index, partIndex, line.timeMs, endMs)
-                    }
+            rendered.forEachDisplayPart { partIndex, part ->
+                if (text.isNotEmpty()) text.append('\n')
+                val start = text.length
+                text.append(part)
+                if (!line.isMetadata) {
+                    ranges += PlainLyricsTextRange(start, text.length, index, partIndex, line.timeMs, endMs)
                 }
+            }
         }
         if (text.isEmpty() && contentMode == LyricsContentDisplayMode.TRANSLATION_ONLY) {
             text.append(noTranslationText)

@@ -33,7 +33,7 @@ internal fun MainGraph.createMainUiActions(): MainUiActions {
         toggleDisplayScope = ::toggleDisplayScope,
         chooseDisplayScopeApps = { displayScopeWorkflow.showAppPicker() },
         reloadFloatingLyrics = floatingController::reloadLyrics,
-        currentLyricsOffsetSummary = lyricsWorkflow::currentLyricsOffsetSummary,
+        currentLyricsOffsetMs = lyricsWorkflow::currentLyricsOffsetMs,
         adjustLyricsOffsetForCurrentMedia = lyricsWorkflow::adjustLyricsOffsetForCurrentMedia,
         resetLyricsOffsetForCurrentMedia = lyricsWorkflow::resetLyricsOffsetForCurrentMedia,
         requestOverlayPermission = viewModel::requestOverlayPermission,

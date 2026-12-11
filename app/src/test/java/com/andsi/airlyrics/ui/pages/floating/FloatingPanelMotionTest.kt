@@ -11,15 +11,19 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import android.widget.CheckedTextView
 import android.widget.TextView
 import android.widget.SeekBar
 import android.graphics.Color
 import androidx.activity.BackEventCompat
+import androidx.appcompat.widget.SwitchCompat
 import com.andsi.airlyrics.ui.components.SettingsPanelHeader
 import com.andsi.airlyrics.ui.components.SettingsSliderRow
 import com.andsi.airlyrics.app.MainActivity
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
+import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.airTonalButtonStyle
@@ -122,6 +126,7 @@ class FloatingPanelMotionTest {
         return try {
             val canvas = Canvas(bitmap)
             if (screenshot != null && view === page) canvas.drawColor(host.colorBackground)
+            view.clipBounds?.let(canvas::clipRect)
             view.draw(canvas)
             screenshot?.let {
                 File(System.getProperty("java.io.tmpdir"), "airlyrics-floating-$it.png").outputStream().use { output ->
@@ -926,6 +931,168 @@ class FloatingPanelMotionTest {
     private fun control(tag: String): View = all(requireNotNull(scope.activeBubble)).single {
         it.getTag(R.id.interaction_anchor) == tag
     }
+
+    @Config(qualifiers = "zh-rCN-w320dp-h640dp-mdpi")
+    @Test fun wordAnimationAppearsWhenEnabledAndItsSelectionUpdatesTheSummary() {
+        host.setWordByWordAnimationMode(WordByWordAnimationMode.CLASSIC)
+        scope.panelOpeners.getValue(FloatingPanelId.WORD_BY_WORD).invoke()
+        settle()
+
+        val panel = requireNotNull(scope.activeBubble)
+        val toggle = all(panel).filterIsInstance<SwitchCompat>().single()
+        val tile = all(page).single {
+            it.getTag(R.id.interaction_anchor) == "panel:${FloatingPanelId.WORD_BY_WORD.name}"
+        }
+        fun styleLabel() = all(panel).filterIsInstance<TextView>()
+            .singleOrNull { it.isShown && it.text.toString() == "样式" }
+        fun assertSummary(label: Int) = assertTrue(
+            all(tile).filterIsInstance<TextView>().any { it.text.toString() == host.getString(label) }
+        )
+        fun assertStyle(label: Int) {
+            val row = requireNotNull(styleLabel()).parent as View
+            assertTrue(all(row).filterIsInstance<TextView>().any { it.text == host.getText(label) })
+        }
+
+        assertEquals("启用", toggle.text)
+        assertNull(styleLabel())
+        assertSummary(R.string.ui_off)
+        toggle.performClick()
+        settle()
+        assertStyle(R.string.ui_animation_classic)
+        assertSummary(R.string.ui_animation_classic)
+        assertTrue(popupChoices().isEmpty())
+
+        val styleRow = requireNotNull(styleLabel()).parent as View
+        assertTrue(styleRow.performClick())
+        val reveal = awaitPopupReveal()
+        pixels(reveal, "word-style-menu-opening-zh")
+        settle()
+        assertNull(reveal.clipBounds)
+        val options = popupChoices()
+        assertEquals(
+            listOf(host.getText(R.string.ui_animation_classic), host.getText(R.string.ui_animation_spicy)),
+            options.map { it.text }
+        )
+        assertEquals(listOf(true, false), options.map { it.isChecked })
+        options.forEach { option ->
+            val bounds = Rect()
+            assertTrue(option.getLocalVisibleRect(bounds))
+            assertEquals(option.width, bounds.width())
+            assertTrue(option.height >= host.dp(AirUiTokens.Layout.IconTouchSize))
+            assertNotNull(option.compoundDrawablesRelative[0])
+            assertNull(option.compoundDrawablesRelative[2])
+            val textLayout = requireNotNull(option.layout)
+            repeat(textLayout.lineCount) { line ->
+                assertEquals(0, textLayout.getEllipsisCount(line))
+            }
+        }
+        pixels(requireNotNull(options.first().parent as? View), "word-style-menu-zh")
+
+        options.last().performClick()
+        assertStyle(R.string.ui_animation_spicy)
+        val collapse = awaitPopupReveal()
+        pixels(collapse, "word-style-menu-closing-zh")
+        settle()
+        assertTrue(popupChoices().isEmpty())
+        assertSummary(R.string.ui_animation_spicy)
+        toggle.performClick()
+        settle()
+        assertNull(styleLabel())
+        assertSummary(R.string.ui_off)
+
+        toggle.performClick()
+        settle()
+        assertStyle(R.string.ui_animation_spicy)
+        assertSummary(R.string.ui_animation_spicy)
+
+        toggle.performClick()
+        toggle.performClick()
+        settle()
+        assertStyle(R.string.ui_animation_spicy)
+        pixels(page, "word-style-panel-zh")
+
+        assertTrue(styleRow.performClick())
+        val reopening = awaitPopupReveal()
+        advanceFrames(2)
+        val visibleHeight = requireNotNull(reopening.clipBounds).height()
+        assertTrue(styleRow.performClick())
+        advanceFrames(1)
+        val retracting = awaitPopupReveal()
+        assertTrue(requireNotNull(retracting.clipBounds).height() <= visibleHeight)
+        assertTrue(styleRow.performClick())
+        settle()
+        assertEquals(2, popupChoices().size)
+        val selected = popupChoices().single { it.isChecked }
+        assertEquals(host.getText(R.string.ui_animation_spicy), selected.text)
+        selected.performClick()
+        settle()
+        assertTrue(popupChoices().isEmpty())
+
+        scope.panelOpeners.getValue(FloatingPanelId.SUMMARY).invoke()
+        settle()
+        assertTrue(all(requireNotNull(scope.activeBubble)).filterIsInstance<TextView>()
+            .any { it.text.toString() == host.getString(R.string.ui_animation_spicy) })
+    }
+
+    @Config(qualifiers = "en-rUS-w360dp-h640dp-night-mdpi")
+    @Test fun interludeEffectMenuOffersTheExistingDotsEffect() {
+        host.setInterludeAnimationEnabled(true)
+        host.setInterludeMinimumIntervalSeconds(8)
+        scope.panelOpeners.getValue(FloatingPanelId.INTERLUDE_ANIMATION).invoke()
+        settle()
+
+        val panel = requireNotNull(scope.activeBubble)
+        val effectRow = all(panel).filterIsInstance<TextView>().single { it.text.toString() == "Effect" }.parent as View
+        assertEquals("Enable", all(panel).filterIsInstance<SwitchCompat>().single().text)
+        assertTrue(all(effectRow).filterIsInstance<TextView>().any { it.text.toString() == "Dots" })
+        pixels(page, "interlude-effect-panel-en")
+        assertTrue(effectRow.performClick())
+        val reveal = awaitPopupReveal()
+        pixels(reveal, "interlude-effect-menu-opening-en")
+        settle()
+        assertNull(reveal.clipBounds)
+        val option = popupChoices().single()
+        assertEquals("Dots", option.text)
+        assertTrue(option.isChecked)
+        assertNotNull(option.compoundDrawablesRelative[0])
+        assertNull(option.compoundDrawablesRelative[2])
+        pixels(option.parent as View, "interlude-effect-menu-en")
+
+        option.performClick()
+        settle()
+        assertTrue(popupChoices().isEmpty())
+        assertTrue(all(effectRow).filterIsInstance<TextView>().any { it.text.toString() == "Dots" })
+        assertTrue(host.lyricsInterludeSettings().enabled)
+
+        withoutAnimations {
+            assertTrue(effectRow.performClick())
+            advanceFrames(2)
+            val choice = popupChoices().single()
+            assertTrue(all(choice.rootView).none { it.clipBounds != null })
+            assertTrue(choice.isChecked)
+            choice.performClick()
+            advanceFrames(2)
+            assertTrue(popupChoices().isEmpty())
+        }
+    }
+
+    private fun awaitPopupReveal(): View {
+        repeat(20) {
+            val layer = WindowInspector.getGlobalWindowViews()
+                .filter { it !== page.rootView }
+                .flatMap(::all)
+                .firstOrNull { view -> view.clipBounds?.height() in 1 until view.height }
+            if (layer != null) return layer
+            advanceFrames(1)
+        }
+        error("The menu did not draw an intermediate reveal frame")
+    }
+
+    private fun popupChoices(): List<CheckedTextView> = WindowInspector.getGlobalWindowViews()
+        .filter { it !== page.rootView }
+        .flatMap(::all)
+        .filterIsInstance<CheckedTextView>()
+        .filter { it.isShown && it.isClickable }
 
     @Test fun disabledAnimationsKeepPressAndSelectionImmediate() = withoutAnimations {
         val next = options().first { !it.isSelected }

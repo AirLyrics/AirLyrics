@@ -46,7 +46,6 @@ internal class LyricsPreviewCopyButton(
 
     init {
         contentDescription = context.getString(label)
-        tooltipText = contentDescription
         isFocusable = true
         background = RippleDrawable(
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 38)),

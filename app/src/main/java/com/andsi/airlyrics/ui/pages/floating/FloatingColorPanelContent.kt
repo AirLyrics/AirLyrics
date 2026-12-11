@@ -216,7 +216,6 @@ internal class FloatingColorPanelContent(
                 paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
                 setTextColor(host.colorAccentText)
                 setTag(R.id.interaction_anchor, "floating.color.hex")
-                tooltipText = host.getString(R.string.ui_color_hex)
                 isFocusable = true
                 enableSoftPressFeedback()
                 setOnClickListener { hexEditor.show() }

@@ -45,7 +45,8 @@ enum class LyricsSearchSource(val key: String, val supportsWordTiming: Boolean =
 enum class LyricsContentDisplayMode(val key: String) {
     ORIGINAL_WITH_TRANSLATION("original_with_translation"),
     ORIGINAL_ONLY("original_only"),
-    TRANSLATION_ONLY("translation_only");
+    TRANSLATION_ONLY("translation_only"),
+    TRANSLATION_WITH_ORIGINAL("translation_with_original");
 
     companion object {
         /** The stored "auto" value of earlier versions falls back here. */

@@ -27,6 +27,7 @@
     <string name="ui_about">Acerca de</string>
     <string name="ui_active_players">Reproductores disponibles</string>
     <string name="ui_adjustment_mode">Modo de ajuste</string>
+    <string name="ui_advance">Adelantar</string>
     <string name="ui_advance_0_1s">Adelantar 0.1s</string>
     <string name="ui_advance_1s">Adelantar 1s</string>
     <string name="ui_airlyrics_floating_lyrics">Letras flotantes de AirLyrics</string>
@@ -85,8 +86,6 @@
     <string name="ui_choose_apps">Elegir apps</string>
     <string name="ui_clean_letters">Limpio</string>
     <string name="ui_click_through">Traspaso de toques</string>
-    <string name="ui_click_through_off">Traspaso de toques: Desactivado</string>
-    <string name="ui_click_through_on">Traspaso de toques: Activado</string>
     <string name="ui_clickable">Tocable</string>
     <string name="ui_collapse_preview">Contraer vista previa</string>
     <string name="ui_expand_preview">Expandir vista previa</string>
@@ -105,8 +104,10 @@
     <string name="ui_current_song_lyrics">Letras de la canción actual</string>
     <string name="ui_custom">Personalizado</string>
     <string name="ui_cyan">Cian</string>
+    <string name="ui_delay">Retrasar</string>
     <string name="ui_delay_0_1s">Retrasar 0.1s</string>
     <string name="ui_delay_1s">Retrasar 1s</string>
+    <string name="ui_offset_step_seconds">%1$s s</string>
     <string name="ui_delete">Eliminar</string>
     <string name="ui_delete_all_saved_lyrics">Eliminar todas las letras guardadas</string>
     <string name="ui_delete_all_saved_lyrics_confirm">¿Eliminar todas las letras guardadas?</string>
@@ -122,8 +123,7 @@
     <string name="ui_display_scope_usage_hint">“Acceso de uso” solo verifica si las apps seleccionadas están visibles. No lee ni sube el contenido de las apps.</string>
     <string name="ui_disable_display_scope">Desactivar</string>
     <string name="ui_enable_display_scope">Activar</string>
-    <string name="ui_drag_lock_off">Bloqueo de arrastre: Desactivado</string>
-    <string name="ui_drag_lock_on">Bloqueo de arrastre: Activado</string>
+    <string name="ui_drag_lock">Bloqueo de arrastre</string>
     <string name="ui_draggable">Arrastrable</string>
     <string name="ui_draggable_click_through">Arrastrable · traspaso de toques</string>
     <string name="ui_english">English</string>
@@ -262,8 +262,12 @@
     <string name="ui_opacity">Opacidad</string>
     <string name="ui_grant_usage_access">Otorgar acceso de uso</string>
     <string name="ui_orange">Naranja</string>
+    <string name="ui_content_original">Original</string>
+    <string name="ui_content_translation">Traducción</string>
+    <string name="ui_content_both">Todo</string>
     <string name="ui_original_only">Solo original</string>
     <string name="ui_original_translation">Original + traducción</string>
+    <string name="ui_translation_original">Traducción + original</string>
     <string name="ui_overlay">Superposición</string>
     <string name="ui_overlay_and_notification_permissions">Permisos e idioma</string>
     <string name="ui_overlay_description">Mostrar letras sobre otras apps</string>
@@ -376,10 +380,12 @@ TTML de tiempo por palabra:
     <string name="ui_stopped">Detenido</string>
     <string name="ui_switch_animation">Animación de cambio</string>
     <string name="ui_interlude_animation">Animación de interludio</string>
-    <string name="ui_show_interlude_dots">Mostrar puntos de interludio</string>
-    <string name="ui_interlude_minimum_interval">Intervalo mínimo</string>
+    <string name="ui_enable">Activar</string>
+    <string name="ui_interlude_minimum_interval">Intervalo entre líneas</string>
+    <string name="ui_interlude_effect">Efecto</string>
+    <string name="ui_interlude_dots">Puntos</string>
     <string name="ui_interlude_low_interval_warning">Con intervalos cortos, algunas líneas largas pueden confundirse con interludios.</string>
-    <string name="ui_interlude_interval_value">%1$d s</string>
+    <string name="ui_interlude_interval_value">≥ %1$d s</string>
     <string name="ui_interlude_decrease_interval">Acortar intervalo</string>
     <string name="ui_interlude_increase_interval">Alargar intervalo</string>
     <string name="ui_lyrics_interlude">Interludio</string>
@@ -512,7 +518,7 @@ TTML de tiempo por palabra:
     <string name="ui_batch_export_failed">No se pudo exportar. Prueba otra ubicación.</string>
     <string name="ui_batch_export_restricted">Exportación no disponible</string>
     <string name="ui_batch_deselect_all">Deseleccionar todo</string>
-    <string name="ui_word_animation">Animación por palabra</string>
+    <string name="ui_word_animation">Estilo</string>
     <string name="ui_animation_classic">Clásica</string>
     <string name="ui_animation_spicy">Spicy</string>
     <string name="search_lyrics">Buscar letras</string>

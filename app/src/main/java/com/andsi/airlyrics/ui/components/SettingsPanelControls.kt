@@ -5,16 +5,25 @@ import android.annotation.SuppressLint
 import androidx.core.animation.doOnEnd
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.annotation.StringRes
+import androidx.appcompat.widget.AppCompatButton
 import androidx.appcompat.widget.AppCompatSeekBar
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
+import androidx.core.widget.TextViewCompat
+import com.andsi.airlyrics.R
+import com.andsi.airlyrics.core.color.AirColorUtils
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.colorAccent
@@ -236,6 +245,56 @@ internal class SettingsSliderRow(
             updateValue(format(value(targetProgress)))
         }
     }
+}
+
+internal fun panelResetButton(
+    host: MainUiHost,
+    @StringRes labelRes: Int,
+    horizontalMarginPx: Int = 0,
+    onReset: () -> Unit,
+): AppCompatButton = AppCompatButton(host).apply {
+    setText(labelRes)
+    isAllCaps = false
+    textSize = AirUiTokens.TextSize.Caption
+    val muted = host.colorTextMuted
+    val ink = ColorStateList(
+        arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+        intArrayOf(
+            AirColorUtils.multiplyAlpha(muted, (255 * AirUiTokens.Button.DisabledAlpha).roundToInt()),
+            muted,
+        ),
+    )
+    setTextColor(ink)
+    gravity = Gravity.CENTER
+    includeFontPadding = false
+    minWidth = 0
+    minHeight = 0
+    minimumWidth = host.dp(AirUiTokens.Layout.IconTouchSize)
+    minimumHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
+    setPaddingRelative(0, 0, 0, 0)
+    background = RippleDrawable(
+        ColorStateList.valueOf(ColorUtils.setAlphaComponent(muted, 32)),
+        null,
+        GradientDrawable().apply {
+            cornerRadius = host.dp(AirUiTokens.Radius.Sm).toFloat()
+            setColor(android.graphics.Color.WHITE)
+        },
+    )
+    setAirStartIcon(host, R.drawable.ic_air_reset, muted, sizeDp = 13)
+    TextViewCompat.setCompoundDrawableTintList(this, ink)
+    isEnabled = false
+    setTag(R.id.interaction_anchor, "floating.panel.reset")
+    layoutParams = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+    ).apply {
+        gravity = Gravity.END
+        marginStart = horizontalMarginPx
+        marginEnd = horizontalMarginPx
+        bottomMargin = host.dp(AirUiTokens.Space.Sm)
+    }
+    enableSoftPressFeedback()
+    setOnClickListener { if (isEnabled) onReset() }
 }
 
 internal fun panelSectionLabel(host: MainUiHost, text: String): TextView = TextView(host).apply {

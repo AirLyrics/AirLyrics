@@ -5,15 +5,19 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.view.View
 import android.view.Gravity
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import androidx.annotation.StringRes
+import androidx.core.view.isVisible
 import android.graphics.Typeface
-import com.andsi.airlyrics.ui.components.panelSectionLabel
+import com.andsi.airlyrics.ui.components.AdaptiveLabelValueLayout
+import com.andsi.airlyrics.ui.components.actionButton
 import com.andsi.airlyrics.ui.components.beginFloatingPanelChange
 import com.andsi.airlyrics.ui.components.panelSwitch
-import com.andsi.airlyrics.ui.components.horizontalButtons
-import com.andsi.airlyrics.ui.components.normalText
+import com.andsi.airlyrics.ui.components.panelChoiceRow
 import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.i18n.localizedLyricsSwitchAnimationTitle
+import com.andsi.airlyrics.i18n.localizedWordByWordAnimationTitle
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import com.andsi.airlyrics.core.model.LyricsInterludeSettings
 import com.andsi.airlyrics.design.tokens.AirUiTokens
@@ -29,6 +33,7 @@ import com.andsi.airlyrics.ui.pages.floating.openPanel
 import com.andsi.airlyrics.ui.pages.floating.openStylePanel
 import com.andsi.airlyrics.ui.theme.bindAppearance
 import com.andsi.airlyrics.ui.theme.colorDanger
+import com.andsi.airlyrics.ui.theme.colorTextStrong
 
 private const val LOW_INTERVAL_WARNING_SECONDS = 7
 
@@ -77,18 +82,7 @@ internal fun FloatingPageScope.addAnimationSection(list: LinearLayout) = with(ho
                 iconRes = R.drawable.ic_air_motion,
                 onClick = { tile ->
                     openPanel(tile, getString(R.string.ui_word_by_word_lyrics), "") {
-                        addView(panelSwitch(host, getString(R.string.ui_word_by_word_lyrics), wordByWordLyricsEnabled()) { enabled ->
-                            applyWordByWordLyricsChanged(enabled)
-                        })
-                        addView(panelSectionLabel(host, getString(R.string.ui_word_animation)))
-                        addView(liveOptionGrid(WordByWordAnimationMode.entries.map { mode ->
-                            KeyedOptionItem(mode.key,
-                                getString(if (mode == WordByWordAnimationMode.CLASSIC) R.string.ui_animation_classic else R.string.ui_animation_spicy),
-                                wordByWordAnimationMode() == mode) {
-                                setWordByWordAnimationMode(mode)
-                                applyLyricsDisplaySettingsChanged()
-                            }
-                        }))
+                        addWordAnimationControls(this)
                     }
                 }
             ),
@@ -159,41 +153,64 @@ internal fun FloatingPageScope.addAnimationSection(list: LinearLayout) = with(ho
     )
 }
 
+private fun FloatingPageScope.addWordAnimationControls(panel: LinearLayout) = with(host) {
+    val enabled = wordByWordLyricsEnabled()
+    val modes = WordByWordAnimationMode.entries
+    val styleRow = panelChoiceRow(
+        label = getText(R.string.ui_word_animation),
+        options = modes.map { localizedWordByWordAnimationTitle(it) },
+        selectedIndex = modes.indexOf(wordByWordAnimationMode()),
+    ) { index ->
+        setWordByWordAnimationMode(modes[index])
+        applyLyricsDisplaySettingsChanged()
+    }.apply {
+        isVisible = enabled
+    }
+    panel.addView(panelSwitch(host, getString(R.string.ui_enable), enabled) { checked ->
+        styleRow.beginFloatingPanelChange()
+        styleRow.isVisible = checked
+        applyWordByWordLyricsChanged(checked)
+    })
+    panel.addView(styleRow)
+}
+
 private fun FloatingPageScope.addInterludeAnimationControls(panel: LinearLayout) = with(host) {
     val settings = lyricsInterludeSettings()
     val minimumSeconds = LyricsInterludeSettings.MIN_INTERVAL_SECONDS
     var intervalSeconds = settings.minimumIntervalSeconds
     val intervalControls = LinearLayout(host).apply {
         orientation = LinearLayout.VERTICAL
-        visibility = if (settings.enabled) View.VISIBLE else View.GONE
+        isVisible = settings.enabled
     }
-    val intervalValue = normalText(host, interludeIntervalText(intervalSeconds)).apply {
+    val intervalValue = TextView(host).apply {
+        textSize = AirUiTokens.TextSize.Button
         gravity = Gravity.CENTER
         typeface = Typeface.DEFAULT_BOLD
         fontFeatureSettings = "tnum"
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        host.bindAppearance(this) { it.setTextColor(host.colorTextStrong) }
     }
     val lowIntervalWarning = TextView(host).apply {
         text = getString(R.string.ui_interlude_low_interval_warning)
         textSize = AirUiTokens.TextSize.BodySmall
         setPadding(0, host.dp(AirUiTokens.Space.Lg), 0, 0)
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        host.bindAppearance(this) { setTextColor(host.colorDanger) }
+        host.bindAppearance(this) { it.setTextColor(host.colorDanger) }
     }
-    lateinit var stepButtons: LinearLayout
+    val stepper = LinearLayout(host).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
 
     fun updateIntervalControls() {
         intervalValue.text = interludeIntervalText(intervalSeconds)
-        lowIntervalWarning.visibility =
-            if (intervalSeconds <= LOW_INTERVAL_WARNING_SECONDS) View.VISIBLE else View.GONE
-        stepButtons.getChildAt(0).apply {
-            isEnabled = intervalSeconds > minimumSeconds
-            alpha = if (isEnabled) 1f else AirUiTokens.Button.DisabledAlpha
-        }
-        stepButtons.getChildAt(1).apply {
-            isEnabled = intervalSeconds < Int.MAX_VALUE
-            alpha = if (isEnabled) 1f else AirUiTokens.Button.DisabledAlpha
-        }
+        lowIntervalWarning.isVisible = intervalSeconds <= LOW_INTERVAL_WARNING_SECONDS
+        val minimumButton = stepper.getChildAt(0)
+        val maximumButton = stepper.getChildAt(2)
+        minimumButton.isEnabled = intervalSeconds > minimumSeconds
+        maximumButton.isEnabled = intervalSeconds < Int.MAX_VALUE
+        minimumButton.alpha = if (minimumButton.isEnabled) 1f else AirUiTokens.Button.DisabledAlpha
+        maximumButton.alpha = if (maximumButton.isEnabled) 1f else AirUiTokens.Button.DisabledAlpha
     }
 
     fun changeInterval(delta: Int) {
@@ -207,25 +224,49 @@ private fun FloatingPageScope.addInterludeAnimationControls(panel: LinearLayout)
         notifyFloatingTextChanged()
     }
 
-    stepButtons = horizontalButtons(host,
-        "−" to { changeInterval(-1) },
-        "+" to { changeInterval(1) }
-    ).apply {
-        getChildAt(0).contentDescription = getString(R.string.ui_interlude_decrease_interval)
-        getChildAt(1).contentDescription = getString(R.string.ui_interlude_increase_interval)
+    fun stepButton(symbol: String, @StringRes description: Int, delta: Int) = actionButton(host, symbol) {
+        changeInterval(delta)
+    }.apply {
+        contentDescription = getText(description)
+        layoutParams = LinearLayout.LayoutParams(dp(AirUiTokens.Layout.IconTouchSize), WRAP_CONTENT)
+        setPadding(0, 0, 0, 0)
     }
+
+    stepper.addView(stepButton("−", R.string.ui_interlude_decrease_interval, -1))
+    stepper.addView(intervalValue, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, 1f).apply {
+        marginStart = dp(AirUiTokens.Space.Xl)
+        marginEnd = dp(AirUiTokens.Space.Xl)
+    })
+    stepper.addView(stepButton("+", R.string.ui_interlude_increase_interval, 1))
     updateIntervalControls()
 
-    panel.addView(panelSwitch(host, getString(R.string.ui_show_interlude_dots), settings.enabled) { enabled ->
+    val intervalLabel = TextView(host).apply {
+        setText(R.string.ui_interlude_minimum_interval)
+        textSize = AirUiTokens.TextSize.Button
+        host.bindAppearance(this) { it.setTextColor(host.colorTextStrong) }
+    }
+    val intervalRow = AdaptiveLabelValueLayout(
+        context = host,
+        labelView = intervalLabel,
+        valueView = stepper,
+        horizontalGapPx = dp(AirUiTokens.SettingsPanel.ControlGap),
+        verticalGapPx = dp(AirUiTokens.Space.Lg),
+        trailingGapPx = 0,
+    )
+    val effectRow = panelChoiceRow(
+        label = getText(R.string.ui_interlude_effect),
+        options = listOf(getText(R.string.ui_interlude_dots)),
+        selectedIndex = 0,
+    )
+    panel.addView(panelSwitch(host, getString(R.string.ui_enable), settings.enabled) { enabled ->
         setInterludeAnimationEnabled(enabled)
         intervalControls.beginFloatingPanelChange()
-        intervalControls.visibility = if (enabled) View.VISIBLE else View.GONE
+        intervalControls.isVisible = enabled
         refreshFloatingPreview()
         notifyFloatingTextChanged()
     })
-    intervalControls.addView(panelSectionLabel(host, getString(R.string.ui_interlude_minimum_interval)))
-    intervalControls.addView(intervalValue)
-    intervalControls.addView(stepButtons)
+    intervalControls.addView(intervalRow)
     intervalControls.addView(lowIntervalWarning)
+    intervalControls.addView(effectRow)
     panel.addView(intervalControls)
 }

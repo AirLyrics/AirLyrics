@@ -82,24 +82,26 @@ internal fun formattedPreviewLyrics(
     lines.forEachIndexed { lineIndex, line ->
         if (lineIndex > 0) result.append('\n')
         val rendered = LyricsDisplayPolicy.render(mode, line.original, line.translation, scriptPreference)
-        if (rendered.primary.isNotBlank()) {
-            result.appendPreviewLine(
-                text = rendered.primary,
-                relativeSize = if (line.isCurrent) 1f else 0.80f,
-                alphaFactor = if (line.isCurrent) 1f else 0.58f,
-                bold = line.isCurrent,
-                textColor = textColor
-            )
-        }
-        rendered.secondary?.takeIf { it.isNotBlank() }?.let { secondary ->
-            if (result.isNotEmpty()) result.append('\n')
-            result.appendPreviewLine(
-                text = secondary,
-                relativeSize = if (line.isCurrent) 0.76f else 0.64f,
-                alphaFactor = if (line.isCurrent) 0.72f else 0.42f,
-                bold = false,
-                textColor = textColor
-            )
+        val lineStart = result.length
+        rendered.forEachDisplayPart { partIndex, part ->
+            if (result.length > lineStart) result.append('\n')
+            if (partIndex == 0) {
+                result.appendPreviewLine(
+                    text = part,
+                    relativeSize = if (line.isCurrent) 1f else 0.80f,
+                    alphaFactor = if (line.isCurrent) 1f else 0.58f,
+                    bold = line.isCurrent,
+                    textColor = textColor
+                )
+            } else {
+                result.appendPreviewLine(
+                    text = part,
+                    relativeSize = if (line.isCurrent) 0.76f else 0.64f,
+                    alphaFactor = if (line.isCurrent) 0.72f else 0.42f,
+                    bold = false,
+                    textColor = textColor
+                )
+            }
         }
     }
     return result

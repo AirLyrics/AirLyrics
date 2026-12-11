@@ -6,7 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.doOnLayout
 import com.andsi.airlyrics.R
@@ -26,6 +25,7 @@ import com.andsi.airlyrics.i18n.localizedLyricsLineModeTitle
 import com.andsi.airlyrics.i18n.localizedLyricsSwitchAnimationTitle
 import com.andsi.airlyrics.i18n.localizedOffsetDescription
 import com.andsi.airlyrics.i18n.localizedScriptPreferenceTitle
+import com.andsi.airlyrics.i18n.localizedWordByWordAnimationTitle
 import com.andsi.airlyrics.ui.components.FloatingPanelOverlay
 import com.andsi.airlyrics.ui.components.pageContainer
 import com.andsi.airlyrics.ui.layout.ResponsivePage
@@ -65,12 +65,14 @@ internal class FloatingPageScope(
     internal var activeStylePanel: FloatingStylePanelEdits? = null
     internal var activePanelNavigation: FloatingPanelNavigation? = null
     internal var activeDisplayScopePanelRefresh: (() -> Unit)? = null
+    internal var renderLyricsOffsetControls: ((String, Boolean) -> Unit)? = null
     internal val pageRefs = FloatingPageRefs()
     internal var previewExpanded = host.isFloatingPreviewExpanded()
 
     init {
         host.floatingPageRefs = pageRefs
         pageRefs.refreshPreview = ::refreshFloatingPreview
+        pageRefs.refreshLyricsOffset = ::refreshLyricsOffset
         pageRefs.refreshDisplayScopeControls = ::refreshDisplayScopeControls
     }
 
@@ -248,9 +250,11 @@ internal class FloatingPageScope(
     internal fun wordByWordLyricsEnabled() = host.wordByWordLyricsEnabled()
 
     internal fun wordByWordLyricsSubtitle(): String {
-        return host.getString(
-            if (wordByWordLyricsEnabled()) R.string.ui_local_word_by_word_lyrics else R.string.ui_off
-        )
+        return if (wordByWordLyricsEnabled()) {
+            host.localizedWordByWordAnimationTitle(host.wordByWordAnimationMode())
+        } else {
+            host.getString(R.string.ui_off)
+        }
     }
 
     internal fun autoHideSummary(): String {
@@ -277,17 +281,16 @@ internal class FloatingPageScope(
             val rendered = com.andsi.airlyrics.core.text.LyricsDisplayPolicy.render(
                 contentDisplayMode(), line.original, line.translation, scriptPreference()
             )
-            listOfNotNull(rendered.primary.takeIf { it.isNotBlank() }, rendered.secondary?.takeIf { it.isNotBlank() })
-                .forEachIndexed { partIndex, part ->
-                    val start = result.indexOf(part, cursor)
-                    if (start >= 0) {
-                        host.applyAnimatedFloatingPreviewLine(result, start, start + part.length,
-                            index - currentIndex, partIndex,
-                            AirColorUtils.multiplyAlpha(previewStyle.wordByWordHighlightColor, Color.alpha(previewStyle.textColor)),
-                            animated = switchAnimationMode() == LyricsSwitchAnimationMode.SPICY)
-                        cursor = start + part.length
-                    }
+            rendered.forEachDisplayPart { partIndex, part ->
+                val start = result.indexOf(part, cursor)
+                if (start >= 0) {
+                    host.applyAnimatedFloatingPreviewLine(result, start, start + part.length,
+                        index - currentIndex, partIndex,
+                        AirColorUtils.multiplyAlpha(previewStyle.wordByWordHighlightColor, Color.alpha(previewStyle.textColor)),
+                        animated = switchAnimationMode() == LyricsSwitchAnimationMode.SPICY)
+                    cursor = start + part.length
                 }
+            }
         }
         return result
     }
@@ -408,7 +411,7 @@ internal class FloatingPageScope(
         updateFloatingTileSubtitle(host.getString(R.string.ui_content), contentSubtitle)
         updateFloatingTileSubtitle(host.getString(R.string.ui_line_range), host.localizedLyricsLineModeTitle(lineDisplayMode()))
         updateFloatingTileSubtitle(host.getString(R.string.ui_text_alignment), localizedGravityTitle(latestStyle.gravity))
-        updateFloatingTileSubtitle(host.getString(R.string.ui_lyrics_offset), host.uiActions.currentLyricsOffsetSummary())
+        refreshLyricsOffset()
         updateFloatingTileSubtitle(host.getString(R.string.ui_switch_animation), host.localizedLyricsSwitchAnimationTitle(switchAnimationMode()))
         updateFloatingTileSubtitle(host.getString(R.string.ui_interlude_animation), interludeAnimationSubtitle())
         updateFloatingTileSubtitle(host.getString(R.string.ui_word_by_word_lyrics), wordByWordLyricsSubtitle())
@@ -458,25 +461,14 @@ internal class FloatingPageScope(
         host.uiActions.reloadFloatingLyrics()
     }
 
-    internal fun applyLyricsOffsetDelta(deltaMs: Long, statusView: TextView?) {
-        val offset = host.uiActions.adjustLyricsOffsetForCurrentMedia(deltaMs)
-        if (offset == null) {
-            host.showMessage(R.string.ui_please_play_and_select_a_song_first)
-            statusView?.setText(R.string.ui_waiting_for_current_song)
-            return
-        }
-        statusView?.text = host.localizedOffsetDescription(offset)
-        refreshFloatingSettingTiles()
-    }
+    internal fun currentLyricsOffsetSummary(offsetMs: Long? = host.uiActions.currentLyricsOffsetMs()): String =
+        offsetMs?.let { host.localizedOffsetDescription(it) } ?: host.getString(R.string.ui_waiting_for_current_song)
 
-    internal fun resetLyricsOffset(statusView: TextView?) {
-        if (!host.uiActions.resetLyricsOffsetForCurrentMedia()) {
-            host.showMessage(R.string.ui_please_play_and_select_a_song_first)
-            statusView?.setText(R.string.ui_waiting_for_current_song)
-            return
-        }
-        statusView?.text = host.localizedOffsetDescription(0L)
-        refreshFloatingSettingTiles()
+    internal fun refreshLyricsOffset() {
+        val offsetMs = host.uiActions.currentLyricsOffsetMs()
+        val summary = currentLyricsOffsetSummary(offsetMs)
+        updateFloatingTileSubtitle(host.getString(R.string.ui_lyrics_offset), summary)
+        renderLyricsOffsetControls?.invoke(summary, offsetMs != null && offsetMs != 0L)
     }
 
     internal fun refreshFloatingPreview() {

@@ -18,7 +18,6 @@ import com.andsi.airlyrics.app.state.PendingLyricsOverwrite
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.i18n.localizedAssetText
-import com.andsi.airlyrics.i18n.localizedOffsetDescription
 import com.andsi.airlyrics.media.displayText
 import com.andsi.airlyrics.media.toSongIdentity
 import com.andsi.airlyrics.settings.store.LyricsOffsetStore
@@ -108,12 +107,9 @@ internal class MainLyricsWorkflow(
         graph.viewModel.setLyricsDirectory(uri)
     }
 
-    fun currentLyricsOffsetSummary(): String {
-        val media = graph.viewModel.currentMediaInfo()
-            ?: return activity.getString(R.string.ui_waiting_for_current_song)
-        return activity.localizedOffsetDescription(
-            LyricsOffsetStore.getOffsetMs(activity, media.toSongIdentity())
-        )
+    fun currentLyricsOffsetMs(): Long? {
+        val media = graph.viewModel.currentMediaInfo() ?: return null
+        return LyricsOffsetStore.getOffsetMs(activity, media.toSongIdentity())
     }
 
     fun adjustLyricsOffsetForCurrentMedia(deltaMs: Long): Long? {

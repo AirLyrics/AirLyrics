@@ -17,31 +17,32 @@ import org.robolectric.RobolectricTestRunner
 class FloatingPageTextTest {
     @Test
     fun `formatted preview keeps original and translation on separate lines`() {
-        val rendered = formattedPreviewLyrics(
-            mode = LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
-            lines = listOf(
-                FloatingPreviewLyricLine("Previous original", "Previous translation", isCurrent = false),
-                FloatingPreviewLyricLine("Current original", "Current translation", isCurrent = true)
-            ),
-            textColor = Color.WHITE
+        val lines = listOf(
+            FloatingPreviewLyricLine("Previous original", "Previous translation", isCurrent = false),
+            FloatingPreviewLyricLine("Current original", "Current translation", isCurrent = true),
         )
-
-        assertEquals(
-            "Previous original\nPrevious translation\nCurrent original\nCurrent translation",
-            rendered.toString()
+        val orders = listOf(
+            LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION to
+                "Previous original\nPrevious translation\nCurrent original\nCurrent translation",
+            LyricsContentDisplayMode.fromKey("translation_with_original") to
+                "Previous translation\nPrevious original\nCurrent translation\nCurrent original"
         )
+        for ((mode, expected) in orders) {
+            val rendered = formattedPreviewLyrics(mode, lines, Color.WHITE)
+            assertEquals(expected, rendered.toString())
 
-        val spanned = rendered as Spanned
-        val relativeSizeSpans = spanned.getSpans(0, spanned.length, RelativeSizeSpan::class.java)
-        assertEquals(3, relativeSizeSpans.size)
+            val spanned = rendered as Spanned
+            val relativeSizeSpans = spanned.getSpans(0, spanned.length, RelativeSizeSpan::class.java)
+            assertEquals(3, relativeSizeSpans.size)
 
-        val currentStart = rendered.indexOf("Current original")
-        val currentBoldSpan = spanned.getSpans(
-            currentStart,
-            currentStart + "Current original".length,
-            StyleSpan::class.java
-        )
-        assertTrue(currentBoldSpan.any { it.style == Typeface.BOLD })
+            val currentStart = rendered.indexOf("Current original")
+            val currentBoldSpan = spanned.getSpans(
+                currentStart,
+                currentStart + "Current original".length,
+                StyleSpan::class.java
+            )
+            assertTrue(currentBoldSpan.any { it.style == Typeface.BOLD })
+        }
     }
 
     @Test

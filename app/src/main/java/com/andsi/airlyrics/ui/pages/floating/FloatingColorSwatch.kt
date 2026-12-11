@@ -97,7 +97,6 @@ internal class FloatingColorSwatch(
     private fun updateRemovalAction() {
         val action = host.getString(R.string.ui_delete_color_swatch)
         contentDescription = if (removalArmed) "$label, $action" else label
-        tooltipText = if (removalArmed) action else null
     }
 
     private fun animateState(animate: Boolean = true, bounce: Boolean = false) {

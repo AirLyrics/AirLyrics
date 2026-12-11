@@ -1,6 +1,10 @@
 package com.andsi.airlyrics.ui.components
 
 import android.os.Looper
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
@@ -20,13 +24,18 @@ import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.app.MainActivity
+import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
+import com.andsi.airlyrics.core.model.LyricsScriptPreference
+import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
+import com.andsi.airlyrics.media.MediaSourceStore
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
 import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import com.andsi.airlyrics.ui.layout.WindowLayoutSpec
 import com.andsi.airlyrics.ui.model.FloatingSettingTile
 import com.andsi.airlyrics.ui.model.MainUiHost
+import com.andsi.airlyrics.ui.navigation.Page
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -36,6 +45,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowViewRootImpl
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
@@ -326,6 +336,250 @@ class CompactSettingsLayoutTest {
         }
     }
 
+    @Test fun lineRangeShowsAnIllustratedGridAndKeepsItsSelection() {
+        RuntimeEnvironment.setQualifiers("en-rUS-w360dp-h640dp-mdpi")
+        val host = host()
+        host.setLyricsLineDisplayMode(LyricsLineDisplayMode.CURRENT_ONLY)
+        val (page, panel) = openFloatingPanel(host, FloatingPanelId.LINE_RANGE)
+        val options = descendants(panel).filterIsInstance<TextView>()
+            .filter { it.isClickable && it.compoundDrawablesRelative[0] != null }
+        assertEquals(4, options.size)
+        assertEquals(options[0].top, options[1].top)
+        assertEquals(options[2].top, options[3].top)
+        assertTrue(options[0].left < options[1].left)
+        assertTrue(options[0].top < options[2].top)
+        assertTrue(options.all { it.compoundDrawablesRelative[1] != null })
+        assertEquals(listOf(options.first()), options.filter { it.isSelected })
+
+        options.last().performClick()
+        assertEquals(listOf(options.last()), options.filter { it.isSelected })
+        assertEquals(LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT, LyricsSettingsStore.getLineDisplayMode(host))
+        assertTrue(descendants(page).filterIsInstance<TextView>().any { it.text == options.last().text })
+    }
+
+    @Test fun contentKeepsScriptChoicesCollapsedUntilRequested() {
+        RuntimeEnvironment.setQualifiers("en-rUS-w360dp-h640dp-mdpi")
+        val host = host()
+        host.setLyricsScriptPreference(LyricsScriptPreference.NONE)
+        host.setLyricsContentDisplayMode(LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION)
+        val (page, panel) = openFloatingPanel(host, FloatingPanelId.CONTENT)
+
+        val options = descendants(panel).filterIsInstance<TextView>()
+            .filter { it.isClickable && it.compoundDrawablesRelative[0] != null && isVisibleInPanel(it, panel) }
+        assertEquals(listOf("Original", "Translation", "Both", "Both"), options.map { it.text.toString() })
+        assertEquals(options[0].top, options[1].top)
+        assertEquals(options[2].top, options[3].top)
+        assertTrue(options[0].top < options[2].top)
+        assertTrue(options[0].left < options[1].left)
+        assertTrue(options[2].left < options[3].left)
+        assertEquals(listOf(options[2]), options.filter { it.isSelected })
+        assertEquals("Original + translation", options[2].contentDescription)
+        capturePanel(page, "content-original-first-en")
+
+        val translationFirst = options[3]
+        assertEquals("Translation + original", translationFirst.contentDescription)
+        assertTrue(translationFirst.performClick())
+        assertEquals("translation_with_original", LyricsSettingsStore.getContentDisplayMode(host).key)
+        assertEquals(listOf(translationFirst), options.filter { it.isSelected })
+        assertTrue(descendants(page).filterIsInstance<TextView>()
+            .any { it.text.toString().startsWith("Translation + original ·") })
+        layoutPage(page, 360, 640)
+        capturePanel(page, "content-translation-first-en")
+
+        fun visibleOptions(resId: Int): List<TextView> = descendants(panel).filterIsInstance<TextView>()
+            .filter { it.isClickable && it.text == host.getText(resId) && isVisibleInPanel(it, panel) }
+        val translation = options[1]
+        translation.performClick()
+        assertEquals(LyricsContentDisplayMode.TRANSLATION_ONLY, LyricsSettingsStore.getContentDisplayMode(host))
+        assertTrue(translation.isSelected)
+        assertTrue(visibleOptions(R.string.ui_script_simplified).isEmpty())
+
+        val scriptLabel = descendants(panel).filterIsInstance<TextView>().single {
+            it.text == host.getText(R.string.ui_script_preference)
+        }
+        val scriptRow = scriptLabel.parent as View
+        assertTrue(scriptRow.isClickable)
+        assertTrue(descendants(scriptRow).filterIsInstance<TextView>().any { it.text == host.getText(R.string.ui_script_none) })
+        scriptRow.performClick()
+        visibleOptions(R.string.ui_script_traditional).single().performClick()
+
+        assertEquals(LyricsScriptPreference.TRADITIONAL, LyricsSettingsStore.getScriptPreference(host))
+        assertTrue(visibleOptions(R.string.ui_script_traditional).isEmpty())
+        assertTrue(descendants(scriptRow).filterIsInstance<TextView>().any {
+            it.text == host.getText(R.string.ui_script_traditional)
+        })
+        layoutPage(page, 360, 640)
+        scriptRow.performClick()
+        assertTrue(visibleOptions(R.string.ui_script_traditional).single().isSelected)
+    }
+
+    @Test fun displayControlsUseSwitchesThatFollowTheActualSettings() {
+        RuntimeEnvironment.setQualifiers("en-rUS-w360dp-h640dp-mdpi")
+        val host = host()
+        val graph = requireNotNull(controller).get().graph
+        val (_, panel) = openFloatingPanel(host, FloatingPanelId.DISPLAY_CONTROL)
+        val switches = descendants(panel).filterIsInstance<SwitchCompat>()
+        assertEquals(listOf("Drag lock", "Click-through"), switches.map { it.text.toString() })
+        val (lock, clickThrough) = switches
+        assertFalse(lock.isChecked)
+        assertFalse(clickThrough.isChecked)
+
+        lock.performClick()
+        assertTrue(lock.isChecked)
+        assertTrue(FloatingLyricsStyleStore.isLocked(host))
+        assertFalse(clickThrough.isChecked)
+        clickThrough.performClick()
+        assertTrue(clickThrough.isChecked)
+        assertTrue(FloatingLyricsStyleStore.isClickThrough(host))
+
+        graph.toggleFloatingLock()
+        graph.uiInvalidator.refreshFloatingControls()
+        assertFalse(lock.isChecked)
+        assertFalse(FloatingLyricsStyleStore.isLocked(host))
+        assertTrue(clickThrough.isChecked)
+    }
+
+    @Test fun offsetControlsGroupBothStepsAndOnlyResetAChangedSongOffset() {
+        RuntimeEnvironment.setQualifiers("en-rUS-w360dp-h640dp-mdpi")
+        val host = host()
+        host.setWordByWordLyricsEnabled(false)
+        host.setLyricsSwitchAnimationMode(LyricsSwitchAnimationMode.NONE)
+        val session = MediaSession(host, "floating-offset-test")
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        try {
+            val player = MediaController(host, session.sessionToken)
+            shadowOf(player).setPackageName("test.offset.player")
+            fun showSong(title: String) {
+                shadowOf(player).setMetadata(MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                    .putLong(MediaMetadata.METADATA_KEY_DURATION, 180_000L)
+                    .build())
+            }
+            showSong("First song")
+            shadowOf(host.getSystemService(MediaSessionManager::class.java)).addController(player)
+            MediaSourceStore.saveSelectedPackage(host, "test.offset.player")
+            val graph = requireNotNull(controller).get().graph
+            val mainLooper = shadowOf(Looper.getMainLooper())
+            graph.viewModel.selectPage(Page.FLOATING)
+            graph.viewModel.refreshForegroundState()
+            mainLooper.idle()
+
+            val (page, panel) = openFloatingPanel(host, FloatingPanelId.OFFSET)
+            val controls = descendants(panel).filterIsInstance<TextView>()
+            val reset = controls.single { it.text == host.getText(R.string.ui_reset_current_song_offset) }
+            assertFalse(reset.isEnabled)
+            assertTrue(controls.any { it.text == host.getText(R.string.ui_no_offset) })
+            val delayFine = controls.single { it.contentDescription == host.getText(R.string.ui_delay_0_1s) }
+            val delayCoarse = controls.single { it.contentDescription == host.getText(R.string.ui_delay_1s) }
+            val advanceFine = controls.single { it.contentDescription == host.getText(R.string.ui_advance_0_1s) }
+            val advanceCoarse = controls.single { it.contentDescription == host.getText(R.string.ui_advance_1s) }
+            assertEquals("0.1 s", delayFine.text)
+            assertEquals("1 s", delayCoarse.text)
+            assertTrue(delayFine.top < delayCoarse.top)
+            assertTrue(advanceFine.top < advanceCoarse.top)
+            assertEquals(delayFine.top, advanceFine.top)
+            assertTrue((delayFine.parent as View).left < (advanceFine.parent as View).left)
+
+            fun boundsInPanel(view: View) = Rect(0, 0, view.width, view.height).apply {
+                panel.offsetDescendantRectToMyCoords(view, this)
+            }
+            val resetBounds = boundsInPanel(reset)
+            val advanceBounds = boundsInPanel(advanceCoarse)
+            assertTrue(resetBounds.left > boundsInPanel(delayCoarse).left)
+            assertEquals(advanceBounds.right, resetBounds.right)
+            assertTrue(resetBounds.top >= advanceBounds.bottom)
+            assertTrue(reset.height >= host.dp(AirUiTokens.Layout.IconTouchSize))
+            assertNotNull(reset.compoundDrawablesRelative[0])
+            capturePanel(page, "options-en-offset-with-song")
+
+            delayFine.performClick()
+            assertTrue(reset.isEnabled)
+            assertTrue(controls.any { it.text == "Lyrics delayed by 0.10s" })
+            advanceCoarse.performClick()
+            assertTrue(controls.any { it.text == "Lyrics advanced by 0.90s" })
+
+            showSong("Second song")
+            graph.viewModel.refreshForegroundState()
+            mainLooper.idle()
+            assertFalse(reset.isEnabled)
+            assertTrue(controls.any { it.text == host.getText(R.string.ui_no_offset) })
+            showSong("First song")
+            graph.viewModel.refreshForegroundState()
+            mainLooper.idle()
+            assertTrue(reset.isEnabled)
+            assertTrue(controls.any { it.text == "Lyrics advanced by 0.90s" })
+
+            delayCoarse.performClick()
+            advanceFine.performClick()
+            assertFalse(reset.isEnabled)
+            advanceCoarse.performClick()
+            assertTrue(reset.isEnabled)
+            reset.performClick()
+            assertFalse(reset.isEnabled)
+            assertTrue(controls.any { it.text == host.getText(R.string.ui_no_offset) })
+        } finally {
+            ShadowChoreographer.setPaused(false)
+            session.release()
+        }
+    }
+
+    @Test fun reorganizedFloatingPanelsFitEnglishAndLargeChineseText() {
+        val app = RuntimeEnvironment.getApplication()
+        ThemeSettingsStore.setDark(app, true)
+        try {
+            for ((locale, width) in listOf("en-rUS" to 360, "zh-rCN" to 320)) {
+                RuntimeEnvironment.setQualifiers("$locale-w${width}dp-h640dp-mdpi")
+                RuntimeEnvironment.setFontScale(if (width == 320) 1.8f else 1f)
+                val host = host()
+                try {
+                    for (id in listOf(
+                        FloatingPanelId.DISPLAY_CONTROL, FloatingPanelId.OFFSET, FloatingPanelId.LINE_RANGE, FloatingPanelId.CONTENT
+                    )) {
+                        val (page, panel) = openFloatingPanel(host, id, width)
+                        assertTrue(panel.width in 1..width)
+                        val textViews = descendants(panel).filterIsInstance<TextView>()
+                            .filter { isVisibleInPanel(it, panel) && it.text.isNotEmpty() }
+                        for (label in textViews) {
+                            val bounds = Rect(0, 0, label.width, label.height)
+                            panel.offsetDescendantRectToMyCoords(label, bounds)
+                            assertTrue("$locale ${label.text}", bounds.left >= 0 && bounds.right <= panel.width)
+                            assertTrue("$locale ${label.text}", label.lineCount > 0)
+                            assertTrue((0 until label.lineCount).all { label.layout.getEllipsisCount(it) == 0 })
+                            if (label.isClickable) {
+                                assertTrue(label.width >= host.dp(48))
+                                assertTrue(label.height >= host.dp(48))
+                            }
+                        }
+                        capturePanel(page, "options-$locale-${id.name.lowercase()}")
+                    }
+                } finally {
+                    controller?.close()
+                    controller = null
+                }
+            }
+        } finally {
+            app.getSharedPreferences("app_theme", Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
+    private fun isVisibleInPanel(view: View, panel: View): Boolean =
+        generateSequence(view) { it.parent as? View }
+            .takeWhile { it !== panel }
+            .all { it.visibility == View.VISIBLE }
+
+    private fun openFloatingPanel(host: MainUiHost, id: FloatingPanelId, width: Int = 360): Pair<View, ViewGroup> {
+        host.interactions.panel = null
+        val scope = FloatingPageScope(host)
+        val page = scope.createView()
+        layoutPage(page, width, 640)
+        scope.restoringPanel = true
+        scope.panelOpeners.getValue(id).invoke()
+        scope.restoringPanel = false
+        layoutPage(page, width, 640)
+        return page to requireNotNull(scope.activeBubble)
+    }
+
     @Test fun interludeSettingsFitAndAdjustInEnglishAndChinese() {
         for ((locale, unitLabel) in listOf("en-rUS" to "s", "zh-rCN" to "秒")) {
             for (width in listOf(390, 320)) {
@@ -343,22 +597,24 @@ class CompactSettingsLayoutTest {
                     scope.panelOpeners.getValue(FloatingPanelId.INTERLUDE_ANIMATION).invoke()
                     val panel = requireNotNull(scope.activeBubble)
                     val toggle = descendants(panel).filterIsInstance<SwitchCompat>().single()
-                    val expectedToggle = if (locale == "zh-rCN") "显示间奏点" else "Show interlude dots"
+                    val expectedToggle = if (locale == "zh-rCN") "启用" else "Enable"
                     assertEquals(expectedToggle, toggle.text)
-                    val value = descendants(panel).filterIsInstance<TextView>().single {
-                        it.text.toString() == "9 $unitLabel"
-                    }
-                    val controls = value.parent as View
+                    val labels = descendants(panel).filterIsInstance<TextView>()
+                    val value = labels.single { it.text.toString() == "≥ 9 $unitLabel" }
+                    val gapLabel = labels.single { it.text.toString() == if (locale == "zh-rCN") "歌词间隔" else "Lyrics gap" }
+                    val effect = labels.single { it.text.toString() == if (locale == "zh-rCN") "圆点" else "Dots" }
                     assertFalse(toggle.isChecked)
-                    assertEquals(View.GONE, controls.visibility)
+                    assertFalse(isVisibleInPanel(value, panel))
+                    assertFalse(isVisibleInPanel(effect, panel))
 
                     toggle.performClick()
                     assertTrue(toggle.isChecked)
-                    assertEquals(View.VISIBLE, controls.visibility)
-                    val decrease = descendants(controls).single {
+                    assertTrue(isVisibleInPanel(value, panel))
+                    assertTrue(isVisibleInPanel(effect, panel))
+                    val decrease = descendants(panel).single {
                         it.contentDescription == host.getText(R.string.ui_interlude_decrease_interval)
                     }
-                    val increase = descendants(controls).single {
+                    val increase = descendants(panel).single {
                         it.contentDescription == host.getText(R.string.ui_interlude_increase_interval)
                     }
                     val warningText = if (locale == "zh-rCN") {
@@ -366,22 +622,22 @@ class CompactSettingsLayoutTest {
                     } else {
                         "With short intervals, long lines may be mistaken for interludes."
                     }
-                    fun warning() = descendants(controls).filterIsInstance<TextView>()
+                    fun warning() = labels
                         .firstOrNull { it.text.toString() == warningText }
 
                     assertNotEquals(View.VISIBLE, warning()?.visibility)
                     decrease.performClick()
-                    assertEquals("8 $unitLabel", value.text)
+                    assertEquals("≥ 8 $unitLabel", value.text)
                     assertNotEquals(View.VISIBLE, warning()?.visibility)
                     decrease.performClick()
-                    assertEquals("7 $unitLabel", value.text)
+                    assertEquals("≥ 7 $unitLabel", value.text)
                     assertEquals(View.VISIBLE, warning()?.visibility)
                     increase.performClick()
                     assertNotEquals(View.VISIBLE, warning()?.visibility)
 
                     repeat(3) { decrease.performClick() }
                     assertFalse(decrease.isEnabled)
-                    assertEquals("5 $unitLabel", value.text)
+                    assertEquals("≥ 5 $unitLabel", value.text)
                     assertEquals(View.VISIBLE, warning()?.visibility)
                     assertEquals(5, LyricsSettingsStore.getInterludeSettings(host).minimumIntervalSeconds)
 
@@ -391,17 +647,20 @@ class CompactSettingsLayoutTest {
                         assertTrue(button.height >= host.dp(48))
                         assertTrue(button.width >= host.dp(48))
                     }
-                    for (label in listOf(toggle, value, requireNotNull(warning()))) {
+                    for (label in listOf(toggle, gapLabel, value, effect, requireNotNull(warning()))) {
                         assertTrue(label.lineCount > 0)
                         assertTrue((0 until label.lineCount).all { label.layout.getEllipsisCount(it) == 0 })
                     }
+                    assertTrue(decrease.right <= value.left)
+                    assertTrue(value.right <= increase.left)
                     capturePanel(page, "$locale-interlude-warning-$width")
 
                     increase.performClick()
                     assertTrue(decrease.isEnabled)
-                    assertEquals("6 $unitLabel", value.text)
+                    assertEquals("≥ 6 $unitLabel", value.text)
                     toggle.performClick()
-                    assertEquals(View.GONE, controls.visibility)
+                    assertFalse(isVisibleInPanel(value, panel))
+                    assertFalse(isVisibleInPanel(effect, panel))
                     assertFalse(LyricsSettingsStore.getInterludeSettings(host).enabled)
                     assertEquals(6, LyricsSettingsStore.getInterludeSettings(host).minimumIntervalSeconds)
                 } finally {
@@ -571,14 +830,18 @@ class CompactSettingsLayoutTest {
 
     private fun capturePanel(page: View, name: String) {
         val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
-        Canvas(bitmap).apply {
-            drawColor((page.context as MainUiHost).colorBackground)
-            page.draw(this)
+        try {
+            Canvas(bitmap).apply {
+                drawColor((page.context as MainUiHost).colorBackground)
+                page.draw(this)
+            }
+            val screenshot = File(System.getProperty("java.io.tmpdir"), "airlyrics-floating-$name.png")
+            screenshot.outputStream().use { output ->
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "Could not save $screenshot" }
+            }
+        } finally {
+            bitmap.recycle()
         }
-        File("/tmp", "airlyrics-floating-$name.png").outputStream().use {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
-        bitmap.recycle()
     }
 
     private fun focusWindow(decor: View, focused: Boolean) {

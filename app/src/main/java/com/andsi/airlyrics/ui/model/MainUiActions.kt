@@ -26,7 +26,7 @@ internal data class MainUiActions(
     val toggleDisplayScope: () -> Boolean,
     val chooseDisplayScopeApps: () -> Unit,
     val reloadFloatingLyrics: () -> Unit,
-    val currentLyricsOffsetSummary: () -> String,
+    val currentLyricsOffsetMs: () -> Long?,
     val adjustLyricsOffsetForCurrentMedia: (Long) -> Long?,
     val resetLyricsOffsetForCurrentMedia: () -> Boolean,
     val requestOverlayPermission: () -> Unit,

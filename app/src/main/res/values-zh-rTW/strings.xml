@@ -27,6 +27,7 @@
     <string name="ui_about">關於</string>
     <string name="ui_active_players">可選播放器</string>
     <string name="ui_adjustment_mode">調整模式</string>
+    <string name="ui_advance">提前</string>
     <string name="ui_advance_0_1s">提前 0.1s</string>
     <string name="ui_advance_1s">提前 1s</string>
     <string name="ui_airlyrics_floating_lyrics">AirLyrics 懸浮歌詞</string>
@@ -85,8 +86,6 @@
     <string name="ui_choose_apps">選擇應用程式</string>
     <string name="ui_clean_letters">純淨</string>
     <string name="ui_click_through">穿透</string>
-    <string name="ui_click_through_off">點擊穿透：已關閉</string>
-    <string name="ui_click_through_on">點擊穿透：已開啟</string>
     <string name="ui_clickable">可點擊</string>
     <string name="ui_collapse_preview">收起預覽</string>
     <string name="ui_expand_preview">展開預覽</string>
@@ -105,8 +104,10 @@
     <string name="ui_current_song_lyrics">目前歌曲歌詞</string>
     <string name="ui_custom">自訂</string>
     <string name="ui_cyan">青</string>
+    <string name="ui_delay">延後</string>
     <string name="ui_delay_0_1s">延後 0.1s</string>
     <string name="ui_delay_1s">延後 1s</string>
+    <string name="ui_offset_step_seconds">%1$s 秒</string>
     <string name="ui_delete">刪除</string>
     <string name="ui_delete_all_saved_lyrics">刪除所有儲存的歌詞</string>
     <string name="ui_delete_all_saved_lyrics_confirm">刪除所有儲存的歌詞？</string>
@@ -122,8 +123,7 @@
     <string name="ui_display_scope_usage_hint">「使用情況存取權」僅用於判斷所選應用程式是否可見，不會讀取或上傳應用程式內容。</string>
     <string name="ui_disable_display_scope">關閉</string>
     <string name="ui_enable_display_scope">啟用</string>
-    <string name="ui_drag_lock_off">拖動鎖定：已關閉</string>
-    <string name="ui_drag_lock_on">拖動鎖定：已開啟</string>
+    <string name="ui_drag_lock">拖動鎖定</string>
     <string name="ui_draggable">可拖動</string>
     <string name="ui_draggable_click_through">可拖動 · 已穿透</string>
     <string name="ui_english">English</string>
@@ -262,8 +262,12 @@
     <string name="ui_opacity">不透明度</string>
     <string name="ui_grant_usage_access">授予使用情況存取權</string>
     <string name="ui_orange">橙色</string>
+    <string name="ui_content_original">原文</string>
+    <string name="ui_content_translation">翻譯</string>
+    <string name="ui_content_both">全部</string>
     <string name="ui_original_only">僅原文</string>
     <string name="ui_original_translation">原文 + 翻譯</string>
+    <string name="ui_translation_original">翻譯 + 原文</string>
     <string name="ui_overlay">懸浮視窗權限</string>
     <string name="ui_overlay_and_notification_permissions">權限與語言</string>
     <string name="ui_overlay_description">在其他應用程式上層顯示歌詞</string>
@@ -376,10 +380,12 @@
     <string name="ui_stopped">已停止</string>
     <string name="ui_switch_animation">歌詞切換動畫</string>
     <string name="ui_interlude_animation">間奏動畫</string>
-    <string name="ui_show_interlude_dots">顯示間奏點</string>
-    <string name="ui_interlude_minimum_interval">最短間隔</string>
+    <string name="ui_enable">啟用</string>
+    <string name="ui_interlude_minimum_interval">歌詞間隔</string>
+    <string name="ui_interlude_effect">效果</string>
+    <string name="ui_interlude_dots">圓點</string>
     <string name="ui_interlude_low_interval_warning">短間隔可能把長句判為間奏。</string>
-    <string name="ui_interlude_interval_value">%1$d 秒</string>
+    <string name="ui_interlude_interval_value">≥ %1$d 秒</string>
     <string name="ui_interlude_decrease_interval">縮短間隔</string>
     <string name="ui_interlude_increase_interval">延長間隔</string>
     <string name="ui_lyrics_interlude">間奏</string>
@@ -508,7 +514,7 @@
     <string name="ui_batch_export_failed">匯出失敗，請嘗試其他儲存位置。</string>
     <string name="ui_batch_export_restricted">不支援匯出</string>
     <string name="ui_batch_deselect_all">取消全選</string>
-    <string name="ui_word_animation">逐字動效</string>
+    <string name="ui_word_animation">樣式</string>
     <string name="ui_animation_classic">經典</string>
     <string name="ui_animation_spicy">Spicy</string>
     <string name="search_lyrics">搜尋歌詞</string>

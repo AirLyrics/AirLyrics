@@ -225,7 +225,7 @@ class FloatingColorPanelTest {
         open(FloatingPanelId.BACKGROUND)
         host.applyFloatingStyle(host.floatingStyle().copy(
             backgroundEnabled = true, backgroundAlpha = 123, backgroundColor = Color.rgb(9, 19, 29),
-            backgroundBlurPercent = 35
+            backgroundBlurPercent = 35, cornerRadiusDp = 6
         ))
         scope.panelOpeners.getValue(FloatingPanelId.BACKGROUND).invoke()
         layout()
@@ -250,6 +250,11 @@ class FloatingColorPanelTest {
         drag(blur, 0.8f)
         val blurPercent = host.floatingStyle().backgroundBlurPercent
         assertTrue(blurPercent > initial.backgroundBlurPercent)
+        val cornerRadius = visible(panel()).filterIsInstance<SeekBar>().single {
+            it.contentDescription == host.getString(R.string.ui_corner_radius)
+        }
+        drag(cornerRadius, 0.8f)
+        assertTrue(host.floatingStyle().cornerRadiusDp > initial.cornerRadiusDp)
         val alpha = host.floatingStyle().backgroundAlpha
         action(R.string.ui_blue).performClick()
         assertEquals(Color.rgb(66, 165, 245), host.floatingStyle().backgroundColor)
@@ -277,6 +282,7 @@ class FloatingColorPanelTest {
         assertEquals(defaults.backgroundColor, host.floatingStyle().backgroundColor)
         assertEquals(defaults.backgroundAlpha, host.floatingStyle().backgroundAlpha)
         assertEquals(defaults.backgroundBlurPercent, host.floatingStyle().backgroundBlurPercent)
+        assertEquals(defaults.cornerRadiusDp, host.floatingStyle().cornerRadiusDp)
         assertEquals(defaults.backgroundEnabled, host.floatingStyle().backgroundEnabled)
         assertEquals(initial.textColor, host.floatingStyle().textColor)
         assertEquals(initial.shadowColor, host.floatingStyle().shadowColor)
@@ -316,8 +322,12 @@ class FloatingColorPanelTest {
                 val blur = visible(bubble).filterIsInstance<SeekBar>().single {
                     it.contentDescription == host.getString(R.string.ui_blur_amount)
                 }
+                val cornerRadius = visible(bubble).filterIsInstance<SeekBar>().single {
+                    it.contentDescription == host.getString(R.string.ui_corner_radius)
+                }
                 val opacityBounds = bounds(opacity)
                 val blurBounds = bounds(blur)
+                val cornerBounds = bounds(cornerRadius)
                 assertEquals(opacityBounds.left, blurBounds.left)
                 assertEquals(opacityBounds.right, blurBounds.right)
                 assertTrue(bounds(toggle).bottom <= opacityBounds.top)
@@ -325,8 +335,13 @@ class FloatingColorPanelTest {
                 assertTrue(opacity.width >= host.dp(96))
                 assertTrue(opacity.height >= host.dp(48))
                 assertTrue(blur.height >= host.dp(48))
+                assertTrue(blurBounds.bottom <= cornerBounds.top)
+                assertTrue(cornerRadius.height >= host.dp(48))
                 val scroll = visible(bubble).filterIsInstance<ScrollView>().single()
                 assertTrue(blurBounds.bottom <= scroll.bottom)
+                scroll.scrollBy(0, (cornerBounds.bottom - scroll.bottom).coerceAtLeast(0))
+                assertTrue(bounds(cornerRadius).bottom <= scroll.bottom)
+                scroll.scrollTo(0, 0)
                 visible(bubble).filterIsInstance<TextView>().forEach textViews@ { text ->
                     val textLayout = text.layout ?: return@textViews
                     repeat(textLayout.lineCount) { line ->
@@ -519,7 +534,11 @@ class FloatingColorPanelTest {
     }
 
     @Test fun layoutUndoRestoresOnlyTheLatestEditOrAllChangesFromOneReset() {
+        FloatingLyricsStyleStore.setCornerRadius(RuntimeEnvironment.getApplication(), 7)
         open(FloatingPanelId.WINDOW_LAYOUT)
+        assertTrue(visible(panel()).filterIsInstance<SeekBar>().none {
+            it.contentDescription == host.getString(R.string.ui_corner_radius)
+        })
         fun slider(label: Int) = visible(panel()).filterIsInstance<SeekBar>().single {
             it.contentDescription == host.getString(label)
         }
@@ -1125,6 +1144,7 @@ class FloatingColorPanelTest {
 
         swatch.performClick()
         assertTrue(swatch.removalArmed)
+        assertNull(swatch.tooltipText)
         capture("delete-armed")
         assertEquals(applied, host.floatingStyle())
         assertEquals(listOf(blue, other), FloatingColorSwatchStore.colors(host))

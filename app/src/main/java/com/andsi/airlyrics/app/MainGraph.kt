@@ -479,7 +479,8 @@ internal class MainGraph(
             refreshTabs = overlayPermissionChanged &&
                 !floatingVisibilityChanged && !floatingDesiredVisibilityChanged,
             refreshFloatingChrome = floatingVisibilityChanged || floatingDesiredVisibilityChanged,
-            refreshFloatingControls = floatingControlsChanged || floatingContentChanged,
+            refreshFloatingControls = floatingControlsChanged || floatingContentChanged ||
+                (latest.currentPage == Page.FLOATING && mediaChanged),
             refreshFloatingPreview = floatingContentChanged,
             refreshFloatingDisplayScope =
                 latest.currentPage == Page.FLOATING && usageStatsChanged,

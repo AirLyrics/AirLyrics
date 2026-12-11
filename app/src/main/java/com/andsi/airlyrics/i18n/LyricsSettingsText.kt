@@ -9,6 +9,7 @@ import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
 import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
+import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 
 internal fun Context.localizedLyricsSourceTitle(
     lyricsSearchSource: LyricsSearchSource
@@ -59,6 +60,7 @@ internal fun Context.localizedLyricsContentModeTitle(mode: LyricsContentDisplayM
 @StringRes
 internal fun lyricsContentModeTitleRes(mode: LyricsContentDisplayMode): Int = when (mode) {
     LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION -> R.string.ui_original_translation
+    LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL -> R.string.ui_translation_original
     LyricsContentDisplayMode.ORIGINAL_ONLY -> R.string.ui_original_only
     LyricsContentDisplayMode.TRANSLATION_ONLY -> R.string.ui_translation_only
 }
@@ -92,4 +94,12 @@ internal fun lyricsSwitchAnimationTitleRes(mode: LyricsSwitchAnimationMode): Int
     LyricsSwitchAnimationMode.NONE -> R.string.ui_off
     LyricsSwitchAnimationMode.FADE -> R.string.ui_soft_fade
     LyricsSwitchAnimationMode.SPICY -> R.string.ui_animation_spicy
+}
+
+internal fun Context.localizedWordByWordAnimationTitle(mode: WordByWordAnimationMode): String {
+    val titleRes = when (mode) {
+        WordByWordAnimationMode.CLASSIC -> R.string.ui_animation_classic
+        WordByWordAnimationMode.SPICY -> R.string.ui_animation_spicy
+    }
+    return getString(titleRes)
 }

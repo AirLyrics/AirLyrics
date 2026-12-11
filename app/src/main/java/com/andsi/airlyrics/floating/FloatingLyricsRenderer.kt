@@ -443,33 +443,15 @@ internal class FloatingLyricsRenderer(
             val rendered = LyricsDisplayPolicy.render(
                 contentMode, original, translation, scriptPreferenceProvider()
             )
-            if (rendered.primary.isNotBlank()) {
-                val showsTranslationOnly = contentMode == LyricsContentDisplayMode.TRANSLATION_ONLY ||
-                    (rendered.secondary == null && rendered.primary.trim() != original.trim())
+            val showsTranslationOnly = contentMode == LyricsContentDisplayMode.TRANSLATION_ONLY ||
+                (rendered.secondary == null && rendered.primary != original)
+            rendered.forEachDisplayPart { partIndex, part ->
+                val isTranslation = partIndex == 1 || showsTranslationOnly
                 renderedLines += when {
-                    wordByWordLine == null -> rendered.primary
-                    showsTranslationOnly && wordByWordLine.translatedSegments.isNotEmpty() ->
-                        wordByWordLineSpan(
-                            wordByWordLine,
-                            rendered.primary,
-                            positionMs,
-                            wordByWordLine.translatedSegments
-                        )
-                    showsTranslationOnly -> rendered.primary
-                    else -> wordByWordLineSpan(wordByWordLine, rendered.primary, positionMs)
-                }
-            }
-            rendered.secondary?.takeIf { it.isNotBlank() }?.let { secondary ->
-                val translatedSegments = wordByWordLine?.translatedSegments.orEmpty()
-                renderedLines += when {
-                    wordByWordLine == null -> secondary
-                    translatedSegments.isNotEmpty() -> wordByWordLineSpan(
-                        wordByWordLine,
-                        secondary,
-                        positionMs,
-                        translatedSegments
-                    )
-                    else -> secondary
+                    wordByWordLine == null -> part
+                    !isTranslation -> wordByWordLineSpan(wordByWordLine, part, positionMs)
+                    wordByWordLine.translatedSegments.isEmpty() -> part
+                    else -> wordByWordLineSpan(wordByWordLine, part, positionMs, wordByWordLine.translatedSegments)
                 }
             }
         }

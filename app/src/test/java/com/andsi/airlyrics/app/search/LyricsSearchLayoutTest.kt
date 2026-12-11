@@ -810,6 +810,7 @@ class LyricsSearchLayoutTest {
             assertEquals(copyLabel, copyLyrics.contentDescription)
             assertEquals(activity.getString(R.string.search_copy_translation), copyTranslation.contentDescription)
             for (button in listOf(copyLyrics, copyTranslation)) {
+                assertNull(button.tooltipText)
                 val row = button.parent as ViewGroup
                 assertEquals(row.width, button.right)
                 assertTrue(row.getChildAt(0).right <= button.left)

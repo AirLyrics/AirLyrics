@@ -132,7 +132,6 @@ internal class SettingsPanelHeader(
     private fun action(icon: Int, label: Int, onClick: () -> Unit) = FrameLayout(host).apply {
         layoutParams = LayoutParams(host.dp(AirUiTokens.Layout.IconTouchSize), host.dp(AirUiTokens.Layout.IconTouchSize))
         contentDescription = host.getString(label)
-        tooltipText = contentDescription
         isFocusable = true
         addView(host.airIconView(icon, host.colorTextMuted).apply {
             background = GradientDrawable().apply {
