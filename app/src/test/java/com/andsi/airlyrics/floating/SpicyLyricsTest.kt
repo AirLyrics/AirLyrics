@@ -8,6 +8,7 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
+import com.andsi.airlyrics.core.model.LyricsGlowStyle
 import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.media.PlaybackClock
@@ -243,6 +244,87 @@ class SpicyLyricsTest {
             pixels(view)
         }
         assertTrue("The red user shadow must survive the cyan dynamic glow", redPixels(pixels(view)) > 0)
+    }
+
+    @Test fun hideUnsungWordsFollowsPlaybackEvenOnEllipsizedLines() {
+        for (mode in WordByWordAnimationMode.entries) for (ellipsized in listOf(false, true)) {
+            val lyric = "AA      MMMMMMMMMM"
+            val line = WordByWordLine(500, 3500, lyric, listOf(
+                WordByWordSegment("AA", 500, 1100),
+                WordByWordSegment("      MMMMMMMMMM", 1500, 3500)
+            ))
+            val view = FloatingLyricsTextView(context).apply {
+                layoutParams = android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                textSize = 24f
+                setTextColor(Color.WHITE)
+                setShadowLayer(3f, 3f, 2f, Color.RED)
+                if (ellipsized) {
+                    setSingleLine(true)
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }
+            }
+            val clock = PlaybackClock { 0L }
+            var hideUnsungWords = false
+            val renderer = FloatingLyricsRenderer(
+                textViewProvider = { view },
+                playbackClock = clock,
+                wordByWordLyricsEnabledProvider = { true },
+                wordByWordAnimationModeProvider = { mode },
+                glowStyleProvider = { LyricsGlowStyle(enabled = mode == WordByWordAnimationMode.SPICY) },
+                hideUnsungWordsProvider = { hideUnsungWords },
+            )
+            fun layoutLyrics() {
+                val width = if (ellipsized) {
+                    kotlin.math.ceil(view.paint.measureText("AA      MMM")).toInt() +
+                        view.compoundPaddingLeft + view.compoundPaddingRight
+                } else 500
+                view.measure(exact(width), exact(150))
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+            }
+            fun inkAfter(offset: Int): Boolean {
+                val x = view.compoundPaddingLeft + view.layout.getPrimaryHorizontal(offset).toInt()
+                val image = pixels(view)
+                return image.indices.any { it % view.width >= x && Color.alpha(image[it]) > 0 }
+            }
+            fun seek(positionMs: Long) {
+                clock.update(positionMs, false)
+                renderer.tick()
+            }
+
+            clock.update(700, false)
+            renderer.parseAndShow("[00:00.50]$lyric", wordByWordLines = listOf(line), emptyText = "")
+            layoutLyrics()
+            if (ellipsized) assertTrue("The narrow $mode fixture must truncate the lyric", view.layout.getEllipsisCount(0) > 0)
+            assertTrue("Unsung text is visible by default in $mode", inkAfter(lyric.indexOf('M')))
+            val startOfSecond = view.compoundPaddingLeft + view.layout.getPrimaryHorizontal(lyric.indexOf('M'))
+
+            hideUnsungWords = true
+            clock.update(499, false)
+            renderer.refresh(preserveTextAnimation = true)
+            layoutLyrics()
+            val layout = view.layout
+            assertEquals(startOfSecond, view.compoundPaddingLeft + layout.getPrimaryHorizontal(lyric.indexOf('M')))
+            assertTrue("The first timed line starts without glyphs or shadows in $mode",
+                pixels(view).all { Color.alpha(it) == 0 })
+
+            seek(700)
+            assertTrue("The first segment must be visible in $mode", pixels(view).any { Color.alpha(it) > 0 })
+            assertFalse("The second segment and its effects are hidden in $mode", inkAfter(lyric.indexOf('M')))
+            seek(1500)
+            assertTrue("The second segment is revealed at its start in $mode",
+                inkAfter(if (ellipsized) lyric.indexOf('M') else lyric.lastIndex))
+            seek(1499)
+            assertFalse("Seeking backward hides the segment again in $mode", inkAfter(lyric.indexOf('M')))
+            assertSame(layout, view.layout)
+
+            hideUnsungWords = false
+            renderer.refresh(preserveTextAnimation = true)
+            layoutLyrics()
+            assertTrue("Turning off the setting restores upcoming text in $mode", inkAfter(lyric.indexOf('M')))
+        }
     }
 
     private fun exact(size: Int) = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)

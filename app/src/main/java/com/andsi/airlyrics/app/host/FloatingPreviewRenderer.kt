@@ -1,6 +1,7 @@
 package com.andsi.airlyrics.app.host
 
 import android.animation.ValueAnimator
+import android.icu.text.BreakIterator
 import android.os.SystemClock
 import android.text.SpannableString
 import android.text.SpannableStringBuilder
@@ -24,35 +25,50 @@ import com.andsi.airlyrics.lyrics.WordByWordSegment
 import com.andsi.airlyrics.ui.model.FloatingPreviewHighlightProgress
 import com.andsi.airlyrics.ui.model.FloatingPreviewPlayback
 import com.andsi.airlyrics.ui.pages.floating.FloatingPageTokens
+import java.util.Locale
 
 internal fun applyPreviewLyricsHighlight(
     text: SpannableStringBuilder,
     currentLine: String,
     start: Int,
     color: Int,
-    classic: Boolean = false
+    classic: Boolean = false,
+    hideUnsungWords: Boolean = false,
 ) {
-    val words = Regex("\\S+").findAll(currentLine).toList()
+    val words = if (hideUnsungWords) previewWordRanges(currentLine)
+    else Regex("\\S+").findAll(currentLine).map { it.range }.toList()
     var time = 0L
-    val segments = words.mapIndexed { index, word ->
+    val segments = words.mapIndexed { index, range ->
+        val word = currentLine.substring(range)
         if (classic) {
             val fill = FloatingPageTokens.PREVIEW_CLASSIC_FILL_MS
             time = fill
-            WordByWordSegment(word.value, fill * word.range.first / currentLine.length,
-                fill * (word.range.last + 1) / currentLine.length)
+            WordByWordSegment(word, fill * range.first / currentLine.length,
+                fill * (range.last + 1) / currentLine.length)
         } else {
             val duration = if (index == words.lastIndex) 1800L else 450L
-            WordByWordSegment(word.value, time, time + duration).also { time += duration }
+            WordByWordSegment(word, time, time + duration).also { time += duration }
         }
     }
     val line = WordByWordLine(0L, time, currentLine, segments)
     for (timing in spicyTimings(line, currentLine, allowEmphasis = !classic)) {
         text.setSpan(
-            SpicyLyricsSpan(timing, color, haloOnly = classic),
+            SpicyLyricsSpan(timing, color, haloOnly = classic, hideUnsungWords = hideUnsungWords),
             start + timing.start,
             start + timing.end,
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
         )
+    }
+}
+
+private fun previewWordRanges(text: String): List<IntRange> = buildList {
+    val words = BreakIterator.getWordInstance(Locale.ROOT).apply { setText(text) }
+    var start = words.first()
+    var end = words.next()
+    while (end != BreakIterator.DONE) {
+        if (text.substring(start, end).isNotBlank()) add(start until end)
+        start = end
+        end = words.next()
     }
 }
 

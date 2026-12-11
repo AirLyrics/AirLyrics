@@ -126,6 +126,8 @@ internal interface FloatingUiHost {
     fun setInterludeMinimumIntervalSeconds(seconds: Int)
     fun wordByWordAnimationMode(): WordByWordAnimationMode
     fun setWordByWordAnimationMode(mode: WordByWordAnimationMode)
+    fun hideUnsungWords(): Boolean
+    fun setHideUnsungWords(enabled: Boolean)
     fun wordByWordLyricsEnabled(): Boolean
     fun setLyricsContentDisplayMode(mode: LyricsContentDisplayMode)
     fun setLyricsScriptPreference(preference: LyricsScriptPreference)

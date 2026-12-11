@@ -23,6 +23,7 @@ object LyricsSettingsStore {
     private const val KEY_SCRIPT_PREFERENCE = "script_preference"
     private const val KEY_LINE_DISPLAY_MODE = "line_display_mode"
     private const val KEY_WORD_BY_WORD_ANIMATION_MODE = "word_by_word_animation_mode"
+    private const val KEY_HIDE_UNSUNG_WORDS = "hide_unsung_words"
     private const val KEY_SWITCH_ANIMATION_MODE = "switch_animation_mode"
     private const val KEY_INTERLUDE_ANIMATION_ENABLED = "interlude_animation_enabled"
     private const val KEY_INTERLUDE_MINIMUM_INTERVAL_SECONDS = "interlude_minimum_interval_seconds"
@@ -187,6 +188,12 @@ object LyricsSettingsStore {
         store(context).setString(KEY_WORD_BY_WORD_ANIMATION_MODE, mode.key)
     }
 
+    fun hideUnsungWords(context: Context): Boolean = store(context).getBoolean(KEY_HIDE_UNSUNG_WORDS, false)
+
+    fun setHideUnsungWords(context: Context, enabled: Boolean) {
+        store(context).setBoolean(KEY_HIDE_UNSUNG_WORDS, enabled)
+    }
+
     fun getSettings(context: Context): LyricsSettings {
         return LyricsSettings(
             lyricsSearchSources = getLyricsSearchSources(context),
@@ -197,7 +204,8 @@ object LyricsSettingsStore {
             lineDisplayMode = getLineDisplayMode(context),
             switchAnimationMode = getSwitchAnimationMode(context),
             wordByWordLyricsEnabled = isWordByWordLyricsEnabled(context),
-            wordByWordAnimationMode = getWordByWordAnimationMode(context)
+            wordByWordAnimationMode = getWordByWordAnimationMode(context),
+            hideUnsungWords = hideUnsungWords(context)
         )
     }
 

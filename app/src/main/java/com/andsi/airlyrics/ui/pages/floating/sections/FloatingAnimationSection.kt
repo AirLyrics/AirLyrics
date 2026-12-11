@@ -166,12 +166,20 @@ private fun FloatingPageScope.addWordAnimationControls(panel: LinearLayout) = wi
     }.apply {
         isVisible = enabled
     }
+    val hideUnsung = panelSwitch(host, getString(R.string.ui_hide_unsung_words), hideUnsungWords()) { checked ->
+        setHideUnsungWords(checked)
+        applyLyricsDisplaySettingsChanged()
+    }.apply {
+        isVisible = enabled
+    }
     panel.addView(panelSwitch(host, getString(R.string.ui_enable), enabled) { checked ->
         styleRow.beginFloatingPanelChange()
         styleRow.isVisible = checked
+        hideUnsung.isVisible = checked
         applyWordByWordLyricsChanged(checked)
     })
     panel.addView(styleRow)
+    panel.addView(hideUnsung)
 }
 
 private fun FloatingPageScope.addInterludeAnimationControls(panel: LinearLayout) = with(host) {

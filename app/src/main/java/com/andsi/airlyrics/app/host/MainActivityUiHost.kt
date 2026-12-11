@@ -352,7 +352,7 @@ internal class MainActivityUiHost(
         start: Int,
         color: Int,
         classic: Boolean
-    ) = applyPreviewLyricsHighlight(text, currentLine, start, color, classic)
+    ) = applyPreviewLyricsHighlight(text, currentLine, start, color, classic, hideUnsungWords = hideUnsungWords())
 
     override fun applyAnimatedFloatingPreviewLine(
         text: android.text.SpannableStringBuilder,
@@ -448,6 +448,8 @@ internal class MainActivityUiHost(
 
     override fun wordByWordAnimationMode() = LyricsSettingsStore.getWordByWordAnimationMode(this)
     override fun setWordByWordAnimationMode(mode: WordByWordAnimationMode) = LyricsSettingsStore.setWordByWordAnimationMode(this, mode)
+    override fun hideUnsungWords() = LyricsSettingsStore.hideUnsungWords(this)
+    override fun setHideUnsungWords(enabled: Boolean) = LyricsSettingsStore.setHideUnsungWords(this, enabled)
     override fun wordByWordLyricsEnabled(): Boolean = LyricsSettingsStore.isWordByWordLyricsEnabled(this)
     override fun setLyricsContentDisplayMode(mode: LyricsContentDisplayMode) = LyricsSettingsStore.setContentDisplayMode(this, mode)
     override fun setLyricsLineDisplayMode(mode: LyricsLineDisplayMode) = LyricsSettingsStore.setLineDisplayMode(this, mode)

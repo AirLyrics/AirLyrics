@@ -519,6 +519,7 @@ TTML de tiempo por palabra:
     <string name="ui_batch_export_restricted">Exportación no disponible</string>
     <string name="ui_batch_deselect_all">Deseleccionar todo</string>
     <string name="ui_word_animation">Estilo</string>
+    <string name="ui_hide_unsung_words">Ocultar palabras por cantar</string>
     <string name="ui_animation_classic">Clásica</string>
     <string name="ui_animation_spicy">Spicy</string>
     <string name="search_lyrics">Buscar letras</string>

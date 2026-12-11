@@ -105,6 +105,24 @@ class FloatingPreviewRenderingTest {
     }
 
     @Test
+    fun hidingUnsungWordsRevealsAnUnspacedPreviewInBothStyles() {
+        val lyric = "これは歌詞プレビューの一行です"
+        for (classic in listOf(false, true)) {
+            val view = preview(SpannableStringBuilder(lyric).apply {
+                applyPreviewLyricsHighlight(this, lyric, 0, Color.CYAN, classic, hideUnsungWords = true)
+            })
+            view.syncPreviewVisibility(true)
+            var position = 0L
+            view.updateSpicyPlayback({ position }, false)
+            measure(view, 500)
+            val firstInk = firstRowRightEdges(view).first
+            position = 10_000L
+            val finalInk = firstRowRightEdges(view).first
+            assertTrue("The preview should start with only part of the lyric visible", firstInk in 0 until finalInk)
+        }
+    }
+
+    @Test
     fun glowInkCannotPaintOutsideTheViewDuringFade() {
         val view = preview(SpannableStringBuilder("Glow").apply {
             applyPreviewLyricsHighlight(this, toString(), 0, Color.CYAN)

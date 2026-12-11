@@ -939,7 +939,9 @@ class FloatingPanelMotionTest {
         settle()
 
         val panel = requireNotNull(scope.activeBubble)
-        val toggle = all(panel).filterIsInstance<SwitchCompat>().single()
+        val toggle = all(panel).filterIsInstance<SwitchCompat>().single { it.text == host.getText(R.string.ui_enable) }
+        fun hideUnstartedToggle() = all(panel).filterIsInstance<SwitchCompat>()
+            .singleOrNull { it.isShown && it.text.toString() == "隐藏未唱到的字" }
         val tile = all(page).single {
             it.getTag(R.id.interaction_anchor) == "panel:${FloatingPanelId.WORD_BY_WORD.name}"
         }
@@ -955,12 +957,18 @@ class FloatingPanelMotionTest {
 
         assertEquals("启用", toggle.text)
         assertNull(styleLabel())
+        assertNull(hideUnstartedToggle())
         assertSummary(R.string.ui_off)
         toggle.performClick()
         settle()
         assertStyle(R.string.ui_animation_classic)
         assertSummary(R.string.ui_animation_classic)
         assertTrue(popupChoices().isEmpty())
+        val hideUnstarted = hideUnstartedToggle()
+        assertNotNull("The word lyrics panel must offer a switch to hide unsung text", hideUnstarted)
+        assertFalse(requireNotNull(hideUnstarted).isChecked)
+        hideUnstarted.performClick()
+        assertTrue(hideUnstarted.isChecked)
 
         val styleRow = requireNotNull(styleLabel()).parent as View
         assertTrue(styleRow.performClick())
@@ -995,15 +1003,18 @@ class FloatingPanelMotionTest {
         settle()
         assertTrue(popupChoices().isEmpty())
         assertSummary(R.string.ui_animation_spicy)
+        assertTrue(requireNotNull(hideUnstartedToggle()).isChecked)
         toggle.performClick()
         settle()
         assertNull(styleLabel())
+        assertNull(hideUnstartedToggle())
         assertSummary(R.string.ui_off)
 
         toggle.performClick()
         settle()
         assertStyle(R.string.ui_animation_spicy)
         assertSummary(R.string.ui_animation_spicy)
+        assertTrue(requireNotNull(hideUnstartedToggle()).isChecked)
 
         toggle.performClick()
         toggle.performClick()
@@ -1032,6 +1043,29 @@ class FloatingPanelMotionTest {
         settle()
         assertTrue(all(requireNotNull(scope.activeBubble)).filterIsInstance<TextView>()
             .any { it.text.toString() == host.getString(R.string.ui_animation_spicy) })
+        scope.panelOpeners.getValue(FloatingPanelId.WORD_BY_WORD).invoke()
+        settle()
+        val reopenedToggle = all(requireNotNull(scope.activeBubble)).filterIsInstance<SwitchCompat>()
+            .single { it.text.toString() == "隐藏未唱到的字" }
+        assertTrue(reopenedToggle.isChecked)
+    }
+
+    @Config(qualifiers = "en-rUS-w320dp-h640dp-mdpi")
+    @Test fun hideUnsungWordsSwitchFitsTheNarrowEnglishPanel() {
+        host.setWordByWordLyricsEnabled(true)
+        scope.panelOpeners.getValue(FloatingPanelId.WORD_BY_WORD).invoke()
+        settle()
+
+        val panel = requireNotNull(scope.activeBubble)
+        val toggle = all(panel).filterIsInstance<SwitchCompat>()
+            .single { it.text == host.getText(R.string.ui_hide_unsung_words) }
+        val visible = Rect()
+        assertTrue(toggle.getLocalVisibleRect(visible))
+        assertEquals(toggle.width, visible.width())
+        assertEquals(toggle.height, visible.height())
+        val label = requireNotNull(toggle.layout)
+        repeat(label.lineCount) { assertEquals(0, label.getEllipsisCount(it)) }
+        pixels(page, "word-style-panel-en")
     }
 
     @Config(qualifiers = "en-rUS-w360dp-h640dp-night-mdpi")

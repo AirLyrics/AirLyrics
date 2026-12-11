@@ -53,6 +53,7 @@ internal class FloatingLyricsRenderer(
     private val wordByWordAnimationModeProvider: () -> WordByWordAnimationMode = { WordByWordAnimationMode.CLASSIC },
     private val durationMsProvider: () -> Long = { 0L },
     private val glowStyleProvider: () -> LyricsGlowStyle = { LyricsGlowStyle() },
+    private val hideUnsungWordsProvider: () -> Boolean = { false },
     private val interludeSettingsProvider: () -> LyricsInterludeSettings = { LyricsInterludeSettings() },
 ) {
     private var access: LyricsAccess? = null
@@ -103,7 +104,8 @@ internal class FloatingLyricsRenderer(
         val line: WordByWordLine,
         val text: String,
         val segments: List<WordByWordSegment>,
-        val color: Int
+        val color: Int,
+        val hideUnsungWords: Boolean,
     )
     private val spicyTextCache = object : LinkedHashMap<SpicyCacheKey, CharSequence>(8, .75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<SpicyCacheKey, CharSequence>?) = size > 8
@@ -391,6 +393,9 @@ internal class FloatingLyricsRenderer(
                 renderWordByWordOnlyAtIndex(wordByWordIndex, positionMs)
                     .takeIf { it.isNotBlankText() }
                     ?.let { return it }
+            } else if (hideUnsungWordsProvider()) {
+                return if (currentPlainLines.isEmpty()) renderWordByWordOnlyAtIndex(0, positionMs)
+                else renderTextAtIndexWithWordByWord(0, positionMs)
             }
         }
 
@@ -579,13 +584,17 @@ internal class FloatingLyricsRenderer(
             displaySegments
         }
 
+        val hideUnsungWords = hideUnsungWordsProvider()
         if (usesSpicy()) {
-            val key = SpicyCacheKey(wordByWordLine, text, segments, wordByWordHighlightColorProvider())
+            val color = wordByWordHighlightColorProvider()
+            val key = SpicyCacheKey(wordByWordLine, text, segments, color, hideUnsungWords)
             spicyTextCache[key]?.let { return it }
             val timings = spicyTimings(wordByWordLine, text, segments)
             if (timings.isNotEmpty()) return SpannableString(text).apply {
-                for (timing in timings) setSpan(SpicyLyricsSpan(timing, wordByWordHighlightColorProvider()),
-                    timing.start, timing.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                for (timing in timings) setSpan(
+                    SpicyLyricsSpan(timing, color, hideUnsungWords = hideUnsungWords),
+                    timing.start, timing.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
             }.also { spicyTextCache[key] = it }
         }
         val progress = wordByWordHighlightProgress(
@@ -618,10 +627,13 @@ internal class FloatingLyricsRenderer(
                 )
             }
         }
-        if (glowStyleProvider().enabled && textViewProvider() is FloatingLyricsTextView) {
+        if ((hideUnsungWords || glowStyleProvider().enabled) && textViewProvider() is FloatingLyricsTextView) {
+            val color = wordByWordHighlightColorProvider()
             for (timing in spicyTimings(wordByWordLine, text, segments, allowEmphasis = false)) {
-                span.setSpan(SpicyLyricsSpan(timing, wordByWordHighlightColorProvider(), haloOnly = true),
-                    timing.start, timing.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                span.setSpan(
+                    SpicyLyricsSpan(timing, color, haloOnly = true, hideUnsungWords = hideUnsungWords),
+                    timing.start, timing.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
             }
         }
         return span
@@ -777,7 +789,8 @@ internal class FloatingLyricsRenderer(
         getSpans(0, length, Any::class.java).all { it is ForegroundColorSpan || (it is SpicyLyricsSpan && it.haloOnly) }
 
     private fun sameSpicyHighlight(a: SpicyLyricsSpan, b: SpicyLyricsSpan): Boolean =
-        a.timing == b.timing && a.highlight == b.highlight && a.haloOnly == b.haloOnly
+        a.timing == b.timing && a.highlight == b.highlight &&
+            a.haloOnly == b.haloOnly && a.hideUnsungWords == b.hideUnsungWords
 
     private inline fun <T : Any> sameSpans(
         current: Spanned,

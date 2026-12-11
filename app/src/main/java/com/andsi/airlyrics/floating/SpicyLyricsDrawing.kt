@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.Shader
 import android.text.Layout
 import android.text.Spanned
@@ -15,9 +17,26 @@ import androidx.core.graphics.withSave
 import kotlin.math.abs
 import kotlin.math.min
 
-internal class SpicyLyricsSpan(val timing: SpicyTiming, val highlight: Int, val haloOnly: Boolean = false) : CharacterStyle(), UpdateAppearance {
+internal class SpicyLyricsSpan(
+    val timing: SpicyTiming,
+    val highlight: Int,
+    val haloOnly: Boolean = false,
+    val hideUnsungWords: Boolean = false,
+) : CharacterStyle(), UpdateAppearance {
     var hidden = false
-    override fun updateDrawState(tp: TextPaint) { if (hidden) { tp.alpha = 0; tp.clearShadowLayer() } }
+    var awaitingStart = false
+
+    override fun updateDrawState(tp: TextPaint) {
+        if (!hidden && !awaitingStart) return
+        tp.alpha = 0
+        tp.clearShadowLayer()
+        // A foreground color span can reset Paint alpha later in the same text run.
+        if (awaitingStart) tp.colorFilter = CLEAR_INK
+    }
+
+    private companion object {
+        val CLEAR_INK = PorterDuffColorFilter(Color.TRANSPARENT, PorterDuff.Mode.SRC_IN)
+    }
 }
 
 internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
@@ -53,28 +72,44 @@ internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
         val target = SpicyLyricsCurves.Pose()
         val halo = LyricsHalo(view, paint, span.highlight)
     }
+    private var spans = emptyArray<SpicyLyricsSpan>()
     private var runs = emptyList<Run>()
     private var lastPosition: Long? = null
     private var lastFrame = 0L
 
     fun reset() {
-        for (run in runs) run.span.hidden = false
+        clearInkMasks()
+        spans = emptyArray()
         runs = emptyList()
         lastPosition = null
     }
 
+    private fun clearInkMasks() {
+        for (span in spans) {
+            span.hidden = false
+            span.awaitingStart = false
+        }
+    }
+
+    fun updateVisibility(positionMs: Long) {
+        for (span in spans) {
+            span.awaitingStart = span.hideUnsungWords && positionMs < span.timing.groupStartMs
+        }
+    }
+
     fun prepare(layout: Layout, text: Spanned) {
         val previous = runs.associateBy { RunKey(it.span.timing, it.start, it.end, it.span.haloOnly) }
-        for (run in runs) run.span.hidden = false
+        clearInkMasks()
+        spans = text.getSpans(0, text.length, SpicyLyricsSpan::class.java)
         val built = mutableListOf<Run>()
         val runBounds = SpicyRunBounds()
         // TextView reports -1 when height is constrained in pixels (as in the overlay).
         // In that mode there is no line-count limit; the window clips to its pixel height.
         val maxLines = view.maxLines.takeIf { it >= 0 } ?: Int.MAX_VALUE
-        for (span in text.getSpans(0, text.length, SpicyLyricsSpan::class.java)) {
+        for (span in spans) {
+            if (span.haloOnly && !view.lyricsGlowStyle.enabled) continue
             val start = text.getSpanStart(span)
             val end = text.getSpanEnd(span)
-            span.hidden = false
             if ((layout.getLineForOffset(start)..layout.getLineForOffset((end - 1).coerceAtLeast(start))).any {
                 it >= maxLines || layout.getEllipsisCount(it) > 0
             }) continue
@@ -145,6 +180,7 @@ internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
                 !timing.emphasized && p >= .6f -> min(springGlow, target.glow)
                 else -> springGlow
             }
+            if (run.span.awaitingStart) continue
             val front = SpicyLyricsCurves.fillProgress(timing, position) * (run.totalWidth + run.edge) - run.edge - run.offset
             if (run.rtl) {
                 run.matrix.setScale(-1f, 1f)

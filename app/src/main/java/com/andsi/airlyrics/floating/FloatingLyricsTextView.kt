@@ -40,6 +40,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         val normalized = style.normalized()
         if (lyricsGlowStyle == normalized) return
         val previousInset = spicyInset()
+        if (lyricsGlowStyle.enabled != normalized.enabled) preparedLayout = null
         lyricsGlowStyle = normalized
         if (previousInset != spicyInset()) requestLayout()
         invalidate()
@@ -77,6 +78,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
     private val spicyDrawing = SpicyLyricsDrawing(this)
     private val spicyLineDrawing = SpicyLineDrawing(this)
     private var spicyLineActive = false
+    private var spicyEffectsActive = false
     private var lineScaleInset = 0
     private val spicyBasePaint = TextPaint()
     private var preparedLayout: Layout? = null
@@ -99,26 +101,33 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
     }
 
     internal fun updateSpicyPlayback(position: (() -> Long)?, playing: Boolean) {
-        val lineActive = position != null && (text as? Spanned)?.getSpans(
-            0, text.length, SpicyLineSpan::class.java
-        )?.any { it.animated } == true
-        val changed = (spicyPosition == null) != (position == null) || lineActive != spicyLineActive
+        val timedText = if (position != null) text as? Spanned else null
+        val lineSpans = timedText?.getSpans(0, timedText.length, SpicyLineSpan::class.java).orEmpty()
+        val lineActive = lineSpans.any { it.animated }
+        val effectsActive = lineSpans.isNotEmpty() || (timedText != null && (
+            lyricsGlowStyle.enabled || timedText.getSpans(0, timedText.length, SpicyLyricsSpan::class.java).any { !it.haloOnly }
+        ))
+        val layoutChanged = lineActive != spicyLineActive || effectsActive != spicyEffectsActive
         spicyLineActive = lineActive
+        spicyEffectsActive = effectsActive
         val requestedPosition = position?.invoke()
-        val needsRedraw = changed || playing != spicyPlaying || requestedPosition != spicyRequestedPosition
+        val needsRedraw = layoutChanged || playing != spicyPlaying || requestedPosition != spicyRequestedPosition
         spicyRequestedPosition = requestedPosition
         spicyPosition = position
         spicyPlaying = playing
         removeCallbacks(spicyFrame)
         if (position == null) {
             resetSpicyDrawing()
+        } else if (effectsActive && previewEffectsVisible && playing && isShown &&
+            windowVisibility == VISIBLE && isAttachedToWindow
+        ) {
+            postOnAnimation(spicyFrame)
         }
-        else if (previewEffectsVisible && playing && isShown && windowVisibility == VISIBLE && isAttachedToWindow) postOnAnimation(spicyFrame)
-        if (changed) requestLayout()
+        if (layoutChanged) requestLayout()
         if (needsRedraw) invalidate()
     }
 
-    private fun spicyInset(): Int = if (preview || spicyPosition != null) maxOf(
+    private fun spicyInset(): Int = if (preview || spicyEffectsActive) maxOf(
         kotlin.math.ceil(textSize * .24f).toInt(),
         LyricsHalo.outset(textSize, if (preview) PREVIEW_GLOW_SPACE else lyricsGlowStyle)
     ) else 0
@@ -177,6 +186,8 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
             preparedText = lyrics
             preparedTextColor = textColor
         }
+        val currentPosition = position()
+        spicyDrawing.updateVisibility(currentPosition)
         // TextView may pass its own paint to CharacterStyle. The temporary ink mask
         // must not permanently clear the user's shadow (or leak transparent paint).
         spicyBasePaint.set(paint)
@@ -193,7 +204,6 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         }.coerceAtLeast(0)
         canvas.withSave {
             translate(compoundPaddingLeft.toFloat(), (extendedPaddingTop + verticalOffset).toFloat())
-            val currentPosition = position()
             val now = SystemClock.uptimeMillis()
             spicyDrawing.draw(this, lyrics, currentPosition, now)
             spicyLineDrawing.draw(this, lyrics, currentPosition, now)

@@ -515,6 +515,7 @@
     <string name="ui_batch_export_restricted">不支援匯出</string>
     <string name="ui_batch_deselect_all">取消全選</string>
     <string name="ui_word_animation">樣式</string>
+    <string name="ui_hide_unsung_words">隱藏未唱到的字</string>
     <string name="ui_animation_classic">經典</string>
     <string name="ui_animation_spicy">Spicy</string>
     <string name="search_lyrics">搜尋歌詞</string>

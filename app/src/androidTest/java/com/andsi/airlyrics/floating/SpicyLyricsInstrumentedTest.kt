@@ -185,6 +185,67 @@ class SpicyLyricsInstrumentedTest {
         }
     }
 
+    @Test fun hardwareFramesHideUnsungTextAndShadowInBothStyles() {
+        val background = Color.rgb(25, 30, 40)
+        val playbackClock = PlaybackClock { 0L }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var view: FloatingLyricsTextView
+            lateinit var renderer: FloatingLyricsRenderer
+            var mode = WordByWordAnimationMode.CLASSIC
+            scenario.onActivity { activity ->
+                view = FloatingLyricsTextView(activity).apply {
+                    gravity = Gravity.CENTER
+                    textSize = 28f
+                    setTextColor(Color.WHITE)
+                    setShadowLayer(4f, 3f, 3f, Color.RED)
+                    setBackgroundColor(background)
+                }
+                activity.setContentView(view)
+                renderer = FloatingLyricsRenderer(
+                    textViewProvider = { view },
+                    playbackClock = playbackClock,
+                    wordByWordLyricsEnabledProvider = { true },
+                    wordByWordAnimationModeProvider = { mode },
+                    hideUnsungWordsProvider = { true },
+                )
+                val lyric = "星光 🎵"
+                renderer.parseAndShow(
+                    "[00:00.00]$lyric",
+                    wordByWordLines = listOf(WordByWordLine(0, 2400, lyric, listOf(
+                        WordByWordSegment(lyric, 1000, 2400)
+                    ))),
+                    emptyText = ""
+                )
+            }
+
+            fun inkVisible(filename: String): Boolean {
+                val bitmap = screenshot(view, filename)
+                return try {
+                    val pixels = IntArray(bitmap.width * bitmap.height)
+                    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                    pixels.any { it != background }
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+            for (style in WordByWordAnimationMode.entries) {
+                scenario.onActivity {
+                    mode = style
+                    playbackClock.update(999, false)
+                    renderer.refresh()
+                }
+                assertFalse("No glyphs or shadows should precede the segment in $style",
+                    inkVisible("unsung-${style.key}.png"))
+                scenario.onActivity {
+                    playbackClock.update(1000, false)
+                    renderer.tick()
+                }
+                assertTrue("The segment must be visible at its start in $style",
+                    inkVisible("revealed-${style.key}.png"))
+            }
+        }
+    }
+
     private fun screenshot(view: FloatingLyricsTextView, name: String): Bitmap {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         var ready = false
