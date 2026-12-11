@@ -309,13 +309,15 @@ internal class FloatingPageScope(
         if (contentDisplayMode() != LyricsContentDisplayMode.TRANSLATION_ONLY) {
             val currentLineStart = result.toString().indexOf(currentLine.original)
             val mode = host.wordByWordAnimationMode()
-            if (currentLineStart >= 0 && (mode == WordByWordAnimationMode.SPICY || previewStyle.glow.enabled || host.hideUnsungWords())) {
+            if (currentLineStart >= 0 && (mode != WordByWordAnimationMode.CLASSIC ||
+                previewStyle.glow.enabled || host.hideUnsungWords())
+            ) {
                 host.applyAnimatedFloatingPreviewHighlight(
                     result,
                     currentLine.original,
                     currentLineStart,
                     AirColorUtils.multiplyAlpha(previewStyle.wordByWordHighlightColor, Color.alpha(previewStyle.textColor)),
-                    classic = mode == WordByWordAnimationMode.CLASSIC
+                    mode = mode
                 )
             }
         }

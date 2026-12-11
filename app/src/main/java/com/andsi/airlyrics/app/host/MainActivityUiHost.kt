@@ -351,8 +351,8 @@ internal class MainActivityUiHost(
         currentLine: String,
         start: Int,
         color: Int,
-        classic: Boolean
-    ) = applyPreviewLyricsHighlight(text, currentLine, start, color, classic, hideUnsungWords = hideUnsungWords())
+        mode: WordByWordAnimationMode,
+    ) = applyPreviewLyricsHighlight(text, currentLine, start, color, mode, hideUnsungWords = hideUnsungWords())
 
     override fun applyAnimatedFloatingPreviewLine(
         text: android.text.SpannableStringBuilder,

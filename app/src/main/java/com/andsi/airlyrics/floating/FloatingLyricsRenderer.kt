@@ -100,18 +100,23 @@ internal class FloatingLyricsRenderer(
 
     private object RecolorableLyrics : NoCopySpan
 
-    private data class SpicyCacheKey(
+    private data class WordAnimationCacheKey(
         val line: WordByWordLine,
         val text: String,
         val segments: List<WordByWordSegment>,
         val color: Int,
         val hideUnsungWords: Boolean,
+        val mode: WordByWordAnimationMode,
     )
-    private val spicyTextCache = object : LinkedHashMap<SpicyCacheKey, CharSequence>(8, .75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<SpicyCacheKey, CharSequence>?) = size > 8
+    private val wordAnimationTextCache = object : LinkedHashMap<WordAnimationCacheKey, CharSequence>(8, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<WordAnimationCacheKey, CharSequence>?) = size > 8
     }
     private val spicyClock: () -> Long = { getEstimatedPositionMs() }
-    private fun usesSpicy() = isWordByWordActive() && wordByWordAnimationModeProvider() == WordByWordAnimationMode.SPICY && textViewProvider() is FloatingLyricsTextView
+
+    private fun wordAnimationModeForView(): WordByWordAnimationMode =
+        if (textViewProvider() is FloatingLyricsTextView && isWordByWordActive()) wordByWordAnimationModeProvider()
+        else WordByWordAnimationMode.CLASSIC
+
     private fun usesSpicyLines() = !isWordByWordActive() &&
         switchAnimationModeProvider() == LyricsSwitchAnimationMode.SPICY &&
         textViewProvider() is FloatingLyricsTextView
@@ -142,7 +147,7 @@ internal class FloatingLyricsRenderer(
     }
 
     fun clear() {
-        spicyTextCache.clear()
+        wordAnimationTextCache.clear()
         (textViewProvider() as? FloatingLyricsTextView)?.updateSpicyPlayback(null, false)
         setLyricsAccess(null)
         clearTimeline()
@@ -233,7 +238,7 @@ internal class FloatingLyricsRenderer(
     }
 
     fun refresh(preserveTextAnimation: Boolean = false) {
-        if (!preserveTextAnimation) spicyTextCache.clear()
+        if (!preserveTextAnimation) wordAnimationTextCache.clear()
         if (expireIfNeeded() || renderInterlude(force = true)) return
         val text = if (currentPlainLines.isEmpty() && currentWordByWordLines.isEmpty()) {
             currentMessage?.invoke() ?: return
@@ -585,17 +590,16 @@ internal class FloatingLyricsRenderer(
         }
 
         val hideUnsungWords = hideUnsungWordsProvider()
-        if (usesSpicy()) {
+        val mode = wordAnimationModeForView()
+        if (mode != WordByWordAnimationMode.CLASSIC) {
             val color = wordByWordHighlightColorProvider()
-            val key = SpicyCacheKey(wordByWordLine, text, segments, color, hideUnsungWords)
-            spicyTextCache[key]?.let { return it }
-            val timings = spicyTimings(wordByWordLine, text, segments)
-            if (timings.isNotEmpty()) return SpannableString(text).apply {
-                for (timing in timings) setSpan(
-                    SpicyLyricsSpan(timing, color, hideUnsungWords = hideUnsungWords),
-                    timing.start, timing.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
-            }.also { spicyTextCache[key] = it }
+            val key = WordAnimationCacheKey(wordByWordLine, text, segments, color, hideUnsungWords, mode)
+            wordAnimationTextCache[key]?.let { return it }
+            val animated = SpannableString(text)
+            if (animated.addWordAnimationSpans(wordByWordLine, text, color, mode, hideUnsungWords, segments)) {
+                wordAnimationTextCache[key] = animated
+                return animated
+            }
         }
         val progress = wordByWordHighlightProgress(
             wordByWordLine, text, positionMs, segments, clearAtLineEnd = segments !== displaySegments
@@ -628,13 +632,14 @@ internal class FloatingLyricsRenderer(
             }
         }
         if ((hideUnsungWords || glowStyleProvider().enabled) && textViewProvider() is FloatingLyricsTextView) {
-            val color = wordByWordHighlightColorProvider()
-            for (timing in spicyTimings(wordByWordLine, text, segments, allowEmphasis = false)) {
-                span.setSpan(
-                    SpicyLyricsSpan(timing, color, haloOnly = true, hideUnsungWords = hideUnsungWords),
-                    timing.start, timing.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
-            }
+            span.addWordAnimationSpans(
+                wordByWordLine,
+                text,
+                wordByWordHighlightColorProvider(),
+                WordByWordAnimationMode.CLASSIC,
+                hideUnsungWords,
+                segments,
+            )
         }
         return span
     }
@@ -733,14 +738,14 @@ internal class FloatingLyricsRenderer(
         if (!isWordByWordTick && sameLyrics &&
             sameSpicyLineSpans(textViewProvider()?.text ?: "", text)) return
 
-        if (usesSpicy() && sameLyrics) {
+        if (sameLyrics && wordAnimationModeForView() != WordByWordAnimationMode.CLASSIC) {
             val view = textViewProvider()!!
             val old = view.text as? Spanned
             val next = text as? Spanned
             val oldSpans = old?.getSpans(0, old.length, SpicyLyricsSpan::class.java).orEmpty()
             val nextSpans = next?.getSpans(0, next.length, SpicyLyricsSpan::class.java).orEmpty()
             if (old != null && next != null && oldSpans.isNotEmpty() &&
-                sameSpans(old, oldSpans, next, nextSpans, ::sameSpicyHighlight)
+                sameSpans(old, oldSpans, next, nextSpans, ::sameWordAnimationSpan)
             ) {
                 updateSpicyPlayback()
                 return
@@ -772,7 +777,7 @@ internal class FloatingLyricsRenderer(
 
         val currentHalos = current.getSpans(0, current.length, SpicyLyricsSpan::class.java)
         val nextHalos = next.getSpans(0, next.length, SpicyLyricsSpan::class.java)
-        if (!sameSpans(current, currentHalos, next, nextHalos, ::sameSpicyHighlight)) return false
+        if (!sameSpans(current, currentHalos, next, nextHalos, ::sameWordAnimationSpan)) return false
 
         val currentColors = current.getSpans(0, current.length, ForegroundColorSpan::class.java)
         val nextColors = next.getSpans(0, next.length, ForegroundColorSpan::class.java)
@@ -788,9 +793,9 @@ internal class FloatingLyricsRenderer(
     private fun Spanned.hasRecolorableStyles(): Boolean =
         getSpans(0, length, Any::class.java).all { it is ForegroundColorSpan || (it is SpicyLyricsSpan && it.haloOnly) }
 
-    private fun sameSpicyHighlight(a: SpicyLyricsSpan, b: SpicyLyricsSpan): Boolean =
+    private fun sameWordAnimationSpan(a: SpicyLyricsSpan, b: SpicyLyricsSpan): Boolean =
         a.timing == b.timing && a.highlight == b.highlight &&
-            a.haloOnly == b.haloOnly && a.hideUnsungWords == b.hideUnsungWords
+            a.mode == b.mode && a.hideUnsungWords == b.hideUnsungWords
 
     private inline fun <T : Any> sameSpans(
         current: Spanned,

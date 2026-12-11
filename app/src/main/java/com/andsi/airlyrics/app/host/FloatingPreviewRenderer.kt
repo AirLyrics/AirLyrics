@@ -8,6 +8,7 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
+import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.floating.FloatingLyricsTextView
 import com.andsi.airlyrics.floating.INTERLUDE_COUNTDOWN_MS
 import com.andsi.airlyrics.floating.INTERLUDE_DOTS
@@ -15,10 +16,11 @@ import com.andsi.airlyrics.floating.InterludeDotsSpan
 import com.andsi.airlyrics.floating.InterludeLine
 import com.andsi.airlyrics.floating.LyricsInterlude
 import com.andsi.airlyrics.floating.LyricsTextAnimationTarget
+import com.andsi.airlyrics.floating.ScalePopIn
 import com.andsi.airlyrics.floating.SpicyLyricsSpan
 import com.andsi.airlyrics.floating.SpicyLineSpan
 import com.andsi.airlyrics.floating.SpicyLineTiming
-import com.andsi.airlyrics.floating.spicyTimings
+import com.andsi.airlyrics.floating.addWordAnimationSpans
 import com.andsi.airlyrics.floating.wordByWordHighlightProgress
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
@@ -32,33 +34,27 @@ internal fun applyPreviewLyricsHighlight(
     currentLine: String,
     start: Int,
     color: Int,
-    classic: Boolean = false,
+    mode: WordByWordAnimationMode = WordByWordAnimationMode.SPICY,
     hideUnsungWords: Boolean = false,
 ) {
-    val words = if (hideUnsungWords) previewWordRanges(currentLine)
+    val popIn = mode == WordByWordAnimationMode.SCALE_POP_IN
+    val words = if (hideUnsungWords || popIn) previewWordRanges(currentLine)
     else Regex("\\S+").findAll(currentLine).map { it.range }.toList()
-    var time = 0L
+    var time = if (popIn) 200L else 0L
     val segments = words.mapIndexed { index, range ->
         val word = currentLine.substring(range)
-        if (classic) {
+        if (mode == WordByWordAnimationMode.CLASSIC) {
             val fill = FloatingPageTokens.PREVIEW_CLASSIC_FILL_MS
             time = fill
             WordByWordSegment(word, fill * range.first / currentLine.length,
                 fill * (range.last + 1) / currentLine.length)
         } else {
-            val duration = if (index == words.lastIndex) 1800L else 450L
+            val duration = if (mode == WordByWordAnimationMode.SPICY && index == words.lastIndex) 1800L else 450L
             WordByWordSegment(word, time, time + duration).also { time += duration }
         }
     }
     val line = WordByWordLine(0L, time, currentLine, segments)
-    for (timing in spicyTimings(line, currentLine, allowEmphasis = !classic)) {
-        text.setSpan(
-            SpicyLyricsSpan(timing, color, haloOnly = classic, hideUnsungWords = hideUnsungWords),
-            start + timing.start,
-            start + timing.end,
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-        )
-    }
+    text.addWordAnimationSpans(line, currentLine, color, mode, hideUnsungWords, offset = start)
 }
 
 private fun previewWordRanges(text: String): List<IntRange> = buildList {
@@ -89,7 +85,11 @@ internal fun updatePreviewLyricsText(
     val defaultCycleMs = FloatingPageTokens.PREVIEW_CLASSIC_CYCLE_MS
     if (view !is FloatingLyricsTextView) return defaultCycleMs
     val spans = (view.text as? Spanned)?.getSpans(0, view.text.length, SpicyLyricsSpan::class.java).orEmpty()
-    val endMs = spans.maxOfOrNull { it.timing.endMs } ?: 0L
+    val endMs = spans.maxOfOrNull { span ->
+        if (span.mode == WordByWordAnimationMode.SCALE_POP_IN) {
+            maxOf(span.timing.endMs, span.timing.groupStartMs + ScalePopIn.DURATION_MS)
+        } else span.timing.endMs
+    } ?: 0L
     val lineSpans = (view.text as? Spanned)?.getSpans(0, view.text.length, SpicyLineSpan::class.java).orEmpty()
     val lineEnd = lineSpans.firstOrNull { it.timing.startMs == 0L }?.timing?.endMs ?: 0L
     val clock = when {

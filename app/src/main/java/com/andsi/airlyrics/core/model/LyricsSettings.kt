@@ -110,7 +110,9 @@ enum class LyricsSwitchAnimationMode(val key: String) {
 }
 
 enum class WordByWordAnimationMode(val key: String) {
-    CLASSIC("classic"), SPICY("spicy");
+    CLASSIC("classic"),
+    SPICY("spicy"),
+    SCALE_POP_IN("scale_pop_in");
     companion object {
         fun fromKey(key: String?): WordByWordAnimationMode = entries.firstOrNull { it.key == key } ?: CLASSIC
     }

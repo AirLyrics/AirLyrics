@@ -978,10 +978,10 @@ class FloatingPanelMotionTest {
         assertNull(reveal.clipBounds)
         val options = popupChoices()
         assertEquals(
-            listOf(host.getText(R.string.ui_animation_classic), host.getText(R.string.ui_animation_spicy)),
+            listOf(host.getText(R.string.ui_animation_classic), host.getText(R.string.ui_animation_spicy), "弹出"),
             options.map { it.text }
         )
-        assertEquals(listOf(true, false), options.map { it.isChecked })
+        assertEquals(listOf(true, false, false), options.map { it.isChecked })
         options.forEach { option ->
             val bounds = Rect()
             assertTrue(option.getLocalVisibleRect(bounds))
@@ -996,7 +996,7 @@ class FloatingPanelMotionTest {
         }
         pixels(requireNotNull(options.first().parent as? View), "word-style-menu-zh")
 
-        options.last().performClick()
+        options.single { it.text == host.getText(R.string.ui_animation_spicy) }.performClick()
         assertStyle(R.string.ui_animation_spicy)
         val collapse = awaitPopupReveal()
         pixels(collapse, "word-style-menu-closing-zh")
@@ -1032,7 +1032,7 @@ class FloatingPanelMotionTest {
         assertTrue(requireNotNull(retracting.clipBounds).height() <= visibleHeight)
         assertTrue(styleRow.performClick())
         settle()
-        assertEquals(2, popupChoices().size)
+        assertEquals(3, popupChoices().size)
         val selected = popupChoices().single { it.isChecked }
         assertEquals(host.getText(R.string.ui_animation_spicy), selected.text)
         selected.performClick()
@@ -1045,13 +1045,23 @@ class FloatingPanelMotionTest {
             .any { it.text.toString() == host.getString(R.string.ui_animation_spicy) })
         scope.panelOpeners.getValue(FloatingPanelId.WORD_BY_WORD).invoke()
         settle()
-        val reopenedToggle = all(requireNotNull(scope.activeBubble)).filterIsInstance<SwitchCompat>()
+        val reopenedPanel = requireNotNull(scope.activeBubble)
+        val reopenedToggle = all(reopenedPanel).filterIsInstance<SwitchCompat>()
             .single { it.text.toString() == "隐藏未唱到的字" }
         assertTrue(reopenedToggle.isChecked)
+        val reopenedStyleRow = all(reopenedPanel).filterIsInstance<TextView>()
+            .single { it.isShown && it.text.toString() == "样式" }.parent as View
+        assertTrue(reopenedStyleRow.performClick())
+        settle()
+        popupChoices().single { it.text.toString() == "弹出" }.performClick()
+        settle()
+        assertEquals("scale_pop_in", host.wordByWordAnimationMode().key)
+        assertTrue(reopenedToggle.isChecked)
+        assertTrue(all(tile).filterIsInstance<TextView>().any { it.text.toString() == "弹出" })
     }
 
     @Config(qualifiers = "en-rUS-w320dp-h640dp-mdpi")
-    @Test fun hideUnsungWordsSwitchFitsTheNarrowEnglishPanel() {
+    @Test fun wordAnimationControlsFitTheNarrowEnglishPanel() {
         host.setWordByWordLyricsEnabled(true)
         scope.panelOpeners.getValue(FloatingPanelId.WORD_BY_WORD).invoke()
         settle()
@@ -1066,6 +1076,18 @@ class FloatingPanelMotionTest {
         val label = requireNotNull(toggle.layout)
         repeat(label.lineCount) { assertEquals(0, label.getEllipsisCount(it)) }
         pixels(page, "word-style-panel-en")
+
+        val styleRow = all(panel).filterIsInstance<TextView>()
+            .single { it.text == host.getText(R.string.ui_word_animation) }.parent as View
+        assertTrue(styleRow.performClick())
+        settle()
+        val popIn = popupChoices().single { it.text.toString() == "Pop-in" }
+        assertTrue(popIn.getLocalVisibleRect(visible))
+        assertEquals(popIn.width, visible.width())
+        assertEquals(popIn.height, visible.height())
+        val popInLabel = requireNotNull(popIn.layout)
+        repeat(popInLabel.lineCount) { assertEquals(0, popInLabel.getEllipsisCount(it)) }
+        pixels(popIn.parent as View, "word-style-menu-pop-in-en")
     }
 
     @Config(qualifiers = "en-rUS-w360dp-h640dp-night-mdpi")

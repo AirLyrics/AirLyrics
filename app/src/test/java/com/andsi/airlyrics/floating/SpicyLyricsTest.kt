@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.floating
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -19,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -246,6 +248,89 @@ class SpicyLyricsTest {
         assertTrue("The red user shadow must survive the cyan dynamic glow", redPixels(pixels(view)) > 0)
     }
 
+    @Test fun scalePopInFollowsPlaybackWithOrWithoutHiddenWords() {
+        for (hideUnsungWords in listOf(true, false)) {
+            val lyric = "MMMM"
+            val startMs = 500L
+            val line = WordByWordLine(0, 2500, lyric, listOf(WordByWordSegment(lyric, startMs, 2500)))
+            val view = FloatingLyricsTextView(context).apply {
+                layoutParams = android.view.ViewGroup.LayoutParams(400, 180)
+                textSize = 50f
+                setTextColor(Color.WHITE)
+            }
+            var now = 1L
+            val clock = PlaybackClock { now }
+            val renderer = FloatingLyricsRenderer(
+                textViewProvider = { view },
+                playbackClock = clock,
+                wordByWordLyricsEnabledProvider = { true },
+                wordByWordAnimationModeProvider = { WordByWordAnimationMode.fromKey("scale_pop_in") },
+                wordByWordHighlightColorProvider = { Color.WHITE },
+                glowStyleProvider = { LyricsGlowStyle(enabled = false) },
+                hideUnsungWordsProvider = { hideUnsungWords },
+            )
+            clock.update(startMs - 1, false)
+            renderer.parseAndShow("[00:00.00]$lyric", wordByWordLines = listOf(line), emptyText = "")
+            view.measure(exact(400), exact(180))
+            view.layout(0, 0, 400, 180)
+            val text = view.text
+            val layout = view.layout
+
+            fun frameAt(positionMs: Long): IntArray {
+                clock.update(positionMs, false)
+                renderer.tick()
+                assertSame(text, view.text)
+                assertSame(layout, view.layout)
+                return pixels(view)
+            }
+
+            fun inkHeight(frame: IntArray): Int {
+                val top = frame.indexOfFirst { Color.alpha(it) > 64 }
+                if (top == -1) return 0
+                val bottom = frame.indexOfLast { Color.alpha(it) > 64 }
+                return bottom / view.width - top / view.width + 1
+            }
+
+            val before = frameAt(startMs - 1)
+            val start = frameAt(startMs)
+            val growing = frameAt(startMs + 80)
+            val peak = frameAt(startMs + 160)
+            val rest = frameAt(startMs + 220)
+            if (hideUnsungWords) {
+                assertTrue("The unsung word must have no visible ink", before.all { Color.alpha(it) == 0 })
+                assertTrue("The reveal must start at a clearly smaller size",
+                    inkHeight(start) in 1 until inkHeight(rest) / 2)
+                assertTrue(inkHeight(growing) > inkHeight(start))
+            } else {
+                assertArrayEquals("The visible word must keep its size at the start", before, start)
+                assertArrayEquals(start, rest)
+            }
+            assertTrue("The word must grow slightly past its resting size", inkHeight(peak) > inkHeight(rest))
+            assertArrayEquals(rest, frameAt(2000))
+            assertArrayEquals("Seeking back must restore the same frame", growing, frameAt(startMs + 80))
+            now += 1000
+            assertArrayEquals("A paused word must hold its size", growing, pixels(view))
+            assertArrayEquals(before, frameAt(startMs - 1))
+
+            val systemScale = ValueAnimator.getDurationScale()
+            try {
+                setSystemAnimationScale(0f)
+                assertArrayEquals(before, frameAt(startMs - 1))
+                assertArrayEquals("With animations off the word appears at its resting size", rest, frameAt(startMs))
+            } finally {
+                setSystemAnimationScale(systemScale)
+            }
+        }
+    }
+
+    private fun setSystemAnimationScale(scale: Float) {
+        ReflectionHelpers.callStaticMethod<Unit>(
+            ValueAnimator::class.java,
+            "setDurationScale",
+            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale),
+        )
+    }
+
     @Test fun hideUnsungWordsFollowsPlaybackEvenOnEllipsizedLines() {
         for (mode in WordByWordAnimationMode.entries) for (ellipsized in listOf(false, true)) {
             val lyric = "AA      MMMMMMMMMM"
@@ -314,8 +399,14 @@ class SpicyLyricsTest {
             assertTrue("The first segment must be visible in $mode", pixels(view).any { Color.alpha(it) > 0 })
             assertFalse("The second segment and its effects are hidden in $mode", inkAfter(lyric.indexOf('M')))
             seek(1500)
-            assertTrue("The second segment is revealed at its start in $mode",
-                inkAfter(if (ellipsized) lyric.indexOf('M') else lyric.lastIndex))
+            val finalGlyphOffset = if (ellipsized || mode == WordByWordAnimationMode.SCALE_POP_IN) {
+                lyric.indexOf('M')
+            } else lyric.lastIndex
+            assertTrue("The second segment is revealed at its start in $mode", inkAfter(finalGlyphOffset))
+            if (!ellipsized && mode == WordByWordAnimationMode.SCALE_POP_IN) {
+                seek(1500 + ScalePopIn.DURATION_MS)
+                assertTrue("The entire segment is visible after the pop-in", inkAfter(lyric.lastIndex))
+            }
             seek(1499)
             assertFalse("Seeking backward hides the segment again in $mode", inkAfter(lyric.indexOf('M')))
             assertSame(layout, view.layout)

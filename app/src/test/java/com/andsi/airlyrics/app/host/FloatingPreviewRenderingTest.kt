@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.LyricsGlowStyle
+import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.floating.FloatingLyricsTextView
 import com.andsi.airlyrics.floating.SpicyLineSpan
 import com.andsi.airlyrics.floating.SpicyLyricsSpan
@@ -107,9 +108,9 @@ class FloatingPreviewRenderingTest {
     @Test
     fun hidingUnsungWordsRevealsAnUnspacedPreviewInBothStyles() {
         val lyric = "これは歌詞プレビューの一行です"
-        for (classic in listOf(false, true)) {
+        for (mode in listOf(WordByWordAnimationMode.SPICY, WordByWordAnimationMode.CLASSIC)) {
             val view = preview(SpannableStringBuilder(lyric).apply {
-                applyPreviewLyricsHighlight(this, lyric, 0, Color.CYAN, classic, hideUnsungWords = true)
+                applyPreviewLyricsHighlight(this, lyric, 0, Color.CYAN, mode, hideUnsungWords = true)
             })
             view.syncPreviewVisibility(true)
             var position = 0L
@@ -120,6 +121,36 @@ class FloatingPreviewRenderingTest {
             val finalInk = firstRowRightEdges(view).first
             assertTrue("The preview should start with only part of the lyric visible", firstInk in 0 until finalInk)
         }
+    }
+
+    @Test
+    fun scalePopInPreviewRevealsAnUnspacedLyricThenHoldsBeforeLooping() {
+        val lyric = "これは歌詞プレビューの一行です"
+        val text = SpannableStringBuilder(lyric).apply {
+            applyPreviewLyricsHighlight(this, lyric, 0, Color.WHITE, WordByWordAnimationMode.SCALE_POP_IN,
+                hideUnsungWords = true)
+        }
+        val view = FloatingLyricsTextView(context, preview = true).apply {
+            textSize = 24f
+            setTextColor(Color.WHITE)
+            updateLyricsGlow(LyricsGlowStyle(enabled = false))
+        }
+        val cycleMs = updatePreviewLyricsText(view, text)
+        view.syncPreviewVisibility(true)
+        measure(view, 500)
+
+        val before = pixels(view)
+        assertTrue(before.all { Color.alpha(it) == 0 })
+        ShadowSystemClock.advanceBy(Duration.ofMillis(350))
+        val earlyInk = firstRowRightEdges(view).first
+        ShadowSystemClock.advanceBy(Duration.ofMillis(cycleMs - 850))
+        val ending = pixels(view)
+        assertTrue("Only part of the lyric should be visible early in the cycle",
+            earlyInk in 0 until firstRowRightEdges(view).first)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(499))
+        assertArrayEquals("The complete lyric must hold before the next cycle", ending, pixels(view))
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1))
+        assertArrayEquals(before, pixels(view))
     }
 
     @Test

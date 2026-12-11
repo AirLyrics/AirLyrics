@@ -1,6 +1,9 @@
 package com.andsi.airlyrics.floating
 
 import android.icu.text.BreakIterator
+import android.text.Spannable
+import android.text.Spanned
+import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
 import java.util.Locale
@@ -64,6 +67,27 @@ internal fun spicyTimings(
         }
     }
     return result
+}
+
+internal fun Spannable.addWordAnimationSpans(
+    line: WordByWordLine,
+    displayText: String,
+    highlight: Int,
+    mode: WordByWordAnimationMode,
+    hideUnsungWords: Boolean,
+    segments: List<WordByWordSegment> = line.segments,
+    offset: Int = 0,
+): Boolean {
+    val timings = spicyTimings(line, displayText, segments, allowEmphasis = mode == WordByWordAnimationMode.SPICY)
+    for (timing in timings) {
+        setSpan(
+            SpicyLyricsSpan(timing, highlight, mode, hideUnsungWords),
+            offset + timing.start,
+            offset + timing.end,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+    }
+    return timings.isNotEmpty()
 }
 
 internal fun spicyProgress(positionMs: Long, startMs: Long, endMs: Long): Float =

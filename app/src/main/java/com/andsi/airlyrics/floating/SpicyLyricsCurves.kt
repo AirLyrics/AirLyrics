@@ -20,6 +20,8 @@ internal object SpicyLyricsCurves {
 
     fun lineGlow(progress: Float): Float = lineGlow.at(progress).coerceIn(0f, 1f)
 
+    fun wordGlow(progress: Float): Float = glow.at(progress).coerceIn(0f, 1f)
+
     class Pose(var scale: Float = .95f, var lift: Float = .01f, var glow: Float = 0f)
 
     fun targets(timing: SpicyTiming, position: Long, out: Pose) {
@@ -27,7 +29,7 @@ internal object SpicyLyricsCurves {
         if (!timing.emphasized) {
             out.scale = wordScale.at(p)
             out.lift = wordLift.at(p)
-            out.glow = glow.at(p).coerceIn(0f, 1f)
+            out.glow = wordGlow(p)
             return
         }
         if (position < timing.startMs) {

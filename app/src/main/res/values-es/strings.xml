@@ -522,6 +522,7 @@ TTML de tiempo por palabra:
     <string name="ui_hide_unsung_words">Ocultar palabras por cantar</string>
     <string name="ui_animation_classic">Clásica</string>
     <string name="ui_animation_spicy">Spicy</string>
+    <string name="ui_animation_scale_pop_in">Pop-in</string>
     <string name="search_lyrics">Buscar letras</string>
     <string name="search_back">Volver</string>
     <string name="search_title">Título</string>

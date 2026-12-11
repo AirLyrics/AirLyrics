@@ -14,24 +14,42 @@ import android.text.TextPaint
 import android.text.style.CharacterStyle
 import android.text.style.UpdateAppearance
 import androidx.core.graphics.withSave
+import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import kotlin.math.abs
 import kotlin.math.min
 
 internal class SpicyLyricsSpan(
     val timing: SpicyTiming,
     val highlight: Int,
-    val haloOnly: Boolean = false,
+    val mode: WordByWordAnimationMode = WordByWordAnimationMode.SPICY,
     val hideUnsungWords: Boolean = false,
 ) : CharacterStyle(), UpdateAppearance {
+    val haloOnly: Boolean get() = mode == WordByWordAnimationMode.CLASSIC
     var hidden = false
+    private var started = false
     var awaitingStart = false
+        private set
+
+    fun updatePosition(positionMs: Long) {
+        started = positionMs >= timing.groupStartMs
+        awaitingStart = hideUnsungWords && !started
+    }
+
+    fun clearDrawingState() {
+        hidden = false
+        started = false
+        awaitingStart = false
+    }
 
     override fun updateDrawState(tp: TextPaint) {
-        if (!hidden && !awaitingStart) return
-        tp.alpha = 0
-        tp.clearShadowLayer()
-        // A foreground color span can reset Paint alpha later in the same text run.
-        if (awaitingStart) tp.colorFilter = CLEAR_INK
+        if (hidden || awaitingStart) {
+            tp.alpha = 0
+            tp.clearShadowLayer()
+            // A foreground color span can reset Paint alpha later in the same text run.
+            if (awaitingStart) tp.colorFilter = CLEAR_INK
+        } else if (started && (mode == WordByWordAnimationMode.SCALE_POP_IN)) {
+            tp.color = highlight
+        }
     }
 
     private companion object {
@@ -40,38 +58,51 @@ internal class SpicyLyricsSpan(
 }
 
 internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
-    private data class RunKey(val timing: SpicyTiming, val start: Int, val end: Int, val haloOnly: Boolean)
+    private data class RunKey(val timing: SpicyTiming, val start: Int, val end: Int, val mode: WordByWordAnimationMode)
 
     private inner class Run(
         val start: Int, val end: Int, val contextStart: Int, val contextEnd: Int,
         val x: Float, val baseline: Float, val width: Float, val rtl: Boolean,
-        val offset: Float, var totalWidth: Float, val span: SpicyLyricsSpan, val paint: TextPaint
+        val offset: Float, val span: SpicyLyricsSpan, val paint: TextPaint,
     ) {
+        val baseColor = paint.color
+        val maximumScale = 1f + paint.textSize * .35f / width.coerceAtLeast(1f)
+        val spicy = if (span.mode == WordByWordAnimationMode.SCALE_POP_IN) null
+        else SpicyRunState(paint, span.highlight)
+        val halo = LyricsHalo(view, paint, span.highlight)
+    }
+
+    private class SpicyRunState(paint: TextPaint, highlight: Int) {
         val matrix = Matrix()
         var edge = 0f
+            private set
+        var totalWidth = 0f
             private set
         private val baseColor = (paint.color and 0x00ffffff) or ((Color.alpha(paint.color) / 2) shl 24)
         // Shader alpha is multiplied by Paint alpha. Normalize once so font opacity is
         // applied once, while color emoji still receive the same overall paint opacity.
-        private val alpha = maxOf(Color.alpha(baseColor), Color.alpha(span.highlight))
+        private val alpha = maxOf(Color.alpha(baseColor), Color.alpha(highlight))
         private fun normalized(color: Int): Int = (color and 0x00ffffff) or
-            ((if (alpha == 0) 0 else Color.alpha(color) * 255 / alpha) shl 24)
-        private val bright = normalized(span.highlight)
+            ((if (alpha == 0) 0 else (Color.alpha(color) * 255) / alpha) shl 24)
+        private val bright = normalized(highlight)
         private val dim = normalized(baseColor)
         lateinit var gradient: LinearGradient
             private set
+
+        init { paint.alpha = alpha }
+
         fun configureWidth(width: Float) {
             totalWidth = width
             edge = (width * .2f).coerceAtLeast(.5f)
             gradient = LinearGradient(0f, 0f, edge, 0f, bright, dim, Shader.TileMode.CLAMP)
         }
-        init { paint.alpha = alpha }
+
         val scale = SpicySpring(.88, .64, .95f)
         val lift = SpicySpring(1.45, .4, .01f)
         var glow = SpicySpring(1.18, .56, 0f)
         val target = SpicyLyricsCurves.Pose()
-        val halo = LyricsHalo(view, paint, span.highlight)
     }
+
     private var spans = emptyArray<SpicyLyricsSpan>()
     private var runs = emptyList<Run>()
     private var lastPosition: Long? = null
@@ -85,20 +116,15 @@ internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
     }
 
     private fun clearInkMasks() {
-        for (span in spans) {
-            span.hidden = false
-            span.awaitingStart = false
-        }
+        for (span in spans) span.clearDrawingState()
     }
 
     fun updateVisibility(positionMs: Long) {
-        for (span in spans) {
-            span.awaitingStart = span.hideUnsungWords && positionMs < span.timing.groupStartMs
-        }
+        for (span in spans) span.updatePosition(positionMs)
     }
 
     fun prepare(layout: Layout, text: Spanned) {
-        val previous = runs.associateBy { RunKey(it.span.timing, it.start, it.end, it.span.haloOnly) }
+        val previous = runs.associateBy { RunKey(it.span.timing, it.start, it.end, it.span.mode) }
         clearInkMasks()
         spans = text.getSpans(0, text.length, SpicyLyricsSpan::class.java)
         val built = mutableListOf<Run>()
@@ -136,15 +162,17 @@ internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
                 }
                 pieces += Run(
                     from, runEnd, layout.getLineStart(line), layout.getLineEnd(line), bounds.left,
-                    layout.getLineBaseline(line).toFloat(), width, rtl, offset, 0f, span, paint,
+                    layout.getLineBaseline(line).toFloat(), width, rtl, offset, span, paint,
                 ).also { run ->
-                    previous[RunKey(span.timing, from, runEnd, span.haloOnly)]?.let { run.glow = it.glow }
+                    previous[RunKey(span.timing, from, runEnd, span.mode)]?.spicy?.glow?.let {
+                        run.spicy?.glow = it
+                    }
                 }
                 offset += width
                 from = runEnd
             }
             for (piece in pieces) {
-                piece.configureWidth(offset)
+                piece.spicy?.configureWidth(offset)
                 built += piece
             }
         }
@@ -153,54 +181,94 @@ internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
 
     fun draw(canvas: Canvas, text: Spanned, position: Long, now: Long) {
         if (runs.isEmpty()) return
-        val delta = if (lastFrame == 0L || position == lastPosition) 0.0 else ((now - lastFrame) / 1000.0).coerceIn(0.0, .05)
-        val seek = lastPosition == null || position < (lastPosition ?: position) || abs(position - (lastPosition ?: position)) > 250
+        val previousPosition = lastPosition
+        val delta = if (lastFrame == 0L || position == previousPosition) 0.0
+        else ((now - lastFrame) / 1000.0).coerceIn(0.0, .05)
+        val seek = previousPosition == null || position < previousPosition || abs(position - previousPosition) > 250
         val motionEnabled = ValueAnimator.areAnimatorsEnabled()
         for (run in runs) {
-            val timing = run.span.timing
-            val p = spicyProgress(position, timing.startMs, timing.endMs)
-            val motion = motionEnabled && timing.motion && !run.span.haloOnly
-            SpicyLyricsCurves.targets(timing, position, run.target)
-            val target = run.target
-            if (seek || !motion) {
-                run.scale.reset(target.scale)
-                run.lift.reset(target.lift)
-            }
-            val glowTarget = if (motionEnabled) target.glow else if (position in timing.startMs until timing.endMs) .35f else 0f
-            if (seek || !motionEnabled) run.glow.reset(glowTarget)
-            val scale = if (motion) run.scale.step(target.scale, delta)
-                .coerceAtMost(1f + run.paint.textSize * .35f / run.width.coerceAtLeast(1f)) else 1f
-            val lift = if (motion) run.lift.step(target.lift, delta) * run.paint.textSize *
-                (if (timing.emphasized) 2f else 1f) else 0f
-            val springGlow = run.glow.step(glowTarget, delta).coerceIn(0f, 1f)
-            // Keep spring smoothing, but do not let a short word develop a new glow peak
-            // after its fill has finished. Emphasis follows the active letter's proximity.
-            val glow = when {
-                position >= timing.groupEndMs -> 0f
-                !timing.emphasized && p >= .6f -> min(springGlow, target.glow)
-                else -> springGlow
-            }
-            if (run.span.awaitingStart) continue
-            val front = SpicyLyricsCurves.fillProgress(timing, position) * (run.totalWidth + run.edge) - run.edge - run.offset
-            if (run.rtl) {
-                run.matrix.setScale(-1f, 1f)
-                run.matrix.postTranslate(run.x + run.width - front, 0f)
-            } else run.matrix.setTranslate(run.x + front, 0f)
-            run.gradient.setLocalMatrix(run.matrix)
-            run.paint.shader = run.gradient
-            run.paint.clearShadowLayer()
-            canvas.withSave {
-                translate(0f, lift)
-                scale(scale, scale, run.x + run.width / 2f, run.baseline)
-                drawHalo(this, text, run, glow)
-                if (!run.span.haloOnly) drawTextRun(text, run.start, run.end, run.contextStart, run.contextEnd,
-                    run.x, run.baseline, run.rtl, run.paint)
-            }
-            run.paint.clearShadowLayer()
+            val state = run.spicy
+            if (state == null) drawScalePopIn(canvas, text, run, position, motionEnabled)
+            else drawSpicy(canvas, text, run, state, position, delta, seek, motionEnabled)
         }
         lastPosition = position
         lastFrame = now
     }
+
+    private fun drawScalePopIn(canvas: Canvas, text: Spanned, run: Run, position: Long, motionEnabled: Boolean) {
+        if (run.span.awaitingStart) return
+        val timing = run.span.timing
+        val elapsed = position - timing.groupStartMs
+        val scale = if (motionEnabled && timing.motion) {
+            ScalePopIn.scale(elapsed, run.span.hideUnsungWords, min(ScalePopIn.PEAK_SCALE, run.maximumScale))
+        } else 1f
+        val glow = when {
+            !view.lyricsGlowStyle.enabled || position !in timing.startMs until timing.endMs -> 0f
+            motionEnabled -> SpicyLyricsCurves.wordGlow(spicyProgress(position, timing.startMs, timing.endMs))
+            else -> .35f
+        }
+        run.paint.color = if (elapsed >= 0L) run.span.highlight else run.baseColor
+        run.paint.clearShadowLayer()
+        canvas.withSave {
+            scale(scale, scale, run.x + run.width / 2f, run.baseline)
+            drawHalo(this, text, run, glow)
+            drawRunInk(text, run)
+        }
+    }
+
+    private fun drawSpicy(
+        canvas: Canvas,
+        text: Spanned,
+        run: Run,
+        state: SpicyRunState,
+        position: Long,
+        delta: Double,
+        seek: Boolean,
+        motionEnabled: Boolean,
+    ) {
+        val timing = run.span.timing
+        val p = spicyProgress(position, timing.startMs, timing.endMs)
+        val motion = motionEnabled && timing.motion && !run.span.haloOnly
+        SpicyLyricsCurves.targets(timing, position, state.target)
+        val target = state.target
+        if (seek || !motion) {
+            state.scale.reset(target.scale)
+            state.lift.reset(target.lift)
+        }
+        val glowTarget = if (motionEnabled) target.glow else if (position in timing.startMs until timing.endMs) .35f else 0f
+        if (seek || !motionEnabled) state.glow.reset(glowTarget)
+        val scale = if (motion) state.scale.step(target.scale, delta).coerceAtMost(run.maximumScale) else 1f
+        val lift = if (motion) state.lift.step(target.lift, delta) * run.paint.textSize *
+            (if (timing.emphasized) 2f else 1f) else 0f
+        val springGlow = state.glow.step(glowTarget, delta).coerceIn(0f, 1f)
+        // Keep spring smoothing, but do not let a short word develop a new glow peak
+        // after its fill has finished. Emphasis follows the active letter's proximity.
+        val glow = when {
+            position >= timing.groupEndMs -> 0f
+            !timing.emphasized && p >= .6f -> min(springGlow, target.glow)
+            else -> springGlow
+        }
+        if (run.span.awaitingStart) return
+        val front = SpicyLyricsCurves.fillProgress(timing, position) * (state.totalWidth + state.edge) - state.edge - run.offset
+        if (run.rtl) {
+            state.matrix.setScale(-1f, 1f)
+            state.matrix.postTranslate(run.x + run.width - front, 0f)
+        } else state.matrix.setTranslate(run.x + front, 0f)
+        state.gradient.setLocalMatrix(state.matrix)
+        run.paint.shader = state.gradient
+        run.paint.clearShadowLayer()
+        canvas.withSave {
+            translate(0f, lift)
+            scale(scale, scale, run.x + run.width / 2f, run.baseline)
+            drawHalo(this, text, run, glow)
+            if (!run.span.haloOnly) drawRunInk(text, run)
+        }
+    }
+
+    private fun Canvas.drawRunInk(text: Spanned, run: Run) {
+        drawTextRun(text, run.start, run.end, run.contextStart, run.contextEnd, run.x, run.baseline, run.rtl, run.paint)
+    }
+
     private fun drawHalo(canvas: Canvas, text: CharSequence, run: Run, strength: Float) {
         run.halo.draw(canvas, text, run.start, run.end, run.contextStart, run.contextEnd,
             run.x, run.baseline, run.rtl, run.width,

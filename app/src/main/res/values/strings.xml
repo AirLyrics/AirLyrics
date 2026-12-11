@@ -525,6 +525,7 @@ Word-timed TTML:
     <string name="ui_hide_unsung_words">Hide unsung words</string>
     <string name="ui_animation_classic">Classic</string>
     <string name="ui_animation_spicy">Spicy</string>
+    <string name="ui_animation_scale_pop_in">Pop-in</string>
     <string name="search_lyrics">Search lyrics</string>
     <string name="search_back">Back</string>
     <string name="search_title">Song title</string>

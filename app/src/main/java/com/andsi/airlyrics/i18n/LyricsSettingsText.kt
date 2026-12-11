@@ -100,6 +100,7 @@ internal fun Context.localizedWordByWordAnimationTitle(mode: WordByWordAnimation
     val titleRes = when (mode) {
         WordByWordAnimationMode.CLASSIC -> R.string.ui_animation_classic
         WordByWordAnimationMode.SPICY -> R.string.ui_animation_spicy
+        WordByWordAnimationMode.SCALE_POP_IN -> R.string.ui_animation_scale_pop_in
     }
     return getString(titleRes)
 }

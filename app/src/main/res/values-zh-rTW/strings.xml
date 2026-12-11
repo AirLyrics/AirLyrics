@@ -518,6 +518,7 @@
     <string name="ui_hide_unsung_words">隱藏未唱到的字</string>
     <string name="ui_animation_classic">經典</string>
     <string name="ui_animation_spicy">Spicy</string>
+    <string name="ui_animation_scale_pop_in">彈出</string>
     <string name="search_lyrics">搜尋歌詞</string>
     <string name="search_back">返回</string>
     <string name="search_title">歌名</string>

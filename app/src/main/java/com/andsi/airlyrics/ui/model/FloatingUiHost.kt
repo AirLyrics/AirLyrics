@@ -91,7 +91,7 @@ internal interface FloatingUiHost {
         currentLine: String,
         start: Int,
         color: Int,
-        classic: Boolean = false
+        mode: WordByWordAnimationMode,
     )
     fun applyAnimatedFloatingPreviewLine(
         text: android.text.SpannableStringBuilder,
