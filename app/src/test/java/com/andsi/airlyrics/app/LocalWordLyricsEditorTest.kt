@@ -147,9 +147,13 @@ class LocalWordLyricsEditorTest : LyricsStorageTestBase() {
         settle()
         button(R.string.ui_edit_line).performClick()
         await { inputs().size == 7 }
-        assertFalse(inputs().any { it.contentDescription == activity.getString(R.string.ui_lyrics_line_start) ||
-            it.contentDescription == activity.getString(R.string.ui_lyrics_line_end) })
         val whole = field(R.string.ui_lyrics_line_text)
+        val words = wordInputs()
+        assertEquals(2, words.size)
+        val wordTimes = (1..2).flatMap { index ->
+            listOf(wordTime(index, R.string.ui_lyrics_word_start), wordTime(index, R.string.ui_lyrics_word_end))
+        }
+        assertEquals(setOf(whole) + words + wordTimes, inputs().toSet())
         assertEquals(originalRaw, whole.text.toString())
         whole.setText("<00:05.001>Hello <00:06.111><00:06.444>world<00:07.789>")
         assertEquals("00:01.001", wordTime(1, R.string.ui_lyrics_word_start).text.toString())

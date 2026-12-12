@@ -123,7 +123,7 @@ class LyricsSourcesSheet : DialogFragment() {
         }
         footer.addView(hint, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
         done = MaterialButton(context).apply {
-            setText(R.string.search_sources_use)
+            setText(R.string.ui_apply)
             isAllCaps = false
             letterSpacing = 0f
             cornerRadius = dp(24)

@@ -155,6 +155,7 @@ android {
     }
 
     lint {
+        error += "UnusedResources"
         disable += setOf(
             "OldTargetApi",
             "ChromeOsAbiSupport"

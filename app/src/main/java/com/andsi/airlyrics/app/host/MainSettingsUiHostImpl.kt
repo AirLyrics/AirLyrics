@@ -70,7 +70,7 @@ internal fun MainUiHost.settingsBackHeaderImpl(
                 setText(if (parentPage == SettingsSubPage.LYRICS) {
                     R.string.ui_lyrics
                 } else {
-                    R.string.ui_settings_back_label
+                    R.string.ui_settings
                 })
                 textSize = AirUiTokens.TextSize.Body
                 typeface = Typeface.DEFAULT_BOLD

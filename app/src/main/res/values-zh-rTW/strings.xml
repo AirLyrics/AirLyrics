@@ -102,7 +102,6 @@
     <string name="ui_current_offset">目前偏移</string>
     <string name="ui_current_setup">目前設定</string>
     <string name="ui_current_song_lyrics">目前歌曲歌詞</string>
-    <string name="ui_custom">自訂</string>
     <string name="ui_cyan">青</string>
     <string name="ui_delay">延後</string>
     <string name="ui_delay_0_1s">延後 0.1s</string>
@@ -183,13 +182,11 @@
     <string name="ui_imported_off">已匯入 · 未開啟</string>
     <string name="ui_lyrics_folder_scope_hint">用於匯入和儲存歌詞</string>
     <string name="ui_invalid_format">格式不正確</string>
-    <string name="ui_item_title_word_by_word_lyrics">逐字歌詞 · %1$s</string>
     <string name="ui_language">語言</string>
     <string name="ui_left">左對齊</string>
     <string name="ui_like_it">如果你喜歡這個專案</string>
     <string name="ui_line_range">顯示的歌詞行</string>
     <string name="ui_local">本機歌詞</string>
-    <string name="ui_local_word_by_word_lyrics">本機逐字歌詞</string>
     <string name="ui_local_word_by_word_lyrics_title">本機逐字歌詞</string>
     <string name="ui_local_file_not_found">未找到本機檔案</string>
     <string name="ui_local_lyrics_folder">本機歌詞資料夾</string>
@@ -229,7 +226,7 @@
     <string name="ui_no_word_by_word_lyrics_to_remove">沒有可移除的逐字歌詞</string>
     <string name="ui_no_local_lyrics_to_remove">沒有可移除的本機歌詞</string>
     <string name="ui_media_no_player">未偵測到播放器</string>
-    <string name="ui_media_no_music">未偵測到音樂...至少現在</string>
+    <string name="ui_media_no_music">未偵測到音樂…至少現在</string>
     <string name="ui_media_enable_notif_access">前往開啟通知存取權</string>
     <string name="ui_no_media_source_status">未選擇播放器</string>
     <string name="ui_no_offset">無偏移</string>
@@ -237,7 +234,6 @@
     <string name="ui_no_plain_lrc">尚無一般歌詞</string>
     <string name="ui_no_plain_lrc_to_remove_for_this_song">沒有可移除的一般歌詞</string>
     <string name="ui_no_playback_state">沒有播放狀態</string>
-    <string name="ui_recent_lyrics_empty_hint">尚無已儲存歌詞</string>
     <string name="ui_no_apps_found">未找到應用程式</string>
     <string name="ui_no_translation_for_this_lyric">尚無翻譯</string>
     <string name="ui_no_valid_word_by_word_lyrics_line">請至少新增一行：[00:12.34]&lt;00:12.34&gt;歌詞</string>
@@ -309,12 +305,10 @@
     <string name="ui_please_choose_a_plain_lrc_lyrics_file">請選擇 .lrc、.ttml 或 .txt 檔案</string>
     <string name="ui_please_choose_a_word_by_word_lrc_file">請選擇逐字歌詞 .lrc 或 .ttml 檔案</string>
     <string name="ui_enable_overlay_permission_first">請先開啟懸浮視窗權限</string>
-    <string name="ui_select_song_before_importing">請先播放歌曲並選擇播放器</string>
     <string name="ui_importing_lyrics">正在匯入歌詞…</string>
     <string name="ui_lrc_file_too_large">請選擇小於 30 MB 的歌詞檔案</string>
     <string name="ui_loading">載入中…</string>
     <string name="ui_please_play_and_select_a_song_first">請先播放歌曲並選擇播放器</string>
-    <string name="ui_preferred">優先顯示</string>
     <string name="ui_prev_current_next">上一句 + 目前句 + 下一句</string>
     <string name="ui_previous_current">上一句 + 目前句</string>
     <string name="ui_previous_lyric_preview">これは前の歌詞プレビューです</string>
@@ -362,16 +356,13 @@
     <string name="ui_search">搜尋</string>
     <string name="ui_search_saved_lyrics_hint">搜尋歌曲、歌手或來源</string>
     <string name="ui_search_strategy">搜尋與儲存</string>
-    <string name="ui_searching_lyrics">正在查詢歌詞</string>
     <string name="ui_searching_online_again">正在搜尋歌詞…</string>
     <string name="ui_settings">設定</string>
-    <string name="ui_settings_back_label">設定</string>
     <string name="ui_shadow_radius">陰影半徑</string>
     <string name="ui_shadow_stroke">陰影外框</string>
     <string name="ui_show">顯示</string>
     <string name="ui_shown">已顯示</string>
     <string name="ui_size">大小</string>
-    <string name="ui_skin">預設</string>
     <string name="ui_skin_preset">預設</string>
     <string name="ui_skipping_next">切到下一首</string>
     <string name="ui_skipping_previous">切到上一首</string>
@@ -481,7 +472,6 @@
     <string name="ui_script_simplified">簡體優先</string>
     <string name="ui_script_traditional">繁體優先</string>
     <string name="ui_script_none">不處理</string>
-    <string name="provider_spicy_name">Spicy Lyrics</string>
     <string name="ui_searching_international_title">正在改用其他方式搜尋歌詞…</string>
     <string name="ui_batch_selected">已選取：%1$d</string>
     <string name="ui_saved_lyrics_toolbar_selected">已選取</string>
@@ -514,14 +504,12 @@
     <string name="ui_batch_export_result">已匯出：%1$d · 已略過：%2$d</string>
     <string name="ui_batch_export_failed">匯出失敗，請嘗試其他儲存位置。</string>
     <string name="ui_batch_export_restricted">不支援匯出</string>
-    <string name="ui_batch_deselect_all">取消全選</string>
     <string name="ui_word_animation">樣式</string>
     <string name="ui_hide_unsung_words">隱藏未唱到的字</string>
     <string name="ui_animation_classic">經典</string>
     <string name="ui_animation_spicy">Spicy</string>
     <string name="ui_animation_scale_pop_in">彈出</string>
     <string name="search_lyrics">搜尋歌詞</string>
-    <string name="search_back">返回</string>
     <string name="search_title">歌名</string>
     <string name="search_artist">歌手</string>
     <string name="search_album">專輯（選填）</string>
@@ -550,7 +538,6 @@
         <item quantity="other">已選 %1$d 個</item>
     </plurals>
     <string name="search_sources_choose_one">請至少選擇一個來源</string>
-    <string name="search_sources_use">套用</string>
     <string name="search_no_sources_selected">還沒有選擇歌詞來源喔</string>
     <string name="search_source_empty">此來源暫無這首歌的歌詞</string>
     <string name="search_no_timeline">無可用時間軸</string>
@@ -569,8 +556,6 @@
     <string name="ui_highlight_effects">醒目提示效果</string>
     <string name="ui_glow">發光</string>
     <string name="ui_lyrics_background">背景人聲</string>
-    <string name="ui_lyrics_line_start">行開始時間</string>
-    <string name="ui_lyrics_line_end">行結束時間</string>
     <string name="ui_lyrics_word_text">詞／音節 %1$d</string>
     <string name="ui_lyrics_word_start">詞開始時間</string>
     <string name="ui_lyrics_word_end">詞結束時間</string>
@@ -596,13 +581,11 @@
     <string name="search_word_results">版本</string>
     <string name="search_title_required">請輸入歌名</string>
     <string name="search_regular_search">一般搜尋</string>
-    <string name="search_use_current">使用目前歌曲</string>
     <string name="search_duration_invalid">請填寫分:秒，例如 4:02</string>
     <string name="search_lyrics_loading">正在載入歌詞…</string>
     <string name="search_no_lyrics">沒有可預覽的歌詞</string>
     <string name="search_only_plain">此版本沒有同步歌詞</string>
     <string name="search_back_recordings">歌曲列表</string>
-    <string name="search_lyrics_unchecked">歌詞尚未載入</string>
     <string name="search_lyric_rating">評分 %1$s</string>
     <string name="search_match_options">專輯與時長（選填）</string>
     <string name="search_hide_match_options">收起選填條件</string>

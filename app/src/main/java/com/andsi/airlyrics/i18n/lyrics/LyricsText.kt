@@ -18,7 +18,7 @@ internal fun Context.localizedLyricsProviderName(plainProviderIdOrName: String):
         "qq", "qq music", "qqmusic" -> R.string.provider_qq_music
         "musixmatch" -> R.string.provider_musixmatch
         "lrclib" -> R.string.provider_lrclib
-        "spicy" -> R.string.provider_spicy_name
+        "spicy" -> R.string.provider_spicy
         "unison" -> R.string.provider_unison
         else -> null
     }

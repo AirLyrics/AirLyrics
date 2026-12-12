@@ -37,7 +37,7 @@ class MainActivityNavigationInstrumentedTest {
                 }
             }
 
-            clickText(scenario, R.string.ui_settings_back_label)
+            clickText(scenario, R.string.ui_settings)
             scenario.onActivity { activity ->
                 val root = activity.findViewById<View>(android.R.id.content)
                 assertNotNull(root.findTextView(activity.getString(R.string.ui_system)))

@@ -241,7 +241,7 @@ internal class MainViewModel(
         val media = lyricsController.getCurrentMediaInfo()
             ?.takeUnless { it.title.isBlank() }
         if (media == null) {
-            showMessage(R.string.ui_select_song_before_importing)
+            showMessage(R.string.ui_please_play_and_select_a_song_first)
             return
         }
         val target = media.toSongIdentity()

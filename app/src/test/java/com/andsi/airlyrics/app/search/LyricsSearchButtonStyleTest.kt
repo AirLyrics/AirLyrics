@@ -77,7 +77,7 @@ class LyricsSearchButtonStyleTest {
                     val sources = LyricsSourcesSheet.create(setOf(LyricsSearchSource.NETEASE))
                     sources.showNow(activity.supportFragmentManager, LyricsSourcesSheet.TAG)
                     val decor = sources.requireDialog().window!!.decorView
-                    val apply = button(decor, R.string.search_sources_use)
+                    val apply = button(decor, R.string.ui_apply)
                     check(apply, AirTonalButtonTone.PRIMARY)
                     descendants(decor).filterIsInstance<LyricsSourceSelectionRow>().single { it.isSelected }.performClick()
                     assertFalse(apply.isEnabled)

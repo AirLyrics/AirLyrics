@@ -410,12 +410,12 @@ class MainActivityAuxiliaryRecreationTest {
             host.showAppUpdateDialog()
             val root = host.auxiliaryDialogs.getValue(APP_UPDATE_DIALOG).window!!.decorView
             previewVersionLayout(root, "current-es")
-            assertTextFits(requireNotNull(visibleText(root, "...el software ya está actualizado.")))
+            assertTextFits(requireNotNull(visibleText(root, "…el software ya está actualizado.")))
             assertTextFits(requireNotNull(visibleText(root, host.getAppVersionName())))
             previewVersionLayout(root, "short-es", widthDp = 560, heightDp = 300)
             val panel = descendants(root).filterIsInstance<ViewPager2>().single().parent as View
             assertTrue(visibleBounds(panel).height() < host.dp(352))
-            assertTextFits(requireNotNull(visibleText(root, "...el software ya está actualizado.")))
+            assertTextFits(requireNotNull(visibleText(root, "…el software ya está actualizado.")))
         }
     }
 

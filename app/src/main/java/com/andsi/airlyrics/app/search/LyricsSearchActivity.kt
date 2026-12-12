@@ -391,7 +391,7 @@ class LyricsSearchActivity : AppCompatActivity() {
             setImageResource(R.drawable.ic_air_arrow_back)
             imageTintList = ColorStateList.valueOf(palette.accent)
             background = null
-            contentDescription = getString(R.string.search_back)
+            contentDescription = getString(R.string.ui_back)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             setOnClickListener { navigateBack(input) }
         }

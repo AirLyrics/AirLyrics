@@ -113,12 +113,16 @@ class WordLyricsSearchDialogTest {
             activity.supportFragmentManager.setFragmentResultListener(WordLyricsSearchDialog.RESULT,activity) { _,r -> replies+=r }
             val dialog=show(activity).requireDialog()
             settle()
-            val views=descendants(dialog.window!!.decorView)
-            assertFalse(views.filterIsInstance<TextView>().any { it.isShown && it.text.toString()==activity.getString(R.string.search_use_current) })
+            val actions = descendants(dialog.window!!.decorView)
+                .filterIsInstance<com.google.android.material.button.MaterialButton>()
+                .filter { it.isShown }
+            val expectedActions = listOf(R.string.search_match_options, R.string.ui_cancel, R.string.ui_search)
+            assertEquals(
+                expectedActions.map(activity::getString).sorted(),
+                actions.map { it.text.toString() }.sorted()
+            )
             assertFalse(fields(dialog)[3].isShown)
-            views.filterIsInstance<com.google.android.material.button.MaterialButton>().single {
-                it.text.toString()==activity.getString(R.string.search_match_options)
-            }.performClick()
+            actions.single { it.text.toString() == activity.getString(R.string.search_match_options) }.performClick()
             assertTrue(fields(dialog)[3].isShown)
             val duration=fields(dialog)[3]
             assertNull(duration.helperText)

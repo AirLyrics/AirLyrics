@@ -178,30 +178,22 @@ class FloatingLyricsServiceLatestMediaTest {
 
     @Test
     fun rejectedLatestLookup_clearsServiceRequestStateAndSearchingUi() {
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, true)
         val controller = Robolectric.buildService(RejectedLookupFloatingLyricsService::class.java)
             .create()
             .also { serviceController = it }
         val service = controller.get()
+        val rejectedMedia = media(REJECTED_TITLE, sequence = 10L, isPlaying = true)
 
         assertTrue(service.showLyrics(manual = true))
         val lyricsView = requireNotNull(service.lyricsView)
-        assertTrue(
-            service.applyCurrentMediaInfo(
-                media(
-                    title = REJECTED_TITLE,
-                    sequence = 10L,
-                    isPlaying = true
-                )
-            )
-        )
+        assertTrue(service.applyCurrentMediaInfo(rejectedMedia))
 
         assertNull(service.activeLyricsLookupRequestKey)
-        assertFalse(
-            lyricsView.text.toString().contains(
-                context.getString(R.string.ui_searching_lyrics)
-            )
+        assertEquals(
+            "${rejectedMedia.displayText}\n${context.getString(R.string.ui_lyrics_not_found)}",
+            lyricsView.text.toString()
         )
-        assertTrue(lyricsView.text.toString().contains(REJECTED_TITLE))
     }
 
     @Test

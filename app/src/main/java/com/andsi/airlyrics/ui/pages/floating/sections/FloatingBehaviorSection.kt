@@ -177,7 +177,7 @@ private fun FloatingPageScope.addSetupSummaryButton(list: LinearLayout) = with(h
             addView(panelSectionLabel(host, getString(R.string.ui_appearance)).apply {
                 setPadding(0, 0, 0, dp(AirUiTokens.SettingsPanel.ControlGap))
             })
-            addView(settingRow(host, getString(R.string.ui_skin), localizedPresetTitle(style().presetName)))
+            addView(settingRow(host, getString(R.string.ui_skin_preset), localizedPresetTitle(style().presetName)))
             addView(settingRow(host, getString(R.string.ui_font_size), "${style().textSizeSp.toInt()}sp"))
             addView(settingRow(host, getString(R.string.ui_font), fontFamilySubtitle(), valuePolicy = TextDisplayPolicy.SingleLineSummary))
             addView(settingRow(host, getString(R.string.ui_font_weight), fontWeightSubtitle()))

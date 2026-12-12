@@ -30,7 +30,7 @@ class MainViewModelImportTest : MainViewModelTestBase() {
 
             viewModel.requestLyricsImport()
             assertEquals(
-                listOf(MainUiEffect.ShowMessage(R.string.ui_select_song_before_importing)),
+                listOf(MainUiEffect.ShowMessage(R.string.ui_please_play_and_select_a_song_first)),
                 effects
             )
 

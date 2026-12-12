@@ -127,9 +127,9 @@ class MainActivityMediaEmptyStateTest {
     fun emptyTitleWrapsAtLargeFontSizesAndRefreshFollowsCardAcrossWidths() {
         val originalQualifiers = RuntimeEnvironment.getQualifiers()
         try {
-            assertEmptyTitleLayout("zh-rCN", listOf("当前媒体", "未检测到音乐...至少现在"))
-            assertEmptyTitleLayout("zh-rTW", listOf("目前媒體", "未偵測到音樂...至少現在"))
-            assertEmptyTitleLayout("en-rUS", listOf("Current media", "No music detected...not yet"))
+            assertEmptyTitleLayout("zh-rCN", listOf("当前媒体", "未检测到音乐…至少现在"))
+            assertEmptyTitleLayout("zh-rTW", listOf("目前媒體", "未偵測到音樂…至少現在"))
+            assertEmptyTitleLayout("en-rUS", listOf("Current media", "No music detected…not yet"))
         } finally {
             RuntimeEnvironment.setQualifiers(originalQualifiers)
             RuntimeEnvironment.setFontScale(1f)
@@ -214,7 +214,7 @@ class MainActivityMediaEmptyStateTest {
         host: MainUiHost,
         accessGranted: Boolean,
         expectedCardTexts: List<String> = if (accessGranted) {
-            listOf("当前媒体", "未检测到音乐...至少现在")
+            listOf("当前媒体", "未检测到音乐…至少现在")
         } else {
             listOf("当前媒体", "未检测到播放器")
         }

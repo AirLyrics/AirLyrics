@@ -170,14 +170,14 @@ class MainActivityBatchLyricsTest {
         fun selectionButton(label: Int) = descendants(activity.window.decorView)
             .filterIsInstance<TextView>().single { it.contentDescription == activity.getString(label) || it.text == activity.getString(label) }
         assertEquals(activity.getString(R.string.ui_saved_lyrics_toolbar_deselect),
-            selectionButton(R.string.ui_batch_deselect_all).text)
-        selectionButton(R.string.ui_batch_deselect_all).performClick()
+            selectionButton(R.string.ui_deselect_all).text)
+        selectionButton(R.string.ui_deselect_all).performClick()
         assertEquals(0, checkboxes(activity).count { it.isChecked })
         selectionButton(R.string.ui_select_all).performClick()
         descendants(activity.window.decorView).filterIsInstance<EditText>().single().setText("Two")
         ShadowLooper.idleMainLooper(400L, TimeUnit.MILLISECONDS)
         selectionButton(R.string.ui_select_all).performClick()
-        selectionButton(R.string.ui_batch_deselect_all).performClick()
+        selectionButton(R.string.ui_deselect_all).performClick()
         assertEquals(listOf(selectedKey), activity.graph.uiHost.interactions.read("savedLyricsSelection")
             ?.getStringArrayList("keys"))
         val replace = selectionButton(R.string.ui_saved_lyrics_toolbar_import)
@@ -264,7 +264,7 @@ class MainActivityBatchLyricsTest {
         val slotWidth = slot.width
 
         selectAll.performClick()
-        assertEquals(activity.getString(R.string.ui_batch_deselect_all), selectAll.contentDescription)
+        assertEquals(activity.getString(R.string.ui_deselect_all), selectAll.contentDescription)
         selectAll.performClick()
         assertEquals(activity.getString(R.string.ui_select_all), selectAll.contentDescription)
         assertEquals(0, checkboxes(activity).count { it.isChecked })
@@ -495,7 +495,7 @@ class MainActivityBatchLyricsTest {
         action(R.string.ui_select_all)
         assertEquals(62, recreated.graph.uiHost.interactions.read("savedLyricsSelection")!!.getStringArrayList("keys")!!.size)
         descendants(recreated.window.decorView).filterIsInstance<EditText>().single().setText("Extra")
-        action(R.string.ui_batch_deselect_all)
+        action(R.string.ui_deselect_all)
         assertEquals(2, recreated.graph.uiHost.interactions.read("savedLyricsSelection")!!.getStringArrayList("keys")!!.size)
     }
 

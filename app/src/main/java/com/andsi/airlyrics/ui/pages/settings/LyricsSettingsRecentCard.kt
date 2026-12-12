@@ -52,7 +52,7 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
     var currentItemBinding: LocalLyricsUiItem? = null
     var fallbackMediaText: TextView? = null
     var recentRows = emptyMap<String, Pair<LocalLyricsUiItem, LocalLyricsRowView>>()
-    val emptyHint = normalText(activity, getString(R.string.ui_recent_lyrics_empty_hint))
+    val emptyHint = normalText(activity, getString(R.string.ui_saved_lyrics_empty_hint))
     listBody.addView(normalText(activity, getString(R.string.ui_loading)))
 
     fun createRow(item: LocalLyricsUiItem, badgeText: String? = null): LocalLyricsRowView =

@@ -499,7 +499,7 @@ class LyricsSearchInstrumentedTest {
             }
             saveScreenshot("manual-source-picker.png")
             scenario.onActivity { activity ->
-                assertTrue(confirmSourcesButton(activity, 2).performClick())
+                assertTrue(confirmSourcesButton(activity).performClick())
             }
             awaitUi("Confirmed source selection did not close the sheet") { activity ->
                 sourceSheet(activity) == null &&
@@ -512,7 +512,7 @@ class LyricsSearchInstrumentedTest {
                     assertTrue(row.isSelected)
                     assertTrue(row.performClick())
                 }
-                assertFalse(confirmSourcesButton(activity, 0).isEnabled)
+                assertFalse(confirmSourcesButton(activity).isEnabled)
                 val cancel = sheetViews(activity).single {
                     it.contentDescription == activity.getString(R.string.ui_cancel)
                 }
@@ -612,7 +612,7 @@ class LyricsSearchInstrumentedTest {
                 val first = sourceRow(activity, order.first())
                 assertTrue(first.performClick())
                 assertTrue(first.performClick())
-                assertTrue(confirmSourcesButton(activity, 3).performClick())
+                assertTrue(confirmSourcesButton(activity).performClick())
             }
             awaitUi("Source sheet did not close") { sourceSheet(it) == null }
             submitSearch(scenario)
@@ -797,9 +797,9 @@ class LyricsSearchInstrumentedTest {
     private fun sourceRow(activity: LyricsSearchActivity, source: LyricsSearchSource): View =
         sheetViews(activity).single { it.contentDescription == activity.localizedLyricsProviderName(source.key) }
 
-    private fun confirmSourcesButton(activity: LyricsSearchActivity, count: Int): TextView =
+    private fun confirmSourcesButton(activity: LyricsSearchActivity): TextView =
         sheetViews(activity).filterIsInstance<TextView>().single {
-            it.text == activity.getString(R.string.search_sources_use, count)
+            it.text == activity.getString(R.string.ui_apply)
         }
 
     private fun assertSourceCount(activity: LyricsSearchActivity, count: Int) {
@@ -810,7 +810,7 @@ class LyricsSearchInstrumentedTest {
     private fun pager(activity: LyricsSearchActivity) = views(activity).filterIsInstance<ViewPager2>().single()
     private fun tabs(activity: LyricsSearchActivity) = views(activity).filterIsInstance<TabLayout>().single()
     private fun backButton(activity: LyricsSearchActivity) =
-        views(activity).single { it.contentDescription == activity.getString(R.string.search_back) }
+        views(activity).single { it.contentDescription == activity.getString(R.string.ui_back) }
 
     private fun shownLoadingViews(activity: LyricsSearchActivity) =
         views(activity).count { it is LyricsLoadingView && it.isShown }

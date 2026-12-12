@@ -410,7 +410,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         selectAll.setAirTopIcon(activity,
             if (allSelected) R.drawable.ic_air_deselect_all else R.drawable.ic_air_select_all,
             colorTextStrong, paddingDp = 3)
-        selectAll.contentDescription = getString(if (allSelected) R.string.ui_batch_deselect_all else R.string.ui_select_all)
+        selectAll.contentDescription = getString(if (allSelected) R.string.ui_deselect_all else R.string.ui_select_all)
         selectAll.isEnabled = enabled
         if (canAnimate) {
             val distance = dp(4).toFloat()

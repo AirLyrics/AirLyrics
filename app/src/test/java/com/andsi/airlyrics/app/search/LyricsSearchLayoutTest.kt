@@ -394,7 +394,7 @@ class LyricsSearchLayoutTest {
             val trigger = fixture.row(activity, song.title).apply { isFocusableInTouchMode = true }
             assertTrue(trigger.requestFocus())
             selectRow(activity, song.title)
-            descendants(content).single { it.contentDescription == activity.getString(R.string.search_back) }.performClick()
+            descendants(content).single { it.contentDescription == activity.getString(R.string.ui_back) }.performClick()
             fixture.layout(content)
             assertTrue("Focus should return to the candidate that opened the preview", trigger.isFocused)
         }
@@ -534,7 +534,7 @@ class LyricsSearchLayoutTest {
             }
 
             openPreview(activity, 1240, 775)
-            descendants(content).single { it.contentDescription == activity.getString(R.string.search_back) }.performClick()
+            descendants(content).single { it.contentDescription == activity.getString(R.string.ui_back) }.performClick()
             assertRestored(activity, 1240, 775)
             openPreview(activity, 1240, 775)
             fixture.layout(content, height = 720, width = 550)
@@ -587,7 +587,7 @@ class LyricsSearchLayoutTest {
             }
             assertTrue(sourceChoice.performClick())
             assertTrue(picker.filterIsInstance<MaterialButton>()
-                .single { it.text == activity.getString(R.string.search_sources_use) }.performClick())
+                .single { it.text == activity.getString(R.string.ui_apply) }.performClick())
 
             for (height in listOf(1000, 300, 180, 1000)) {
                 fixture.layout(content, height)
@@ -702,7 +702,7 @@ class LyricsSearchLayoutTest {
             val choice = picker.single { it.contentDescription == activity.getString(R.string.provider_unison) }
             assertTrue(choice.performClick())
             assertTrue(picker.filterIsInstance<MaterialButton>()
-                .single { it.text == activity.getString(R.string.search_sources_use) }.performClick())
+                .single { it.text == activity.getString(R.string.ui_apply) }.performClick())
             assertTrue(LyricsSettingsStore.getLyricsSearchSources(activity).isEmpty())
 
             submitSearch(activity, width = 320)
@@ -980,15 +980,21 @@ class LyricsSearchLayoutTest {
             fixture.submitWordSearch(activity)
             fixture.finishRequests()
             fixture.layout(content)
-            var texts = visibleTextViews(content).map { it.text.toString() }
-            assertFalse(texts.any { activity.getString(R.string.search_lyrics_unchecked) in it })
-            assertEquals(1, texts.count { it == activity.getString(R.string.search_more_songs) })
+            val catalogueTexts = visibleTextViews(content)
+            val recordingTitle = catalogueTexts.single { it.text.toString() == recording.song.title }
+            val recordingRow = requireNotNull(wordList(content).findContainingItemView(recordingTitle))
+            val provider = activity.localizedLyricsProviderName(supplier.key)
+            assertEquals(
+                listOf(recording.song.title, "$provider · ${recording.song.artist}"),
+                visibleTextViews(recordingRow).map { it.text.toString() }.filter { it.isNotBlank() }
+            )
+            assertEquals(1, catalogueTexts.count { it.text.toString() == activity.getString(R.string.search_more_songs) })
 
             selectRow(activity, recording.song.title)
-            texts = visibleTextViews(content).map { it.text.toString() }
-            assertTrue(texts.any { activity.getString(R.string.search_version_line) in it })
-            assertTrue(texts.any { activity.getString(R.string.search_version_word) in it })
-            assertTrue(texts.contains(activity.getString(R.string.search_back_recordings)))
+            val versionTexts = visibleTextViews(content).map { it.text.toString() }
+            assertTrue(versionTexts.any { activity.getString(R.string.search_version_line) in it })
+            assertTrue(versionTexts.any { activity.getString(R.string.search_version_word) in it })
+            assertTrue(versionTexts.contains(activity.getString(R.string.search_back_recordings)))
             assertEquals(2, wordList(content).adapter!!.itemCount)
         }
     }

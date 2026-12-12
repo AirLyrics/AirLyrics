@@ -416,6 +416,42 @@ class LyricsRepositoryPersistenceTest {
     }
 
     @Test
+    fun savedLyricsStayAvailableWhenProviderMatchMetadataDiffersOrIsMissing() {
+        val titles = listOf(
+            "Susan Said" to "我太傻",
+            "Radio Love Song" to "电台情歌",
+            "Shouldn't Be (feat. a-mei)" to "不应该 feat. 张惠妹",
+            "Identical title" to "Identical title",
+            "Legacy title" to "",
+        )
+        for ((title, matchedTitle) in titles) {
+            val lyrics = "[00:01.00]Saved lyrics for $title"
+            assertTrue(seedPlainLyrics(
+                context = context,
+                title = title,
+                artist = ARTIST,
+                durationMs = STORED_DURATION_MS,
+                lineLrc = lyrics,
+                matchedTitle = matchedTitle,
+            ))
+            val savedFiles = durableState()
+
+            val result = LyricsRepository.lookupLyricsWithProviders(
+                context = context,
+                onlineLyricsProviders = emptyMap(),
+                settings = onlineAutoSaveSettings(),
+                title = title,
+                artist = ARTIST,
+                durationMs = STORED_DURATION_MS,
+                onOnlineLookup = { error("Saved lyrics for $title should be available locally") },
+            ).getOrThrow()
+
+            assertEquals(title, lyrics, result?.lineLrc)
+            assertEquals(title, savedFiles, durableState())
+        }
+    }
+
+    @Test
     fun localLyricsAppearingDuringSearchProtectsAllPersistence() {
         val old = appleResult("imported")
         var expected: Map<String, List<Byte>>? = null
