@@ -323,6 +323,11 @@ class CompactSettingsLayoutTest {
                             row.offsetDescendantRectToMyCoords(row.valueView, valueBounds)
                             assertTrue(labelBounds.bottom <= valueBounds.top || labelBounds.right <= valueBounds.left)
                             assertTrue(valueBounds.right <= row.width)
+                            if (isVisibleInPanel(row, panel)) {
+                                assertTrue(row.valueView.isClickable && row.valueView.isFocusable)
+                                assertTrue(valueBounds.width() >= host.dp(48))
+                                assertTrue(valueBounds.height() >= host.dp(48))
+                            }
                         }
                         capturePanel(page, "$locale-${id.name.lowercase()}")
                     }

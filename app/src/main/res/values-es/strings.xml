@@ -345,6 +345,7 @@ TTML de tiempo por palabra:
     <string name="ui_color_hex">Código de color</string>
     <string name="ui_color_hex_format">Usa #RRGGBB</string>
     <string name="ui_apply">Aplicar</string>
+    <string name="ui_edit_slider_value">Editar %1$s, valor actual %2$s</string>
     <string name="ui_saved_color_swatches">Muestras guardadas</string>
     <string name="ui_back">Volver</string>
     <string name="ui_glow_strength_short">Intensidad</string>

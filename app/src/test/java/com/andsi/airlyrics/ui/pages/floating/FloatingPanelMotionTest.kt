@@ -1,9 +1,12 @@
 package com.andsi.airlyrics.ui.pages.floating
 
 import android.animation.ValueAnimator
+import android.app.Dialog
 import android.graphics.Rect
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Outline
+import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import androidx.core.graphics.ColorUtils
 import android.os.Looper
@@ -11,13 +14,16 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.view.inspector.WindowInspector
 import android.widget.CheckedTextView
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.SeekBar
 import android.graphics.Color
 import androidx.activity.BackEventCompat
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.widget.NestedScrollView
 import com.andsi.airlyrics.ui.components.SettingsPanelHeader
 import com.andsi.airlyrics.ui.components.SettingsSliderRow
 import com.andsi.airlyrics.app.MainActivity
@@ -25,13 +31,16 @@ import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.design.tokens.AirUiTokens
+import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.airTonalButtonStyle
 import com.andsi.airlyrics.ui.state.FloatingPanelId
 import com.andsi.airlyrics.ui.theme.colorAccentText
 import com.andsi.airlyrics.ui.theme.colorBackground
 import com.andsi.airlyrics.ui.theme.colorCard
+import com.andsi.airlyrics.ui.theme.colorDanger
 import com.andsi.airlyrics.ui.theme.colorTextMuted
+import com.andsi.airlyrics.ui.theme.colorTextStrong
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -41,6 +50,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowChoreographer
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
@@ -855,6 +865,161 @@ class FloatingPanelMotionTest {
                 }
             }
         }
+    }
+
+    @Test fun valueEditorExpandsFromTheReadoutAndReversesMidEntry() {
+        scope.panelOpeners.getValue(FloatingPanelId.WINDOW_LAYOUT).invoke()
+        settle()
+        val row = all(requireNotNull(scope.activeBubble)).filterIsInstance<SettingsSliderRow>().single {
+            it.seekBar.contentDescription == host.getString(R.string.ui_rotation_angle)
+        }
+        val saved = host.floatingStyle()
+        fun openEditor(): Pair<Dialog, NestedScrollView> {
+            assertTrue(row.valueView.performClick())
+            val dialog = requireNotNull(ShadowDialog.getLatestDialog())
+            shadowOf(Looper.getMainLooper()).idle()
+            val content = dialog.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            content.measure(
+                View.MeasureSpec.makeMeasureSpec(page.width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(page.height, View.MeasureSpec.EXACTLY),
+            )
+            content.layout(0, 0, page.width, page.height)
+            content.viewTreeObserver.dispatchOnPreDraw()
+            return dialog to all(content).filterIsInstance<NestedScrollView>().single()
+        }
+        fun clippedBounds(view: View): Rect {
+            assertTrue("The moving card should be clipped to its outline", view.clipToOutline)
+            val outline = Outline()
+            view.outlineProvider.getOutline(view, outline)
+            return Rect().also { assertTrue(outline.getRect(it)) }
+        }
+
+        val visibleReadout = Rect()
+        assertTrue(row.valueView.getLocalVisibleRect(visibleReadout))
+        assertEquals(row.valueView.width, visibleReadout.width())
+        assertEquals(row.valueView.height, visibleReadout.height())
+        val (dialog, card) = openEditor()
+        val start = clippedBounds(card)
+        val sourceLocation = IntArray(2).also(row.valueView::getLocationOnScreen)
+        val cardCenter = floatArrayOf(start.exactCenterX(), start.exactCenterY())
+        card.matrix.mapPoints(cardCenter)
+        val parentLocation = IntArray(2).also((card.parent as View)::getLocationOnScreen)
+        assertEquals(
+            sourceLocation[0] + row.valueView.width / 2f,
+            parentLocation[0] + card.left + cardCenter[0],
+            2f,
+        )
+        assertEquals(
+            sourceLocation[1] + row.valueView.height / 2f,
+            parentLocation[1] + card.top + cardCenter[1],
+            2f,
+        )
+        assertTrue(start.width() < card.width)
+        advanceFrames(3)
+        val opening = clippedBounds(card)
+        assertTrue(opening.width() in (start.width() + 1) until card.width)
+        val translationX = card.translationX
+        val translationY = card.translationY
+
+        dialog.cancel()
+        assertEquals(opening, clippedBounds(card))
+        assertEquals(translationX, card.translationX, 0f)
+        assertEquals(translationY, card.translationY, 0f)
+        advanceFrames(3)
+        assertTrue(clippedBounds(card).width() < opening.width())
+        settle()
+        assertFalse(dialog.isShowing)
+        assertEquals(saved, host.floatingStyle())
+
+        withoutAnimations {
+            val (instant, restingCard) = openEditor()
+            assertFalse(restingCard.clipToOutline)
+            assertEquals(0f, restingCard.translationX, 0f)
+            assertEquals(0f, restingCard.translationY, 0f)
+            assertEquals(1f, restingCard.alpha, 0f)
+            instant.cancel()
+            assertFalse(instant.isShowing)
+        }
+    }
+
+    @Test fun rotationValueEntryValidatesSavesAndUndoesExactValue() {
+        val initial = host.floatingStyle().copy(rotationDegrees = 12)
+        host.applyFloatingStyle(initial)
+        scope.panelOpeners.getValue(FloatingPanelId.WINDOW_LAYOUT).invoke()
+        settle()
+
+        val row = all(requireNotNull(scope.activeBubble)).filterIsInstance<SettingsSliderRow>().single {
+            it.seekBar.contentDescription == host.getString(R.string.ui_rotation_angle)
+        }
+        val undo = control("floating.panel.undo")
+        assertEquals(host.colorTextStrong, row.valueView.currentTextColor)
+        assertEquals(0, row.valueView.paintFlags and Paint.UNDERLINE_TEXT_FLAG)
+        assertNull(row.valueView.background)
+        fun openValueEditor(): Dialog {
+            assertTrue("The rotation value should open an editor", row.valueView.performClick())
+            return requireNotNull(ShadowDialog.getLatestDialog()).also { assertTrue(it.isShowing) }
+        }
+        fun input(dialog: Dialog) = all(dialog.window!!.decorView).filterIsInstance<EditText>().single()
+        fun action(dialog: Dialog, label: Int) = all(dialog.window!!.decorView)
+            .filterIsInstance<TextView>().single { it.isClickable && it.text == host.getString(label) }
+
+        val first = openValueEditor()
+        val draft = input(first)
+        assertEquals("12", draft.text.toString())
+        assertEquals(0, draft.selectionStart)
+        assertEquals(2, draft.selectionEnd)
+        val range = "-180° – 180°"
+        val warning = all(first.window!!.decorView).filterIsInstance<TextView>()
+            .single { it.text.toString().contains("180°") }
+        assertEquals(range, warning.text.toString())
+        assertEquals(host.colorTextMuted, warning.currentTextColor)
+        draft.setText("181")
+        assertTrue(action(first, R.string.ui_apply).performClick())
+        assertTrue(first.isShowing)
+        assertNull("The platform error popup should stay closed", draft.error)
+        assertEquals(range, warning.text.toString())
+        val invalidInput = draft.createAccessibilityNodeInfo()
+        assertTrue(invalidInput.isContentInvalid)
+        assertEquals(range, invalidInput.error.toString())
+        settle()
+        assertTrue(warning.isShown)
+        assertEquals(host.colorDanger, warning.currentTextColor)
+        assertEquals(initial, host.floatingStyle())
+
+        draft.setText("-7")
+        assertFalse(draft.createAccessibilityNodeInfo().isContentInvalid)
+        settle()
+        assertEquals(range, warning.text.toString())
+        assertEquals(host.colorTextMuted, warning.currentTextColor)
+        assertTrue(action(first, R.string.ui_cancel).performClick())
+        settle()
+        assertFalse(first.isShowing)
+        assertEquals("12°", row.valueView.text.toString())
+        assertEquals(initial, host.floatingStyle())
+        assertFalse(undo.isEnabled)
+
+        val second = openValueEditor()
+        input(second).apply {
+            setText("-3")
+            onEditorAction(EditorInfo.IME_ACTION_DONE)
+        }
+        assertEquals(-3, FloatingLyricsStyleStore.getStyle(activity).rotationDegrees)
+        advanceFrames(3)
+        assertTrue("The slider should move toward the applied value", row.seekBar.progress in 178..191)
+        settle()
+        assertFalse(second.isShowing)
+        assertEquals(-3, FloatingLyricsStyleStore.getStyle(activity).rotationDegrees)
+        assertEquals("-3°", row.valueView.text.toString())
+        assertEquals(177, row.seekBar.progress)
+        assertEquals(-3f, requireNotNull(scope.previewHandle).lyricTextView.rotation, 0f)
+
+        assertTrue(undo.isEnabled)
+        assertTrue(undo.performClick())
+        settle()
+        assertEquals(12, FloatingLyricsStyleStore.getStyle(activity).rotationDegrees)
+        assertEquals("12°", row.valueView.text.toString())
+        assertEquals(192, row.seekBar.progress)
+        assertEquals(12f, requireNotNull(scope.previewHandle).lyricTextView.rotation, 0f)
     }
 
     @Test fun opacityDragCommitsOnceAndUndoCoordinatesTheSliderAndValueDuringInterruption() {

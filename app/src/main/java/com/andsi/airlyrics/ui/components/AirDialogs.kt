@@ -33,6 +33,7 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import com.andsi.airlyrics.ui.insets.remainingTopSystemInset
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.colorCard
@@ -60,6 +61,7 @@ private class AirAnimatedDialog(
 ) : Dialog(context, themeResId) {
     val targetDimAmount = maxOf(AirUiTokens.Layout.DialogDimAmount, backgroundDimAmount)
     var animatedContent: View? = null
+    var anchoredMotion: AnchoredDialogMotion? = null
     var coordinatedDim = false
     var onUserDismiss: (() -> Unit)? = null
     var afterUserDismiss: (() -> Unit)? = null
@@ -92,6 +94,7 @@ private class AirAnimatedDialog(
     }
 
     fun dismissImmediately() {
+        anchoredMotion?.stop()
         dimAnimator?.cancel()
         animatedContent?.animate()?.cancel()
         afterUserDismiss = null
@@ -116,6 +119,12 @@ private class AirAnimatedDialog(
         }
 
         dismissing = true
+        val reveal = anchoredMotion
+        if (reveal != null) {
+            window?.let { WindowCompat.getInsetsController(it, content).hide(WindowInsetsCompat.Type.ime()) }
+            reveal.exit { super.dismiss() }
+            return
+        }
         if (coordinatedDim && !ValueAnimator.areAnimatorsEnabled()) {
             dimAnimator?.cancel()
             content.animate().cancel()
@@ -196,9 +205,11 @@ internal fun MainUiHost.showAirDialog(
     popIn: Boolean = false,
     showCloseButton: Boolean = false,
     titleView: View? = null,
-    preferredHeightDp: Int? = null
+    preferredHeightDp: Int? = null,
+    revealFrom: View? = null,
 ): Dialog {
     val host = this
+    val synchronizeDim = coordinatedDim || revealFrom != null
     val enterMs = if (popIn) DIALOG_POP_ENTER_MS else DIALOG_ENTER_MS
     val startScale = if (popIn) DIALOG_POP_SCALE else DIALOG_ENTER_START_SCALE
     dismissMessage()
@@ -211,7 +222,7 @@ internal fun MainUiHost.showAirDialog(
         exitScale = if (popIn) DIALOG_POP_SCALE else DIALOG_EXIT_END_SCALE
     )
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-    dialog.coordinatedDim = coordinatedDim
+    dialog.coordinatedDim = synchronizeDim
 
     val panel = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -309,7 +320,7 @@ internal fun MainUiHost.showAirDialog(
         addView(panel)
     }
     scrollStateKey?.let { bindInteractionScroll(animatedContent, it) }
-    animatedContent.apply {
+    if (revealFrom == null) animatedContent.apply {
         val animateEntry = !coordinatedDim || ValueAnimator.areAnimatorsEnabled()
         alpha = if (animateEntry) 0f else 1f
         scaleX = if (animateEntry) startScale else 1f
@@ -340,6 +351,7 @@ internal fun MainUiHost.showAirDialog(
         }
     }.apply {
         ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+            if (revealFrom != null && dialog.isLeaving) return@setOnApplyWindowInsetsListener insets
             val safeInsets = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
             )
@@ -353,11 +365,24 @@ internal fun MainUiHost.showAirDialog(
         addView(animatedContent)
     }
 
+    val anchoredMotion = revealFrom?.let { anchor ->
+        AnchoredDialogMotion(anchor, root, animatedContent, panel, dp(AirUiTokens.Radius.Dialog).toFloat()) { amount ->
+            dialog.window?.setDimAmount(
+                dialog.backgroundDimAmount + (dialog.targetDimAmount - dialog.backgroundDimAmount) * amount,
+            )
+        }
+    }
+    dialog.anchoredMotion = anchoredMotion
+    if (anchoredMotion != null) {
+        root.doOnPreDraw {
+            if (dialog.isShowing && !dialog.isLeaving) anchoredMotion.enter()
+        }
+    }
     dialog.window?.applyAirDialogSystemBars(host)
     dialog.window?.apply {
-        if (coordinatedDim) setWindowAnimations(0)
+        if (synchronizeDim) setWindowAnimations(0)
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        setDimAmount(if (coordinatedDim) dialog.backgroundDimAmount else dialog.targetDimAmount)
+        setDimAmount(if (synchronizeDim) dialog.backgroundDimAmount else dialog.targetDimAmount)
     }
     dialog.animatedContent = animatedContent
     dialog.setContentView(root)
@@ -366,7 +391,7 @@ internal fun MainUiHost.showAirDialog(
         dialog.window?.apply {
             applyAirDialogSystemBars(host)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            if (!coordinatedDim || !ValueAnimator.areAnimatorsEnabled()) {
+            if (!synchronizeDim || !ValueAnimator.areAnimatorsEnabled()) {
                 setDimAmount(dialog.targetDimAmount)
             }
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -374,6 +399,7 @@ internal fun MainUiHost.showAirDialog(
         root.post {
             if (!dialog.isShowing || dialog.isLeaving) return@post
             ViewCompat.requestApplyInsets(root)
+            if (anchoredMotion != null) return@post
             if (coordinatedDim) {
                 dialog.animateDimTo(dialog.targetDimAmount, enterMs)
                 if (!ValueAnimator.areAnimatorsEnabled()) {
@@ -400,11 +426,16 @@ internal fun MainUiHost.showAirDialog(
         if (!interactionUi.releasing && !activity.isChangingConfigurations && !activity.isDestroyed) onUserDismiss()
     }
     interactionUi.register(dialog, dialog::dismissImmediately)
+    var unregisterBack: (() -> Unit)? = null
     dialog.setOnDismissListener {
+        unregisterBack?.invoke()
         interactionUi.forget(dialog)
         dialog.notifyDismissed()
     }
     dialog.show()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        unregisterBack = anchoredMotion?.registerBack(dialog)
+    }
     return dialog
 }
 

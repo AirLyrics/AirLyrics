@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.ui.pages.floating
 
+import android.app.Dialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -14,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -33,6 +35,7 @@ import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
 import org.robolectric.util.ReflectionHelpers
 import com.andsi.airlyrics.ui.components.AdaptiveGridLayout
 import com.andsi.airlyrics.ui.components.SettingsPanelHeader
+import com.andsi.airlyrics.ui.components.SettingsSliderRow
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.state.FloatingPanelId
 import com.andsi.airlyrics.ui.theme.colorBackground
@@ -48,6 +51,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowSettings
 import java.io.File
 import java.time.Duration
@@ -1070,6 +1074,55 @@ class FloatingColorPanelTest {
         assertNotEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, backgroundPage.importantForAccessibility)
     }
 
+    @Test fun compactValueEntryRespectsGlowStepsAndEditsOnlyTheSelectedColorChannel() {
+        open(FloatingPanelId.HIGHLIGHT_COLOR, width = 320, height = 420, locale = "zh-rCN")
+        host.activity.setContentView(page)
+        layout()
+
+        fun openValueEditor(sliderLabel: String): Dialog {
+            val row = visible(panel()).filterIsInstance<SettingsSliderRow>().single {
+                it.seekBar.contentDescription == sliderLabel
+            }
+            assertTrue("The value for $sliderLabel should open an editor", row.valueView.performClick())
+            return requireNotNull(ShadowDialog.getLatestDialog()).also { assertTrue(it.isShowing) }
+        }
+        fun input(dialog: Dialog) = all(dialog.window!!.decorView).filterIsInstance<EditText>().single()
+        fun apply(dialog: Dialog) {
+            val button = all(dialog.window!!.decorView).filterIsInstance<TextView>()
+                .single { it.isClickable && it.text == host.getString(R.string.ui_apply) }
+            assertTrue(button.performClick())
+        }
+
+        glow().performClick()
+        layout()
+        val strength = openValueEditor(host.getString(R.string.ui_glow_strength_short))
+        val range = all(strength.window!!.decorView).filterIsInstance<TextView>()
+            .single { it.text.toString().contains("200%") }
+        assertEquals("0% – 200%", range.text.toString())
+        input(strength).setText("135")
+        apply(strength)
+        assertTrue(strength.isShowing)
+        assertEquals("0% – 200%", range.text.toString())
+        assertEquals(130, host.floatingStyle().glow.strengthPercent)
+        input(strength).setText("140")
+        apply(strength)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250))
+        assertFalse(strength.isShowing)
+        assertEquals(140, host.floatingStyle().glow.strengthPercent)
+
+        action(R.string.ui_custom_color).performClick()
+        layout()
+        val red = openValueEditor("R")
+        assertEquals("71", input(red).text.toString())
+        input(red).setText("127")
+        apply(red)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250))
+        assertFalse(red.isShowing)
+        assertEquals(127, rgb("R").progress)
+        assertEquals(Color.argb(91, 127, 83, 109), host.floatingStyle().wordByWordHighlightColor)
+        assertEquals(Color.argb(173, 12, 34, 56), host.floatingStyle().textColor)
+    }
+
     @Test fun hexEditorValidatesInputAndPreservesAlphaOtherColorAndFavorites() {
         for (id in listOf(FloatingPanelId.TEXT_COLOR, FloatingPanelId.HIGHLIGHT_COLOR)) {
             open(id)
@@ -1077,7 +1130,7 @@ class FloatingColorPanelTest {
             action(R.string.ui_custom_color).performClick()
             layout()
             visible(panel()).single { it.getTag(R.id.interaction_anchor) == "floating.color.hex" }.performClick()
-            val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            val dialog = ShadowDialog.getLatestDialog()
             val input = all(dialog.window!!.decorView).filterIsInstance<android.widget.EditText>().single()
             input.setText("#77A85350")
             dialog.findViewById<View>(android.R.id.button1).performClick()
@@ -1115,14 +1168,14 @@ class FloatingColorPanelTest {
             }
             assertEquals("#A85350", hex.text.toString())
             hex.performClick()
-            val cancelDialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            val cancelDialog = ShadowDialog.getLatestDialog()
             all(cancelDialog.window!!.decorView).filterIsInstance<android.widget.EditText>().single().setText("#112233")
             cancelDialog.findViewById<View>(android.R.id.button2).performClick()
             assertEquals(after, host.floatingStyle())
             assertNull(host.interactions.read("panel.color.hex"))
             controller?.close()
             controller = null
-            org.robolectric.shadows.ShadowDialog.reset()
+            ShadowDialog.reset()
         }
     }
 

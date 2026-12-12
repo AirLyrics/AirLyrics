@@ -2,8 +2,10 @@ package com.andsi.airlyrics.ui.components
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.Dialog
 import androidx.core.animation.doOnEnd
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -33,26 +35,38 @@ import kotlin.math.roundToInt
 
 @SuppressLint("ViewConstructor")
 internal class SettingsSliderRow(
-    host: MainUiHost,
-    title: String,
+    private val host: MainUiHost,
+    private val title: String,
     initialValue: String,
     compact: Boolean = false
 ) : LinearLayout(host) {
-    val valueView = TextView(host).apply {
+    val valueView = AppCompatButton(host).apply {
         text = initialValue
+        isAllCaps = false
         textSize = AirUiTokens.TextSize.Button
         typeface = Typeface.DEFAULT_BOLD
         fontFeatureSettings = "tnum"
-        gravity = Gravity.END
+        gravity = Gravity.END or Gravity.CENTER_VERTICAL
         setTextColor(host.colorTextStrong)
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        minHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
+        minWidth = host.dp(AirUiTokens.Layout.IconTouchSize)
+        background = null
+        setPaddingRelative(0, 0, 0, 0)
+        enableSoftPressFeedback()
+        contentDescription = host.getString(R.string.ui_edit_slider_value, title, initialValue)
     }
 
     private var range: SliderRange? = null
+    private var valueDialog: Dialog? = null
 
     fun updateValue(value: String, announce: Boolean = true) {
         if (valueView.text != value) valueView.text = value
-        if (announce) ViewCompat.setStateDescription(seekBar, value)
+        if (announce) describeValue(value)
+    }
+
+    private fun describeValue(value: String) {
+        valueView.contentDescription = host.getString(R.string.ui_edit_slider_value, title, value)
+        ViewCompat.setStateDescription(seekBar, value)
     }
 
     fun bindRange(
@@ -65,10 +79,14 @@ internal class SettingsSliderRow(
         onCommit: (Int) -> Unit,
         onCancel: (() -> Unit)? = null
     ) {
-        val labelWidth = maxOf(valueView.paint.measureText(format(min)), valueView.paint.measureText(format(max)))
-        valueView.minWidth = maxOf(valueView.minWidth, kotlin.math.ceil(labelWidth).toInt())
-        seekBar.max = (max - min) / step
-        range = SliderRange(min, step, format, onPreview, onCommit, onCancel).also {
+        val values = min..max step step
+        val labelWidth = maxOf(
+            valueView.paint.measureText(format(values.first)),
+            valueView.paint.measureText(format(values.last))
+        )
+        valueView.minWidth = maxOf(host.dp(AirUiTokens.Layout.IconTouchSize), kotlin.math.ceil(labelWidth).toInt())
+        seekBar.max = (values.last - values.first) / values.step
+        range = SliderRange(values, format, onPreview, onCommit, onCancel).also {
             it.show(value, animate = false)
             seekBar.setOnSeekBarChangeListener(it)
         }
@@ -92,6 +110,8 @@ internal class SettingsSliderRow(
     }
 
     override fun onDetachedFromWindow() {
+        valueDialog?.dismissAirDialogImmediately()
+        valueDialog = null
         range?.finishAnimation()
         cancelRangeDrag()
         super.onDetachedFromWindow()
@@ -144,10 +164,8 @@ internal class SettingsSliderRow(
             setTextColor(host.colorTextStrong)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
+        valueView.setOnClickListener { range?.openValueEditor() }
         if (compact) {
-            valueView.minWidth = kotlin.math.ceil(valueView.paint.measureText(
-                if (initialValue.endsWith("%")) "200%" else "255"
-            ).toDouble()).toInt()
             addView(AdaptiveSliderLayout(host, label, seekBar, valueView),
                 LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         } else {
@@ -162,8 +180,7 @@ internal class SettingsSliderRow(
     }
 
     private inner class SliderRange(
-        private val min: Int,
-        private val step: Int,
+        private val values: IntProgression,
         private val format: (Int) -> String,
         private val onPreview: (Int) -> Unit,
         private val onCommit: (Int) -> Unit,
@@ -174,13 +191,40 @@ internal class SettingsSliderRow(
         private var changed = false
         private var animator: ValueAnimator? = null
 
-        private fun value(progress: Int) = min + progress * step
+        private fun value(progress: Int) = values.first + progress * values.step
+
+        fun openValueEditor() {
+            if (tracking || valueDialog?.isShowing == true || !valueView.isShown) return
+            finishAnimation()
+            valueDialog = host.showSliderValueDialog(
+                anchor = valueView,
+                title = title,
+                value = value(targetProgress),
+                values = values,
+                format = format,
+                onClosed = {
+                    if (valueDialog?.isShowing != true) {
+                        valueDialog = null
+                        if (valueView.isShown) valueView.requestFocus()
+                    }
+                }
+            ) { next ->
+                val progress = (next - values.first) / values.step
+                if (range === this && valueView.isShown && progress != targetProgress) {
+                    val previousProgress = seekBar.progress
+                    updateFromUser(progress)
+                    show(next, animate = true, fromProgress = previousProgress)
+                }
+            }
+        }
 
         override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-            val value = value(progress)
-            updateValue(format(value), announce = animator == null)
-            if (!fromUser) return
-            onPreview(value)
+            updateValue(format(value(progress)), announce = animator == null)
+            if (fromUser) updateFromUser(progress)
+        }
+
+        private fun updateFromUser(progress: Int) {
+            onPreview(value(progress))
             if (tracking) changed = true else commit(progress)
         }
 
@@ -213,13 +257,14 @@ internal class SettingsSliderRow(
 
         fun show(value: Int, animate: Boolean, fromProgress: Int = seekBar.progress) {
             finishAnimation()
-            targetProgress = ((value - min).toFloat() / step).roundToInt().coerceIn(0, seekBar.max)
+            targetProgress = ((value - values.first).toFloat() / values.step).roundToInt()
+                .coerceIn(0, seekBar.max)
             if (!animate || !seekBar.canAnimateFloatingControl() || fromProgress == targetProgress) {
                 drawTarget()
                 return
             }
             seekBar.progress = fromProgress
-            ViewCompat.setStateDescription(seekBar, format(value(targetProgress)))
+            describeValue(format(value(targetProgress)))
             animator = ValueAnimator.ofFloat(fromProgress.toFloat(), targetProgress.toFloat()).apply {
                 duration = AirUiTokens.Motion.UndoControlMs
                 interpolator = floatingPanelEaseOut
@@ -277,7 +322,7 @@ internal fun panelResetButton(
         null,
         GradientDrawable().apply {
             cornerRadius = host.dp(AirUiTokens.Radius.Sm).toFloat()
-            setColor(android.graphics.Color.WHITE)
+            setColor(Color.WHITE)
         },
     )
     setAirStartIcon(host, R.drawable.ic_air_reset, muted, sizeDp = 13)

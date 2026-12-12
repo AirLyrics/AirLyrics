@@ -346,6 +346,7 @@ Word-timed TTML:
     <string name="ui_color_hex">Color code</string>
     <string name="ui_color_hex_format">Use #RRGGBB</string>
     <string name="ui_apply">Apply</string>
+    <string name="ui_edit_slider_value">Edit %1$s, current value %2$s</string>
     <string name="ui_saved_color_swatches">Saved swatches</string>
     <string name="ui_rgb_editor_title" translatable="false">RGB</string>
     <string name="ui_back">Back</string>
