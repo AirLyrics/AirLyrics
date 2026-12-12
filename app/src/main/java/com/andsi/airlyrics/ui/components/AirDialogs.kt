@@ -7,6 +7,7 @@ import com.andsi.airlyrics.ui.state.bindInteractionScroll
 import com.andsi.airlyrics.ui.layout.WindowLayoutSpec
 import com.andsi.airlyrics.R
 
+import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
@@ -36,11 +37,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import com.andsi.airlyrics.ui.insets.remainingTopSystemInset
 import com.andsi.airlyrics.ui.model.MainUiHost
-import com.andsi.airlyrics.ui.theme.colorCard
-import com.andsi.airlyrics.ui.theme.colorStroke
-import com.andsi.airlyrics.ui.theme.colorSurfaceLight
-import com.andsi.airlyrics.ui.theme.colorTextMuted
-import com.andsi.airlyrics.ui.theme.colorTextStrong
+import com.andsi.airlyrics.ui.state.InteractionUiRegistry
+import com.andsi.airlyrics.ui.theme.AirLyricsPalette
+import com.andsi.airlyrics.ui.theme.airLyricsPalette
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 
 private const val DEFAULT_POSITIVE_TEXT = "__airlyrics_default_positive__"
@@ -186,7 +185,31 @@ internal fun MainUiHost.showAirConfirmDialog(
     )
 }
 
-@Suppress("DEPRECATION")
+internal fun Activity.showAirConfirmDialog(
+    interactionUi: InteractionUiRegistry,
+    palette: AirLyricsPalette,
+    dark: Boolean,
+    title: String,
+    message: String,
+    positiveText: String,
+    onNegative: () -> Unit,
+    onPositive: () -> Unit,
+): Dialog = presentAirDialog(
+    activity = this,
+    interactionUi = interactionUi,
+    palette = palette,
+    isDarkTheme = { dark },
+    styleButton = { button, tone -> applyAirTonalButtonStyle(button, airTonalButtonStyle(tone)) },
+    title = title,
+    message = message,
+    positiveText = positiveText,
+    negativeText = getString(R.string.ui_cancel),
+    onNegative = onNegative,
+    onPositive = onPositive,
+    coordinatedDim = true,
+    cancelOnBackdrop = true,
+)
+
 internal fun MainUiHost.showAirDialog(
     title: String?,
     message: String? = null,
@@ -208,11 +231,66 @@ internal fun MainUiHost.showAirDialog(
     preferredHeightDp: Int? = null,
     revealFrom: View? = null,
 ): Dialog {
-    val host = this
+    dismissMessage()
+    return presentAirDialog(
+        activity = activity,
+        interactionUi = interactionUi,
+        palette = airLyricsPalette,
+        isDarkTheme = ::isDarkTheme,
+        styleButton = { button, tone -> styleAirTonalButton(button, tone) },
+        title = title,
+        message = message,
+        positiveText = positiveText,
+        negativeText = negativeText,
+        headerAction = headerAction,
+        body = body,
+        useOuterScroll = useOuterScroll,
+        maxWidthDp = maxWidthDp,
+        afterUserDismiss = afterUserDismiss,
+        bindScrollState = scrollStateKey?.let { key -> { scroll -> bindInteractionScroll(scroll, key) } },
+        onNegative = onNegative,
+        onUserDismiss = onUserDismiss,
+        onPositive = onPositive,
+        coordinatedDim = coordinatedDim,
+        popIn = popIn,
+        showCloseButton = showCloseButton,
+        titleView = titleView,
+        preferredHeightDp = preferredHeightDp,
+        revealFrom = revealFrom,
+    )
+}
+
+@Suppress("DEPRECATION")
+private fun Context.presentAirDialog(
+    activity: Activity,
+    interactionUi: InteractionUiRegistry,
+    palette: AirLyricsPalette,
+    isDarkTheme: () -> Boolean,
+    styleButton: (TextView, AirTonalButtonTone) -> Unit,
+    title: String?,
+    message: String?,
+    positiveText: String?,
+    negativeText: String?,
+    headerAction: (LinearLayout.() -> Unit)? = null,
+    body: (LinearLayout.() -> Unit)? = null,
+    useOuterScroll: Boolean = true,
+    maxWidthDp: Int = WindowLayoutSpec.DIALOG_MAX,
+    afterUserDismiss: () -> Unit = {},
+    bindScrollState: ((View) -> Unit)? = null,
+    onNegative: () -> Unit,
+    onUserDismiss: () -> Unit = {},
+    onPositive: () -> Unit,
+    coordinatedDim: Boolean = false,
+    popIn: Boolean = false,
+    showCloseButton: Boolean = false,
+    titleView: View? = null,
+    preferredHeightDp: Int? = null,
+    revealFrom: View? = null,
+    cancelOnBackdrop: Boolean = false,
+): Dialog {
     val synchronizeDim = coordinatedDim || revealFrom != null
     val enterMs = if (popIn) DIALOG_POP_ENTER_MS else DIALOG_ENTER_MS
     val startScale = if (popIn) DIALOG_POP_SCALE else DIALOG_ENTER_START_SCALE
-    dismissMessage()
     // WindowManager uses the top dimming window, rather than adding each window's dim.
     // Keep the lower modal's shade when a confirmation takes over.
     val dialog = AirAnimatedDialog(
@@ -229,19 +307,19 @@ internal fun MainUiHost.showAirDialog(
         setPadding(dp(AirUiTokens.Space.DialogH), dp(AirUiTokens.Space.DialogTop), dp(AirUiTokens.Space.DialogH), dp(AirUiTokens.Space.DialogBottom))
         background = GradientDrawable().apply {
             cornerRadius = dp(AirUiTokens.Radius.Dialog).toFloat()
-            setColor(colorCard)
-            setStroke(dp(AirUiTokens.Stroke.Hairline), colorStroke)
+            setColor(palette.card)
+            setStroke(dp(AirUiTokens.Stroke.Hairline), palette.stroke)
         }
 
         if (titleView != null || !title.isNullOrBlank() || headerAction != null || showCloseButton) {
-            val heading = titleView ?: TextView(this@showAirDialog).apply {
+            val heading = titleView ?: TextView(this@presentAirDialog).apply {
                 text = title.orEmpty()
                 textSize = AirUiTokens.TextSize.DialogTitle
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(colorTextStrong)
+                setTextColor(palette.textStrong)
             }
             val actionGroup = headerAction?.let { create ->
-                LinearLayout(this@showAirDialog).apply {
+                LinearLayout(this@presentAirDialog).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     create()
@@ -250,15 +328,15 @@ internal fun MainUiHost.showAirDialog(
             val iconOnly = actionGroup != null && (0 until actionGroup.childCount).all {
                 actionGroup.getChildAt(it) !is TextView
             }
-            val endAction = if (showCloseButton) dialogCloseButton(dialog::dismiss) else actionGroup.takeIf { iconOnly }
+            val endAction = if (showCloseButton) dialogCloseButton(palette, dialog::dismiss) else actionGroup.takeIf { iconOnly }
             addView(adaptiveHeader(heading, actionGroup.takeUnless { it === endAction }, endAction))
         }
 
         if (!message.isNullOrBlank()) {
-            addView(TextView(this@showAirDialog).apply {
+            addView(TextView(this@presentAirDialog).apply {
                 text = message
                 textSize = AirUiTokens.TextSize.Body
-                setTextColor(colorTextMuted)
+                setTextColor(palette.textMuted)
                 setLineSpacing(dp(AirUiTokens.Space.Xs).toFloat(), 1f)
                 setPadding(0, dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), 0, dp(AirUiTokens.Space.Sm))
             })
@@ -268,18 +346,18 @@ internal fun MainUiHost.showAirDialog(
 
         val resolvedPositiveText = if (positiveText == DEFAULT_POSITIVE_TEXT) getString(R.string.ui_ok) else positiveText
         if (!resolvedPositiveText.isNullOrBlank() || !negativeText.isNullOrBlank()) {
-            addView(AdaptiveGridLayout(this@showAirDialog, 2, dp(AirUiTokens.Space.Xl), dp(AirUiTokens.Space.Xl), fillCells = false).apply {
+            addView(AdaptiveGridLayout(this@presentAirDialog, 2, dp(AirUiTokens.Space.Xl), dp(AirUiTokens.Space.Xl), fillCells = false).apply {
                 setPadding(0, dp(AirUiTokens.Space.CardV), 0, 0)
 
                 if (!negativeText.isNullOrBlank()) {
-                    addView(dialogButton(negativeText, primary = false) {
+                    addView(dialogButton(negativeText, AirTonalButtonTone.DEFAULT, styleButton) {
                         onNegative()
                         dialog.dismiss()
                     })
                 }
 
                 if (!resolvedPositiveText.isNullOrBlank()) {
-                    addView(dialogButton(resolvedPositiveText, primary = true) {
+                    addView(dialogButton(resolvedPositiveText, AirTonalButtonTone.SELECTED, styleButton) {
                         onPositive()
                         dialog.dismiss()
                     })
@@ -319,7 +397,7 @@ internal fun MainUiHost.showAirDialog(
         )
         addView(panel)
     }
-    scrollStateKey?.let { bindInteractionScroll(animatedContent, it) }
+    bindScrollState?.invoke(animatedContent)
     if (revealFrom == null) animatedContent.apply {
         val animateEntry = !coordinatedDim || ValueAnimator.areAnimatorsEnabled()
         alpha = if (animateEntry) 0f else 1f
@@ -362,6 +440,11 @@ internal fun MainUiHost.showAirDialog(
             view.requestLayout()
             insets
         }
+        if (cancelOnBackdrop) {
+            setOnClickListener { if (!dialog.isLeaving) dialog.cancel() }
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         addView(animatedContent)
     }
 
@@ -378,7 +461,7 @@ internal fun MainUiHost.showAirDialog(
             if (dialog.isShowing && !dialog.isLeaving) anchoredMotion.enter()
         }
     }
-    dialog.window?.applyAirDialogSystemBars(host)
+    dialog.window?.applyAirDialogSystemBars(isDarkTheme())
     dialog.window?.apply {
         if (synchronizeDim) setWindowAnimations(0)
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -389,7 +472,7 @@ internal fun MainUiHost.showAirDialog(
     dialog.setOnCancelListener { onNegative() }
     dialog.setOnShowListener {
         dialog.window?.apply {
-            applyAirDialogSystemBars(host)
+            applyAirDialogSystemBars(isDarkTheme())
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             if (!synchronizeDim || !ValueAnimator.areAnimatorsEnabled()) {
                 setDimAmount(dialog.targetDimAmount)
@@ -440,7 +523,7 @@ internal fun MainUiHost.showAirDialog(
 }
 
 @Suppress("DEPRECATION")
-private fun Window.applyAirDialogSystemBars(host: MainUiHost) {
+private fun Window.applyAirDialogSystemBars(dark: Boolean) {
     setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
     WindowCompat.setDecorFitsSystemWindows(this, false)
     statusBarColor = Color.TRANSPARENT
@@ -450,24 +533,23 @@ private fun Window.applyAirDialogSystemBars(host: MainUiHost) {
         isNavigationBarContrastEnforced = false
     }
     WindowCompat.getInsetsController(this, decorView).apply {
-        val useDarkIcons = !host.isDarkTheme()
-        isAppearanceLightStatusBars = useDarkIcons
-        isAppearanceLightNavigationBars = useDarkIcons
+        isAppearanceLightStatusBars = !dark
+        isAppearanceLightNavigationBars = !dark
     }
 }
 
-private fun MainUiHost.dialogCloseButton(onClick: () -> Unit): ImageButton {
+private fun Context.dialogCloseButton(palette: AirLyricsPalette, onClick: () -> Unit): ImageButton {
     val size = dp(AirUiTokens.Layout.IconTouchSize)
     val inset = (size - dp(AirUiTokens.Layout.DialogCloseSize)) / 2
     return ImageButton(this).apply {
         layoutParams = ViewGroup.LayoutParams(size, size)
         background = InsetDrawable(GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(colorSurfaceLight)
+            setColor(palette.surfaceLight)
         }, inset)
         setPadding(0, 0, 0, 0)
         setImageResource(R.drawable.ic_air_close)
-        imageTintList = ColorStateList.valueOf(colorTextMuted)
+        imageTintList = ColorStateList.valueOf(palette.textMuted)
         scaleType = ImageView.ScaleType.CENTER
         contentDescription = getString(R.string.ui_close)
         isFocusable = true
@@ -476,9 +558,10 @@ private fun MainUiHost.dialogCloseButton(onClick: () -> Unit): ImageButton {
     }
 }
 
-private fun MainUiHost.dialogButton(
+private fun Context.dialogButton(
     text: String,
-    primary: Boolean,
+    tone: AirTonalButtonTone,
+    styleButton: (TextView, AirTonalButtonTone) -> Unit,
     onClick: () -> Unit
 ): TextView {
     return TextView(this).apply {
@@ -486,7 +569,6 @@ private fun MainUiHost.dialogButton(
         textSize = AirUiTokens.TextSize.Body
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
-        val tone = if (primary) AirTonalButtonTone.SELECTED else AirTonalButtonTone.DEFAULT
         setPadding(dp(AirUiTokens.Space.CardV), dp(AirUiTokens.Space.Xxl), dp(AirUiTokens.Space.CardV), dp(AirUiTokens.Space.Xxl))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -494,8 +576,10 @@ private fun MainUiHost.dialogButton(
         ).apply {
             setMargins(dp(AirUiTokens.Space.Xl), 0, 0, 0)
         }
-        styleAirTonalButton(this, tone)
+        styleButton(this, tone)
         enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
         setOnClickListener { onClick() }
     }
 }
+
+private fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()

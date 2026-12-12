@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.Choreographer
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -29,6 +30,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
+import com.andsi.airlyrics.i18n.LanguageSettingsStore
 import com.andsi.airlyrics.i18n.lyrics.localizedLyricsProviderName
 import com.andsi.airlyrics.lyrics.LyricsLookupCancellationToken
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
@@ -121,6 +123,74 @@ class LyricsSearchInstrumentedTest {
             assertDialog()
             scenario.recreate()
             assertDialog()
+        }
+    }
+
+    @Test
+    fun replacementConfirmationFitsTheWindowAndBackCancelsInBothLanguages() {
+        val source = LyricsSearchSource.NETEASE
+        val candidate = candidate(source, "Replacement recording")
+        val lyrics = LyricsProviderResult("netease", "NetEase", "[00:01.00]Replacement lyrics")
+        access.candidates = mapOf(source to listOf(candidate))
+        access.preview = { _, _, _ -> ManualLyricsFetchResult.Available(lyrics) }
+        access.revision = "existing-local-lyrics"
+
+        val applyLabels = listOf(
+            LanguageSettingsStore.MODE_EN to "Apply lyrics",
+            LanguageSettingsStore.MODE_ZH_CN to "应用歌词",
+        )
+        val originalLanguage = LanguageSettingsStore.getMode(context)
+        try {
+            for ((locale, applyLabel) in applyLabels) {
+                instrumentation.runOnMainSync { LanguageSettingsStore.setMode(context, locale) }
+                launchSearch().use { scenario ->
+                    submitSearch(scenario)
+                    completeRequests()
+                    selectCandidate(scenario, candidate.song.title)
+                    completeRequests()
+                    awaitUi("Preview apply action was not ready") { activity ->
+                        texts(activity).any {
+                            it.isShown && it.isEnabled && it.text == activity.getString(R.string.search_apply_current)
+                        }
+                    }
+
+                    lateinit var replacementMessage: String
+                    lateinit var cancelLabel: String
+                    scenario.onActivity {
+                        replacementMessage = it.getString(R.string.search_replace_local)
+                        cancelLabel = it.getString(R.string.ui_cancel)
+                    }
+                    val automation = instrumentation.uiAutomation
+                    automation.executeAndWaitForEvent(
+                        {
+                            clickAction(scenario, R.string.search_apply_current)
+                            completeRequests()
+                        },
+                        { event ->
+                            event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+                                event.packageName?.toString() == context.packageName
+                        },
+                        5_000L,
+                    )
+                    val dialog = requireNotNull(automation.rootInActiveWindow)
+                    val message = dialog.findAccessibilityNodeInfosByText(replacementMessage)
+                        .single { it.text?.toString() == replacementMessage }
+                    assertTrue(message.isVisibleToUser)
+                    for (label in listOf(cancelLabel, applyLabel)) {
+                        val action = dialog.findAccessibilityNodeInfosByText(label)
+                            .single { it.isClickable && it.text?.toString() == label }
+                        assertTrue(action.isVisibleToUser && action.isEnabled)
+                        val bounds = Rect().also(action::getBoundsInScreen)
+                        assertFalse(bounds.isEmpty)
+                    }
+
+                    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                    awaitUi("Back did not return focus to the search window") { it.window.decorView.hasWindowFocus() }
+                    assertTrue(access.appliedLyrics.isEmpty())
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync { LanguageSettingsStore.setMode(context, originalLanguage) }
         }
     }
 
@@ -761,6 +831,7 @@ class LyricsSearchInstrumentedTest {
     private class DeviceSearchAccess : LyricsSearchAccess {
         var candidates: Map<LyricsSearchSource, List<LyricsCandidate>> = emptyMap()
         var searchFailure: Exception? = null
+        var revision: String? = null
         var preview: (LyricsCandidate, SongIdentity, LyricsLookupCancellationToken) -> ManualLyricsFetchResult =
             { _, _, _ -> ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.UNKNOWN) }
         val searchedQueries = mutableListOf<Pair<LyricsSearchSource, String>>()
@@ -822,6 +893,6 @@ class LyricsSearchInstrumentedTest {
             token: LyricsLookupCancellationToken,
         ): ManualWordDetails = error("Unexpected word option")
 
-        override fun protectedRevision(target: SongIdentity) = null
+        override fun protectedRevision(target: SongIdentity) = revision
     }
 }

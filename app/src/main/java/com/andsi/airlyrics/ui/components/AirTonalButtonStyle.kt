@@ -167,14 +167,15 @@ internal fun MainUiHost.applyAirTonalButtonStyle(
     applyAirTonalButtonStyle(view, visual, radiusDp)
 }
 
-internal fun MainUiHost.applyAirTonalButtonStyle(
+internal fun Context.applyAirTonalButtonStyle(
     view: View,
     style: AirTonalButtonStyle,
     radiusDp: Int = AirUiTokens.Radius.Md,
 ) {
     val shape = (view.background as? GradientDrawable) ?: GradientDrawable().also { view.background = it }
-    shape.cornerRadius = dp(radiusDp).toFloat()
+    val density = resources.displayMetrics.density
+    shape.cornerRadius = (radiusDp * density).toInt().toFloat()
     shape.setColor(style.fillColor)
-    shape.setStroke(dp(style.strokeWidthDp), style.strokeColor)
+    shape.setStroke((style.strokeWidthDp * density).toInt(), style.strokeColor)
     (view as? TextView)?.setTextColor(style.textColor)
 }

@@ -2,11 +2,13 @@ package com.andsi.airlyrics.app.search
 
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
@@ -26,7 +28,6 @@ import android.widget.*
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import com.google.android.material.appbar.AppBarLayout
@@ -34,6 +35,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.Lifecycle
@@ -56,12 +58,13 @@ import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.CaretTextInputEditText
+import com.andsi.airlyrics.ui.components.dismissAirDialogImmediately
+import com.andsi.airlyrics.ui.components.showAirConfirmDialog
 import com.andsi.airlyrics.ui.components.styleAirTonalButton
 import com.andsi.airlyrics.ui.components.styleAirTextButton
 import com.andsi.airlyrics.ui.state.InteractionUiRegistry
 import com.andsi.airlyrics.ui.theme.AirLyricsTheme
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import kotlinx.coroutines.CoroutineDispatcher
@@ -158,6 +161,7 @@ class LyricsSearchActivity : AppCompatActivity() {
     private var updating=false
     private var shownResults: Map<LyricsSearchSource,SourceResults>?=null
     private var shownPreview: SearchPreview?=null
+    private var copyFailure: TextView? = null
     private var shownMore: Boolean?=null
     private var shownApplying: Boolean? = null
     private var shownFeedback: String?=null
@@ -184,7 +188,7 @@ class LyricsSearchActivity : AppCompatActivity() {
     }
     private var currentSong: SongIdentity?=null
     private var currentSpotifyTrackId: String?=null
-    private var confirmation: AlertDialog?=null
+    private var confirmation: Dialog? = null
     private var confirmationRevision: String?=null
     private var missingSourcesDialog: MissingSourcesDialog?=null
 
@@ -567,6 +571,7 @@ class LyricsSearchActivity : AppCompatActivity() {
         val candidate = state.previewCandidate
         val showPreview = candidate != null
         val changed = inPreview != showPreview
+        if (changed || shownPreview != state.preview) clearCopyFailure()
         val title = candidate?.song?.title?.ifBlank { getString(R.string.search_spotify_track) } ?: getString(R.string.search_lyrics)
         if (changed) {
             if (candidate != null) {
@@ -724,19 +729,26 @@ class LyricsSearchActivity : AppCompatActivity() {
             results.animate().alpha(1f).translationY(0f).setDuration(180)
                 .setInterpolator(PathInterpolator(0.2f,0f,0f,1f)).start()
         }
-        val revision=state.confirmationRevision
-        if(revision!=confirmationRevision) {
-            confirmation?.dismiss();confirmation=null;confirmationRevision=revision
-            if(revision!=null) confirmation=AlertDialog.Builder(this)
-                .setTitle(R.string.search_apply).setMessage(R.string.search_replace_local)
-                .setNegativeButton(R.string.ui_cancel) { _,_-> session.dismissConfirmation() }
-                .setPositiveButton(R.string.search_apply) { _,_-> session.apply(revision) }
-                .setOnCancelListener { session.dismissConfirmation() }
-                .create().also { dialog ->
-                    dialog.setOnDismissListener { interactionUi.forget(dialog) }
-                    interactionUi.register(dialog, dialog::dismiss)
-                    dialog.show()
-                }
+        val revision = state.confirmationRevision
+        if (revision != confirmationRevision) {
+            if (revision == null) confirmation?.dismiss() else confirmation?.dismissAirDialogImmediately()
+            confirmationRevision = revision
+            confirmation = revision?.let { pendingRevision ->
+                showAirConfirmDialog(
+                    interactionUi = interactionUi,
+                    palette = palette,
+                    dark = ThemeSettingsStore.isDark(this),
+                    title = getString(R.string.search_apply),
+                    message = getString(R.string.search_replace_local),
+                    positiveText = getString(R.string.search_apply),
+                    onNegative = {
+                        if (session.state.value.confirmationRevision == pendingRevision) session.dismissConfirmation()
+                    },
+                    onPositive = {
+                        if (session.state.value.confirmationRevision == pendingRevision) session.apply(pendingRevision)
+                    }
+                )
+            }
         }
     }
     internal fun onSourcesPickerDismissed() {
@@ -813,40 +825,60 @@ class LyricsSearchActivity : AppCompatActivity() {
     private fun text(value:String,size:Float=15f)=TextView(this).apply {
         text=value;textSize=size;setTextColor(palette.textStrong);setPadding(0,dp(8),0,dp(8))
     }
-    private fun previewHeading(title: String, copyLabel: Int, lyrics: String) = LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
-        val headingColor = ColorUtils.blendARGB(palette.accent, palette.textStrong, 0.45f)
-        addView(text(title, 17f).apply {
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(headingColor)
-            setPaddingRelative(0, dp(6), dp(8), dp(6))
-            ViewCompat.setAccessibilityHeading(this, true)
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-
-        val size = dp(AirUiTokens.Layout.IconTouchSize)
-        val copy = LyricsPreviewCopyButton(this@LyricsSearchActivity, copyLabel, headingColor, palette.accent)
-        copy.setOnClickListener {
-            if (copyPreviewLyrics(title, lyrics)) copy.showCopied()
-        }
-        addView(copy, LinearLayout.LayoutParams(size, size))
+    private fun clearCopyFailure() {
+        copyFailure?.isVisible = false
+        copyFailure = null
     }
 
-    private fun copyPreviewLyrics(title: String, lyrics: String): Boolean {
-        val copied = try {
-            val clipboard = getSystemService(ClipboardManager::class.java)
-            @Suppress("UsePropertyAccessSyntax")
-            clipboard?.setPrimaryClip(ClipData.newPlainText(title, lyrics))
-            clipboard != null
-        } catch (_: RuntimeException) {
-            false
+    private fun previewHeading(title: String, copyLabel: Int, lyrics: String): View {
+        val headingColor = ColorUtils.blendARGB(palette.accent, palette.textStrong, 0.45f)
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(text(title, 17f).apply {
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(headingColor)
+                setPaddingRelative(0, dp(6), dp(8), dp(6))
+                ViewCompat.setAccessibilityHeading(this, true)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        if (!copied) {
-            Snackbar.make(previewPanel, R.string.search_copy_failed, Snackbar.LENGTH_SHORT)
-                .setAnchorView(applyButton)
-                .show()
+        val failure = text(getString(R.string.search_copy_failed), AirUiTokens.TextSize.BodySmall).apply {
+            setTextColor(palette.textMuted)
+            setPadding(0, 0, 0, dp(AirUiTokens.Space.Sm))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
         }
-        return copied
+        val copy = LyricsPreviewCopyButton(this, copyLabel, headingColor, palette.accent)
+        copy.setOnClickListener {
+            clearCopyFailure()
+            if (copyPreviewLyrics(title, lyrics)) {
+                copy.showCopied()
+            } else {
+                copyFailure = failure
+                failure.isVisible = true
+                failure.doOnLayout {
+                    if (copyFailure === failure) {
+                        failure.requestRectangleOnScreen(Rect(0, 0, failure.width, failure.height), true)
+                    }
+                }
+            }
+        }
+        val size = dp(AirUiTokens.Layout.IconTouchSize)
+        row.addView(copy, LinearLayout.LayoutParams(size, size))
+
+        return column().apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+            addView(row, LinearLayout.LayoutParams(-1, -2))
+            addView(failure, LinearLayout.LayoutParams(-1, -2))
+        }
+    }
+
+    private fun copyPreviewLyrics(title: String, lyrics: String): Boolean = try {
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        @Suppress("UsePropertyAccessSyntax")
+        clipboard?.setPrimaryClip(ClipData.newPlainText(title, lyrics))
+        clipboard != null
+    } catch (_: RuntimeException) {
+        false
     }
     private fun input(label:Int,queryField:SearchQueryField,resetLabel:Int):Pair<TextInputEditText,TextInputLayout> {
         val edit = CaretTextInputEditText(this).apply {

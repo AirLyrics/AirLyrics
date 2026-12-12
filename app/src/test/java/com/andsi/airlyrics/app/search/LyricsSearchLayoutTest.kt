@@ -3,6 +3,7 @@ package com.andsi.airlyrics.app.search
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
@@ -66,7 +67,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowChoreographer
+import org.robolectric.shadows.ShadowContextImpl
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.util.ReflectionHelpers
 
@@ -747,6 +750,62 @@ class LyricsSearchLayoutTest {
     @Config(qualifiers = "zh-rCN-w320dp-h900dp-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun narrowChinesePreviewCopiesDisplayedLyricsAndTranslation() = verifyPreviewCopy(320, "复制歌词")
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w320dp-h900dp-mdpi")
+    fun copyFailureAppearsBelowItsHeadingAndClearsAfterRetryOrLeavingPreview() {
+        val song = target.copy(title = "Preview with translation")
+        val lyrics = "[00:01.00]Original lyric"
+        val translation = "[00:01.00]歌词译文"
+        setPreview(netease, song, LyricsProviderResult("netease", "NetEase", lyrics, translatedLrc = translation))
+
+        fixture.launch(listOf(netease), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            submitSearch(activity, width = 320)
+            selectRow(activity, song.title, width = 320)
+            val clipboard = requireNotNull(activity.getSystemService(ClipboardManager::class.java))
+            val serviceContext = Shadow.extract<ShadowContextImpl>(activity.baseContext)
+            val failureText = activity.getString(R.string.search_copy_failed)
+
+            fun visibleErrors() = visibleTextViews(content).filter { it.text.toString() == failureText }
+
+            for ((label, expected) in listOf(R.string.search_copy_lyrics to lyrics, R.string.search_copy_translation to translation)) {
+                val copy = descendants(content).filterIsInstance<LyricsPreviewCopyButton>()
+                    .single { it.isShown && it.contentDescription == activity.getString(label) }
+                serviceContext.setSystemService(Context.CLIPBOARD_SERVICE, null)
+                assertTrue(copy.performClick())
+                fixture.layout(content, width = 320)
+
+                val error = visibleErrors().singleOrNull()
+                assertNotNull("Expected one visible copy failure", error)
+                val heading = copy.parent as View
+                val location = IntArray(2)
+                heading.getLocationInWindow(location)
+                val headingBottom = location[1] + heading.height
+                requireNotNull(error).getLocationInWindow(location)
+                assertEquals("Copy failure belongs below the pressed button's heading", headingBottom, location[1])
+                assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, error.accessibilityLiveRegion)
+
+                serviceContext.setSystemService(Context.CLIPBOARD_SERVICE, clipboard)
+                assertTrue(copy.performClick())
+                assertEquals(expected, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+                assertTrue(visibleErrors().isEmpty())
+            }
+
+            serviceContext.setSystemService(Context.CLIPBOARD_SERVICE, null)
+            val copy = descendants(content).filterIsInstance<LyricsPreviewCopyButton>()
+                .single { it.isShown && it.contentDescription == activity.getString(R.string.search_copy_lyrics) }
+            assertTrue(copy.performClick())
+            assertEquals(1, visibleErrors().size)
+            activity.onBackPressedDispatcher.onBackPressed()
+            fixture.finishRequests()
+            fixture.layout(content, width = 320)
+
+            selectRow(activity, song.title, width = 320)
+            assertTrue(visibleErrors().isEmpty())
+        }
+    }
 
     @Test fun mockedApplePreviewDisplaysAndCopiesOverlappingVocalsInOrder() {
         val source = LyricsSearchSource.APPLE

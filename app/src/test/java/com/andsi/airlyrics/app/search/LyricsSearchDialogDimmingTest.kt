@@ -1,12 +1,15 @@
 package com.andsi.airlyrics.app.search
 
 import android.app.Dialog
+import android.widget.TextView
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
+import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.search.LyricsCandidate
 import com.andsi.airlyrics.lyrics.search.ManualLyricsFetchResult
+import com.andsi.airlyrics.testutil.descendants
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,6 +29,32 @@ class LyricsSearchDialogDimmingTest {
     private val source = LyricsSearchSource.NETEASE
     private val target = SongIdentity("Song", "Artist", durationMs = 0)
     private val candidate = LyricsCandidate(source, "42", target.copy(title = "Replacement"), 1.0)
+    private val replacementLyrics = LyricsProviderResult("netease", "NetEase", "[00:01.00]Replacement lyrics")
+
+    @Test fun standaloneReplacementConfirmationUsesAirDialogShadeAndRestoresPendingApplication() {
+        launchSearchWithReplacement().use { controller ->
+            val initial = showReplacementConfirmation(controller.get())
+            assertEquals(AirUiTokens.Layout.DialogDimAmount, initial.window!!.attributes.dimAmount, 0.001f)
+            assertTrue(fixture.access.applied.isEmpty())
+
+            controller.recreate()
+            fixture.settle()
+
+            val activity = controller.get()
+            val restored = ShadowDialog.getLatestDialog()
+            assertFalse(initial.isShowing)
+            assertTrue(restored.isShowing)
+            assertEquals(AirUiTokens.Layout.DialogDimAmount, restored.window!!.attributes.dimAmount, 0.001f)
+            val apply = descendants(restored.window!!.decorView).filterIsInstance<TextView>()
+                .single { it.isShown && it.isClickable && it.text.toString() == activity.getString(R.string.search_apply) }
+            assertTrue(apply.performClick())
+            apply.performClick()
+            fixture.finishRequests()
+
+            assertEquals(listOf(target to replacementLyrics), fixture.access.applied)
+            assertTrue(activity.isFinishing)
+        }
+    }
 
     @Test fun replacementConfirmationDoesNotLightenSourcesSheetBackground() {
         launchSearchWithReplacement().use { controller ->
@@ -99,9 +128,7 @@ class LyricsSearchDialogDimmingTest {
     private fun launchSearchWithReplacement() = fixture.launch(listOf(source), fixture.intent(target)).also { controller ->
         fixture.access.revision = "existing-local-lyrics"
         fixture.access.candidates = listOf(candidate)
-        fixture.access.fetchResult = ManualLyricsFetchResult.Available(
-            LyricsProviderResult("netease", "NetEase", "[00:01.00]Replacement lyrics"),
-        )
+        fixture.access.fetchResult = ManualLyricsFetchResult.Available(replacementLyrics)
         val activity = controller.get()
         assertTrue(fixture.button(activity, R.string.search_regular_search).performClick())
         fixture.finishRequests()
