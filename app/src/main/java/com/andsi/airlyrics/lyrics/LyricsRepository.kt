@@ -18,6 +18,7 @@ import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.LyricsSettings
 import java.util.concurrent.CancellationException
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 object LyricsRepository {
@@ -104,6 +105,8 @@ object LyricsRepository {
     }
 }
 
+private val wordLookupStartBudget = 4.seconds
+
 internal class LyricsRepositoryEngine(
     private val localLyricsProvider: LyricsProvider,
     private val onlineLyricsProviders: Map<LyricsSearchSource, LyricsProvider>,
@@ -112,6 +115,7 @@ internal class LyricsRepositoryEngine(
     private val commitOnlineResult: (LyricsLookupRequest, LyricsProviderResult) -> LyricsProviderResult,
     private val cachedOnlineLyricsReader: (LyricsProvider, LyricsLookupRequest) -> LyricsProviderResult? = { provider, request -> provider.cached(request) },
     private val lookupLogger: LyricsLookupLogger = LyricsLookupLogger { _, _, _, _, _, _, _ -> },
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     fun lookupLyricsForPlayback(
         context: Context,
@@ -124,48 +128,50 @@ internal class LyricsRepositoryEngine(
         onOnlineLookup: (() -> Unit)? = null,
     ): Result<LyricsProviderResult?> {
         val appContext = context.applicationContext
-        val request = LyricsLookupRequest(
-            context = appContext,
-            title = title,
-            artist = artist,
-            album = album,
-            durationMs = durationMs,
-            cancellationToken = cancellationToken,
-            spotifyTrackId = spotifyTrackId
-        )
-
         return runCatching {
             cancellationToken?.throwIfCancellationRequested()
             val settings = settingsReader(context)
+            val request = LyricsLookupRequest(
+                context = appContext,
+                title = title,
+                artist = artist,
+                album = album,
+                durationMs = durationMs,
+                cancellationToken = cancellationToken,
+                spotifyTrackId = spotifyTrackId,
+                wantWords = settings.wordByWordLyricsEnabled,
+            )
             fun commit(result: LyricsProviderResult): LyricsProviderResult {
                 cancellationToken?.throwIfCancellationRequested()
                 return commitOnlineResult(request, result)
             }
 
-            val wordByWordLyricsEnabled = settings.wordByWordLyricsEnabled
             localLyricsProvider.fetch(request).getOrThrow()?.let { local ->
                 return@runCatching attachLocalWordByWordLyricsIfAvailable(
-                    appContext, local, title, artist, durationMs, wordByWordLyricsEnabled
+                    appContext, local, title, artist, durationMs, request.wantWords,
                 )
             }
 
-            val wordSources = if (wordByWordLyricsEnabled) settings.lyricsSearchSources.distinct().filter {
+            val wordSources = if (request.wantWords) settings.lyricsSearchSources.distinct().filter {
                 onlineLyricsProviders[it]?.supportsWordTiming == true
             } else emptyList()
-            if (wordSources.isNotEmpty()) {
-                for (source in wordSources) {
-                    val cached = cachedOnlineLyricsReader(onlineLyricsProviders.getValue(source), request)
-                    cancellationToken?.throwIfCancellationRequested()
-                    if (cached?.wordByWordLines?.isNotEmpty() == true) return@runCatching cached
-                }
+            for (source in wordSources) {
+                val cached = cachedOnlineLyricsReader(onlineLyricsProviders.getValue(source), request)
+                cancellationToken?.throwIfCancellationRequested()
+                if (cached?.precision == LyricsPrecision.WORD) return@runCatching cached
             }
             if (!settings.autoSearchOnline) return@runCatching null
             cancellationToken?.throwIfCancellationRequested()
             onOnlineLookup?.invoke()
 
             val prefetched = mutableMapOf<LyricsSearchSource, PrefetchedLyrics>()
+            val searchStart = timeSource.markNow()
+            var mixed: LyricsProviderResult? = null
+            var lineFallback: LyricsProviderResult? = null
             for (source in wordSources) {
-                val started = TimeSource.Monotonic.markNow()
+                cancellationToken?.throwIfCancellationRequested()
+                if ((lineFallback != null) && (searchStart.elapsedNow() >= wordLookupStartBudget)) break
+                val started = timeSource.markNow()
                 val result = try {
                     onlineLyricsProviders.getValue(source).fetch(request).getOrThrow()
                 } catch (e: Exception) {
@@ -176,27 +182,28 @@ internal class LyricsRepositoryEngine(
                 }
                 cancellationToken?.throwIfCancellationRequested()
                 prefetched[source] = PrefetchedLyrics(Result.success(result), started.elapsedNow().inWholeMilliseconds)
-                if (result?.wordByWordLines?.isNotEmpty() == true) return@runCatching commit(result)
+                if (result == null || !result.hasUsableLyrics() || result.isUntimed) continue
+                if (lineFallback == null) lineFallback = result
+                if (result.precision != LyricsPrecision.WORD) continue
+                if (result.wordByWordLines.none { it.isLineOnly && !it.isBackground }) {
+                    return@runCatching commit(result)
+                }
+                if (mixed == null) mixed = result
             }
-            val sources = settings.lyricsSearchSources
-            val prefetchedMatches = prefetched.values.mapNotNull { it.result.getOrNull() }
-            val lineFallback = prefetchedMatches.firstOrNull { !it.isUntimed } ?: prefetchedMatches.firstOrNull()
+            mixed?.let { return@runCatching commit(it) }
             val onlineLyricsResult = try {
-                // Word timing is an optional capability. Once the word-capable prefetch has
-                // failed to produce timed words, resolve the ordinary result strictly in the
-                // user's configured source order; an Apple line-only hit is still a valid Apple
-                // hit and must not be silently demoted.
-                lookupOnlineLyrics(sources, request, prefetched)
+                lookupOnlineLyrics(settings.lyricsSearchSources, request, prefetched)
             } catch (error: Exception) {
                 cancellationToken?.throwIfCancellationRequested()
                 if (error is CancellationException) throw error
-                if (lineFallback == null) throw error
-                lineFallback
+                lineFallback ?: prefetched.values.firstNotNullOfOrNull { attempt ->
+                    attempt.result.getOrNull()?.takeIf { it.isUntimed }
+                } ?: throw error
             }
             cancellationToken?.throwIfCancellationRequested()
             onlineLyricsResult?.let { result ->
                 val committed = commit(result)
-                attachLocalWordByWordLyricsIfAvailable(appContext, committed, title, artist, durationMs, wordByWordLyricsEnabled)
+                attachLocalWordByWordLyricsIfAvailable(appContext, committed, title, artist, durationMs, request.wantWords)
             }
         }
     }
@@ -228,7 +235,7 @@ internal class LyricsRepositoryEngine(
             )
 
             val prefetch = preloaded[source]
-            val started = TimeSource.Monotonic.markNow()
+            val started = timeSource.markNow()
             val result = try {
                 (prefetch?.result ?: provider.fetch(request)).getOrThrow()
             } catch (error: Throwable) {

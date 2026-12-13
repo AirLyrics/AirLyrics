@@ -10,6 +10,7 @@ object LrclibLyricsNative {
         artist: String,
         album: String,
         durationMs: Long,
-        lookupId: Long
+        lookupId: Long,
+        wantWords: Boolean,
     ): String
 }

@@ -14,4 +14,5 @@ data class LyricsLookupRequest(
     val searchMode: LyricsSearchMode = LyricsSearchMode.Original,
     val originalSong: SongIdentity? = null,
     val spotifyTrackId: String? = null,
+    val wantWords: Boolean = false,
 )

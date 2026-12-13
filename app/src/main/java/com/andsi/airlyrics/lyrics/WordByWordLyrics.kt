@@ -7,7 +7,8 @@ data class WordByWordLine(
     val segments: List<WordByWordSegment> = emptyList(),
     val isBackground: Boolean = false,
     val translatedText: String = "",
-    val translatedSegments: List<WordByWordSegment> = emptyList()
+    val translatedSegments: List<WordByWordSegment> = emptyList(),
+    val isLineOnly: Boolean = false,
 )
 
 data class WordByWordSegment(

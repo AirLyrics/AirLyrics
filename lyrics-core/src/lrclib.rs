@@ -5,6 +5,7 @@ use crate::{
         build_search_queries, is_confident_early_match, normalize_usable_lrc, score_candidate,
         MatchMetadata, MatchScore,
     },
+    timed::{TimedLine, TimedLyrics, TimedWord},
     NativeResult,
 };
 use reqwest::header::RETRY_AFTER;
@@ -20,6 +21,7 @@ use unicode_normalization::UnicodeNormalization;
 
 const LRCLIB_GET_URL: &str = "https://lrclib.net/api/get";
 const LRCLIB_SEARCH_URL: &str = "https://lrclib.net/api/search";
+const LRCLIB_SUMMARY_URL: &str = "https://lrclib.net/api/v2/search";
 const LRCLIB_LOOKUP_TIMEOUT: Duration = Duration::from_secs(28);
 const LRCLIB_REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const LRCLIB_QUEUE_WAIT_TIMEOUT: Duration = Duration::from_secs(8);
@@ -115,6 +117,7 @@ struct LookupQuery {
     album: Option<String>,
     duration_ms: Option<u64>,
     api_duration_seconds: Option<f64>,
+    want_words: bool,
 }
 
 impl LookupQuery {
@@ -123,6 +126,7 @@ impl LookupQuery {
         artist: &str,
         album: &str,
         duration_ms: Option<u64>,
+        want_words: bool,
     ) -> Result<Self, LrclibError> {
         let title = normalize_query_part(title);
         let artist = normalize_query_part(artist);
@@ -142,6 +146,7 @@ impl LookupQuery {
             album,
             duration_ms: duration_ms.filter(|value| *value > 0),
             api_duration_seconds,
+            want_words,
         })
     }
 
@@ -210,6 +215,83 @@ struct ApiTrack {
     synced_lyrics: Option<String>,
     #[serde(default)]
     plain_lyrics: Option<String>,
+    #[serde(default)]
+    has_word_sync: Option<bool>,
+    #[serde(default, deserialize_with = "optional_lyricsfile")]
+    lyricsfile: Option<String>,
+}
+
+fn optional_lyricsfile<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    Ok(match serde_json::Value::deserialize(deserializer)? {
+        serde_json::Value::String(raw) if !raw.trim().is_empty() => Some(raw),
+        _ => None,
+    })
+}
+
+impl ApiTrack {
+    fn take_timed_lyrics(&mut self, want_words: bool) -> Option<TimedLyrics> {
+        let synced = self.synced_lyrics.take().and_then(normalize_usable_lrc);
+        let file = self
+            .lyricsfile
+            .as_deref()
+            .filter(|_| synced.is_none() || (want_words && self.has_word_sync != Some(false)))
+            .and_then(parse_lyricsfile);
+        if let Some(mut timed) = file {
+            // The legacy LRC can carry same-time translations absent from the lyricsfile.
+            if let Some(lrc) = synced {
+                timed.lrc = lrc;
+            }
+            if !want_words {
+                timed.word_by_word.clear();
+            }
+            return Some(timed);
+        }
+        synced.map(|lrc| TimedLyrics {
+            lrc,
+            word_by_word: Vec::new(),
+        })
+    }
+}
+
+fn parse_lyricsfile(raw: &str) -> Option<TimedLyrics> {
+    #[derive(Deserialize)]
+    struct LyricsFile {
+        lines: Vec<Line>,
+    }
+
+    #[derive(Deserialize)]
+    struct Line {
+        text: String,
+        start_ms: Option<u64>,
+        end_ms: Option<u64>,
+        words: Option<Words>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Words {
+        Timed(Vec<TimedWord>),
+        Invalid(serde::de::IgnoredAny),
+    }
+
+    let file: LyricsFile = serde_yaml_ng::from_str(raw).ok()?;
+    let lines = file
+        .lines
+        .into_iter()
+        .filter_map(|line| {
+            let words = match line.words {
+                Some(Words::Timed(words)) => words,
+                _ => Vec::new(),
+            };
+            let start = line
+                .start_ms
+                .or_else(|| words.first().map(|w| w.start_ms))?;
+            Some(TimedLine::new(line.text, start, line.end_ms, words))
+        })
+        .collect();
+    TimedLyrics::from_lines(lines)
 }
 
 #[derive(Debug)]
@@ -217,7 +299,9 @@ struct ScoredApiTrack {
     track: ApiTrack,
     match_score: MatchScore,
     confident_early_match: bool,
+    timing_candidate: bool,
     duration_delta_ms: u64,
+    prefer_words: bool,
     alias_used: bool,
     decision: crate::confidence::Decision,
 }
@@ -304,10 +388,11 @@ pub(crate) fn fetch_best_lyrics(
     album: &str,
     duration_ms: Option<u64>,
     lookup_id: jni::sys::jlong,
+    want_words: bool,
 ) -> Result<NativeResult, LrclibError> {
     let _cancellation_guard = begin_lookup_cancellation(lookup_id).map_err(LrclibError::native)?;
     check_lookup_cancelled(lookup_id).map_err(LrclibError::native)?;
-    let query = LookupQuery::new(title, artist, album, duration_ms)?;
+    let query = LookupQuery::new(title, artist, album, duration_ms, want_words)?;
     let trace = LookupTrace::new("lrclib");
     trace.event(
         "lookup_start",
@@ -486,8 +571,8 @@ async fn fetch_with_fallback_backend_traced<B: LrclibBackend>(
             let stats =
                 add_search_candidates(vec![track], query, &mut seen_track_ids, &mut candidates);
             trace_lrclib_search(trace, 0, true, started, &stats, &candidates, request_count);
-            if let Some(track) = take_best_candidate(&mut candidates, true) {
-                return map_api_track(track, query);
+            if let Some(result) = take_best_result(&mut candidates, query, true) {
+                return Ok(result);
             }
         } else {
             trace.event(
@@ -581,7 +666,7 @@ async fn fetch_with_fallback_backend_traced<B: LrclibBackend>(
             &candidates,
             request_count,
         );
-        if let Some(track) = take_best_candidate(&mut candidates, true) {
+        if let Some(result) = take_best_result(&mut candidates, query, true) {
             trace.event(
                 "lookup_stop",
                 format_args!(
@@ -590,16 +675,16 @@ async fn fetch_with_fallback_backend_traced<B: LrclibBackend>(
                     request_count,
                 ),
             );
-            return map_api_track(track, query);
+            return Ok(result);
         }
     }
 
-    if let Some(track) = take_best_candidate(&mut candidates, false) {
+    if let Some(result) = take_best_result(&mut candidates, query, false) {
         trace.event(
             "lookup_stop",
             format_args!("reason=final_related_candidate requestsUsed={request_count}"),
         );
-        return map_api_track(track, query);
+        return Ok(result);
     }
 
     trace.event(
@@ -780,7 +865,13 @@ async fn fetch_response_body(
                 }
             }
         }
-        if response_disposition(status, retry_after)? == ResponseDisposition::NotFound {
+        let unsupported_summary = matches!(
+            status,
+            StatusCode::METHOD_NOT_ALLOWED | StatusCode::GONE | StatusCode::NOT_IMPLEMENTED
+        ) && response.url().path() == "/api/v2/search";
+        if unsupported_summary
+            || response_disposition(status, retry_after)? == ResponseDisposition::NotFound
+        {
             if retried_503 > 0 {
                 *observed_retry_after = None;
             }
@@ -862,21 +953,28 @@ fn map_reqwest_error(error: reqwest::Error) -> LrclibError {
 
 #[cfg(test)]
 fn map_api_response(body: &str, query: &LookupQuery) -> Result<NativeResult, LrclibError> {
-    let track: ApiTrack = serde_json::from_str(body).map_err(|error| {
+    let mut track: ApiTrack = serde_json::from_str(body).map_err(|error| {
         LrclibError::parse(format!("failed to decode LRCLIB response: {error}"))
     })?;
-
-    map_api_track(track, query)
+    let timed = track.take_timed_lyrics(query.want_words);
+    map_api_track(track, timed, query)
 }
 
-fn map_api_track(track: ApiTrack, query: &LookupQuery) -> Result<NativeResult, LrclibError> {
+fn map_api_track(
+    track: ApiTrack,
+    timed: Option<TimedLyrics>,
+    query: &LookupQuery,
+) -> Result<NativeResult, LrclibError> {
     if track.instrumental.unwrap_or(false) {
         return Err(LrclibError::not_found(
             "LRCLIB track is instrumental and has no timed lyrics",
         ));
     }
 
-    let lrc = track.synced_lyrics.and_then(normalize_usable_lrc);
+    let (lrc, word_by_word) = match timed {
+        Some(timed) => (Some(timed.lrc), timed.word_by_word),
+        None => (None, Vec::new()),
+    };
     let untimed = if lrc.is_none() {
         track.plain_lyrics.filter(|text| !text.trim().is_empty())
     } else {
@@ -913,6 +1011,7 @@ fn map_api_track(track: ApiTrack, query: &LookupQuery) -> Result<NativeResult, L
         lrc: lrc.clone(),
         translated_lrc: None,
         merged_lrc: lrc,
+        word_by_word,
         untimed_text: untimed,
         error_type: None,
         error: None,
@@ -1037,6 +1136,27 @@ fn take_best_candidate(candidates: &mut Vec<ScoredApiTrack>, early_only: bool) -
     Some(candidates.swap_remove(best_index).track)
 }
 
+fn take_best_result(
+    candidates: &mut Vec<ScoredApiTrack>,
+    query: &LookupQuery,
+    early_only: bool,
+) -> Option<NativeResult> {
+    while let Some(mut track) = take_best_candidate(candidates, early_only) {
+        let timed = track.take_timed_lyrics(query.want_words);
+        if timed.is_none() && track.lyricsfile.take().is_some() {
+            // A broken timing file must compete again as plain text, behind any usable LRC.
+            if let Ok(plain) = score_track_with_reason(track, query) {
+                candidates.push(plain);
+            }
+            continue;
+        }
+        if let Ok(result) = map_api_track(track, timed, query) {
+            return Some(result);
+        }
+    }
+    None
+}
+
 fn best_candidate_or_error(
     mut candidates: Vec<ScoredApiTrack>,
     query: &LookupQuery,
@@ -1046,10 +1166,7 @@ fn best_candidate_or_error(
     // Cancellation always wins. Other failures from an optional, broader search must not discard
     // an already obtained and usable result.
     check_lookup_cancelled(lookup_id).map_err(LrclibError::native)?;
-    match take_best_candidate(&mut candidates, false) {
-        Some(track) => map_api_track(track, query),
-        None => Err(error),
-    }
+    take_best_result(&mut candidates, query, false).ok_or(error)
 }
 
 #[cfg(test)]
@@ -1067,6 +1184,7 @@ fn score_track_with_reason(
 
     let lrc = track.synced_lyrics.take().and_then(normalize_usable_lrc);
     if lrc.is_none()
+        && track.lyricsfile.is_none()
         && track
             .plain_lyrics
             .as_ref()
@@ -1092,7 +1210,12 @@ fn score_track_with_reason(
         );
     };
     let match_score = assessment.score;
-    let confident_early_match = lrc.is_some() && is_confident_early_match(&match_score);
+    let prefer_words =
+        query.want_words && track.has_word_sync == Some(true) && track.lyricsfile.is_some();
+    let timing_candidate = lrc.is_some()
+        || (track.lyricsfile.is_some()
+            && (track.has_word_sync == Some(true) || track.plain_lyrics.is_none()));
+    let confident_early_match = timing_candidate && is_confident_early_match(&match_score);
     let track_duration_ms = track.duration.and_then(duration_seconds_to_ms);
     let duration_delta_ms = query
         .duration_ms
@@ -1105,19 +1228,20 @@ fn score_track_with_reason(
         track,
         match_score,
         confident_early_match,
+        timing_candidate,
         duration_delta_ms,
+        prefer_words,
         alias_used: assessment.alias_used,
         decision: assessment.decision,
     })
 }
 
 fn compare_scored_tracks(left: &ScoredApiTrack, right: &ScoredApiTrack) -> Ordering {
-    left.track
-        .synced_lyrics
-        .is_some()
-        .cmp(&right.track.synced_lyrics.is_some())
+    left.timing_candidate
+        .cmp(&right.timing_candidate)
         .then_with(|| left.match_score.total.total_cmp(&right.match_score.total))
         .then_with(|| right.duration_delta_ms.cmp(&left.duration_delta_ms))
+        .then_with(|| left.prefer_words.cmp(&right.prefer_words))
         .then_with(|| right.track.id.cmp(&left.track.id))
 }
 
@@ -1306,6 +1430,7 @@ mod tests {
             "Contract Artist",
             "Contract Album",
             Some(123_456),
+            true,
         )
         .expect("valid query")
     }
@@ -1334,6 +1459,8 @@ mod tests {
             instrumental: Some(false),
             synced_lyrics: synced_lyrics.map(str::to_string),
             plain_lyrics: None,
+            has_word_sync: None,
+            lyricsfile: None,
         }
     }
 
@@ -1401,8 +1528,9 @@ mod tests {
 
     #[test]
     fn invalid_optional_duration_is_not_sent() {
-        let too_short = LookupQuery::new("Song", "Artist", "", Some(999)).expect("query");
-        let too_long = LookupQuery::new("Song", "Artist", "", Some(3_600_001)).expect("query");
+        let too_short = LookupQuery::new("Song", "Artist", "", Some(999), true).expect("query");
+        let too_long =
+            LookupQuery::new("Song", "Artist", "", Some(3_600_001), true).expect("query");
 
         assert_eq!(too_short.api_duration_seconds, None);
         assert_eq!(too_long.api_duration_seconds, None);
@@ -1411,7 +1539,7 @@ mod tests {
 
     #[test]
     fn blank_artist_is_allowed_and_uses_title_only_searches() {
-        let query = LookupQuery::new("Song (Live)", " \t ", "", None).expect("query");
+        let query = LookupQuery::new("Song (Live)", " \t ", "", None, true).expect("query");
         let searches = build_search_queries(&query.title, &query.artist);
 
         assert!(searches.iter().all(|search| search.artist.is_none()));
@@ -1426,6 +1554,7 @@ mod tests {
             "Contract Artist",
             "Contract Album",
             Some(123_456),
+            true,
         )
         .expect("query");
         let backend = FakeLrclibBackend::new(
@@ -1534,6 +1663,241 @@ mod tests {
         assert_eq!(result.merged_lrc, result.lrc);
         assert_eq!(result.error_type, None);
         assert_eq!(result.error, None);
+    }
+
+    fn word_synced_record() -> serde_json::Value {
+        serde_json::json!({
+            "id": 42,
+            "trackName": "Contract Song",
+            "artistName": "Contract Artist",
+            "albumName": "Contract Album",
+            "duration": 123.456,
+            "syncedLyrics": "[00:01.00]Hello sky\n[00:01.00]你好天空",
+            "hasWordSync": true,
+            "lyricsfile": r#"version: "1.0"
+metadata:
+  title: Contract Song
+lines:
+  - text: Hello sky
+    start_ms: 1000
+    end_ms: 2040
+    words:
+      - text: "Hello "
+        start_ms: 1000
+      - text: sky
+        start_ms: 1580
+"#
+        })
+    }
+
+    #[tokio::test]
+    async fn search_prefers_word_sync_for_equal_matches_and_keeps_the_embedded_translation() {
+        let record = word_synced_record();
+        let other = usable_search_track(
+            1,
+            "Contract Song",
+            "Contract Artist",
+            "Contract Album",
+            123.456,
+        );
+        let backend = FakeLrclibBackend::new(
+            [Ok(None)],
+            [Ok(vec![
+                other,
+                serde_json::from_value(record.clone()).unwrap(),
+            ])],
+        );
+        let result = fetch_with_fallback_backend(&backend, &query(), 0, &mut None)
+            .await
+            .unwrap();
+        let result = serde_json::to_value(result).unwrap();
+
+        assert_eq!(result["id"], "42");
+        assert_eq!(result["lrc"], record["syncedLyrics"]);
+        assert_eq!(result["word_by_word"][0]["segments"][0]["end_ms"], 1580);
+        assert_eq!(result["word_by_word"][0]["segments"][1]["end_ms"], 2040);
+        assert_eq!(backend.search_calls.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn lyricsfile_only_match_can_beat_an_equally_reliable_line_synced_copy() {
+        let mut record = word_synced_record();
+        record["syncedLyrics"] = serde_json::Value::Null;
+        let other = usable_search_track(
+            1,
+            "Contract Song",
+            "Contract Artist",
+            "Contract Album",
+            123.456,
+        );
+        let backend = FakeLrclibBackend::new(
+            [Ok(None)],
+            [Ok(vec![other, serde_json::from_value(record).unwrap()])],
+        );
+        let result = fetch_with_fallback_backend(&backend, &query(), 0, &mut None)
+            .await
+            .unwrap();
+
+        assert_eq!(result.id.as_deref(), Some("42"));
+        assert!(!result.word_by_word.is_empty());
+    }
+
+    #[test]
+    fn an_invalid_word_does_not_discard_other_lyricsfile_lines() {
+        let mut record = word_synced_record();
+        record["syncedLyrics"] = serde_json::Value::Null;
+        let yaml = record["lyricsfile"].as_str().unwrap();
+        record["lyricsfile"] = format!(
+            "{yaml}  - text: Wait\n    start_ms: 3000\n    end_ms: 4000\n    words: [{{text: Wait, start_ms: null}}]\n"
+        )
+        .into();
+
+        let result = map_api_response(&record.to_string(), &query()).unwrap();
+        assert_eq!(result.word_by_word.len(), 2);
+        assert_eq!(result.word_by_word[0].segments.len(), 2);
+        assert!(result.word_by_word[1].segments.is_empty());
+        assert!(result.lrc.unwrap().contains("[00:03.000]Wait"));
+    }
+
+    #[tokio::test]
+    async fn word_file_alongside_plain_text_still_competes_as_timed_lyrics() {
+        for valid in [true, false] {
+            let mut record = word_synced_record();
+            record["syncedLyrics"] = serde_json::Value::Null;
+            record["plainLyrics"] = "Hello sky".into();
+            if !valid {
+                record["lyricsfile"] = "bad file".into();
+            }
+            let other = usable_search_track(
+                1,
+                "Contract Song",
+                "Contract Artist",
+                "Contract Album",
+                123.456,
+            );
+            let backend = FakeLrclibBackend::new(
+                [Ok(None)],
+                [Ok(vec![other, serde_json::from_value(record).unwrap()])],
+            );
+
+            let result = fetch_with_fallback_backend(&backend, &query(), 0, &mut None)
+                .await
+                .unwrap();
+
+            assert_eq!(result.id.as_deref(), Some(if valid { "42" } else { "1" }));
+            assert!(result.lrc.is_some());
+        }
+    }
+
+    #[tokio::test]
+    async fn exact_result_without_word_request_keeps_synced_lyrics_and_skips_search() {
+        let record = word_synced_record();
+        let backend = FakeLrclibBackend::new(
+            [Ok(Some(serde_json::from_value(record.clone()).unwrap()))],
+            [],
+        );
+        let mut request = query();
+        request.want_words = false;
+        let result = fetch_with_fallback_backend(&backend, &request, 0, &mut None)
+            .await
+            .unwrap();
+
+        assert_eq!(result.lrc.as_deref(), record["syncedLyrics"].as_str());
+        assert!(result.word_by_word.is_empty());
+        assert!(backend.search_calls.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn malformed_lyricsfile_only_record_does_not_stop_search_for_a_matching_recording() {
+        let mut broken = word_synced_record();
+        broken["syncedLyrics"] = serde_json::Value::Null;
+        broken["lyricsfile"] = "lines: [".into();
+        let mut other_version = word_synced_record();
+        other_version["duration"] = 500.into();
+        let correct = usable_search_track(
+            77,
+            "Contract Song",
+            "Contract Artist",
+            "Contract Album",
+            123.456,
+        );
+        other_version["id"] = 1.into();
+        let backend = FakeLrclibBackend::new(
+            [Ok(Some(serde_json::from_value(broken).unwrap()))],
+            [Ok(vec![
+                serde_json::from_value(other_version).unwrap(),
+                correct,
+            ])],
+        );
+        let result = fetch_with_fallback_backend(&backend, &query(), 0, &mut None)
+            .await
+            .unwrap();
+
+        assert_eq!(result.id.as_deref(), Some("77"));
+        assert!(result.word_by_word.is_empty());
+    }
+
+    #[tokio::test]
+    #[ignore = "requires the live LRCLIB service"]
+    async fn live_lyricsfile_has_mixed_timing() {
+        let request = client().unwrap().get(format!("{LRCLIB_GET_URL}/18354225"));
+        let body = fetch_response_body(request, 0, &mut None)
+            .await
+            .unwrap()
+            .expect("reference recording");
+        let result = map_api_response(&body, &query()).unwrap();
+
+        assert_eq!(result.id.as_deref(), Some("18354225"));
+        assert!(result
+            .word_by_word
+            .iter()
+            .any(|row| row.segments.is_empty()));
+        assert!(result.word_by_word.iter().any(|row| row.segments.len() > 1));
+        for row in result.word_by_word {
+            assert!(row
+                .segments
+                .windows(2)
+                .all(|pair| pair[0].start_ms <= pair[1].start_ms));
+        }
+    }
+
+    #[test]
+    fn selected_lyricsfile_works_without_legacy_lyrics_and_rejects_a_mismatched_id() {
+        let mut record = word_synced_record();
+        record["syncedLyrics"] = serde_json::Value::Null;
+        let track = crate::manual::Track {
+            id: "42".into(),
+            title: "Contract Song".into(),
+            artist: "Contract Artist".into(),
+            album: "Contract Album".into(),
+            duration_ms: 123_456,
+            score: 1.0,
+        };
+        let result =
+            manual_track_content(serde_json::from_value(record.clone()).unwrap(), &track).unwrap();
+
+        assert!(result["lrc"].as_str().unwrap().contains("Hello sky"));
+        assert_eq!(result["word_by_word"][0]["segments"][1]["start_ms"], 1580);
+        record["id"] = 99.into();
+        assert_eq!(
+            manual_track_content(serde_json::from_value(record).unwrap(), &track)
+                .unwrap_err()
+                .error_type(),
+            "ParseError"
+        );
+    }
+
+    #[test]
+    fn word_flag_without_usable_timing_preserves_legacy_lyrics() {
+        for data in ["lines: [", "lines: []", ""] {
+            let mut record = word_synced_record();
+            record["lyricsfile"] = data.into();
+            let result = map_api_response(&record.to_string(), &query()).unwrap();
+            let result = serde_json::to_value(result).unwrap();
+
+            assert_eq!(result["lrc"], record["syncedLyrics"]);
+            assert!(result.get("word_by_word").is_none());
+        }
     }
 
     #[test]
@@ -1677,8 +2041,8 @@ mod tests {
     async fn radio_love_song_english_lookalike_is_never_selected() {
         // The reported failure: Apple Music shows "Radio Love Song - Karen Mok" (莫文蔚《电台情歌》)
         // and an unrelated English song with a similar title must not be shown.
-        let query =
-            LookupQuery::new("Radio Love Song", "Karen Mok", "", Some(242_000)).expect("query");
+        let query = LookupQuery::new("Radio Love Song", "Karen Mok", "", Some(242_000), true)
+            .expect("query");
         let lookalike = || {
             vec![usable_search_track(
                 40,
@@ -1710,8 +2074,8 @@ mod tests {
 
     #[tokio::test]
     async fn radio_love_song_alias_selects_the_localized_release() {
-        let query =
-            LookupQuery::new("Radio Love Song", "Karen Mok", "", Some(242_000)).expect("query");
+        let query = LookupQuery::new("Radio Love Song", "Karen Mok", "", Some(242_000), true)
+            .expect("query");
         let backend = FakeLrclibBackend::new(
             [Ok(None)],
             [
@@ -2031,6 +2395,25 @@ mod tests {
     }
 }
 
+async fn fetch_manual_candidates(
+    summary: RequestBuilder,
+    legacy: RequestBuilder,
+    lookup: i64,
+    retry: &mut Option<(Duration, StatusCode)>,
+) -> Result<Vec<ApiTrack>, LrclibError> {
+    // The beta summary endpoint may be absent or return an incompatible schema.
+    if let Some(body) = fetch_response_body(summary, lookup, retry).await? {
+        if let Ok(tracks) = serde_json::from_str(&body) {
+            return Ok(tracks);
+        }
+    }
+    wait_between_requests(lookup, LRCLIB_REQUEST_INTERVAL).await?;
+    let body = fetch_response_body(legacy, lookup, retry)
+        .await?
+        .ok_or_else(|| LrclibError::not_found("track unavailable"))?;
+    serde_json::from_str(&body).map_err(|_| LrclibError::parse("invalid candidates"))
+}
+
 pub(crate) fn manual(
     request: &crate::manual::Request,
     lookup: i64,
@@ -2046,30 +2429,28 @@ pub(crate) fn manual(
         let mut retry = None;
         let t = &request.track;
         let result = runtime.block_on(async {
-            let req = if request.operation == "search" {
-                let mut req = client()?.get(LRCLIB_SEARCH_URL);
-                if !t.title.is_empty() {
-                    req = req.query(&[("track_name", &t.title)]);
-                }
-                if !t.artist.is_empty() {
-                    req = req.query(&[("artist_name", &t.artist)]);
-                }
-                if !t.album.is_empty() {
-                    req = req.query(&[("album_name", &t.album)]);
-                }
-                req
-            } else {
-                let id =
-                    t.id.parse::<u64>()
-                        .map_err(|_| LrclibError::parse("invalid track ID"))?;
-                client()?.get(format!("{LRCLIB_GET_URL}/{id}"))
-            };
-            let body = fetch_response_body(req, lookup, &mut retry)
-                .await?
-                .ok_or_else(|| LrclibError::not_found("track unavailable"))?;
             if request.operation == "search" {
-                let tracks: Vec<ApiTrack> = serde_json::from_str(&body)
-                    .map_err(|_| LrclibError::parse("invalid candidates"))?;
+                let client = client()?;
+                let search = |url: &str| {
+                    let mut req = client.get(url);
+                    if !t.title.is_empty() {
+                        req = req.query(&[("track_name", &t.title)]);
+                    }
+                    if !t.artist.is_empty() {
+                        req = req.query(&[("artist_name", &t.artist)]);
+                    }
+                    if !t.album.is_empty() {
+                        req = req.query(&[("album_name", &t.album)]);
+                    }
+                    req
+                };
+                let tracks = fetch_manual_candidates(
+                    search(LRCLIB_SUMMARY_URL),
+                    search(LRCLIB_SEARCH_URL),
+                    lookup,
+                    &mut retry,
+                )
+                .await?;
                 let tracks = tracks
                     .into_iter()
                     .map(|v| Track {
@@ -2086,6 +2467,13 @@ pub(crate) fn manual(
                     .collect();
                 Ok(serde_json::json!({"ok":true,"candidates":ranked(tracks,t)}))
             } else {
+                let id =
+                    t.id.parse::<u64>()
+                        .map_err(|_| LrclibError::parse("invalid track ID"))?;
+                let req = client()?.get(format!("{LRCLIB_GET_URL}/{id}"));
+                let body = fetch_response_body(req, lookup, &mut retry)
+                    .await?
+                    .ok_or_else(|| LrclibError::not_found("track unavailable"))?;
                 let v: ApiTrack =
                     serde_json::from_str(&body).map_err(|_| LrclibError::parse("invalid track"))?;
                 manual_track_content(v, t)
@@ -2102,7 +2490,7 @@ pub(crate) fn manual(
 }
 
 fn manual_track_content(
-    v: ApiTrack,
+    mut v: ApiTrack,
     t: &crate::manual::Track,
 ) -> Result<serde_json::Value, LrclibError> {
     if v.id.to_string() != t.id {
@@ -2125,19 +2513,19 @@ fn manual_track_content(
         {
             return Err(LrclibError::parse("instrumental record has no identity"));
         }
-        if !no_lyrics {
+        if !no_lyrics || v.lyricsfile.as_deref().and_then(parse_lyricsfile).is_some() {
             return Err(LrclibError::parse("instrumental record has lyrics"));
         }
         return Ok(crate::manual::unavailable(
             crate::manual::UnavailableReason::SourceEmpty,
         ));
     }
-    if no_lyrics {
+    if no_lyrics && v.lyricsfile.is_none() {
         return Err(LrclibError::parse(
             "missing lyrics without instrumental marker",
         ));
     }
-    let Some(lrc) = v.synced_lyrics.and_then(normalize_usable_lrc) else {
+    let Some(timed) = v.take_timed_lyrics(true) else {
         return Ok(
             if let Some(text) = v.plain_lyrics.filter(|text| !text.trim().is_empty()) {
                 let mut result = t.lyrics("lrclib-rust", String::new(), None);
@@ -2148,12 +2536,66 @@ fn manual_track_content(
             },
         );
     };
-    Ok(t.lyrics("lrclib-rust", lrc, None))
+    Ok(t.timed_lyrics("lrclib-rust", timed, None))
 }
 
 #[cfg(test)]
 mod manual_tests {
     use super::*;
+    #[tokio::test]
+    async fn manual_search_accepts_summaries_and_only_falls_back_when_unavailable() {
+        const RESULTS: &str = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n[{\"id\":42,\"trackName\":\"Contract Song\",\"hasWordSync\":true}]";
+        const ABSENT: &str =
+            "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        const UNSUPPORTED: &str =
+            "HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        for responses in [
+            vec![RESULTS],
+            vec![ABSENT, RESULTS],
+            vec![UNSUPPORTED, RESULTS],
+        ] {
+            let server = crate::test_http::Server::new(responses);
+            let client = crate::test_http::client();
+            let result = fetch_manual_candidates(
+                client.get(format!("{}/api/v2/search", server.url)),
+                client.get(format!("{}/api/search", server.url)),
+                0,
+                &mut None,
+            )
+            .await
+            .unwrap();
+
+            assert_eq!(result.len(), 1);
+            assert_eq!(result[0].id, 42);
+            assert_eq!(result[0].track_name.as_deref(), Some("Contract Song"));
+            server.finish();
+        }
+    }
+
+    #[tokio::test]
+    async fn manual_search_respects_summary_rate_limit() {
+        let server = crate::test_http::Server::new(vec![
+            "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 17\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        ]);
+        let client = crate::test_http::client();
+        let mut retry = None;
+        let error = fetch_manual_candidates(
+            client.get(format!("{}/api/v2/search", server.url)),
+            client.get(format!("{}/api/search", server.url)),
+            0,
+            &mut retry,
+        )
+        .await
+        .unwrap_err();
+
+        assert_eq!(error.error_type(), "RateLimited");
+        assert_eq!(
+            retry,
+            Some((Duration::from_secs(17), StatusCode::TOO_MANY_REQUESTS))
+        );
+        server.finish();
+    }
+
     #[test]
     fn manual_reasons_preserve_instrumental_timing_and_identity() {
         let t = crate::manual::Track {

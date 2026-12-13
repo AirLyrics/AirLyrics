@@ -4,9 +4,10 @@ use crate::matching::{
     build_search_queries, is_confident_early_match, normalize_usable_lrc, MatchMetadata,
     MatchScore, SearchQuery,
 };
+use crate::timed::{TimedLine, TimedLyrics, TimedWord};
 use crate::{begin_lookup_cancellation, check_lookup_cancelled, NativeResult};
 use musixmatch_inofficial::models::{
-    SortOrder, Subtitle, SubtitleFormat, Track, TrackId, TranslationList,
+    RichsyncLyrics, SortOrder, Subtitle, SubtitleFormat, Track, TrackId, TranslationList,
 };
 use musixmatch_inofficial::{Error as MusixmatchApiError, Musixmatch};
 use regex::Regex;
@@ -47,12 +48,7 @@ struct FoundLyrics {
     track: Option<Track>,
     subtitle_id: u64,
     lrc: String,
-}
-
-#[derive(Debug)]
-struct FetchedSubtitle {
-    subtitle_id: u64,
-    lrc: String,
+    word_by_word: Vec<TimedLine>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -148,14 +144,15 @@ impl LookupFailure {
         Self::new(kind, context, detail)
     }
 
-    fn is_immediate(&self) -> bool {
+    fn blocks_further_requests(&self) -> bool {
         matches!(
             self.kind,
-            FailureKind::Cancelled
-                | FailureKind::NeedCredential
-                | FailureKind::RateLimited
-                | FailureKind::Http
+            FailureKind::Cancelled | FailureKind::NeedCredential | FailureKind::RateLimited
         )
+    }
+
+    fn is_immediate(&self) -> bool {
+        self.blocks_further_requests() || self.kind == FailureKind::Http
     }
 }
 
@@ -191,9 +188,13 @@ impl FailureLog {
         if failure.is_immediate() {
             Err(failure)
         } else {
-            self.failures.push(failure);
+            self.defer(failure);
             Ok(())
         }
+    }
+
+    fn defer(&mut self, failure: LookupFailure) {
+        self.failures.push(failure);
     }
 
     fn into_final(self, context: impl Into<String>) -> LookupFailure {
@@ -371,6 +372,7 @@ pub(crate) fn fetch_best_lyrics(
     duration_ms: Option<u64>,
     translation_language: &str,
     lookup_id: jni::sys::jlong,
+    want_words: bool,
 ) -> Result<NativeResult, String> {
     let _cancellation_guard = begin_lookup_cancellation(lookup_id)?;
     check_lookup_cancelled(lookup_id)?;
@@ -398,12 +400,18 @@ pub(crate) fn fetch_best_lyrics(
 
             let found = match within_lookup_deadline(
                 lookup_deadline,
-                find_usable_lyrics(
-                    &client,
-                    &title,
-                    &artist,
-                    &album,
-                    duration_ms,
+                find_usable_lyrics_with_backend(
+                    &ApiMusixmatchBackend {
+                        client: &client,
+                        lookup_id,
+                    },
+                    MatchMetadata {
+                        title: &title,
+                        artist: &artist,
+                        album: &album,
+                        duration_ms,
+                    },
+                    want_words,
                     lookup_id,
                     &mut budget,
                     &trace,
@@ -533,6 +541,7 @@ pub(crate) fn fetch_best_lyrics(
                     })
                     .or(duration_ms),
                 lrc: Some(found.lrc),
+                word_by_word: found.word_by_word,
                 translated_lrc,
                 merged_lrc: Some(merged_lrc),
                 untimed_text: None,
@@ -543,48 +552,20 @@ pub(crate) fn fetch_best_lyrics(
         .map_err(|error: LookupFailure| error.to_string())
 }
 
-#[allow(clippy::too_many_arguments)]
-async fn find_usable_lyrics(
-    client: &Musixmatch,
-    title: &str,
-    artist: &str,
-    album: &str,
-    duration_ms: Option<u64>,
-    lookup_id: jni::sys::jlong,
-    budget: &mut RequestBudget,
-    trace: &LookupTrace,
-) -> Result<FoundLyrics, LookupFailure> {
-    let backend = ApiMusixmatchBackend { client, lookup_id };
-    find_usable_lyrics_with_backend(
-        &backend,
-        title,
-        artist,
-        album,
-        duration_ms,
-        lookup_id,
-        budget,
-        trace,
-    )
-    .await
-}
-
-#[allow(clippy::too_many_arguments)]
 async fn find_usable_lyrics_with_backend<B: MusixmatchBackend>(
     backend: &B,
-    title: &str,
-    artist: &str,
-    album: &str,
-    duration_ms: Option<u64>,
+    query: MatchMetadata<'_>,
+    want_words: bool,
     lookup_id: jni::sys::jlong,
     budget: &mut RequestBudget,
     trace: &LookupTrace,
 ) -> Result<FoundLyrics, LookupFailure> {
-    let query = MatchMetadata {
+    let MatchMetadata {
         title,
         artist,
         album,
         duration_ms,
-    };
+    } = query;
     let duration_seconds = duration_ms
         .filter(|value| *value > 0)
         .map(|value| value as f32 / 1000.0);
@@ -592,7 +573,10 @@ async fn find_usable_lyrics_with_backend<B: MusixmatchBackend>(
     let mut failures = FailureLog::default();
     let mut selected_track_ids = Vec::<u64>::new();
     let mut selected_track_set = HashSet::<u64>::new();
-    let mut subtitle_request_keys = HashSet::<SubtitleRequestKey>::new();
+    let mut requests = CandidateRequests {
+        richsync_available: want_words,
+        subtitles: HashSet::new(),
+    };
     let search_attempts = build_search_queries(title, artist);
 
     trace.event(
@@ -636,7 +620,7 @@ async fn find_usable_lyrics_with_backend<B: MusixmatchBackend>(
         budget,
         &mut selected_track_ids,
         &mut selected_track_set,
-        &mut subtitle_request_keys,
+        &mut requests,
         &mut failures,
         trace,
     )
@@ -695,7 +679,7 @@ async fn find_usable_lyrics_with_backend<B: MusixmatchBackend>(
             budget,
             &mut selected_track_ids,
             &mut selected_track_set,
-            &mut subtitle_request_keys,
+            &mut requests,
             &mut failures,
             trace,
         )
@@ -753,8 +737,9 @@ async fn find_usable_lyrics_with_backend<B: MusixmatchBackend>(
                 candidate,
                 request,
                 "ranked",
+                MUSIXMATCH_MATCHER_REQUEST_RESERVE,
                 budget,
-                &mut subtitle_request_keys,
+                &mut requests,
                 &mut failures,
                 trace,
             )
@@ -784,13 +769,8 @@ async fn find_usable_lyrics_with_backend<B: MusixmatchBackend>(
                 budget.used()
             ),
         );
-        return Ok(FoundLyrics {
-            // matcher.subtitle does not identify which search candidate supplied the subtitle.
-            // Retaining a pool track here would also apply its unrelated translation ID.
-            track: None,
-            subtitle_id: subtitle.subtitle_id,
-            lrc: subtitle.lrc,
-        });
+        // matcher.subtitle does not identify a track for translation or RichSync.
+        return Ok(subtitle);
     }
 
     trace.event(
@@ -821,6 +801,11 @@ trait MusixmatchBackend {
         &'a self,
         attempt: &'a SearchQuery,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<Track>, LookupFailure>> + 'a>>;
+
+    fn track_richsync(
+        &self,
+        track_id: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<RichsyncLyrics, LookupFailure>> + '_>>;
 
     fn track_subtitle<'a>(
         &'a self,
@@ -873,6 +858,18 @@ impl MusixmatchBackend for ApiMusixmatchBackend<'_> {
             )
             .await
         })
+    }
+
+    fn track_richsync(
+        &self,
+        track_id: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<RichsyncLyrics, LookupFailure>> + '_>> {
+        Box::pin(await_api(
+            self.client
+                .track_richsync(TrackId::TrackId(track_id), None, None),
+            self.lookup_id,
+            "track.richsync",
+        ))
     }
 
     fn track_subtitle<'a>(
@@ -977,6 +974,21 @@ fn candidate_subtitle_requests(
     requests
 }
 
+struct CandidateRequests {
+    richsync_available: bool,
+    subtitles: HashSet<SubtitleRequestKey>,
+}
+
+impl CandidateRequests {
+    fn wants_richsync(&self, candidate: &ScoredTrack) -> bool {
+        self.richsync_available
+            && candidate.confident_early_match
+            && candidate.track.has_richsync
+            && candidate.track.track_id != 0
+            && !candidate.track.instrumental
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn try_next_early_candidate<B: MusixmatchBackend>(
     backend: &B,
@@ -986,7 +998,7 @@ async fn try_next_early_candidate<B: MusixmatchBackend>(
     budget: &mut RequestBudget,
     selected_track_ids: &mut Vec<u64>,
     selected_track_set: &mut HashSet<u64>,
-    requested: &mut HashSet<SubtitleRequestKey>,
+    requested: &mut CandidateRequests,
     failures: &mut FailureLog,
     trace: &LookupTrace,
 ) -> Result<Option<FoundLyrics>, LookupFailure> {
@@ -998,8 +1010,9 @@ async fn try_next_early_candidate<B: MusixmatchBackend>(
         pool.ranked_unselected(selected_track_set)
             .into_iter()
             .find(|candidate| {
-                candidate.confident_early_match
-                    && (candidate.track.has_subtitles || candidate.track.has_lyrics)
+                requested.wants_richsync(candidate)
+                    || (candidate.confident_early_match
+                        && (candidate.track.has_subtitles || candidate.track.has_lyrics))
             })
     else {
         return Ok(None);
@@ -1024,7 +1037,7 @@ async fn try_next_early_candidate<B: MusixmatchBackend>(
         .next()
         .expect("every candidate has a primary subtitle request");
     try_candidate_subtitle_request(
-        backend, &candidate, request, "early", budget, requested, failures, trace,
+        backend, &candidate, request, "early", reserve, budget, requested, failures, trace,
     )
     .await
 }
@@ -1035,13 +1048,43 @@ async fn try_candidate_subtitle_request<B: MusixmatchBackend>(
     candidate: &ScoredTrack,
     request: SubtitleRequest,
     phase: &str,
+    reserve: usize,
     budget: &mut RequestBudget,
-    requested: &mut HashSet<SubtitleRequestKey>,
+    requested: &mut CandidateRequests,
     failures: &mut FailureLog,
     trace: &LookupTrace,
 ) -> Result<Option<FoundLyrics>, LookupFailure> {
-    if !requested.insert(request.key) {
+    if !requested.subtitles.insert(request.key) {
         return Ok(None);
+    }
+
+    if requested.wants_richsync(candidate) && budget.can_spend_reserving(reserve + 1) {
+        requested.richsync_available = false;
+        budget.spend("track.richsync")?;
+        let started = Instant::now();
+        let result = fetch_richsync(backend, candidate.track.track_id).await;
+        trace.event(
+            "candidate_richsync",
+            format_args!(
+                "phase={} trackId={} outcome={} requestMs={} requestsUsed={}",
+                phase,
+                candidate.track.track_id,
+                match &result {
+                    Ok(_) => "usable",
+                    Err(error) => failure_kind_name(error.kind),
+                },
+                started.elapsed().as_millis(),
+                budget.used(),
+            ),
+        );
+        match result {
+            Ok(mut found) => {
+                found.track = Some(candidate.track.clone());
+                return Ok(Some(found));
+            }
+            Err(error) if error.blocks_further_requests() => return Err(error),
+            Err(error) => failures.defer(error),
+        }
     }
 
     let label = request.label();
@@ -1052,7 +1095,7 @@ async fn try_candidate_subtitle_request<B: MusixmatchBackend>(
         .await
         .and_then(|subtitle| validate_subtitle(subtitle, &label));
     match result {
-        Ok(subtitle) => {
+        Ok(mut subtitle) => {
             trace.event(
                 "candidate_subtitle",
                 format_args!(
@@ -1065,11 +1108,8 @@ async fn try_candidate_subtitle_request<B: MusixmatchBackend>(
                     budget.used(),
                 ),
             );
-            Ok(Some(FoundLyrics {
-                track: Some(candidate.track.clone()),
-                subtitle_id: subtitle.subtitle_id,
-                lrc: subtitle.lrc,
-            }))
+            subtitle.track = Some(candidate.track.clone());
+            Ok(Some(subtitle))
         }
         Err(error) => {
             trace.event(
@@ -1162,7 +1202,7 @@ async fn fetch_lrc_with_matcher_fallback<B: MusixmatchBackend>(
     budget: &mut RequestBudget,
     failures: &mut FailureLog,
     trace: &LookupTrace,
-) -> Result<Option<FetchedSubtitle>, LookupFailure> {
+) -> Result<Option<FoundLyrics>, LookupFailure> {
     let all_requests = build_matcher_subtitle_requests(title, artist, duration_seconds);
     let request_limit = budget
         .remaining()
@@ -1292,12 +1332,65 @@ async fn fetch_translation_for_track(
     Err(failures.into_final(format!("translation lang={language}")))
 }
 
-fn validate_subtitle(subtitle: Subtitle, context: &str) -> Result<FetchedSubtitle, LookupFailure> {
-    let subtitle_id = subtitle.subtitle_id;
+fn richsync_time_ms(seconds: f64) -> Option<u64> {
+    let millis = (seconds * 1000.0).round();
+    (seconds >= 0.0 && millis < u64::MAX as f64).then_some(millis as u64)
+}
+
+async fn fetch_richsync<B: MusixmatchBackend>(
+    backend: &B,
+    track_id: u64,
+) -> Result<FoundLyrics, LookupFailure> {
+    let richsync = backend.track_richsync(track_id).await?;
+    let invalid =
+        || LookupFailure::new(FailureKind::Parse, "track.richsync", "invalid timing data");
+    let raw = richsync.get_lines().map_err(|_| invalid())?;
+    let mut lines = Vec::with_capacity(raw.len());
+    for line in raw {
+        if line.x.trim().is_empty() {
+            continue;
+        }
+        let start = f64::from(line.ts);
+        let start_ms = richsync_time_ms(start).ok_or_else(invalid)?;
+        let end_ms = richsync_time_ms(f64::from(line.te));
+        let words = line
+            .l
+            .into_iter()
+            .map(|word| {
+                if word.o < 0.0 {
+                    return None;
+                }
+                Some(TimedWord {
+                    text: word.c,
+                    start_ms: richsync_time_ms(start + f64::from(word.o))?,
+                    end_ms: None,
+                })
+            })
+            .collect::<Option<Vec<_>>>()
+            .unwrap_or_default();
+        lines.push(TimedLine::new(line.x, start_ms, end_ms, words));
+    }
+    let timed = TimedLyrics::from_lines(lines)
+        .filter(|lyrics| !lyrics.word_by_word.is_empty())
+        .ok_or_else(|| LookupFailure::not_found("track.richsync", "no usable word timing"))?;
+    Ok(FoundLyrics {
+        track: None,
+        subtitle_id: richsync.richsync_id,
+        lrc: timed.lrc,
+        word_by_word: timed.word_by_word,
+    })
+}
+
+fn validate_subtitle(subtitle: Subtitle, context: &str) -> Result<FoundLyrics, LookupFailure> {
     let lrc = normalize_usable_lrc(subtitle.subtitle_body).ok_or_else(|| {
         LookupFailure::not_found(context, "subtitle has no parseable non-empty timeline")
     })?;
-    Ok(FetchedSubtitle { subtitle_id, lrc })
+    Ok(FoundLyrics {
+        track: None,
+        subtitle_id: subtitle.subtitle_id,
+        lrc,
+        word_by_word: Vec::new(),
+    })
 }
 
 async fn await_api<T, F>(
@@ -1622,6 +1715,7 @@ mod tests {
     use std::sync::Mutex;
 
     struct FakeMusixmatchBackend {
+        richsync: Mutex<HashMap<u64, Result<RichsyncLyrics, LookupFailure>>>,
         matcher_tracks: Mutex<VecDeque<Result<Track, LookupFailure>>>,
         searches: Mutex<VecDeque<Result<Vec<Track>, LookupFailure>>>,
         subtitles: Mutex<HashMap<SubtitleRequestKey, Result<Subtitle, LookupFailure>>>,
@@ -1638,6 +1732,7 @@ mod tests {
             matcher_subtitles: impl IntoIterator<Item = Result<Subtitle, LookupFailure>>,
         ) -> Self {
             Self {
+                richsync: Mutex::new(HashMap::new()),
                 matcher_tracks: Mutex::new(VecDeque::from([matcher_track])),
                 searches: Mutex::new(searches.into_iter().collect()),
                 subtitles: Mutex::new(subtitles.into_iter().collect()),
@@ -1688,6 +1783,23 @@ mod tests {
                 .unwrap()
                 .pop_front()
                 .expect("controlled search response");
+            Box::pin(std::future::ready(result))
+        }
+
+        fn track_richsync(
+            &self,
+            track_id: u64,
+        ) -> Pin<Box<dyn Future<Output = Result<RichsyncLyrics, LookupFailure>> + '_>> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("richsync:{track_id}"));
+            let result = self
+                .richsync
+                .lock()
+                .unwrap()
+                .remove(&track_id)
+                .unwrap_or_else(|| Err(missing("track.richsync")));
             Box::pin(std::future::ready(result))
         }
 
@@ -1802,20 +1914,302 @@ mod tests {
         artist: &str,
         duration_ms: Option<u64>,
     ) -> (Result<FoundLyrics, LookupFailure>, RequestBudget) {
+        run_fake_lookup_with_words(backend, title, artist, duration_ms, true).await
+    }
+
+    async fn run_fake_lookup_with_words(
+        backend: &FakeMusixmatchBackend,
+        title: &str,
+        artist: &str,
+        duration_ms: Option<u64>,
+        want_words: bool,
+    ) -> (Result<FoundLyrics, LookupFailure>, RequestBudget) {
         let mut budget = RequestBudget::new(MUSIXMATCH_MAX_REQUESTS);
         let trace = LookupTrace::new("musixmatch-test");
         let result = find_usable_lyrics_with_backend(
             backend,
-            title,
-            artist,
-            "Album",
-            duration_ms,
+            query(title, artist, "Album", duration_ms),
+            want_words,
             0,
             &mut budget,
             &trace,
         )
         .await;
         (result, budget)
+    }
+
+    fn test_richsync(body: &str) -> RichsyncLyrics {
+        serde_json::from_value(json!({
+            "richsync_id": 123,
+            "richsync_body": body,
+            "richsync_length": 180,
+            "updated_time": "2024-01-01T00:00:00Z"
+        }))
+        .expect("valid controlled Musixmatch richsync")
+    }
+
+    #[tokio::test]
+    async fn richsync_without_subtitles_supplies_timed_lyrics_for_matched_track() {
+        let mut track = test_track(7, "Song", "Artist", "Album", 180, false, 90);
+        track.has_richsync = true;
+        let backend = FakeMusixmatchBackend::new(Ok(track), (0..5).map(|_| Ok(Vec::new())), [], []);
+        backend.richsync.lock().unwrap().insert(
+            7,
+            Ok(test_richsync(
+                r#"[{"ts":1.25,"te":3.7,"x":"Blue sky","l":[{"c":"Blue ","o":0.0},{"c":"sky","o":0.625}]}]"#,
+            )),
+        );
+
+        let (result, budget) = run_fake_lookup(&backend, "Song", "Artist", Some(180_000)).await;
+        let found = result.expect("richsync should work even without a subtitle");
+        assert_eq!(found.track.as_ref().map(|track| track.track_id), Some(7));
+        assert_eq!(found.lrc.trim(), "[00:01.250]Blue sky");
+        let line = &found.word_by_word[0];
+        assert_eq!(line.start_ms, 1250);
+        assert_eq!(line.end_ms, 3700);
+        assert_eq!(line.segments[0].start_ms, 1250);
+        assert_eq!(line.segments[0].end_ms, 1875);
+        assert_eq!(line.segments[1].start_ms, 1875);
+        assert_eq!(line.segments[1].end_ms, 3700);
+        assert_eq!(budget.used(), 2);
+        assert!(!backend.calls().iter().any(|c| c.starts_with("subtitle:")));
+    }
+
+    fn richsync_track(id: u64) -> Track {
+        let mut track = test_track(id, "Song", "Artist", "Album", 180, true, 90);
+        track.has_richsync = true;
+        track
+    }
+
+    #[tokio::test]
+    async fn richsync_requires_both_the_setting_and_track_flag() {
+        for (want_words, has_richsync) in [(false, true), (true, false)] {
+            let mut track = richsync_track(7);
+            track.has_richsync = has_richsync;
+            let backend = FakeMusixmatchBackend::new(
+                Ok(track),
+                [],
+                [(
+                    SubtitleRequestKey::TrackWithDuration(7),
+                    Ok(test_subtitle(7, "[00:01.00]regular")),
+                )],
+                [],
+            );
+            let (result, budget) =
+                run_fake_lookup_with_words(&backend, "Song", "Artist", Some(180_000), want_words)
+                    .await;
+            let found = result.expect("regular subtitle");
+            assert_eq!(found.lrc, "[00:01.00]regular");
+            assert!(found.word_by_word.is_empty());
+            assert_eq!(budget.used(), 2);
+            assert!(!backend
+                .calls()
+                .iter()
+                .any(|call| call.starts_with("richsync:")));
+        }
+    }
+
+    #[tokio::test]
+    async fn unavailable_or_invalid_richsync_falls_back_to_the_same_track() {
+        for richsync in [
+            Err(missing("track.richsync")),
+            Err(LookupFailure::new(
+                FailureKind::Network,
+                "track.richsync",
+                "timeout",
+            )),
+            Ok(test_richsync("bad json")),
+            Ok(test_richsync(r#"[{"ts":1,"te":3,"x":"Plain","l":[]}]"#)),
+        ] {
+            let backend = FakeMusixmatchBackend::new(
+                Ok(richsync_track(7)),
+                [],
+                [(
+                    SubtitleRequestKey::TrackWithDuration(7),
+                    Ok(test_subtitle(700, "[00:01.00]regular")),
+                )],
+                [],
+            );
+            backend.richsync.lock().unwrap().insert(7, richsync);
+            let (result, budget) = run_fake_lookup(&backend, "Song", "Artist", Some(180_000)).await;
+            let found = result.expect("regular subtitle after unusable RichSync");
+            assert_eq!(found.track.as_ref().map(|t| t.track_id), Some(7));
+            assert_eq!(found.lrc, "[00:01.00]regular");
+            assert!(found.word_by_word.is_empty());
+            assert_eq!(budget.used(), 3);
+        }
+    }
+
+    #[tokio::test]
+    async fn richsync_http_failure_preserves_subtitles_and_survives_when_they_are_missing() {
+        let forbidden = || {
+            Err(LookupFailure::from_api(
+                "track.richsync",
+                MusixmatchApiError::MusixmatchError {
+                    status_code: 403,
+                    msg: "blocked".into(),
+                },
+            ))
+        };
+        let backend = FakeMusixmatchBackend::new(
+            Ok(richsync_track(7)),
+            [],
+            [(
+                SubtitleRequestKey::TrackWithDuration(7),
+                Ok(test_subtitle(700, "[00:01.00]regular")),
+            )],
+            [],
+        );
+        backend.richsync.lock().unwrap().insert(7, forbidden());
+        let (result, budget) = run_fake_lookup(&backend, "Song", "Artist", Some(180_000)).await;
+        let found = result.expect("RichSync access must not block an available subtitle");
+        assert_eq!(found.lrc, "[00:01.00]regular");
+        assert!(found.word_by_word.is_empty());
+        assert_eq!(budget.used(), 3);
+
+        let backend = FakeMusixmatchBackend::new(Err(missing("unused")), [], [], []);
+        backend.richsync.lock().unwrap().insert(7, forbidden());
+        let result = fetch_selected_lyrics(&backend, 7).await;
+        assert!(matches!(
+            result,
+            Err(SelectedLyricsError::Request(error)) if error.kind == FailureKind::Http
+        ));
+        assert_eq!(backend.calls(), ["richsync:7", "subtitle:Track(7)"]);
+    }
+
+    #[tokio::test]
+    async fn richsync_is_tried_once_and_never_attached_to_an_unidentified_matcher_subtitle() {
+        let backend = FakeMusixmatchBackend::new(
+            Ok(richsync_track(7)),
+            [Ok(vec![richsync_track(7), richsync_track(8)]), Ok(vec![])],
+            [],
+            [Ok(test_subtitle(900, "[00:02.00]broad matcher"))],
+        );
+        let (result, budget) = run_fake_lookup(&backend, "Song", "Artist", Some(180_000)).await;
+        let found = result.expect("matcher fallback");
+        assert!(found.track.is_none());
+        assert_eq!(found.subtitle_id, 900);
+        assert!(found.word_by_word.is_empty());
+        let calls = backend.calls();
+        assert_eq!(calls.len(), budget.used());
+        assert!(budget.used() <= MUSIXMATCH_MAX_REQUESTS);
+        assert_eq!(
+            calls
+                .iter()
+                .filter(|call| call.starts_with("richsync:"))
+                .count(),
+            1
+        );
+    }
+
+    #[tokio::test]
+    async fn richsync_cancellation_or_access_failure_stops_before_subtitle_fallback() {
+        for kind in [
+            FailureKind::Cancelled,
+            FailureKind::RateLimited,
+            FailureKind::NeedCredential,
+        ] {
+            let backend = FakeMusixmatchBackend::new(Ok(richsync_track(7)), [], [], []);
+            backend
+                .richsync
+                .lock()
+                .unwrap()
+                .insert(7, Err(LookupFailure::new(kind, "track.richsync", "failed")));
+            let (result, budget) = run_fake_lookup(&backend, "Song", "Artist", Some(180_000)).await;
+            assert_eq!(result.expect_err("lookup must stop").kind, kind);
+            assert_eq!(budget.used(), 2);
+        }
+    }
+
+    #[tokio::test]
+    async fn manual_richsync_keeps_untimed_lines_and_never_searches_again() {
+        let backend = FakeMusixmatchBackend::new(Err(missing("unused")), [], [], []);
+        backend.richsync.lock().unwrap().insert(
+            88,
+            Ok(test_richsync(
+                r#"[
+                    {"ts":2,"te":3,"x":"雨天","l":[{"c":"雨","o":0},{"c":"天","o":0.4}]},
+                    {"ts":4,"te":5,"x":"Clouds","l":[{"c":"Clouds","o":-0.1}]}
+                ]"#,
+            )),
+        );
+        let found = fetch_selected_lyrics(&backend, 88)
+            .await
+            .expect("manual RichSync");
+        assert_eq!(found.lrc.trim(), "[00:02.000]雨天\n[00:04.000]Clouds");
+        assert_eq!(found.word_by_word[0].segments[1].start_ms, 2400);
+        assert!(found.word_by_word[1].segments.is_empty());
+        assert_eq!(backend.calls(), ["richsync:88"]);
+    }
+
+    #[tokio::test]
+    async fn manual_missing_richsync_uses_only_selected_id_for_subtitles() {
+        let backend = FakeMusixmatchBackend::new(
+            Err(missing("unused")),
+            [],
+            [(
+                SubtitleRequestKey::Track(88),
+                Ok(test_subtitle(4, "[00:01.00]regular")),
+            )],
+            [],
+        );
+        let found = fetch_selected_lyrics(&backend, 88)
+            .await
+            .expect("manual subtitle");
+        assert_eq!(found.lrc, "[00:01.00]regular");
+        assert!(found.word_by_word.is_empty());
+        assert_eq!(backend.calls(), ["richsync:88", "subtitle:Track(88)"]);
+    }
+
+    #[test]
+    #[ignore = "live Musixmatch automatic track lookup"]
+    fn live_playback_receives_matched_richsync() {
+        let result = fetch_best_lyrics(
+            "Shape of You",
+            "Ed Sheeran",
+            "÷ (Deluxe)",
+            Some(234_000),
+            "",
+            0,
+            true,
+        )
+        .expect("automatic lookup");
+        assert!(result.lrc.is_some());
+        assert!(result.word_by_word.iter().any(|line| line.segments.len() > 1));
+    }
+
+    #[tokio::test]
+    #[ignore = "live Musixmatch search and RichSync request"]
+    async fn live_richsync_for_selected_track() {
+        let client = get_client().expect("initialize Musixmatch client");
+        let backend = ApiMusixmatchBackend {
+            client: &client,
+            lookup_id: 0,
+        };
+        let tracks = await_api(
+            client
+                .track_search()
+                .q_track("Shape of You")
+                .q_artist("Ed Sheeran")
+                .s_track_rating(SortOrder::Desc)
+                .send(MUSIXMATCH_SEARCH_PAGE_SIZE, 1),
+            0,
+            "track.search",
+        )
+        .await
+        .unwrap_or_else(|e| panic!("track.search failed ({:?})", e.kind));
+        let track = tracks
+            .iter()
+            .find(|track| track.has_richsync && track.track_id != 0)
+            .expect("no RichSync track in search results");
+        let found = fetch_richsync(&backend, track.track_id)
+            .await
+            .unwrap_or_else(|e| panic!("track.richsync failed ({:?})", e.kind));
+        assert!(!found.lrc.trim().is_empty());
+        assert!(found
+            .word_by_word
+            .iter()
+            .any(|line| line.segments.len() > 1));
     }
 
     #[test]
@@ -2308,19 +2702,16 @@ pub(crate) async fn manual(
         Ok(serde_json::json!({"ok":true,"candidates":ranked(tracks,t)}))
     } else {
         let id = t.id.parse::<u64>().map_err(|_| "ParseError")?;
-        let subtitle = match await_api(
-            client.track_subtitle(TrackId::TrackId(id), SubtitleFormat::Lrc, None, None),
-            lookup,
-            "manual track.subtitle",
-        )
-        .await
-        {
-            Ok(subtitle) => subtitle,
-            Err(error) => return manual_subtitle_error(error),
+        let backend = ApiMusixmatchBackend {
+            client: &client,
+            lookup_id: lookup,
         };
-        let subtitle = match manual_subtitle(subtitle) {
+        let subtitle = match fetch_selected_lyrics(&backend, id).await {
             Ok(subtitle) => subtitle,
-            Err(reason) => return Ok(crate::manual::unavailable(reason)),
+            Err(SelectedLyricsError::Request(error)) => return manual_subtitle_error(error),
+            Err(SelectedLyricsError::Unavailable(reason)) => {
+                return Ok(crate::manual::unavailable(reason));
+            }
         };
         let translated = if request.language.is_empty() {
             None
@@ -2337,8 +2728,52 @@ pub(crate) async fn manual(
                 Err(_) => None,
             }
         };
-        Ok(t.lyrics("musixmatch-rust", subtitle.lrc, translated))
+        Ok(t.timed_lyrics("musixmatch-rust", subtitle, translated))
     }
+}
+
+#[derive(Debug)]
+enum SelectedLyricsError {
+    Request(LookupFailure),
+    Unavailable(crate::manual::UnavailableReason),
+}
+
+async fn fetch_selected_lyrics<B: MusixmatchBackend>(
+    backend: &B,
+    id: u64,
+) -> Result<TimedLyrics, SelectedLyricsError> {
+    let found = match fetch_richsync(backend, id).await {
+        Ok(lyrics) => lyrics,
+        Err(error) if error.blocks_further_requests() => {
+            return Err(SelectedLyricsError::Request(error));
+        }
+        Err(richsync_error) => {
+            let request = SubtitleRequest {
+                key: SubtitleRequestKey::Track(id),
+                duration_seconds: None,
+            };
+            let subtitle = backend
+                .track_subtitle(&request)
+                .await
+                .map_err(SelectedLyricsError::Request)
+                .and_then(|subtitle| {
+                    manual_subtitle(subtitle).map_err(SelectedLyricsError::Unavailable)
+                });
+            match subtitle {
+                Err(SelectedLyricsError::Request(error)) if error.kind != FailureKind::NotFound => {
+                    return Err(SelectedLyricsError::Request(error));
+                }
+                Err(_) if richsync_error.kind != FailureKind::NotFound => {
+                    return Err(SelectedLyricsError::Request(richsync_error));
+                }
+                result => result?,
+            }
+        }
+    };
+    Ok(TimedLyrics {
+        lrc: found.lrc,
+        word_by_word: found.word_by_word,
+    })
 }
 
 // This endpoint looks up lyrics for the selected ID, not the existence of the song.
@@ -2353,9 +2788,7 @@ fn manual_subtitle_error(error: LookupFailure) -> Result<serde_json::Value, Stri
     }
 }
 
-fn manual_subtitle(
-    subtitle: Subtitle,
-) -> Result<FetchedSubtitle, crate::manual::UnavailableReason> {
+fn manual_subtitle(subtitle: Subtitle) -> Result<FoundLyrics, crate::manual::UnavailableReason> {
     let reason = if subtitle.subtitle_body.trim().is_empty() {
         crate::manual::UnavailableReason::SourceEmpty
     } else {

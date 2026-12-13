@@ -14,6 +14,21 @@ class WordByWordTextEditorTest {
     ), isBackground = true, translatedText = "你好", translatedSegments = listOf(
         WordByWordSegment("你好", 1000, 6000)))
 
+    @Test fun lineTimingAllowsTextEditsAndCanBeReplacedByRealWordTimes() {
+        val source = EditableWordByWordDocument.parse(
+            """[{"startMs":1000,"endMs":3000,"text":"Hello","lineOnly":true,"tokens":[]}]"""
+        ).lines.single()
+        assertEquals(source, WordByWordTextEditor.withSegments(source, emptyList()))
+        assertEquals("Hello", WordByWordTextEditor.rawLine(source))
+        assertEquals(source.copy(text = "[aside] A < B"), WordByWordTextEditor.parseRawLine(source, "[aside] A < B"))
+        assertEquals(source.copy(text = "Hi"), WordByWordTextEditor.parseRawLine(source, "Hi"))
+        assertNull(WordByWordTextEditor.parseRawLine(source, " "))
+        assertNull(WordByWordTextEditor.parseRawLine(source, "<00:01.000>Hello"))
+        val updated = requireNotNull(WordByWordTextEditor.parseRawLine(source, "<00:01.000>Hi<00:03.000>"))
+        assertEquals(WordByWordLine(1000, 3000, "Hi", listOf(WordByWordSegment("Hi", 1000, 3000))), updated)
+        assertValid(updated)
+    }
+
     @Test fun rawLineShowsExactWordTimesAndPreservesGapsOnRoundTrip() {
         val raw = WordByWordTextEditor.rawLine(line)
         assertEquals("<00:01.101>Hello <00:02.101><00:02.202>world <00:03.703><00:04.004>again<00:05.789>", raw)

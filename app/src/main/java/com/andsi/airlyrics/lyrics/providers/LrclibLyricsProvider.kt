@@ -7,6 +7,7 @@ import com.andsi.airlyrics.lyrics.LyricsLookupErrorType
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.LyricsProvider
 import com.andsi.airlyrics.lyrics.LyricsLookupRequest
+import com.andsi.airlyrics.lyrics.WordByWordLine
 
 data class LrclibLyricsResult(
     val providerId: String,
@@ -17,12 +18,14 @@ data class LrclibLyricsResult(
     val durationMs: Long,
     val lrc: String,
     val translatedLrc: String?,
-    val untimedText: String? = null
+    val untimedText: String? = null,
+    val wordByWordLines: List<WordByWordLine> = emptyList(),
 )
 
 object LrclibLyricsProvider : LyricsProvider {
     override val id: String = "lrclib"
     override val name: String = "LRCLIB"
+    override val supportsWordTiming = true
 
     override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> {
         return fetchBestLyrics(
@@ -30,7 +33,8 @@ object LrclibLyricsProvider : LyricsProvider {
             artist = request.artist,
             album = request.album,
             durationMs = request.durationMs,
-            cancellationToken = request.cancellationToken
+            cancellationToken = request.cancellationToken,
+            wantWords = request.wantWords,
         ).map(::toProviderResult)
     }
 
@@ -39,7 +43,8 @@ object LrclibLyricsProvider : LyricsProvider {
         artist: String,
         album: String = "",
         durationMs: Long,
-        cancellationToken: LyricsLookupCancellationToken? = null
+        cancellationToken: LyricsLookupCancellationToken? = null,
+        wantWords: Boolean = false,
     ): Result<LrclibLyricsResult?> {
         return runCatching {
             cancellationToken?.throwIfCancellationRequested()
@@ -52,14 +57,15 @@ object LrclibLyricsProvider : LyricsProvider {
                 )
             }
             val jsonText = withNativeLyricsCancellation(
-                token = cancellationToken
+                token = cancellationToken,
             ) { lookupId ->
                 LrclibLyricsNative.fetchBestLyricsJson(
                     title = title,
                     artist = artist,
                     album = album,
                     durationMs = durationMs,
-                    lookupId = lookupId
+                    lookupId = lookupId,
+                    wantWords = wantWords,
                 )
             }
             cancellationToken?.throwIfCancellationRequested()
@@ -106,13 +112,6 @@ object LrclibLyricsProvider : LyricsProvider {
 
         val lrc = nativeResult.primaryLineLrc()
         if (lrc.isBlank() && nativeResult.untimedText == null) return null
-        val lyricsTracks = nativeResult.translatedLrc?.let { translatedLrc ->
-            LrclibEmbeddedLyricsTracks(
-                originalLrc = lrc,
-                translatedLrc = translatedLrc
-            )
-        } ?: splitLrclibEmbeddedTranslations(lrc)
-
         return LrclibLyricsResult(
             providerId = nativeResult.providerId,
             trackId = nativeResult.id,
@@ -120,8 +119,9 @@ object LrclibLyricsProvider : LyricsProvider {
             artist = nativeResult.artist,
             album = nativeResult.album,
             durationMs = nativeResult.durationMs,
-            lrc = lyricsTracks.originalLrc,
-            translatedLrc = lyricsTracks.translatedLrc,
+            lrc = lrc,
+            translatedLrc = nativeResult.translatedLrc,
+            wordByWordLines = nativeResult.wordByWordLines,
             untimedText = nativeResult.untimedText,
         )
     }
@@ -133,6 +133,7 @@ object LrclibLyricsProvider : LyricsProvider {
                 providerName = name,
                 lineLrc = it.lrc,
                 translatedLrc = it.translatedLrc,
+                wordByWordLines = it.wordByWordLines,
                 matchedTitle = it.title,
                 matchedArtist = it.artist,
                 matchedAlbum = it.album,

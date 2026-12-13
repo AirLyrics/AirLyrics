@@ -1,6 +1,7 @@
 package com.andsi.airlyrics.lyrics.providers
 
 import com.andsi.airlyrics.lyrics.LyricsLookupErrorType
+import com.andsi.airlyrics.lyrics.WordByWordLine
 import org.json.JSONObject
 
 internal data class NativeLyricsJsonResult(
@@ -17,7 +18,8 @@ internal data class NativeLyricsJsonResult(
     val lrc: String,
     val mergedLrc: String,
     val translatedLrc: String?,
-    val untimedText: String? = null
+    val untimedText: String? = null,
+    val wordByWordLines: List<WordByWordLine> = emptyList(),
 ) {
     fun primaryLineLrc(allowTranslatedFallback: Boolean = false): String {
         return lrc
@@ -33,10 +35,21 @@ internal object NativeLyricsResultParser {
         fallbackTitle: String,
         fallbackArtist: String,
         fallbackAlbum: String,
-        fallbackDurationMs: Long
+        fallbackDurationMs: Long,
     ): NativeLyricsJsonResult {
         val json = JSONObject(jsonText)
         val nativeErrorTypeName = json.optStringOrDefault("error_type", "").ifBlank { null }
+        val lrc = json.optStringOrDefault("lrc", "")
+        val merged = json.optStringOrDefault("merged_lrc", "")
+        val translation = json.optStringOrDefault("translated_lrc", "").ifBlank { null }
+        val primary = lrc.ifBlank { merged }
+        val embedded = if ((defaultProviderId.removeSuffix("-rust") == "lrclib") && (translation == null)) {
+            splitLrclibEmbeddedTranslations(primary)
+        } else null
+        val translatedLrc = embedded?.translatedLrc ?: translation
+        val words = json.optJSONArray("word_by_word")?.let {
+            parseNativeWordTimings(it, embedded?.originalLrc ?: primary, translatedLrc)
+        }
         return NativeLyricsJsonResult(
             ok = json.optBoolean("ok", false),
             errorType = LyricsLookupErrorType.fromNativeName(nativeErrorTypeName),
@@ -48,9 +61,10 @@ internal object NativeLyricsResultParser {
             artist = json.optStringOrDefault("artist", fallbackArtist),
             album = json.optStringOrDefault("album", fallbackAlbum),
             durationMs = json.optLong("duration_ms", fallbackDurationMs),
-            lrc = json.optStringOrDefault("lrc", ""),
-            mergedLrc = json.optStringOrDefault("merged_lrc", ""),
-            translatedLrc = json.optStringOrDefault("translated_lrc", "").ifBlank { null },
+            lrc = embedded?.originalLrc ?: lrc,
+            mergedLrc = merged,
+            translatedLrc = translatedLrc,
+            wordByWordLines = words.orEmpty(),
             untimedText = (json.opt("untimed_text") as? String)?.takeIf { it.isNotBlank() }
         )
     }

@@ -5,6 +5,31 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WordByWordBulkTextTest {
+    @Test fun mixedDocumentCanBeEditedAndSavedWithoutLosingLineTimingOrTranslation() {
+        val original = EditableWordByWordDocument.parse(
+            """
+                [
+                  {"startMs":1000,"endMs":2000,"text":"Hi","tokens":[{"startMs":1000,"endMs":1800,"text":"Hi"}]},
+                  {"startMs":2201,"endMs":3003,"text":"A < B","translatedText":"小于","lineOnly":true,"tokens":[]}
+                ]
+            """.trimIndent(),
+        )
+        assertEquals(emptyList<Int>(), original.invalidLines())
+        val text = WordByWordBulkText.format(original).replace("A ", "C ")
+        val edited = requireNotNull(WordByWordBulkText.parse(text).document)
+        assertEquals(listOf(original.lines.first(), original.lines.last().copy(text = "C < B")), edited.lines)
+        assertEquals("[00:01.00]Hi\n[00:02.201]C < B", edited.originalLrc)
+        assertEquals(edited, EditableWordByWordDocument.parse(edited.serialize()))
+    }
+
+    @Test fun ordinaryRowsStillRequireWordsAndExplicitLineTimingRequiresText() {
+        val (document, invalidLines) = WordByWordBulkText.parse(
+            "[00:01.000-00:02.000]untimed\n[00:02.000-00:03.000][line] ",
+        )
+        assertNull(document)
+        assertEquals(listOf(1, 2), invalidLines)
+    }
+
     @Test fun rangeFormatPreservesGapsOverlapsBackgroundAndTranslations() {
         val foreground = WordByWordLine(
             startMs = 900,

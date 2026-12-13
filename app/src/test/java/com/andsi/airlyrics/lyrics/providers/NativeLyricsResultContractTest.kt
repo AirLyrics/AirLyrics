@@ -134,6 +134,52 @@ class NativeLyricsResultContractTest {
         assertNull(domainResult.translatedLrc)
     }
 
+    @Test
+    fun wordTimingsAndSparseTranslationsSurviveBothProviderBoundaries() {
+        val payload = fixtureCase("word_success")
+        val musixmatch = MusixmatchLyricsProvider.toProviderResult(
+            MusixmatchLyricsProvider.mapNativeLyricsResultJson(payload, "Song", "Artist", "", 0, "zh")
+        )
+        val lrclib = LrclibLyricsProvider.toProviderResult(
+            LrclibLyricsProvider.mapNativeLyricsResultJson(payload.replace("musixmatch-rust", "lrclib-rust"), "Song", "Artist", "", 0)
+        )
+        for (result in listOf(requireNotNull(musixmatch), requireNotNull(lrclib))) {
+            assertEquals(listOf("Go now", "Wait"), result.wordByWordLines.map { it.text })
+            val (first, second) = result.wordByWordLines
+            assertEquals(listOf("Go ", "now"), first.segments.map { it.text })
+            assertEquals(1650L, first.segments.last().startMs)
+            assertEquals("", first.translatedText)
+            assertEquals("等一下", second.translatedText)
+            assertTrue(second.segments.isEmpty())
+        }
+    }
+
+    @Test
+    fun repeatedTextCannotStealAnExactWordMatchFromTheNextLine() {
+        val json = JSONObject(fixtureCase("word_success"))
+        json.put("source", "lrclib-rust")
+        json.put("lrc", "[00:00.930]Go now\n[00:01.000]Go now\n[00:03.000]Wait")
+        val native = LrclibLyricsProvider.mapNativeLyricsResultJson(json.toString(), "Song", "Artist", "", 0)
+        val lines = requireNotNull(LrclibLyricsProvider.toProviderResult(native)).wordByWordLines
+        assertEquals(listOf(930L, 1000L, 3000L), lines.map { it.startMs })
+        assertTrue(lines.first().isLineOnly)
+        assertEquals(listOf("Go ", "now"), lines[1].segments.map { it.text })
+    }
+
+    @Test
+    fun inconsistentOrInvalidWordTimingsDoNotReplaceTheLineLyrics() {
+        for (invalid in listOf("other version", "")) {
+            val json = JSONObject(fixtureCase("word_success"))
+            val row = json.getJSONArray("word_by_word").getJSONObject(0)
+            if (invalid.isNotEmpty()) row.put("text", invalid)
+            else row.getJSONArray("segments").getJSONObject(0).put("end_ms", 500)
+            val native = MusixmatchLyricsProvider.mapNativeLyricsResultJson(json.toString(), "Song", "Artist", "", 0, "zh")
+            val lyrics = requireNotNull(MusixmatchLyricsProvider.toProviderResult(native))
+            assertEquals(json.getString("lrc"), lyrics.lineLrc)
+            assertTrue(lyrics.wordByWordLines.isEmpty())
+        }
+    }
+
     private fun fixtureCase(name: String): String = fixture.getJSONObject(name).toString()
 
     private val fixture: JSONObject by lazy {

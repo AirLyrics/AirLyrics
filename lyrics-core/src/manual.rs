@@ -42,6 +42,19 @@ impl Track {
         json!({"ok":true,"source":source,"id":self.id,"title":self.title,"artist":self.artist,
             "album":self.album,"duration_ms":self.duration_ms,"lrc":lrc,"translated_lrc":translated})
     }
+
+    pub fn timed_lyrics(
+        &self,
+        source: &'static str,
+        timed: crate::timed::TimedLyrics,
+        translated: Option<String>,
+    ) -> Value {
+        let mut result = self.lyrics(source, timed.lrc, translated);
+        if !timed.word_by_word.is_empty() {
+            result["word_by_word"] = json!(timed.word_by_word);
+        }
+        result
+    }
 }
 #[derive(Deserialize)]
 pub(crate) struct Request {

@@ -21,6 +21,7 @@ fn native_result_serialization_matches_shared_contract_fixture() {
             translated_lrc: Some("[00:01.00]Translated line".to_string()),
             merged_lrc: Some("[00:01.00]Original line / Translated line".to_string()),
             untimed_text: None,
+            word_by_word: Vec::new(),
             error_type: None,
             error: None,
         }),
@@ -39,6 +40,7 @@ fn native_result_serialization_matches_shared_contract_fixture() {
             translated_lrc: Some("[00:03.00]Translated subtitle".to_string()),
             merged_lrc: Some("[00:03.00]Original subtitle / Translated subtitle".to_string(),),
             untimed_text: None,
+            word_by_word: Vec::new(),
             error_type: None,
             error: None,
         }),
@@ -57,6 +59,7 @@ fn native_result_serialization_matches_shared_contract_fixture() {
             translated_lrc: None,
             merged_lrc: None,
             untimed_text: None,
+            word_by_word: Vec::new(),
             error_type: Some("RateLimited"),
             error: Some("musixmatch rate limit exceeded".to_string()),
         }),
@@ -75,10 +78,58 @@ fn native_result_serialization_matches_shared_contract_fixture() {
             translated_lrc: None,
             merged_lrc: Some("[00:02.00]Original only".to_string()),
             untimed_text: None,
+            word_by_word: Vec::new(),
             error_type: None,
             error: None,
         }),
         fixture["nullable_success"],
+    );
+}
+
+#[test]
+fn mixed_word_result_matches_android_contract() {
+    use crate::timed::{TimedLine, TimedLyrics, TimedWord};
+
+    let fixture: Value = serde_json::from_str(SHARED_CONTRACT).unwrap();
+    let timed = TimedLyrics::from_lines(vec![
+        TimedLine::new(
+            "Go now".into(),
+            1000,
+            Some(2500),
+            vec![
+                TimedWord {
+                    text: "Go".into(),
+                    start_ms: 1000,
+                    end_ms: None,
+                },
+                TimedWord {
+                    text: "now".into(),
+                    start_ms: 1650,
+                    end_ms: None,
+                },
+            ],
+        ),
+        TimedLine::new("Wait".into(), 3000, Some(4000), vec![]),
+    ])
+    .unwrap();
+    assert_eq!(
+        serialize(NativeResult {
+            ok: true,
+            source: "musixmatch-rust",
+            id: Some("123".into()),
+            title: Some("Echo".into()),
+            artist: Some("Artist".into()),
+            album: None,
+            duration_ms: Some(10000),
+            lrc: Some(timed.lrc),
+            translated_lrc: Some("[00:03.000]等一下".into()),
+            merged_lrc: None,
+            untimed_text: None,
+            word_by_word: timed.word_by_word,
+            error_type: None,
+            error: None,
+        }),
+        fixture["word_success"]
     );
 }
 

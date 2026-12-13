@@ -281,6 +281,29 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         }
         assertTrue(LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
     }
+    @Test fun mixedLyricsPreviewAndSelectionSurviveOfflinePlayback() {
+        val json = requireNotNull(javaClass.classLoader?.getResourceAsStream("native-contract/native-results.json"))
+            .bufferedReader().use { JSONObject(it.readText()).getJSONObject("word_success") }
+        for (source in listOf(LyricsSearchSource.LRCLIB, LyricsSearchSource.MUSIXMATCH)) {
+            val song = target.copy(title = source.key)
+            val service = ManualLyricsSearch(context) { _, _ -> json.put("source", source.key + "-rust").toString() }
+            val selected = candidate.copy(source = source)
+            val preview = service.fetchCandidateLyrics(selected, song, token()) as ManualLyricsFetchResult.Available
+            assertNull(ManualLyricsSelectionStore.read(context, song))
+            assertEquals(LyricsPrecision.WORD, preview.lyrics.precision)
+            assertTrue(service.apply(song, preview.lyrics, token(), service.protectedRevision(song)))
+            val offline = requireNotNull(LyricsRepository.lookupLyricsForPlayback(
+                context,
+                LyricsSettings(emptyList(), autoSearchOnline = false, autoSaveLocal = false, wordByWordLyricsEnabled = true),
+                song.title, song.artist, song.album, song.durationMs,
+            ).getOrThrow())
+            assertEquals(preview.lyrics.wordByWordLines, offline.wordByWordLines)
+            assertEquals(listOf("Go now", "Wait"), offline.wordByWordLines.map { it.text })
+            assertEquals("等一下", offline.wordByWordLines.last().translatedText)
+            assertEquals("now", offline.wordByWordLines.first().segments.last().text)
+        }
+    }
+
     @Test fun musixmatchMissingSubtitleAppliesEmptyLyricsToOriginalSong() {
         saveLocal()
         val selected=candidate.copy(source=LyricsSearchSource.MUSIXMATCH,

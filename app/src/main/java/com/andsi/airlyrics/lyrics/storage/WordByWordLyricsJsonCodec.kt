@@ -13,6 +13,7 @@ internal object WordByWordLyricsJsonCodec {
     private const val KEY_END_MS = "endMs"
     private const val KEY_TEXT = "text"
     private const val KEY_SEGMENTS = "tokens"
+    private const val KEY_LINE_ONLY = "lineOnly"
     private const val KEY_TRANSLATED_TEXT = "translatedText"
     private const val KEY_TRANSLATED_SEGMENTS = "translatedTokens"
 
@@ -74,6 +75,7 @@ internal object WordByWordLyricsJsonCodec {
                 put(KEY_TEXT, line.text)
                 if (line.translatedText.isNotBlank()) put(KEY_TRANSLATED_TEXT, line.translatedText)
                 if (line.isBackground) put("background", true)
+                if (line.isLineOnly) put(KEY_LINE_ONLY, true)
                 put(KEY_SEGMENTS, JSONArray().apply {
                     line.segments.forEach { segment ->
                         put(JSONObject().apply {
@@ -97,9 +99,12 @@ internal object WordByWordLyricsJsonCodec {
                 val line = array.optJSONObject(lineIndex) ?: continue
                 val startMs = line.optLong(KEY_START_MS, -1L)
                 val endMs = line.optLong(KEY_END_MS, -1L)
-                val text = line.optString(KEY_TEXT, "").trim()
-                val segmentArray = line.optJSONArray(KEY_SEGMENTS) ?: JSONArray()
-                if (startMs !in 0L until endMs || text.isBlank() || segmentArray.length() == 0) continue
+                if ((startMs < 0L) || (startMs >= endMs)) continue
+                val text = (line.opt(KEY_TEXT) as? String)?.trim() ?: continue
+                if (text.isBlank()) continue
+                val segmentArray = line.optJSONArray(KEY_SEGMENTS) ?: continue
+                val isLineOnly = line.opt(KEY_LINE_ONLY) == true
+                if (isLineOnly != (segmentArray.length() == 0)) continue
 
                 val segments = buildList {
                     for (segmentIndex in 0 until segmentArray.length()) {
@@ -114,14 +119,15 @@ internal object WordByWordLyricsJsonCodec {
                     }
                 }
 
-                if (segments.isNotEmpty()) add(WordByWordLine(
+                if (isLineOnly || segments.isNotEmpty()) add(WordByWordLine(
                     startMs = startMs,
                     endMs = endMs,
                     text = text,
                     segments = segments,
                     translatedText = line.optString(KEY_TRANSLATED_TEXT, ""),
                     translatedSegments = parseSegments(line.optJSONArray(KEY_TRANSLATED_SEGMENTS), startMs, endMs),
-                    isBackground = line.optBoolean("background")
+                    isBackground = line.optBoolean("background"),
+                    isLineOnly = isLineOnly
                 ))
             }
         }.sortedBy { it.startMs }

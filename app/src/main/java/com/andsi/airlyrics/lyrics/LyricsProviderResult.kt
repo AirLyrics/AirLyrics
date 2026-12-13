@@ -25,7 +25,7 @@ data class LyricsProviderResult(
     val isUntimed: Boolean get() = untimedLyrics != null
     val precision: LyricsPrecision get() = when {
         isUntimed -> LyricsPrecision.TEXT
-        wordByWordLines.isNotEmpty() -> LyricsPrecision.WORD
+        wordByWordLines.any { it.segments.isNotEmpty() } -> LyricsPrecision.WORD
         else -> LyricsPrecision.LINE
     }
     val storageText: String get() = untimedLyrics?.text

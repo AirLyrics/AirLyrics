@@ -23,15 +23,15 @@ internal data class LyricsInterludeSettings(
     }
 }
 
-enum class LyricsSearchSource(val key: String, val supportsWordTiming: Boolean = false) {
+enum class LyricsSearchSource(val key: String) {
     /** Persisted compatibility value. New UI models local-only behavior with [LyricsSettings.autoSearchOnline]. */
     LOCAL_ONLY("local_only"),
     NETEASE("netease"),
     MUSIXMATCH("musixmatch"),
     LRCLIB("lrclib"),
-    SPICY("spicy", supportsWordTiming = true),
-    APPLE("apple", supportsWordTiming = true),
-    UNISON("unison", supportsWordTiming = true);
+    SPICY("spicy"),
+    APPLE("apple"),
+    UNISON("unison");
 
     companion object {
         val onlineSources: List<LyricsSearchSource> = listOf(NETEASE, MUSIXMATCH, LRCLIB, SPICY, APPLE, UNISON)

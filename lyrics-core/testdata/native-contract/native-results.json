@@ -1,4 +1,43 @@
 {
+  "word_success": {
+    "ok": true,
+    "source": "musixmatch-rust",
+    "id": "123",
+    "title": "Echo",
+    "artist": "Artist",
+    "album": null,
+    "duration_ms": 10000,
+    "lrc": "[00:01.000]Go now\n[00:03.000]Wait",
+    "translated_lrc": "[00:03.000]等一下",
+    "merged_lrc": null,
+    "word_by_word": [
+      {
+        "text": "Go now",
+        "start_ms": 1000,
+        "end_ms": 2500,
+        "segments": [
+          {
+            "text": "Go ",
+            "start_ms": 1000,
+            "end_ms": 1650
+          },
+          {
+            "text": "now",
+            "start_ms": 1650,
+            "end_ms": 2500
+          }
+        ]
+      },
+      {
+        "text": "Wait",
+        "start_ms": 3000,
+        "end_ms": 4000,
+        "segments": []
+      }
+    ],
+    "error_type": null,
+    "error": null
+  },
   "success": {
     "ok": true,
     "source": "netease-rust",

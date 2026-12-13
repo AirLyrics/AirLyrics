@@ -17,8 +17,8 @@ internal data class EditableWordByWordDocument(
     )
 
     fun invalidLines(): List<Int> = lines.mapIndexedNotNull { index, line ->
-        val valid = line.startMs >= 0 && line.endMs > line.startMs && line.segments.isNotEmpty() &&
-            line.text.isNotBlank() && line.segments.all {
+        val valid = line.startMs >= 0 && line.endMs > line.startMs && line.text.isNotBlank() &&
+            line.isLineOnly == line.segments.isEmpty() && line.segments.all {
                 it.text.isNotBlank() && it.startMs >= 0 && it.endMs > it.startMs &&
                     it.startMs >= line.startMs && it.endMs <= line.endMs + 50
             } && line.segments.zipWithNext().all { (a, b) -> a.startMs <= b.startMs } &&

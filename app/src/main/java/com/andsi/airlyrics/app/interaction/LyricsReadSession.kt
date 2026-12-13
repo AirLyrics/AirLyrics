@@ -1,6 +1,7 @@
 package com.andsi.airlyrics.app.interaction
 
 import android.content.Context
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.media.model.CurrentMediaInfo
@@ -53,7 +54,7 @@ internal class LyricsReadSession(
         val target = media?.takeUnless { it.isEmpty || kind == LyricsReadKind.SAVED }
         val offset = target?.let { LyricsOffsetStore.getOffsetMs(context, it.toSongIdentity()) } ?: 0L
         val word = LyricsSettingsStore.isWordByWordLyricsEnabled(context)
-        val onlineWords = word && LyricsSettingsStore.getLyricsSearchSources(context).any { it.supportsWordTiming }
+        val onlineWords = word && LyricsSearchSource.SPICY in LyricsSettingsStore.getLyricsSearchSources(context)
         val key = Key(target?.toSongIdentity(), LyricsStorage.currentRevision(), LyricsStorage.getLyricsDirRawPath(context), offset, word, limit, onlineWords)
         val old = entries[kind]
         if (!force && old?.key == key && !old.task.isCancelled && (!old.task.isCompleted || old.task.getCompleted().isSuccess)) return old.task

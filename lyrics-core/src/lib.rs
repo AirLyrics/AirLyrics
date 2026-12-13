@@ -34,6 +34,7 @@ mod qq;
 mod qrc_crypto;
 mod recording;
 mod spicy;
+mod timed;
 mod unison;
 
 const NETEASE_LOOKUP_TIMEOUT: Duration = Duration::from_secs(12);
@@ -89,6 +90,8 @@ pub(crate) struct NativeResult {
     merged_lrc: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     untimed_text: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    word_by_word: Vec<timed::TimedLine>,
     error_type: Option<&'static str>,
     error: Option<String>,
 }
@@ -342,6 +345,7 @@ pub extern "system" fn Java_com_andsi_airlyrics_lyrics_providers_MusixmatchLyric
     duration_ms: jni::sys::jlong,
     translation_language: JString,
     lookup_id: jni::sys::jlong,
+    want_words: jni::sys::jboolean,
 ) -> jstring {
     let title = jstring_to_string(&mut env, title);
     let artist = jstring_to_string(&mut env, artist);
@@ -363,6 +367,7 @@ pub extern "system" fn Java_com_andsi_airlyrics_lyrics_providers_MusixmatchLyric
             duration_ms,
             &translation_language,
             lookup_id,
+            want_words != 0,
         )
     })
     .unwrap_or_else(|_| Err("native panic while fetching musixmatch lyrics".to_string()));
@@ -392,6 +397,7 @@ pub extern "system" fn Java_com_andsi_airlyrics_lyrics_providers_LrclibLyricsNat
     album: JString,
     duration_ms: jni::sys::jlong,
     lookup_id: jni::sys::jlong,
+    want_words: jni::sys::jboolean,
 ) -> jstring {
     let title = jstring_to_string(&mut env, title);
     let artist = jstring_to_string(&mut env, artist);
@@ -405,7 +411,14 @@ pub extern "system" fn Java_com_andsi_airlyrics_lyrics_providers_LrclibLyricsNat
     discovery::ensure_registered(&title, &artist, duration_ms, lookup_id);
 
     let result = std::panic::catch_unwind(|| {
-        lrclib::fetch_best_lyrics(&title, &artist, &album, duration_ms, lookup_id)
+        lrclib::fetch_best_lyrics(
+            &title,
+            &artist,
+            &album,
+            duration_ms,
+            lookup_id,
+            want_words != 0,
+        )
     })
     .unwrap_or_else(|_| {
         Err(lrclib::LrclibError::native(
@@ -509,6 +522,7 @@ fn fallback_error(source: &'static str, error_type: &'static str, message: &str)
         translated_lrc: None,
         merged_lrc: None,
         untimed_text: None,
+        word_by_word: Vec::new(),
         error_type: Some(error_type),
         error: Some(message.to_string()),
     })
@@ -1102,6 +1116,7 @@ async fn fetch_candidate_lyrics<B: NeteaseBackend>(
         translated_lrc: lyrics.translated_lrc,
         merged_lrc: Some(lyrics.merged_lrc),
         untimed_text: None,
+        word_by_word: Vec::new(),
         error_type: None,
         error: None,
     }))

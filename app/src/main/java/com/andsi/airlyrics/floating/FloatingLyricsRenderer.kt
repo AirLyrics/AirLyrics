@@ -569,7 +569,7 @@ internal class FloatingLyricsRenderer(
         displaySegments: List<WordByWordSegment> = wordByWordLine.segments
     ): CharSequence {
         val text = displayText.trim()
-        if (text.isBlank()) return ""
+        if (text.isBlank() || wordByWordLine.isLineOnly) return text
 
         val sourceText = displaySegments.joinToString("") { it.text }.trim()
         val segments = if (sourceText != text &&

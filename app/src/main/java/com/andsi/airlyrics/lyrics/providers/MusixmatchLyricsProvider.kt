@@ -8,6 +8,7 @@ import com.andsi.airlyrics.lyrics.LyricsLookupErrorType
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.LyricsProvider
 import com.andsi.airlyrics.lyrics.LyricsLookupRequest
+import com.andsi.airlyrics.lyrics.WordByWordLine
 import java.util.Locale
 
 data class MusixmatchLyricsResult(
@@ -20,12 +21,14 @@ data class MusixmatchLyricsResult(
     val lrc: String,
     val translatedLrc: String? = null,
     val errorType: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val wordByWordLines: List<WordByWordLine> = emptyList(),
 )
 
 object MusixmatchLyricsProvider : LyricsProvider {
     override val id: String = "musixmatch"
     override val name: String = "Musixmatch"
+    override val supportsWordTiming = true
 
     override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> {
         return fetchBestLyrics(
@@ -34,7 +37,8 @@ object MusixmatchLyricsProvider : LyricsProvider {
             album = request.album,
             durationMs = request.durationMs,
             translationLanguageCode = translationLanguageCode(request.context),
-            cancellationToken = request.cancellationToken
+            cancellationToken = request.cancellationToken,
+            wantWords = request.wantWords,
         ).map { result ->
             toProviderResult(result)
         }
@@ -55,7 +59,8 @@ object MusixmatchLyricsProvider : LyricsProvider {
         album: String = "",
         durationMs: Long,
         translationLanguageCode: String = "",
-        cancellationToken: LyricsLookupCancellationToken? = null
+        cancellationToken: LyricsLookupCancellationToken? = null,
+        wantWords: Boolean = false,
     ): Result<MusixmatchLyricsResult?> {
         return runCatching {
             cancellationToken?.throwIfCancellationRequested()
@@ -68,7 +73,7 @@ object MusixmatchLyricsProvider : LyricsProvider {
                 )
             }
             val jsonText = withNativeLyricsCancellation(
-                token = cancellationToken
+                token = cancellationToken,
             ) { lookupId ->
                 MusixmatchLyricsNative.fetchBestLyricsJson(
                     title = title,
@@ -76,7 +81,8 @@ object MusixmatchLyricsProvider : LyricsProvider {
                     album = album,
                     durationMs = durationMs,
                     translationLanguageCode = translationLanguageCode,
-                    lookupId = lookupId
+                    lookupId = lookupId,
+                    wantWords = wantWords,
                 )
             }
             cancellationToken?.throwIfCancellationRequested()
@@ -165,6 +171,7 @@ object MusixmatchLyricsProvider : LyricsProvider {
             durationMs = nativeResult.durationMs,
             lrc = lrc,
             translatedLrc = translatedLrc,
+            wordByWordLines = nativeResult.wordByWordLines,
             errorType = nativeResult.errorTypeName,
             errorMessage = nativeResult.errorMessage,
         )
@@ -177,6 +184,7 @@ object MusixmatchLyricsProvider : LyricsProvider {
                 providerName = name,
                 lineLrc = it.lrc,
                 translatedLrc = it.translatedLrc,
+                wordByWordLines = it.wordByWordLines,
                 matchedTitle = it.title,
                 matchedArtist = it.artist,
                 matchedAlbum = it.album,

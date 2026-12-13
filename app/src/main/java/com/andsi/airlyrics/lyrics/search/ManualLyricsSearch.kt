@@ -125,11 +125,8 @@ internal class ManualLyricsSearch(
             }
             val parsed = NativeLyricsResultParser.parse(raw, candidate.source.key, t.title,t.artist,t.album,t.durationMs)
             require(parsed.id == candidate.id) { "Candidate identity mismatch" }
-            val lrc = parsed.primaryLineLrc()
-            val tracks = if (candidate.source == LyricsSearchSource.LRCLIB && parsed.translatedLrc == null)
-                splitLrclibEmbeddedTranslations(lrc) else null
             val lyrics = LyricsProviderResult(candidate.source.key, candidate.source.key,
-                tracks?.originalLrc ?: lrc, tracks?.translatedLrc ?: parsed.translatedLrc,
+                parsed.primaryLineLrc(), parsed.translatedLrc, wordByWordLines = parsed.wordByWordLines,
                 matchedTitle = t.title, matchedArtist = t.artist, matchedAlbum = t.album, matchedDurationMs = t.durationMs,
                 untimedLyrics = parsed.untimedText?.let(::UntimedLyrics))
             val reason = lyrics.manualUnavailableReason()

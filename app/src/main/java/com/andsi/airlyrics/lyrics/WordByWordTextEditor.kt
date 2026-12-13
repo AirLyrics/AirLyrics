@@ -1,14 +1,25 @@
 package com.andsi.airlyrics.lyrics
 
+import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
+
 internal object WordByWordTextEditor {
-    fun rawLine(line: WordByWordLine): String = line.segments.mapIndexed { index, segment ->
-        val end = if (line.segments.getOrNull(index + 1)?.startMs == segment.endMs) ""
-            else "<${EditableWordByWordDocument.formatTime(segment.endMs)}>"
-        "<${EditableWordByWordDocument.formatTime(segment.startMs)}>${segment.text}$end"
-    }.joinToString("")
+    fun rawLine(line: WordByWordLine): String {
+        if (line.isLineOnly) return line.text
+        return buildString {
+            line.segments.forEachIndexed { index, (text, startMs, endMs) ->
+                append("<${EditableWordByWordDocument.formatTime(startMs)}>$text")
+                if (line.segments.getOrNull(index + 1)?.startMs != endMs) {
+                    append("<${EditableWordByWordDocument.formatTime(endMs)}>")
+                }
+            }
+        }
+    }
 
     fun parseRawLine(source: WordByWordLine, raw: String): WordByWordLine? {
         if ('\n' in raw || '\r' in raw) return null
+        if (source.isLineOnly && !WordByWordLrcParser.hasWordTiming(raw)) {
+            return if (raw.isBlank()) null else source.copy(text = raw)
+        }
         var content = raw.trim()
         var lineStart: Long? = null
         if (content.startsWith("[")) {
@@ -44,7 +55,9 @@ internal object WordByWordTextEditor {
         segments: List<WordByWordSegment>,
         lineStart: Long? = null
     ): WordByWordLine {
-        if (segments.isEmpty()) return source.copy(text = "", segments = emptyList())
+        if (segments.isEmpty()) {
+            return if (source.isLineOnly) source else source.copy(text = "", segments = emptyList())
+        }
         val firstStart = segments.first().startMs
         val leading = source.segments.firstOrNull()?.startMs?.minus(source.startMs) ?: 0L
         val start = lineStart ?: (firstStart - leading).coerceIn(0, firstStart)
@@ -60,7 +73,8 @@ internal object WordByWordTextEditor {
             endMs = maxOf(end, translated.maxOfOrNull { it.endMs } ?: end),
             text = if (segments == source.segments) source.text else segments.joinToString("") { it.text },
             segments = segments,
-            translatedSegments = translated
+            translatedSegments = translated,
+            isLineOnly = false
         )
     }
 

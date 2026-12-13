@@ -397,6 +397,21 @@ class FloatingLyricsRendererTest {
     }
 
     @Test
+    fun mixedLyricsKeepTheLineWithoutSimulatedWordProgress() {
+        val view = TextView(context)
+        val renderer = renderer(textView = view, wordByWordEnabled = true)
+        playbackClock.update(positionMs = 3_500L, isPlaying = false)
+        renderer.parseAndShow(
+            lineLrc = "[00:01.00]Hello\n[00:03.00]Wait",
+            translatedLrc = null,
+            wordByWordLines = listOf(timedLine("Hello"), WordByWordLine(3000, 4000, "Wait", isLineOnly = true)),
+            emptyText = "empty",
+        )
+        assertEquals("Wait", view.text.toString())
+        assertTrue(view.text.highlightSpans().none { it.foregroundColor == Color.MAGENTA })
+    }
+
+    @Test
     fun matchingWordByWordLine_highlightsOnlyCurrentOriginalAndKeepsTranslation() {
         val textView = TextView(context).apply { setTextColor(Color.WHITE) }
         val renderer = renderer(

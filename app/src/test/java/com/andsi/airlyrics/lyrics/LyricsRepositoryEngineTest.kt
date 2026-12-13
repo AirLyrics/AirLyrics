@@ -8,6 +8,9 @@ import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.LyricsSettings
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import java.util.concurrent.CancellationException
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+import kotlin.time.TimeSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -606,6 +609,72 @@ class LyricsRepositoryEngineTest {
     }
 
     @Test
+    fun completeWordsWinOverMixedAndMixedSurvivesAnUpgradeFailure() {
+        val full = spicyResult()
+        val mixed = full.copy(
+            providerId = "lrclib",
+            lineLrc = full.lineLrc + "\n[00:03.00]Wait",
+            wordByWordLines = full.wordByWordLines + WordByWordLine(3000, 4000, "Wait", isLineOnly = true),
+        )
+        for (upgrade in listOf(Result.success(full), Result.failure(IllegalStateException()))) {
+            val first = FakePlainLyricsProvider("lrclib", Result.success(mixed)).apply { supportsWordTiming = true }
+            val second = FakePlainLyricsProvider("spicy", upgrade)
+            val providers = mapOf(LyricsSearchSource.LRCLIB to first, LyricsSearchSource.SPICY to second)
+            val engine = engine(
+                onlineProviders = providers,
+                settings = settings(lyricsSearchSources = providers.keys.toList(), wordByWordLyricsEnabled = true),
+            )
+            val selected = engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180000).getOrThrow()
+            assertSame(upgrade.getOrNull() ?: mixed, selected)
+            assertEquals(1, first.calls)
+            assertEquals(1, second.calls)
+        }
+    }
+
+    @Test
+    fun wordDemandFollowsPlaybackSettingsAndOrdinaryFallbackIsNotRefetched() {
+        for (enabled in listOf(false, true)) {
+            val requests = mutableListOf<Boolean>()
+            val line = result("lrclib", "[00:01.00]go")
+            val provider = FakePlainLyricsProvider("lrclib") {
+                requests += it.wantWords
+                Result.success(line)
+            }.apply { supportsWordTiming = true }
+            val engine = engine(
+                onlineProviders = mapOf(LyricsSearchSource.LRCLIB to provider),
+                settings = settings(lyricsSearchSources = listOf(LyricsSearchSource.LRCLIB), wordByWordLyricsEnabled = enabled),
+            )
+            assertSame(line, engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180000).getOrThrow())
+            assertEquals(listOf(enabled), requests)
+        }
+    }
+
+    @Test
+    fun slowLineMatchDoesNotStartAnotherOptionalWordLookup() {
+        val time = TestTimeSource()
+        val first = result("lrclib", "[00:01.00]go")
+        val lrclib = FakePlainLyricsProvider("lrclib") {
+            time += 10.seconds
+            Result.success(first)
+        }.apply { supportsWordTiming = true }
+        val spicy = FakePlainLyricsProvider("spicy", Result.success(spicyResult()))
+        val providers = mapOf(LyricsSearchSource.LRCLIB to lrclib, LyricsSearchSource.SPICY to spicy)
+        val engine = engine(
+            onlineProviders = providers,
+            settings = settings(lyricsSearchSources = providers.keys.toList(), wordByWordLyricsEnabled = true),
+            timeSource = time,
+        )
+        assertSame(first, engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180000).getOrThrow())
+        assertEquals(0, spicy.calls)
+    }
+
+    @Test
+    fun lrclibAndMusixmatchParticipateInWordLookup() {
+        assertTrue(com.andsi.airlyrics.lyrics.providers.LrclibLyricsProvider.supportsWordTiming)
+        assertTrue(com.andsi.airlyrics.lyrics.providers.MusixmatchLyricsProvider.supportsWordTiming)
+    }
+
+    @Test
     fun wordLookupUsesProviderCapabilityRatherThanSourceName() {
         val words = spicyResult().copy(providerId = "future")
         val provider = FakePlainLyricsProvider("future", Result.success(words)).apply { supportsWordTiming = true }
@@ -682,7 +751,8 @@ class LyricsRepositoryEngineTest {
         committer: RecordingCommitter = RecordingCommitter(),
         wordByWordLyricsReader: WordByWordLyricsReader = WordByWordLyricsReader { _, _, _, _, _ -> emptyList() },
         cachedOnlineLyricsReader: (LyricsProvider, LyricsLookupRequest) -> LyricsProviderResult? = { _, _ -> null },
-        lookupLogger: LyricsLookupLogger = RecordingLogger()
+        lookupLogger: LyricsLookupLogger = RecordingLogger(),
+        timeSource: TimeSource = TimeSource.Monotonic,
     ): LyricsRepositoryEngine {
         return LyricsRepositoryEngine(
             localLyricsProvider = local,
@@ -691,7 +761,8 @@ class LyricsRepositoryEngineTest {
             commitOnlineResult = committer::commit,
             wordByWordLyricsReader = wordByWordLyricsReader,
             cachedOnlineLyricsReader = cachedOnlineLyricsReader,
-            lookupLogger = lookupLogger
+            lookupLogger = lookupLogger,
+            timeSource = timeSource,
         )
     }
 

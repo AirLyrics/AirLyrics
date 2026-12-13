@@ -6,6 +6,7 @@ internal object WordByWordBulkText {
     data class Result(val document: EditableWordByWordDocument?, val invalidLines: List<Int> = emptyList())
 
     private const val TIME_PATTERN = "\\d{2,}:\\d{2}\\.\\d{3}"
+    private const val LINE_ONLY_TAG = "[line]"
     private val rowTag = Regex("^\\[(bg )?($TIME_PATTERN)-($TIME_PATTERN)]")
     private val segment = Regex("<($TIME_PATTERN)-($TIME_PATTERN)>((?:\\\\[\\\\<>nr]|[^\\\\<>\\r\\n])*+)")
     private val metadataTag = Regex("^\\[[A-Za-z][A-Za-z0-9_-]*:.*]$")
@@ -18,8 +19,13 @@ internal object WordByWordBulkText {
         }
         document.lines.forEach { line ->
             val background = if (line.isBackground) "bg " else ""
-            add("[$background${range(line.startMs, line.endMs)}]${formatSegments(line.segments)}")
-            if (line.text != line.segments.joinToString("") { it.text }) add("[text]" + escape(line.text))
+            val header = "[$background${range(line.startMs, line.endMs)}]"
+            if (line.isLineOnly) {
+                add(header + LINE_ONLY_TAG + escape(line.text))
+            } else {
+                add(header + formatSegments(line.segments))
+                if (line.text != line.segments.joinToString("") { it.text }) add("[text]" + escape(line.text))
+            }
             if (line.translatedText.isNotEmpty()) add("[tr]" + escape(line.translatedText))
             if (line.translatedSegments.isNotEmpty()) add("[tr-words]" + formatSegments(line.translatedSegments))
         }
@@ -55,15 +61,20 @@ internal object WordByWordBulkText {
                     attached.clear()
                     val start = parseTime(tag.groupValues[2])
                     val end = parseTime(tag.groupValues[3])
-                    val words = parseSegments(line.substring(tag.range.last + 1))
-                    if ((start == null) || (end == null) || (words == null)) {
+                    val body = line.substring(tag.range.last + 1)
+                    val isLineOnly = body.startsWith(LINE_ONLY_TAG)
+                    val words = if (isLineOnly) emptyList() else parseSegments(body)
+                    val rowText = if (isLineOnly) unescape(body.removePrefix(LINE_ONLY_TAG))
+                        else words?.joinToString("") { it.text }
+                    if ((start == null) || (end == null) || (words == null) || rowText.isNullOrBlank()) {
                         invalid += number
                     } else {
                         rows += WordByWordLine(
                             startMs = start,
                             endMs = end,
-                            text = words.joinToString("") { it.text },
+                            text = rowText,
                             segments = words,
+                            isLineOnly = isLineOnly,
                             isBackground = tag.groupValues[1].isNotEmpty(),
                         )
                         rowNumbers += number
@@ -93,7 +104,8 @@ internal object WordByWordBulkText {
                     }
                     val value = line.drop(marker.length)
                     val updated = when (marker) {
-                        "[text]" -> unescape(value)?.takeIf(String::isNotBlank)?.let { row.copy(text = it) }
+                        "[text]" -> unescape(value)?.takeIf { !row.isLineOnly && it.isNotBlank() }
+                            ?.let { row.copy(text = it) }
                         "[tr]" -> unescape(value)?.let { row.copy(translatedText = it) }
                         "[tr-words]" -> parseSegments(value)?.takeIf { words ->
                             val latestEnd = row.endMs + 1

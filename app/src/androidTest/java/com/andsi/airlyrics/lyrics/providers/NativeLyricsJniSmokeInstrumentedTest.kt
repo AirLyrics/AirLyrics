@@ -73,23 +73,25 @@ class NativeLyricsJniSmokeInstrumentedTest {
                 expectedErrorType = LyricsLookupErrorType.NotFound,
             )
 
-            val musixmatchValidation = fetchMusixmatchPlainLyricsValidation()
-            assertNativePlainLyricsError(
-                plainLyricsResult = musixmatchValidation,
-                expectedSource = "musixmatch-rust",
-                expectedMessage = "musixmatch content not found: empty title",
-                expectedErrorTypeName = "NotFound",
-                expectedErrorType = LyricsLookupErrorType.NotFound,
-            )
+            for (wantWords in listOf(false, true)) {
+                val musixmatchValidation = fetchMusixmatchPlainLyricsValidation(wantWords)
+                assertNativePlainLyricsError(
+                    plainLyricsResult = musixmatchValidation,
+                    expectedSource = "musixmatch-rust",
+                    expectedMessage = "musixmatch content not found: empty title",
+                    expectedErrorTypeName = "NotFound",
+                    expectedErrorType = LyricsLookupErrorType.NotFound,
+                )
 
-            val lrclibValidation = fetchLrclibPlainLyricsValidation()
-            assertNativePlainLyricsError(
-                plainLyricsResult = lrclibValidation,
-                expectedSource = "lrclib-rust",
-                expectedMessage = "LRCLIB lookup requires a title",
-                expectedErrorTypeName = "NotFound",
-                expectedErrorType = LyricsLookupErrorType.NotFound,
-            )
+                val lrclibValidation = fetchLrclibPlainLyricsValidation(wantWords)
+                assertNativePlainLyricsError(
+                    plainLyricsResult = lrclibValidation,
+                    expectedSource = "lrclib-rust",
+                    expectedMessage = "LRCLIB lookup requires a title",
+                    expectedErrorTypeName = "NotFound",
+                    expectedErrorType = LyricsLookupErrorType.NotFound,
+                )
+            }
         } catch (failure: Throwable) {
             failures += failure
         } finally {
@@ -158,7 +160,7 @@ class NativeLyricsJniSmokeInstrumentedTest {
         )
     }
 
-    private fun fetchMusixmatchPlainLyricsValidation(): NativeLyricsJsonResult {
+    private fun fetchMusixmatchPlainLyricsValidation(wantWords: Boolean): NativeLyricsJsonResult {
         return parseNativeLyricsResult(
             MusixmatchLyricsNative.fetchBestLyricsJson(
                 title = "",
@@ -167,12 +169,13 @@ class NativeLyricsJniSmokeInstrumentedTest {
                 durationMs = 0L,
                 translationLanguageCode = "zh",
                 lookupId = MUSIXMATCH_VALIDATION_LOOKUP_ID,
+                wantWords = wantWords,
             ),
             defaultProviderId = "musixmatch-rust",
         )
     }
 
-    private fun fetchLrclibPlainLyricsValidation(): NativeLyricsJsonResult {
+    private fun fetchLrclibPlainLyricsValidation(wantWords: Boolean): NativeLyricsJsonResult {
         return parseNativeLyricsResult(
             LrclibLyricsNative.fetchBestLyricsJson(
                 title = "",
@@ -180,6 +183,7 @@ class NativeLyricsJniSmokeInstrumentedTest {
                 album = "",
                 durationMs = 0L,
                 lookupId = LRCLIB_VALIDATION_LOOKUP_ID,
+                wantWords = wantWords,
             ),
             defaultProviderId = "lrclib-rust",
         )

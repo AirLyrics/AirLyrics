@@ -2,7 +2,9 @@ package com.andsi.airlyrics.app.interaction
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.media.model.CurrentMediaInfo
+import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -21,6 +23,23 @@ class LyricsReadSessionTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private fun media(title: String) = CurrentMediaInfo("player", title, "Artist", "Album", 1000L, isPlaying = false, 0L)
     private fun snapshot(request: LyricsReadRequest) = LyricsReadSnapshot(request.media, null, wordByWord = false, wordEnabled = false, 0L, null, emptyList())
+
+    @Test fun onlyAnEnabledSpicySourceCanSelectItsOnlineCache() = runTest {
+        val preferences = mutableListOf<Boolean>()
+        val session = LyricsReadSession(context, this, StandardTestDispatcher(testScheduler)) {
+            preferences += it.preferOnlineWords
+            snapshot(it)
+        }
+        LyricsSettingsStore.setWordByWordLyricsEnabled(context, enabled = true)
+        LyricsSettingsStore.setLyricsSearchSources(context, listOf(LyricsSearchSource.SPICY))
+        session.load(LyricsReadKind.CURRENT, media("A")).await().getOrThrow()
+        LyricsSettingsStore.setLyricsSearchSources(
+            context,
+            listOf(LyricsSearchSource.APPLE, LyricsSearchSource.LRCLIB, LyricsSearchSource.MUSIXMATCH),
+        )
+        session.load(LyricsReadKind.CURRENT, media("A")).await().getOrThrow()
+        assertEquals(listOf(true, false), preferences)
+    }
 
     @Test fun recreationReusesThePendingReadAndCompletedRawSnapshot() = runTest {
         val gate = CompletableDeferred<Unit>()

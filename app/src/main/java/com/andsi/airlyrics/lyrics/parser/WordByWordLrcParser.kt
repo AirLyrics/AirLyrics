@@ -81,6 +81,7 @@ object WordByWordLrcParser {
         val wordByWordLrcLines = buildList {
             wordByWordLines.sortedBy { it.startMs }.forEach { line ->
                 val row = StringBuilder("[${formatLrcTimeTag(line.startMs)}]")
+                if (line.isLineOnly) row.append(line.text)
                 val segments = line.segments
                 segments.forEachIndexed { index, segment ->
                     val nextStartMs = segments.getOrNull(index + 1)?.startMs

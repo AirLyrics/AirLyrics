@@ -10,6 +10,43 @@ import org.junit.Test
 
 class WordByWordLyricsJsonCodecTest {
     @Test
+    fun mixedTimingRetainsTheLineWithoutInventingWordTimesOrLosingItOnCopy() {
+        val json = JSONArray(LEGACY_WORD_BY_WORD_JSON_FIXTURE)
+            .put(JSONObject("""{"startMs":7005,"endMs":8100,"text":"Solo","lineOnly":true,"tokens":[]}"""))
+        val lines = WordByWordLyricsJsonCodec.parseWordByWordLinesJson(json.toString())
+
+        assertEquals(listOf("hi", "Solo"), lines.map(WordByWordLine::text))
+        assertEquals(emptyList<WordByWordSegment>(), lines.last().segments)
+        assertEquals(
+            "[00:05.00]<00:05.00>h<00:05.30>i<00:06.00>\n[00:07.005]Solo",
+            WordByWordLrcParser.wordByWordLinesToWordByWordLrc(lines),
+        )
+        val encoded = WordByWordLyricsJsonCodec.wordByWordLinesToJson(lines)
+        val rows = JSONArray(encoded)
+        assertEquals(false, rows.getJSONObject(0).has("lineOnly"))
+        assertEquals(true, rows.getJSONObject(1).getBoolean("lineOnly"))
+        assertEquals(0, rows.getJSONObject(1).getJSONArray("tokens").length())
+        assertEquals(lines, WordByWordLyricsJsonCodec.parseWordByWordLinesJson(encoded))
+    }
+
+    @Test
+    fun missingOrMalformedWordsCannotTurnIntoLineTiming() {
+        val invalid = """
+            [
+              {"startMs":1,"endMs":2,"text":"unmarked","tokens":[]},
+              {"startMs":1,"endMs":2,"text":"missing","lineOnly":true},
+              {"startMs":1,"endMs":2,"text":"str","lineOnly":"true","tokens":[]},
+              {"startMs":1,"endMs":2,"text":"bad","lineOnly":true,"tokens":[{}]},
+              {"startMs":1,"endMs":1,"text":"bad time","lineOnly":true,"tokens":[]},
+              {"startMs":1,"endMs":2,"text":" ","lineOnly":true,"tokens":[]},
+              {"startMs":1,"endMs":2,"text":null,"lineOnly":true,"tokens":[]},
+              {"startMs":1,"endMs":2,"text":"both","lineOnly":true,"tokens":[{"startMs":1,"endMs":2,"text":"both"}]}
+            ]
+        """.trimIndent()
+        assertEquals(emptyList<WordByWordLine>(), WordByWordLyricsJsonCodec.parseWordByWordLinesJson(invalid))
+    }
+
+    @Test
     fun wordByWordJsonParser_readsFixedPersistedArrayFixture() {
         val document = WordByWordLyricsJsonCodec.parseWordByWordDocumentJson(LEGACY_WORD_BY_WORD_JSON_FIXTURE)
 
