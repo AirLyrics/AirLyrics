@@ -191,7 +191,9 @@ object LyricsStorage {
         withStorageLock { LyricsStoragePaths.saveLyricsDirUri(context, uri) }
     }
 
-    fun validateLyricsDir(context: Context, uri: Uri): Boolean = LyricsStoragePaths.validateLyricsDir(context, uri)
+    fun validateLyricsDir(context: Context, uri: Uri): Boolean = withStorageLock {
+        LyricsDirectoryMigration.validate(context, uri)
+    }
 
     internal enum class DirectoryChangeResult { CHANGED, UNCHANGED, TARGET_NOT_EMPTY, FAILED }
 

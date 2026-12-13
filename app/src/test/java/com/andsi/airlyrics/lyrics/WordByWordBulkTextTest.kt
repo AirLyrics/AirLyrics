@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.lyrics
 
+import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -20,6 +21,18 @@ class WordByWordBulkTextTest {
         assertEquals(listOf(original.lines.first(), original.lines.last().copy(text = "C < B")), edited.lines)
         assertEquals("[00:01.00]Hi\n[00:02.201]C < B", edited.originalLrc)
         assertEquals(edited, EditableWordByWordDocument.parse(edited.serialize()))
+    }
+
+    @Test fun pastingCopiedMixedLyricsPreservesStandaloneTextAndSameTimeTranslation() {
+        val lines = listOf(
+            WordByWordLine(1000, 2000, "Hi", listOf(WordByWordSegment("Hi", 1000, 2000))),
+            WordByWordLine(2201, 3000, "A < B", isLineOnly = true),
+            WordByWordLine(3000, 4000, "Bye", listOf(WordByWordSegment("Bye", 3000, 4000))),
+        )
+        val copied = WordByWordLrcParser.wordByWordLinesToWordByWordLrc(lines)
+        val pasted = requireNotNull(WordByWordBulkText.parse(copied + "\n[00:01.00]你好").document)
+        assertEquals(lines, pasted.lines)
+        assertEquals("[00:01.000]你好", pasted.translatedLrc)
     }
 
     @Test fun ordinaryRowsStillRequireWordsAndExplicitLineTimingRequiresText() {

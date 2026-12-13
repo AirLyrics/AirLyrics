@@ -35,37 +35,6 @@ internal object LyricsStoragePaths {
     fun selectionScope(context: Context): String =
         store(context).getString(KEY_SELECTION_SCOPE, null) ?: getLyricsDirRawPath(context)
 
-    fun validateLyricsDir(context: Context, uri: Uri): Boolean {
-        return runCatching {
-            val root = DocumentFile.fromTreeUri(context, uri) ?: return false
-            if (!root.canRead() || !root.canWrite()) return false
-
-            val existingManagedDir = root.findFile(MANAGED_LYRICS_DIR)
-            val managedDir = when {
-                existingManagedDir == null -> root.createDirectory(MANAGED_LYRICS_DIR) ?: return false
-                existingManagedDir.isDirectory -> existingManagedDir
-                else -> return false
-            }
-            if (!managedDir.canRead() || !managedDir.canWrite()) return false
-
-            val existingIndex = root.findFile(INDEX_FILE_NAME)
-            if (existingIndex == null) {
-                val createdIndex = root.createFile("application/json", INDEX_FILE_NAME) ?: return false
-                context.contentResolver.openOutputStream(createdIndex.uri, "wt")
-                    ?.bufferedWriter()
-                    ?.use { it.write("[]") }
-                    ?: return false
-            } else {
-                if (!existingIndex.isFile) return false
-                context.contentResolver.openInputStream(existingIndex.uri)
-                    ?.use { }
-                    ?: return false
-            }
-
-            true
-        }.getOrDefault(false)
-    }
-
     fun getLyricsDirRawPath(context: Context): String {
         return getLyricsDirUri(context)?.toString() ?: fallbackLyricsDir(context).absolutePath
     }

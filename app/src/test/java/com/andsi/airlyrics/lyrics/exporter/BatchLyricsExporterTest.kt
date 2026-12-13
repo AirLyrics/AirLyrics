@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.SongIdentity
+import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.importer.BatchLyricsDocumentReader
 import com.andsi.airlyrics.lyrics.importer.BatchLyricsMatcher
 import com.andsi.airlyrics.lyrics.importer.LyricsDocumentFormat
@@ -78,6 +79,27 @@ class BatchLyricsExporterTest {
             val document = BatchLyricsDocumentReader.parse(entry.name, text, LyricsDocumentFormat.LRC).document!!
             assertEquals(listOf("hello ", "world"), document.words.single().segments.map { it.text })
             assertEquals(listOf(1000L, 2000L), document.words.single().segments.map { it.startMs })
+        }
+    }
+
+    @Test fun mixedTimingKeepsStandaloneLinesWhenTheZipIsReimported() {
+        val words = WordByWordLrcParser.parse("[00:02.00]<00:02.00>Sing<00:03.00>").single()
+        val lines = listOf(
+            WordByWordLine(500, 2000, "Intro", isLineOnly = true),
+            words,
+            WordByWordLine(3505, 4500, "Solo", isLineOnly = true),
+        )
+        assertTrue(seedLegacyWordLyrics(context, "Mixed", "Artist", 180_000, lines))
+        assertEquals(1, export(LyricsStorage.listAllLyrics(context)).exported)
+        ZipFile(destination).use { zip ->
+            val entry = zip.entries().nextElement()
+            val text = zip.getInputStream(entry).bufferedReader().use { it.readText() }
+            val document = requireNotNull(BatchLyricsDocumentReader.parse(entry.name, text, LyricsDocumentFormat.LRC).document)
+            assertEquals(listOf("Intro", "Sing", "Solo"), document.words.map { it.text })
+            assertEquals(listOf(500L, 2000L, 3505L), document.words.map { it.startMs })
+            assertEquals(words, document.words[1])
+            assertTrue(document.words.first().isLineOnly && document.words.last().isLineOnly)
+            assertTrue(document.lineLrc.contains("[00:03.505]Solo"))
         }
     }
 

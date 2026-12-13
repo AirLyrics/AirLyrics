@@ -65,6 +65,9 @@ internal object LyricsFileNaming {
         return fileName?.endsWith(WORD_BY_WORD_LYRICS_EXTENSION, ignoreCase = true) == true
     }
 
+    fun isManagedLyricsCandidate(fileName: String?, indexedFileNames: Set<String>): Boolean =
+        (fileName != null && fileName in indexedFileNames) || isLineLrcFile(fileName) || isWordByWordLyricsFile(fileName)
+
     fun isLegacyPlainLyricsFile(fileName: String?): Boolean {
         return fileName?.let(legacyPlainFileName::matches) == true
     }

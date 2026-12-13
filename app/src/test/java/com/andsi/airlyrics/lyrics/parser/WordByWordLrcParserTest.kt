@@ -206,6 +206,24 @@ class WordByWordLrcParserTest {
         }
     }
 
+    @Test fun plainTranslationPrecedesRomanizationWithAnEndTag() {
+        val mixed = """
+            [00:01.00]<00:01.00>你<00:01.50>好<00:02.00>
+            [00:01.00]hello
+            [00:01.00]ni hao<00:02.00>
+        """.trimIndent()
+
+        assertEquals("[00:01.00]你好 / hello / ni hao", WordByWordLrcParser.parseImport(mixed).lineLrc)
+    }
+
+    @Test fun aStandaloneLineIsNotItsOwnTranslation() {
+        val mixed = "[00:01.00]<00:01.00>歌<00:02.00>\n[00:03.00]A / B"
+        val parsed = WordByWordLrcParser.parseImport(mixed)
+        assertEquals("A / B", parsed.wordByWordLines.last().text)
+        assertEquals("[00:01.00]歌\n[00:03.00]A / B", parsed.lineLrc)
+        assertEquals(false, parsed.hasTranslation)
+    }
+
     @Test fun ordinaryRepeatedAndCompactLinesAreNotWordTiming() {
         for (text in listOf("[00:01.00][00:03.00]chorus", "[00:01.00]first[00:03.00]second")) {
             assertEquals(false, WordByWordLrcParser.hasWordTiming(text))

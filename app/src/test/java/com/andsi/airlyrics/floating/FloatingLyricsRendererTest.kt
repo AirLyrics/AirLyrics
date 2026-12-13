@@ -583,12 +583,17 @@ class FloatingLyricsRendererTest {
 
     @Test
     fun parseAndShow_reportsWhetherParsedContentContainsUsableLyrics() {
-        val renderer = renderer(textView = TextView(context), wordByWordEnabled = true)
+        val view = TextView(context)
+        val renderer = renderer(textView = view, wordByWordEnabled = true)
 
         assertEquals(
             ParsedLyricsAvailability.EMPTY,
             renderer.parseAndShow("[ar:Artist]", emptyText = "empty")
         )
+        renderer.tick()
+        assertEquals("empty", view.text.toString())
+        renderer.refresh()
+        assertEquals("empty", view.text.toString())
         assertEquals(
             ParsedLyricsAvailability.AVAILABLE,
             renderer.parseAndShow(
@@ -605,6 +610,24 @@ class FloatingLyricsRendererTest {
                 emptyText = "empty"
             )
         )
+    }
+
+    @Test
+    fun seekingAcrossAnExplicitBlankAndBackToTheIntroKeepsTheActiveLine() {
+        val view = TextView(context)
+        val lyrics = "[00:01.00]First\n[00:02.00]\n[00:03.00]Last"
+        val renderer = renderer(textView = view, wordByWordEnabled = true)
+        playbackClock.update(positionMs = 3_100L, isPlaying = false)
+        renderer.parseAndShow(lyrics, wordByWordLines = listOf(timedLine("First")), emptyText = "empty")
+        assertEquals("Last", view.text.toString())
+        playbackClock.update(positionMs = 2_100L, isPlaying = false)
+        renderer.tick()
+        assertEquals("", view.text.toString())
+        renderer.refresh()
+        assertEquals("", view.text.toString())
+        playbackClock.update(positionMs = 0L, isPlaying = false)
+        renderer.tick()
+        assertEquals("First", view.text.toString())
     }
 
     @Test

@@ -142,6 +142,8 @@ class SpicyLineAnimationTest {
         renderer.updateSpicyPlayback()
         renderer.tick()
         assertEquals("", view.text.toString())
+        renderer.refresh()
+        assertEquals("", view.text.toString())
         playbackClock.update(4100, false)
         renderer.updateSpicyPlayback()
         renderer.tick()

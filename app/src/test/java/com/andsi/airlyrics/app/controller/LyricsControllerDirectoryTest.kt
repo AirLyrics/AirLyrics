@@ -45,6 +45,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.CancellationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -156,6 +157,73 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
         assertEquals(tree("existing").toString(), controller.lyricsDirectoryPath())
         assertEquals(lyric, LyricsStorage.readLyricsText(context, song.title, song.artist, song.durationMs))
         assertEquals(lyric, existing.readText())
+    }
+
+    @Test
+    fun emptyLibraryRejectsUnreadableIndexAndAllowsRetry() {
+        val original = controller.lyricsDirectoryPath()
+        val revision = LyricsStorage.currentRevision()
+        val target = provider.folder("first-save")
+        val uri = tree(target.name)
+        provider.denyIndexRead = true
+
+        assertEquals(LyricsStorage.DirectoryChangeResult.FAILED, controller.setLyricsDirectory(uri))
+        assertEquals(original, controller.lyricsDirectoryPath())
+        assertEquals(revision, LyricsStorage.currentRevision())
+        assertTrue(target.list().orEmpty().isEmpty())
+
+        provider.denyIndexRead = false
+        assertEquals(LyricsStorage.DirectoryChangeResult.CHANGED, controller.setLyricsDirectory(uri))
+        assertEquals(uri.toString(), controller.lyricsDirectoryPath())
+        assertEquals(1L, LyricsStorage.currentRevision() - revision)
+        assertEquals("[]", File(target, INDEX_FILE_NAME).readText())
+    }
+
+    @Test
+    fun emptyLibraryDoesNotWriteToAnUnlistableTarget() {
+        val original = controller.lyricsDirectoryPath()
+        val revision = LyricsStorage.currentRevision()
+        val target = provider.folder("hidden-contents")
+        val existing = File(target, "existing.txt").apply { writeText("keep") }
+        provider.denyListing = true
+
+        assertEquals(LyricsStorage.DirectoryChangeResult.FAILED, controller.setLyricsDirectory(tree(target.name)))
+        assertEquals(original, controller.lyricsDirectoryPath())
+        assertEquals(revision, LyricsStorage.currentRevision())
+        assertEquals(mapOf(existing.name to "keep"), libraryFiles(target))
+        assertEquals(listOf(existing.name), target.list().orEmpty().toList())
+    }
+
+    @Test
+    fun cancellingFirstConnectionRemovesOnlyNewEntries() {
+        val original = controller.lyricsDirectoryPath()
+        val revision = LyricsStorage.currentRevision()
+        val target = provider.folder("existing-library")
+        val managed = File(target, "lyrics").apply { check(mkdir()) }
+        File(managed, "existing.lrc").writeText(lyric)
+        val before = libraryFiles(target)
+
+        assertThrows(CancellationException::class.java) {
+            controller.setLyricsDirectory(tree(target.name)) {
+                if (File(target, INDEX_FILE_NAME).exists()) throw CancellationException()
+            }
+        }
+
+        assertEquals(original, controller.lyricsDirectoryPath())
+        assertEquals(revision, LyricsStorage.currentRevision())
+        assertEquals(before, libraryFiles(target))
+    }
+
+    @Test
+    fun migratingIndexedTextLeavesUnrelatedManagedNotesAtTheSource() {
+        assertTrue(seedPlainLyrics(context, song.title, song.artist, song.durationMs, "Untimed", isUntimed = true))
+        val note = File(controller.lyricsDirectoryPath(), "lyrics/notes.txt").apply { writeText("private") }
+        val target = provider.folder("indexed-only")
+
+        assertEquals(LyricsStorage.DirectoryChangeResult.CHANGED, controller.setLyricsDirectory(tree(target.name)))
+        assertEquals("Untimed", LyricsStorage.readLyricsText(context, song.title, song.artist, song.durationMs))
+        assertEquals("private", note.readText())
+        assertFalse("Unindexed notes should stay in the source", File(target, "lyrics/notes.txt").exists())
     }
 
     @Test

@@ -120,23 +120,28 @@ object WordByWordLrcParser {
 
 private const val FALLBACK_SEGMENT_DURATION_MS = 400L
 
+private sealed interface RawLyricLine {
+    val startMs: Long
+}
+
 private data class RawWordByWordLine(
-    val startMs: Long,
+    override val startMs: Long,
     val segments: List<RawWordSegment>
-)
+) : RawLyricLine
 
 private data class RawWordSegment(val text: String, val startMs: Long, val endMs: Long?)
 
 private data class WordByWordImportParts(
     val metadataLines: List<String>,
-    val rawLines: List<RawWordByWordLine>,
+    val rawLines: List<RawLyricLine>,
     val translationCandidates: List<TimedTextSegment>
 )
 
 private data class TimedTextSegment(
-    val startMs: Long,
-    val text: String
-)
+    override val startMs: Long,
+    val text: String,
+    val isPlainLine: Boolean = false,
+) : RawLyricLine
 
 private fun emptyParsedWordByWordLyrics(
     metadataLines: List<String> = emptyList()
@@ -182,19 +187,32 @@ private fun collectImportParts(wordByWordLrc: String): WordByWordImportParts {
         }
     }
 
+    // AirLyrics closes every word row. In open-ended LRC, unmatched plain rows can be offset translations.
+    val closed = rawLines.isNotEmpty() && rawLines.all { it.segments.last().endMs != null }
+    val (standalone, translations) = translationCandidates.partition {
+        closed && it.isPlainLine && originalStarts.add(it.startMs)
+    }
     return WordByWordImportParts(
         metadataLines = metadataLines,
-        rawLines = rawLines,
-        translationCandidates = translationCandidates
+        rawLines = rawLines + standalone,
+        translationCandidates = translations
     )
 }
 
 private fun buildWordByWordLines(
-    sortedRawLines: List<RawWordByWordLine>
+    sortedRawLines: List<RawLyricLine>
 ): List<WordByWordLine> {
     return sortedRawLines.mapIndexedNotNull { index, rawLine ->
         val nextLineStart = sortedRawLines.getOrNull(index + 1)?.startMs
-        buildWordByWordLine(rawLine, nextLineStart)
+        when (rawLine) {
+            is RawWordByWordLine -> buildWordByWordLine(rawLine, nextLineStart)
+            is TimedTextSegment -> WordByWordLine(
+                startMs = rawLine.startMs,
+                endMs = nextLineStart ?: (rawLine.startMs + 1),
+                text = rawLine.text,
+                isLineOnly = true,
+            )
+        }
     }
 }
 
@@ -231,7 +249,7 @@ private fun buildSegmentList(
 }
 
 private fun groupTranslationsByStartMs(
-    rawLines: List<RawWordByWordLine>,
+    rawLines: List<RawLyricLine>,
     translationCandidates: List<TimedTextSegment>
 ): Map<Long, List<String>> {
     val wordByWordStartTimes = rawLines.map { it.startMs }.toSet()
@@ -318,12 +336,12 @@ private fun parseTimedTextSegments(line: String): List<TimedTextSegment> {
         val segmentEnd = matches.getOrNull(index + 1)?.range?.first ?: line.length
         if (segmentStart > segmentEnd) return@forEachIndexed
 
-        val text = normalizeTimedText(line.substring(segmentStart, segmentEnd).trim())
+        val text = line.substring(segmentStart, segmentEnd).trim()
         if (text.isBlank()) return@forEachIndexed
 
         pendingTimeTags.mapNotNullTo(segments) { pendingMatch ->
             val timeMs = parseTimeTag(pendingMatch) ?: return@mapNotNullTo null
-            TimedTextSegment(timeMs, text)
+            TimedTextSegment(timeMs, text, isPlainLine = (matches.size == 1) && (match.range.first == 0))
         }
         pendingTimeTags.clear()
     }

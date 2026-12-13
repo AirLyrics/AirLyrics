@@ -2175,7 +2175,10 @@ mod tests {
         )
         .expect("automatic lookup");
         assert!(result.lrc.is_some());
-        assert!(result.word_by_word.iter().any(|line| line.segments.len() > 1));
+        assert!(result
+            .word_by_word
+            .iter()
+            .any(|line| line.segments.len() > 1));
     }
 
     #[tokio::test]

@@ -33,48 +33,77 @@ internal object LyricsDirectoryMigration {
         checkActive()
         if (LyricsStoragePaths.getLyricsDirUri(context) == uri) return DirectoryChangeResult.UNCHANGED
 
-        val createdFiles = mutableListOf<DocumentFile>()
-        var createdDirectory: DocumentFile? = null
         return try {
-            val library = readLibrary(context)
-            if (library.isEmpty) {
-                checkActive()
-                check(LyricsStoragePaths.validateLyricsDir(context, uri))
-                checkActive()
-                check(LyricsStoragePaths.saveLyricsDirUri(context, uri))
-                return DirectoryChangeResult.CHANGED
+            val source = readLibrary(context).takeUnless { it.isEmpty }
+            val ready = prepareTarget(context, uri, source, checkActive) {
+                check(LyricsStoragePaths.saveLyricsDirUri(context, uri, preserveSelectionScope = source != null))
             }
-
-            val target = checkNotNull(DocumentFile.fromTreeUri(context, uri))
-            check(target.isDirectory && target.canRead() && target.canWrite())
-            if (listChildren(context, target.uri).isNotEmpty()) return DirectoryChangeResult.TARGET_NOT_EMPTY
-
-            checkActive()
-            val managed = checkNotNull(target.createDirectory(MANAGED_LYRICS_DIR))
-            createdDirectory = managed
-            check(managed.name == MANAGED_LYRICS_DIR && managed.canRead() && managed.canWrite())
-            val managedUris = library.managedLyrics.map { copy(context, it, managed, createdFiles, checkActive) }
-            val rootUris = library.rootLyrics.map { copy(context, it, target, createdFiles, checkActive) }
-            val indexUri = if (library.index != null) {
-                copy(context, library.index, target, createdFiles, checkActive)
-            } else {
-                val index = createFile(target, INDEX_FILE_NAME, createdFiles)
-                checkNotNull(context.contentResolver.openOutputStream(index.uri, "wt")).use { it.write(emptyIndex) }
-                val expected = MessageDigest.getInstance("SHA-256").digest(emptyIndex)
-                check(digest(context, index.uri, checkActive).contentEquals(expected))
-                index.uri
-            }
-
-            check(listChildren(context, managed.uri).map { it.uri }.toSet() == managedUris.toSet())
-            check(listChildren(context, target.uri).map { it.uri }.toSet() == (rootUris + managed.uri + indexUri).toSet())
-            checkActive()
-            check(LyricsStoragePaths.saveLyricsDirUri(context, uri, preserveSelectionScope = true))
-            DirectoryChangeResult.CHANGED
+            if (ready) DirectoryChangeResult.CHANGED else DirectoryChangeResult.TARGET_NOT_EMPTY
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
-            cleanDestination(context, createdFiles, createdDirectory)
-            if (error is CancellationException) throw error
             Log.w(TAG, "Unable to change lyrics directory", error)
             DirectoryChangeResult.FAILED
+        }
+    }
+
+    fun validate(context: Context, uri: Uri): Boolean = runCatching {
+        prepareTarget(context, uri, source = null, checkActive = {}) {}
+    }.getOrDefault(false)
+
+    private fun prepareTarget(
+        context: Context,
+        uri: Uri,
+        source: Library?,
+        checkActive: () -> Unit,
+        onReady: () -> Unit,
+    ): Boolean {
+        checkActive()
+        val target = checkNotNull(DocumentFile.fromTreeUri(context, uri))
+        check(target.isDirectory && target.canRead() && target.canWrite())
+        val existing = listChildren(context, target.uri)
+        if (source != null && existing.isNotEmpty()) return false
+
+        val createdFiles = mutableListOf<DocumentFile>()
+        var createdDirectory: DocumentFile? = null
+        try {
+            val existingManaged = existing.firstOrNull { it.name == MANAGED_LYRICS_DIR }
+            val managed = if (existingManaged == null) {
+                checkNotNull(target.createDirectory(MANAGED_LYRICS_DIR)).also { createdDirectory = it }
+            } else {
+                check(existingManaged.isDirectory)
+                checkNotNull(target.findFile(MANAGED_LYRICS_DIR))
+            }
+            check(managed.name == MANAGED_LYRICS_DIR && managed.canRead() && managed.canWrite())
+            val managedUris = source?.managedLyrics.orEmpty().map { copy(context, it, managed, createdFiles, checkActive) }
+            val rootUris = source?.rootLyrics.orEmpty().map { copy(context, it, target, createdFiles, checkActive) }
+            val existingIndex = existing.firstOrNull { it.name == INDEX_FILE_NAME }
+            val indexUri = when {
+                existingIndex != null -> {
+                    check(!existingIndex.isDirectory)
+                    checkNotNull(context.contentResolver.openInputStream(existingIndex.uri)).use { it.read() }
+                    existingIndex.uri
+                }
+                source?.index != null -> copy(context, source.index, target, createdFiles, checkActive)
+                else -> {
+                    val index = createFile(target, INDEX_FILE_NAME, createdFiles)
+                    checkNotNull(context.contentResolver.openOutputStream(index.uri, "wt")).use { it.write(emptyIndex) }
+                    val expected = MessageDigest.getInstance("SHA-256").digest(emptyIndex)
+                    check(digest(context, index.uri, checkActive).contentEquals(expected))
+                    index.uri
+                }
+            }
+
+            val contents = listChildren(context, managed.uri)
+            if (existingManaged == null) check(contents.map { it.uri }.toSet() == managedUris.toSet())
+            val expectedRoot = existing.map { it.uri } + rootUris + managed.uri + indexUri
+            check(listChildren(context, target.uri).map { it.uri }.toSet() == expectedRoot.toSet())
+            checkActive()
+            onReady()
+            return true
+        } catch (error: Exception) {
+            cleanDestination(context, createdFiles, createdDirectory)
+            throw error
         }
     }
 
@@ -101,8 +130,7 @@ internal object LyricsDirectoryMigration {
         return Library(
             rootLyrics = rootEntries.filter { !it.isDirectory && LyricsFileNaming.isReadableLyricsFile(it.name) },
             managedLyrics = managedEntries.filter {
-                !it.isDirectory && (it.name in indexedNames || LyricsFileNaming.isReadableLyricsFile(it.name) ||
-                    LyricsFileNaming.isWordByWordLyricsFile(it.name))
+                !it.isDirectory && LyricsFileNaming.isManagedLyricsCandidate(it.name, indexedNames)
             },
             index = index,
             hasIndexedLyrics = indexedNames.isNotEmpty()

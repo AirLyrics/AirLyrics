@@ -299,7 +299,7 @@ internal object LyricsFileStore {
                 ?.listFiles()
                 .orEmpty()
                 .filter { file ->
-                    file.isFile && isManagedLyricsCandidate(file.name, indexedFileNames)
+                    file.isFile && LyricsFileNaming.isManagedLyricsCandidate(file.name, indexedFileNames)
                 }
             val legacyFiles = root.listFiles().filter { file ->
                 file.isFile && LyricsFileNaming.isLegacyPlainLyricsFile(file.name)
@@ -321,7 +321,7 @@ internal object LyricsFileStore {
         return runCatching {
             val root = LyricsStoragePaths.fallbackLyricsDir(context)
             val managedFiles = File(root, MANAGED_LYRICS_DIR).listFiles().orEmpty()
-                .filter { file -> file.isFile && isManagedLyricsCandidate(file.name, indexedFileNames) }
+                .filter { file -> file.isFile && LyricsFileNaming.isManagedLyricsCandidate(file.name, indexedFileNames) }
             val legacyFiles = root.listFiles().orEmpty()
                 .filter { file -> file.isFile && LyricsFileNaming.isLegacyPlainLyricsFile(file.name) }
             val candidates = (managedFiles + legacyFiles).distinctBy { it.absolutePath }
@@ -332,12 +332,6 @@ internal object LyricsFileStore {
         }.getOrElse {
             DeleteAllFilesResult(foundAny = indexedFileNames.isNotEmpty(), deletedAll = false)
         }
-    }
-
-    private fun isManagedLyricsCandidate(fileName: String?, indexedFileNames: Set<String>): Boolean {
-        return (fileName != null && fileName in indexedFileNames) ||
-            LyricsFileNaming.isLineLrcFile(fileName) ||
-            LyricsFileNaming.isWordByWordLyricsFile(fileName)
     }
 }
 

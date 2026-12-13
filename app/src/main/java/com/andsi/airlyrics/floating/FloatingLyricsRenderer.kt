@@ -65,6 +65,7 @@ internal class FloatingLyricsRenderer(
     fun setLyricsAccess(value: LyricsAccess?, attribution: LyricsAttribution? = value?.attribution) {
         expiryHandler.removeCallbacks(expiryCheck)
         access = value
+        if (this.attribution != attribution) lastRenderedText = null
         this.attribution = attribution
         value?.let { expiryHandler.postDelayed(expiryCheck, (it.expiresAtMs - System.currentTimeMillis()).coerceAtLeast(0)) }
     }
@@ -196,28 +197,16 @@ internal class FloatingLyricsRenderer(
         currentPlainLines = LrcParser.parseWithTranslation(lineLrc, translatedLrc)
         currentWordByWordLines = wordByWordLines.filterNot { it.isBackground }
         backgroundLines = wordByWordLines.filter { it.isBackground }
-        rebuildInterludes()
         currentMessage = emptyText
-        val availability = if (hasRenderableLyrics()) {
-            ParsedLyricsAvailability.AVAILABLE
-        } else {
-            ParsedLyricsAvailability.EMPTY
+        if (!hasRenderableLyrics()) {
+            clearTimeline()
+            setTextImmediately(emptyText())
+            return ParsedLyricsAvailability.EMPTY
         }
 
-        if (availability == ParsedLyricsAvailability.AVAILABLE && renderInterlude(force = true)) {
-            return availability
-        }
-
-        val text = if (availability == ParsedLyricsAvailability.AVAILABLE) {
-            renderAtCurrentPosition().takeIf { it.isNotBlankText() }
-                ?: renderPlainTextAtIndex(0).takeIf { it.isNotBlankText() }
-                ?: emptyText()
-        } else {
-            emptyText()
-        }
-
-        setTextImmediately(text)
-        return availability
+        rebuildInterludes()
+        if (!renderInterlude(force = true)) setTextImmediately(renderAtCurrentPosition())
+        return ParsedLyricsAvailability.AVAILABLE
     }
 
     fun tick() {
@@ -225,10 +214,7 @@ internal class FloatingLyricsRenderer(
         if (currentPlainLines.isEmpty() && currentWordByWordLines.isEmpty()) return
 
         if (renderInterlude()) return
-        val text = renderAtCurrentPosition()
-        if (text.isNotBlankText() || usesLineEffects() || displayedInterlude != null) {
-            setTextWithOptionalAnimation(text)
-        }
+        setTextWithOptionalAnimation(renderAtCurrentPosition())
     }
 
     fun isWordByWordActive(): Boolean {
@@ -243,10 +229,7 @@ internal class FloatingLyricsRenderer(
         val text = if (currentPlainLines.isEmpty() && currentWordByWordLines.isEmpty()) {
             currentMessage?.invoke() ?: return
         } else {
-            renderAtCurrentPosition().takeIf { it.isNotBlankText() }
-                ?: renderPlainTextAtIndex(0).takeIf { it.isNotBlankText() }
-                ?: currentMessage?.invoke()
-                ?: return
+            renderAtCurrentPosition()
         }
         setTextImmediately(text, preserveTextAnimation)
     }
@@ -404,7 +387,8 @@ internal class FloatingLyricsRenderer(
             }
         }
 
-        return ""
+        return if (currentPlainLines.isNotEmpty()) renderPlainTextAtIndex(0)
+        else currentMessage?.invoke().orEmpty()
     }
 
     private fun renderPlainTextAtIndex(index: Int): CharSequence {
@@ -711,14 +695,12 @@ internal class FloatingLyricsRenderer(
             resetTextAnimationState(view)
         }
         val renderedText = credited(text)
-        val recolorable = renderedText is Spanned && isWordByWordActive() && renderedText.hasRecolorableStyles()
-        // Mark the live buffer after assignment so spans installed by TextView can stay in place.
+        val recolorable = text is Spanned && text.isNotEmpty() && isWordByWordActive() && text.hasRecolorableStyles()
+        // Only the lyric prefix changes color. Keep the attribution and its links outside that range.
         val bufferType = if (recolorable) TextView.BufferType.SPANNABLE else TextView.BufferType.NORMAL
         view.setText(renderedText, bufferType)
         if (recolorable) {
-            (view.text as? Spannable)?.let { buffer ->
-                buffer.setSpan(RecolorableLyrics, 0, buffer.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-            }
+            (view.text as? Spannable)?.setSpan(RecolorableLyrics, 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         lastRenderedText = textKey
         displayedInterlude = null
@@ -729,6 +711,7 @@ internal class FloatingLyricsRenderer(
         val textKey = text.toString()
         val isWordByWordTick = isWordByWordActive()
         val sameLyrics = displayedInterlude == null && textKey == lastRenderedText
+        if (sameLyrics && text.isEmpty()) return
         if (usesSpicyLines()) {
             val view = textViewProvider()!!
             if (!sameLyrics || !sameSpicyLineSpans(view.text, text)) setTextImmediately(text)
@@ -751,7 +734,7 @@ internal class FloatingLyricsRenderer(
                 return
             }
         }
-        if (isWordByWordTick && sameLyrics && attribution == null && updateHighlightColors(text)) {
+        if (isWordByWordTick && sameLyrics && updateHighlightColors(text)) {
             updateSpicyPlayback()
             return
         }
@@ -771,15 +754,15 @@ internal class FloatingLyricsRenderer(
     private fun updateHighlightColors(text: CharSequence): Boolean {
         val next = text as? Spanned ?: return false
         val current = textViewProvider()?.text as? Spannable ?: return false
-        if (current.getSpanStart(RecolorableLyrics) < 0 || !TextUtils.equals(current, next) ||
-            !next.hasRecolorableStyles()
+        if (current.getSpanEnd(RecolorableLyrics) != next.length ||
+            !TextUtils.regionMatches(current, 0, next, 0, next.length) || !next.hasRecolorableStyles()
         ) return false
 
         val currentHalos = current.getSpans(0, current.length, SpicyLyricsSpan::class.java)
         val nextHalos = next.getSpans(0, next.length, SpicyLyricsSpan::class.java)
         if (!sameSpans(current, currentHalos, next, nextHalos, ::sameWordAnimationSpan)) return false
 
-        val currentColors = current.getSpans(0, current.length, ForegroundColorSpan::class.java)
+        val currentColors = current.getSpans(0, next.length, ForegroundColorSpan::class.java)
         val nextColors = next.getSpans(0, next.length, ForegroundColorSpan::class.java)
         if (!sameSpans(current, currentColors, next, nextColors) { a, b -> a.foregroundColor == b.foregroundColor }) {
             currentColors.forEach(current::removeSpan)

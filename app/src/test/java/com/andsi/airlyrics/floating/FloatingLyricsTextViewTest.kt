@@ -7,9 +7,11 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.style.URLSpan
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ApplicationProvider
+import com.andsi.airlyrics.core.model.LyricsAttribution
 import com.andsi.airlyrics.core.model.LyricsInterludeSettings
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import com.andsi.airlyrics.lyrics.WordByWordLine
@@ -164,6 +166,45 @@ class FloatingLyricsTextViewTest {
     }
 
     @Test
+    fun classicHighlightUpdatesWithoutReplacingTheCreditOrItsLink() {
+        val view = FloatingLyricsTextView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(240, 96)
+            textSize = 24f
+            setTextColor(Color.WHITE)
+        }
+        val clock = PlaybackClock { 0L }
+        val renderer = FloatingLyricsRenderer(
+            textViewProvider = { view },
+            playbackClock = clock,
+            wordByWordLyricsEnabledProvider = { true },
+            wordByWordHighlightColorProvider = { Color.RED },
+        )
+        val url = "https://example.com/song"
+        renderer.setLyricsAccess(null, LyricsAttribution("Unison", providerUrl = url))
+        clock.update(positionMs = 1_000L, isPlaying = false)
+        renderer.parseAndShow(
+            lineLrc = "[00:01.00]Sing",
+            wordByWordLines = listOf(WordByWordLine(1000, 3000, "Sing", listOf(WordByWordSegment("Sing", 1000, 3000)))),
+            emptyText = "",
+        )
+        view.measure(exactly(240), exactly(96))
+        view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+        val layout = requireNotNull(view.layout)
+        val text = view.text as Spanned
+        val before = renderPixels(view)
+        renderer.tick()
+        assertSame(text, view.text)
+        clock.update(positionMs = 2_500L, isPlaying = false)
+        renderer.tick()
+        assertSame(layout, view.layout)
+        assertSame(text, view.text)
+        assertEquals("Sing\nUnison", text.toString())
+        assertEquals(url, text.getSpans(5, text.length, URLSpan::class.java).single().url)
+        assertTrue(renderPixels(view).count { Color.red(it) > Color.green(it) } >
+            before.count { Color.red(it) > Color.green(it) })
+    }
+
+    @Test
     fun interludeDotsLightUpInSequenceWithinTheSameLayout() {
         val view = FloatingLyricsTextView(context).apply {
             textSize = 24f
@@ -212,6 +253,10 @@ class FloatingLyricsTextViewTest {
 
         clock.update(positionMs = 0L, isPlaying = true)
         renderer.parseAndShow("[00:08.999]Short intro", emptyText = "empty")
+        assertEquals("Short intro", view.text.toString())
+        renderer.tick()
+        assertEquals("Short intro", view.text.toString())
+        renderer.refresh()
         assertEquals("Short intro", view.text.toString())
 
         renderer.parseAndShow("[ti:Song]\n[00:01.00]\n[00:09.00]First lyric", emptyText = "empty")
