@@ -1,3 +1,24 @@
+v1.2.12 - 2026-12-13
+
+Added
+- Search Unison for lyrics.
+- Get word-by-word lyrics from LRCLIB and Musixmatch.
+- Rotate the floating window.
+- Save the current style as a preset.
+- Choose the order of lyrics and translations.
+- Try the Pop-in and Six Seven word animations. You can also hide unsung words.
+- Add interlude animations.
+- Add a few weird tips.
+
+Improved
+- Drag a slider for a live preview or tap its value to adjust it.
+- Copy saved lyrics automatically when switching folders.
+- Add and refine animations and update some settings layouts.
+
+Fixed
+- Fix clipping in the floating window and missing lines in imported LRC files.
+
+
 v1.2.11 - 2026-11-27
 
 Added

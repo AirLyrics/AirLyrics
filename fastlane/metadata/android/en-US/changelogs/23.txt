@@ -1,0 +1,13 @@
+v1.2.12
+• Add Unison as a source.
+• Get word timing from LRCLIB and Musixmatch.
+• Rotate the overlay.
+• Save your style as a preset.
+• Choose the order of lyrics and translations.
+• Try Pop-in and Six Seven animations. Hide unsung words.
+• Add interlude animations.
+• Add a few weird tips.
+• Drag sliders to preview. Tap a value to edit.
+• Copy lyrics automatically when switching folders.
+• Add and refine animations. Update settings layouts.
+• Fix clipped lyrics and missing lines in LRC imports.

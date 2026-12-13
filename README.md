@@ -53,7 +53,7 @@ For more settings and help with common problems, see the [User Guide](docs/USER_
 ## Features
 
 - **Floating lyrics**: Uses the system’s MediaSession to detect the selected player’s track and playback state. Lyrics update when the track changes and can hide automatically on pause.
-- **Word-by-word highlighting and appearance**: Lyrics with word timings highlight in sync. Import fonts, save color swatches, and preview highlighting, glow, and lyric transitions in real time.
+- **Word-by-word highlighting and appearance**: Highlight words as they’re sung. Rotate the window, import fonts, save swatches, and preview effects before saving a custom preset.
 - **Search and import**: Search by title, artist, or album and preview results before applying them, or import local lyrics in LRC or TTML format.
 - **Editing and timing**: Edit an entire song’s lyrics, adjust timing line by line or word by word, and save an overall timing offset for each song.
 

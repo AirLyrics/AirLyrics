@@ -47,7 +47,10 @@ When the user searches lyrics online, AirLyrics sends the search request require
 
 To match alternate titles, automatic lookups through NetEase Cloud Music, Musixmatch, or LRCLIB may also query the iTunes catalog and QQ Music. Some manual searches also use the iTunes catalog to match titles. The iTunes requests may include the song title, artist, or catalog identifiers. QQ Music requests may include the song title or track ID. These services also receive the requesting IP address.
 
-Word-by-word searches connect directly to NetEase Cloud Music, Kugou, or QQ Music. Requests may include your query, the selected song ID or hash, and the provider's lyric ID and access key.
+When you select Unison, AirLyrics sends the search terms or the song title and artist directly to
+Unison. Automatic lookups may include the album and duration. Previews use the selected lyric version ID.
+
+The **Try word-synced search** option connects directly to NetEase Cloud Music, Kugou, or QQ Music. Requests may include your query, the selected song ID or hash, and the provider's lyric ID and access key.
 
 Except for Apple Music account requests, AirLyrics does not add account tokens, analytics identifiers, or advertising identifiers to lyrics searches.
 

@@ -1,17 +1,19 @@
-v1.2.11 - 2026-11-27
+v1.2.12 - 2026-12-13
 
 Added
-- Edit a song's lyrics all at once.
-- Copy lyrics or translations from search previews.
-- Blur the floating window background on supported devices.
-- Tap the version number in About for release notes and in-app updates.
+- Search Unison for lyrics.
+- Get word-by-word lyrics from LRCLIB and Musixmatch.
+- Rotate the floating window.
+- Save the current style as a preset.
+- Choose the order of lyrics and translations.
+- Try the Pop-in and Six Seven word animations. You can also hide unsung words.
+- Add interlude animations.
+- Add a few weird tips.
 
 Improved
-- Import TTC fonts and use floating text as small as 4 sp.
-- Adjust narrow and wide layouts, lyrics search transitions, and floating settings.
-- Update the layout of the font and font color settings.
-- Reuse saved swatches across color settings.
-- Adjust Undo behavior and layout.
+- Drag a slider for a live preview or tap its value to adjust it.
+- Copy saved lyrics automatically when switching folders.
+- Add and refine animations and update some settings layouts.
 
-Changed
-- Remove two lyric transitions.
+Fixed
+- Fix clipping in the floating window and missing lines in imported LRC files.

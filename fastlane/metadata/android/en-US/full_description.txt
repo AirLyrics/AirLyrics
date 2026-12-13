@@ -4,7 +4,7 @@ Follow playback and hide on pause
 After you select a player and turn on the overlay, AirLyrics uses Android MediaSession to automatically detect the current track and playback state. When tracks change, the overlay updates if matching lyrics are available. With auto-hide enabled, the overlay hides on pause and returns when playback resumes.
 
 Word-by-word highlighting and adjustable effects
-When lyrics include word timings, each word is highlighted in sync with playback. Import fonts, save color swatches, and adjust the highlight color and glow. Preview word-by-word effects and line transitions in real time.
+When lyrics include word timings, each word lights up as it’s sung. Rotate the window, import fonts, and preview colors, glow, and animations in real time. Save your favorite styles as presets.
 
 Search, preview, and import
 Search for lyrics by song title, artist, or album, and preview results before applying them. You can also import local lyrics in LRC or TTML format.

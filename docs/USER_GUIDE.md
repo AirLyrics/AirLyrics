@@ -37,6 +37,12 @@ playback in your music app and check **Notification access**.
   screen, freeform windows, and picture-in-picture count as visible.
 - Use **Lyrics offset** to adjust timing for the current song. AirLyrics saves the offset separately
   from the source file.
+- Set **Window layout > Rotation angle** to tilt the window. Drag a slider to preview the change
+  or tap its value to enter a number.
+- Tap **Preset > New** to save the current style. Touch and hold a custom preset to delete it.
+- In **Content**, choose one of the two **Both** layouts to put the translation above or below the original.
+- In **Word-by-word lyrics**, choose a style or turn on **Hide unsung words**.
+- Under **Interlude animation**, set **Lyrics gap** to show dots between lines that are far enough apart.
 - In **Highlight effects**, adjust the highlight color and the strength and spread of the glow.
 - In **Font**, import, preview, and manage custom fonts, including TTC collections.
 - On supported devices, use **Blur amount** to adjust the window's background blur.
@@ -55,9 +61,10 @@ Import LRC or TTML files for timed lyrics, including word-by-word lyrics. You ca
 to save, read, and edit plain text lyrics in the app. The floating window requires timed lyrics.
 For examples, see [Lyrics Format](LYRICS_FORMAT.md).
 
-Uninstalling AirLyrics deletes its default lyrics folder. To use a different location, find
-**Local lyrics folder**, tap **Choose lyrics save folder**, and select a folder in Android's file
-picker.
+Uninstalling AirLyrics deletes its default lyrics folder. To change folders, tap
+**Local lyrics folder > Choose lyrics save folder**. If you already have saved lyrics, choose an
+empty folder. AirLyrics copies the lyrics and keeps your song matches. The originals stay in the
+previous folder.
 
 ### Edit saved lyrics
 
@@ -114,9 +121,9 @@ On the NetEase source page, tap **Try word-synced search** to search NetEase Clo
 and QQ Music. Choose a recording, then a lyric version to preview and apply. Album and duration are
 optional. Enter the duration as `min:sec`. Tap **Try to fetch more results** to load more recordings.
 
-Spicy Lyrics and Apple Music can also return word-by-word lyrics when timing is available. On the
-Spicy source page, tap **Search by Spotify ID** and paste a Spotify track link or a 22-character
-track ID. AirLyrics can use the current track ID when Spotify provides it.
+Unison, LRCLIB, Musixmatch, Spicy Lyrics, and Apple Music can return word-by-word lyrics when
+available. On the Spicy source page, tap **Search by Spotify ID** and paste a Spotify track link
+or a 22-character track ID. AirLyrics can use the current track ID when Spotify provides it.
 
 ## App updates
 
