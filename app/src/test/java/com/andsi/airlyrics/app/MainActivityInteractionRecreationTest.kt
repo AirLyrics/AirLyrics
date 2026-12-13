@@ -88,6 +88,35 @@ class MainActivityInteractionRecreationTest {
         assertTrue(descendants(activity.window.decorView).none { it.contentDescription == activity.getString(R.string.ui_undo) })
     }
 
+    @Test fun newPresetSurvivesActivityRecreationWithoutSavingAgain() {
+        floatingPage()
+        val tile = descendants(activity.window.decorView).single {
+            it.getTag(R.id.interaction_anchor) == "panel:PRESET"
+        }
+        assertTrue(tile.performClick())
+        settle()
+        val host = activity.graph.uiHost
+        val initial = host.floatingPresets()
+        val create = action(R.string.ui_save_current_preset)
+        assertTrue(create.performClick())
+        val snapshot = host.floatingStyle()
+        controller.recreate()
+        settle()
+
+        assertEquals(FloatingPanelId.PRESET, activity.graph.viewModel.interactions.panel)
+        val restored = activity.graph.uiHost
+        val presets = restored.floatingPresets()
+        assertEquals(initial.size + 1, presets.size)
+        assertEquals(snapshot.presetName, presets.last().key)
+        assertEquals(snapshot, restored.floatingStyle())
+        val title = activity.getString(R.string.ui_saved_preset_name, 1)
+        val saved = descendants(activity.window.decorView).asSequence().filterIsInstance<TextView>()
+            .filter { it.isClickable }
+            .single { it.text.toString() == title }
+        assertTrue(saved.isSelected)
+        assertTrue(action(R.string.ui_save_current_preset).isEnabled)
+    }
+
     @Test fun floatingPageScrollSurvivesRecreation() {
         floatingPage()
         val scroll = descendants(activity.window.decorView).filterIsInstance<ScrollView>().first()

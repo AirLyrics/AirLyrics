@@ -116,6 +116,24 @@ class FloatingLyricsFontStoreTest {
     }
 
     @Test
+    fun savedPresetRestoresTheOriginalImportOrFallsBackWhenItIsGone() {
+        val first = importFixture("Preset font.ttf")
+        val other = importFixture("Other font.ttf")
+        assertTrue(FloatingLyricsFontStore.selectFont(context, first.id))
+        val preset = FloatingLyricsStyleStore.savePreset(context)
+        assertTrue(FloatingLyricsFontStore.selectFont(context, other.id))
+        FloatingLyricsStyleStore.applyPreset(context, preset.key)
+        assertEquals(first.id, FloatingLyricsStyleStore.getStyle(context).customFontId)
+
+        assertTrue(FloatingLyricsFontStore.removeFont(context, first.id))
+        assertTrue(FloatingLyricsFontStore.selectFont(context, other.id))
+        val fallback = FloatingLyricsStyleStore.getPresetDefaults(context, preset.key)
+        assertEquals("system_default", fallback.fontId)
+        FloatingLyricsStyleStore.applyPreset(context, preset.key)
+        assertEquals(fallback, FloatingLyricsStyleStore.getStyle(context))
+    }
+
+    @Test
     fun staleCustomSelectionWithoutIdentityCannotSelectAnUnrelatedImport() {
         importFixture("New unrelated font.ttf")
         val default = FloatingLyricsStyleStore.getStyle(context)

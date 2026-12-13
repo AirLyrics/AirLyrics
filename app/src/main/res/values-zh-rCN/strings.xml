@@ -364,6 +364,11 @@
     <string name="ui_shown">已显示</string>
     <string name="ui_size">大小</string>
     <string name="ui_skin_preset">预设</string>
+    <string name="ui_new_preset">新建</string>
+    <string name="ui_save_current_preset">将当前样式保存为新预设</string>
+    <string name="ui_saved_preset_name">预设 %1$d</string>
+    <string name="ui_delete_preset_confirm">删除“%1$s”？</string>
+    <string name="ui_delete_preset_message">当前样式会保留。</string>
     <string name="ui_skipping_next">切到下一首</string>
     <string name="ui_skipping_previous">切到上一首</string>
     <string name="ui_skipping_queue">切换队列</string>

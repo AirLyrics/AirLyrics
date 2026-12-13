@@ -6,16 +6,14 @@ import androidx.annotation.StringRes
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.FloatingLyricsFontFamily
 import com.andsi.airlyrics.core.model.FloatingLyricsFontWeight
+import com.andsi.airlyrics.core.model.FloatingLyricsPreset
 
 internal fun Context.localizedFloatingPresetTitle(key: String): String =
-    getString(floatingPresetTitleRes(key))
-
-@StringRes
-internal fun floatingPresetTitleRes(key: String): Int = when (key) {
-    "subtitle" -> R.string.ui_clean_letters
-    "bubble" -> R.string.ui_vinyl_bubble
-    else -> R.string.ui_vinyl_bubble
-}
+    when (val preset = FloatingLyricsPreset.fromKey(key)) {
+        FloatingLyricsPreset.Clean -> getString(R.string.ui_clean_letters)
+        FloatingLyricsPreset.Vinyl -> getString(R.string.ui_vinyl_bubble)
+        is FloatingLyricsPreset.Saved -> getString(R.string.ui_saved_preset_name, preset.number)
+    }
 
 internal fun Context.localizedFloatingGravityTitle(gravity: Int): String =
     getString(floatingGravityTitleRes(gravity))

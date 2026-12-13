@@ -1,6 +1,7 @@
 package com.andsi.airlyrics.settings.store
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Color
 import android.view.Gravity
 import com.andsi.airlyrics.core.model.FloatingPosition
@@ -19,6 +20,7 @@ object FloatingLyricsStyleStore {
     private const val PREFS_NAME = "floating_lyrics_style"
 
     private const val KEY_PRESET = "preset"
+    private const val KEY_LAST_PRESET_NUMBER = "last_preset_number"
     private const val KEY_TEXT_SIZE = "text_size"
     private const val KEY_TEXT_COLOR = "text_color"
     // Persisted compatibility contract. Do not change the serialized value.
@@ -57,28 +59,16 @@ object FloatingLyricsStyleStore {
     private const val DEFAULT_Y = 300
     private const val CURRENT_VERTICAL_POSITION_VERSION = 1
 
-    const val PRESET_SUBTITLE = "subtitle"
-    const val PRESET_BUBBLE = "bubble"
-    const val DEFAULT_PRESET = PRESET_BUBBLE
+    val PRESET_SUBTITLE = FloatingLyricsPreset.Clean.key
+    val PRESET_BUBBLE = FloatingLyricsPreset.Vinyl.key
+    val DEFAULT_PRESET = PRESET_BUBBLE
 
-    private data class PresetValues(
-        val key: String,
-        val textColor: Int = Color.WHITE,
-        val wordByWordHighlightColor: Int = Color.rgb(120, 220, 255),
-        val shadowColor: Int = Color.BLACK,
-        val shadowRadius: Float,
-        val backgroundEnabled: Boolean,
-        val backgroundColor: Int,
-        val backgroundAlpha: Int,
-        val cornerRadiusDp: Int,
-        val paddingHorizontalDp: Int,
-        val paddingVerticalDp: Int,
-        val maxWidthPercent: Int,
-        val gravity: Int = Gravity.CENTER
-    )
-
-    private val bubblePresetValues = PresetValues(
-        key = PRESET_BUBBLE,
+    private val bubble = FloatingLyricsStyle(
+        presetName = PRESET_BUBBLE,
+        textSizeSp = FloatingLyricsTextSize.DEFAULT_SP,
+        textColor = Color.WHITE,
+        wordByWordHighlightColor = Color.rgb(120, 220, 255),
+        shadowColor = Color.BLACK,
         shadowRadius = 8f,
         backgroundEnabled = true,
         backgroundColor = Color.rgb(10, 14, 24),
@@ -86,28 +76,55 @@ object FloatingLyricsStyleStore {
         cornerRadiusDp = 20,
         paddingHorizontalDp = 18,
         paddingVerticalDp = 10,
-        maxWidthPercent = 85
+        maxWidthPercent = 85,
+        gravity = Gravity.CENTER,
+    )
+    private val builtIns = mapOf(
+        FloatingLyricsPreset.Clean to bubble.copy(presetName = PRESET_SUBTITLE, backgroundEnabled = false),
+        FloatingLyricsPreset.Vinyl to bubble,
     )
 
-    private val presetValues = listOf(
-        bubblePresetValues.copy(
-            key = PRESET_SUBTITLE,
-            backgroundEnabled = false
-        ),
-        bubblePresetValues
-    ).associateBy { it.key }
+    private fun prefs(context: Context) = preferenceStore(context, PREFS_NAME)
 
-    val presets = listOf(
-        FloatingLyricsPreset(PRESET_SUBTITLE, "Clean letters"),
-        FloatingLyricsPreset(PRESET_BUBBLE, "Vinyl bubble")
-    )
+    private val FloatingLyricsPreset.Saved.prefix get() = "$key."
 
-    private fun prefs(context: Context): PreferenceStore {
-        return preferenceStore(context, PREFS_NAME)
+    private fun PreferenceStore.resolvePreset(key: String?): FloatingLyricsPreset {
+        val preset = FloatingLyricsPreset.fromKey(key)
+        if (preset !is FloatingLyricsPreset.Saved) return preset
+        return if (contains(preset.prefix + KEY_PRESET)) preset else FloatingLyricsPreset.Vinyl
     }
 
-    private fun normalizePreset(key: String?): String {
-        return if (key != null && presetValues.containsKey(key)) key else DEFAULT_PRESET
+    fun presets(context: Context): List<FloatingLyricsPreset> {
+        val saved = prefs(context).keys.mapNotNull { key ->
+            if (key.endsWith(".$KEY_PRESET")) {
+                FloatingLyricsPreset.fromKey(key.removeSuffix(".$KEY_PRESET")) as? FloatingLyricsPreset.Saved
+            } else null
+        }
+        return builtIns.keys.toList() + saved.sortedBy(FloatingLyricsPreset.Saved::number)
+    }
+
+    fun savePreset(context: Context): FloatingLyricsPreset.Saved = synchronized(FloatingLyricsFontStore.mutationLock) {
+        val store = prefs(context)
+        val saved = FloatingLyricsPreset.Saved(store.getInt(KEY_LAST_PRESET_NUMBER, 0) + 1)
+        val snapshot = getStyle(context)
+        store.edit {
+            writeStyle(snapshot, savedAs = saved)
+            putInt(KEY_LAST_PRESET_NUMBER, saved.number)
+            putString(KEY_PRESET, saved.key)
+        }
+        saved
+    }
+
+    fun removePreset(
+        context: Context,
+        preset: FloatingLyricsPreset.Saved,
+    ) = synchronized(FloatingLyricsFontStore.mutationLock) {
+        val store = prefs(context)
+        val prefix = preset.prefix
+        store.edit {
+            store.keys.filter { it.startsWith(prefix) }.forEach { remove(it) }
+            if (store.getString(KEY_PRESET) == preset.key) putString(KEY_PRESET, DEFAULT_PRESET)
+        }
     }
 
     fun isPreviewExpanded(context: Context): Boolean {
@@ -118,50 +135,55 @@ object FloatingLyricsStyleStore {
         prefs(context).setBoolean(KEY_PREVIEW_EXPANDED, expanded)
     }
 
-    fun getGlowStyle(context: Context): LyricsGlowStyle {
-        val prefs = prefs(context)
-        return LyricsGlowStyle(
-            prefs.getBoolean(KEY_GLOW_ENABLED, true),
-            prefs.getInt(KEY_GLOW_STRENGTH, 100),
-            prefs.getInt(KEY_GLOW_SPREAD, 100)
-        ).normalized()
-    }
+    fun getGlowStyle(context: Context) = prefs(context).readGlowStyle("")
+
+    private fun PreferenceStore.readGlowStyle(prefix: String) = LyricsGlowStyle(
+        getBoolean(prefix + KEY_GLOW_ENABLED, bubble.glow.enabled),
+        getInt(prefix + KEY_GLOW_STRENGTH, bubble.glow.strengthPercent),
+        getInt(prefix + KEY_GLOW_SPREAD, bubble.glow.spreadPercent),
+    ).normalized()
+
+    private fun PreferenceStore.readStyle(prefix: String = "") =
+        FloatingLyricsStyle(
+            presetName = resolvePreset(getString(prefix + KEY_PRESET)).key,
+            textSizeSp = FloatingLyricsTextSize.normalize(
+                getFloat(prefix + KEY_TEXT_SIZE, bubble.textSizeSp),
+            ),
+            textColor = getInt(prefix + KEY_TEXT_COLOR, bubble.textColor),
+            wordByWordHighlightColor = getInt(
+                prefix + KEY_WORD_BY_WORD_HIGHLIGHT_COLOR,
+                bubble.wordByWordHighlightColor,
+            ),
+            shadowColor = getInt(prefix + KEY_SHADOW_COLOR, bubble.shadowColor),
+            shadowRadius = getFloat(prefix + KEY_SHADOW_RADIUS, bubble.shadowRadius),
+            backgroundEnabled = getBoolean(prefix + KEY_BACKGROUND_ENABLED, bubble.backgroundEnabled),
+            backgroundColor = getInt(prefix + KEY_BACKGROUND_COLOR, bubble.backgroundColor),
+            backgroundAlpha = getInt(prefix + KEY_BACKGROUND_ALPHA, bubble.backgroundAlpha),
+            backgroundBlurPercent = getInt(prefix + KEY_BACKGROUND_BLUR, bubble.backgroundBlurPercent).coerceIn(0, 100),
+            cornerRadiusDp = getInt(prefix + KEY_CORNER_RADIUS, bubble.cornerRadiusDp),
+            paddingHorizontalDp = getInt(prefix + KEY_PADDING_HORIZONTAL, bubble.paddingHorizontalDp),
+            paddingVerticalDp = getInt(prefix + KEY_PADDING_VERTICAL, bubble.paddingVerticalDp),
+            maxWidthPercent = getInt(prefix + KEY_MAX_WIDTH_PERCENT, bubble.maxWidthPercent),
+            gravity = getInt(prefix + KEY_GRAVITY, bubble.gravity),
+            fontFamily = FloatingLyricsFontFamily.fromKey(
+                getString(prefix + KEY_FONT_FAMILY, bubble.fontFamily.key),
+            ),
+            fontWeight = FloatingLyricsFontWeight.normalize(
+                getInt(prefix + KEY_FONT_WEIGHT, bubble.fontWeight),
+            ),
+            glow = readGlowStyle(prefix),
+            customFontId = getString(prefix + KEY_CUSTOM_FONT_ID),
+            rotationDegrees = FloatingLyricsRotation.normalize(
+                getInt(prefix + KEY_ROTATION_DEGREES, bubble.rotationDegrees),
+            ),
+        )
 
     fun getStyle(context: Context): FloatingLyricsStyle = synchronized(FloatingLyricsFontStore.mutationLock) {
         val prefs = prefs(context)
-        val style = FloatingLyricsStyle(
-            presetName = normalizePreset(prefs.getString(KEY_PRESET, DEFAULT_PRESET)),
-            textSizeSp = FloatingLyricsTextSize.normalize(
-                prefs.getFloat(KEY_TEXT_SIZE, FloatingLyricsTextSize.DEFAULT_SP)
-            ),
-            textColor = prefs.getInt(KEY_TEXT_COLOR, Color.WHITE),
-            wordByWordHighlightColor = prefs.getInt(KEY_WORD_BY_WORD_HIGHLIGHT_COLOR, Color.rgb(120, 220, 255)),
-            shadowColor = prefs.getInt(KEY_SHADOW_COLOR, Color.BLACK),
-            shadowRadius = prefs.getFloat(KEY_SHADOW_RADIUS, 8f),
-            backgroundEnabled = prefs.getBoolean(KEY_BACKGROUND_ENABLED, true),
-            backgroundColor = prefs.getInt(KEY_BACKGROUND_COLOR, Color.rgb(10, 14, 24)),
-            backgroundAlpha = prefs.getInt(KEY_BACKGROUND_ALPHA, 170),
-            backgroundBlurPercent = prefs.getInt(KEY_BACKGROUND_BLUR, 0).coerceIn(0, 100),
-            cornerRadiusDp = prefs.getInt(KEY_CORNER_RADIUS, 20),
-            paddingHorizontalDp = prefs.getInt(KEY_PADDING_HORIZONTAL, 18),
-            paddingVerticalDp = prefs.getInt(KEY_PADDING_VERTICAL, 10),
-            maxWidthPercent = prefs.getInt(KEY_MAX_WIDTH_PERCENT, 85),
-            gravity = prefs.getInt(KEY_GRAVITY, Gravity.CENTER),
-            fontFamily = FloatingLyricsFontFamily.fromKey(
-                prefs.getString(KEY_FONT_FAMILY, FloatingLyricsFontFamily.SYSTEM_DEFAULT.key)
-            ),
-            fontWeight = FloatingLyricsFontWeight.normalize(
-                prefs.getInt(KEY_FONT_WEIGHT, FloatingLyricsFontWeight.DEFAULT)
-            ),
-            glow = getGlowStyle(context),
-            customFontId = prefs.getString(KEY_CUSTOM_FONT_ID),
-            rotationDegrees = FloatingLyricsRotation.normalize(
-                prefs.getInt(KEY_ROTATION_DEGREES, FloatingLyricsRotation.DEFAULT_DEGREES)
-            )
-        )
+        val style = prefs.readStyle()
         val available = FloatingLyricsFontStore.normalizeStyle(context, style)
-        if (available.fontFamily.key != prefs.getString(KEY_FONT_FAMILY,
-                FloatingLyricsFontFamily.SYSTEM_DEFAULT.key) || available.customFontId != style.customFontId) {
+        val storedFamily = prefs.getString(KEY_FONT_FAMILY, bubble.fontFamily.key)
+        if (available.fontFamily.key != storedFamily || available.customFontId != style.customFontId) {
             prefs.edit {
                 putString(KEY_FONT_FAMILY, available.fontFamily.key)
                 putString(KEY_CUSTOM_FONT_ID, available.customFontId)
@@ -170,80 +192,76 @@ object FloatingLyricsStyleStore {
         available
     }
 
-    fun getPresetDefaults(preset: String): FloatingLyricsStyle {
-        val values = presetValues[normalizePreset(preset)] ?: bubblePresetValues
-        return FloatingLyricsStyle(
-            presetName = values.key,
-            textSizeSp = FloatingLyricsTextSize.DEFAULT_SP,
-            textColor = values.textColor,
-            wordByWordHighlightColor = values.wordByWordHighlightColor,
-            shadowColor = values.shadowColor,
-            shadowRadius = values.shadowRadius,
-            backgroundEnabled = values.backgroundEnabled,
-            backgroundColor = values.backgroundColor,
-            backgroundAlpha = values.backgroundAlpha,
-            cornerRadiusDp = values.cornerRadiusDp,
-            paddingHorizontalDp = values.paddingHorizontalDp,
-            paddingVerticalDp = values.paddingVerticalDp,
-            maxWidthPercent = values.maxWidthPercent,
-            gravity = values.gravity,
-            fontFamily = FloatingLyricsFontFamily.SYSTEM_DEFAULT,
-            fontWeight = FloatingLyricsFontWeight.DEFAULT
-        )
+    fun getPresetDefaults(preset: String): FloatingLyricsStyle =
+        builtIns[FloatingLyricsPreset.fromKey(preset)] ?: bubble
+
+    private fun PreferenceStore.defaultsFor(preset: FloatingLyricsPreset): FloatingLyricsStyle =
+        if (preset is FloatingLyricsPreset.Saved) readStyle(preset.prefix) else getPresetDefaults(preset.key)
+
+    fun getPresetDefaults(
+        context: Context,
+        preset: String,
+    ): FloatingLyricsStyle = synchronized(FloatingLyricsFontStore.mutationLock) {
+        val store = prefs(context)
+        val defaults = store.defaultsFor(store.resolvePreset(preset))
+        if (defaults.fontFamily == FloatingLyricsFontFamily.SYSTEM_DEFAULT) defaults
+        else FloatingLyricsFontStore.normalizeStyle(context, defaults)
     }
 
     fun setStyle(context: Context, style: FloatingLyricsStyle) = synchronized(FloatingLyricsFontStore.mutationLock) {
+        val store = prefs(context)
         val available = FloatingLyricsFontStore.normalizeStyle(context, style)
-        prefs(context).edit {
-            putString(KEY_PRESET, normalizePreset(style.presetName))
-            putFloat(KEY_TEXT_SIZE, FloatingLyricsTextSize.normalize(style.textSizeSp))
-            putInt(KEY_TEXT_COLOR, style.textColor)
-            putInt(KEY_WORD_BY_WORD_HIGHLIGHT_COLOR, style.wordByWordHighlightColor)
-            val glow = style.glow.normalized()
-            putBoolean(KEY_GLOW_ENABLED, glow.enabled)
-            putInt(KEY_GLOW_STRENGTH, glow.strengthPercent)
-            putInt(KEY_GLOW_SPREAD, glow.spreadPercent)
-            putInt(KEY_SHADOW_COLOR, style.shadowColor)
-            putFloat(KEY_SHADOW_RADIUS, style.shadowRadius)
-            putBoolean(KEY_BACKGROUND_ENABLED, style.backgroundEnabled)
-            putInt(KEY_BACKGROUND_COLOR, style.backgroundColor)
-            putInt(KEY_BACKGROUND_ALPHA, style.backgroundAlpha)
-            putInt(KEY_BACKGROUND_BLUR, style.backgroundBlurPercent.coerceIn(0, 100))
-            putInt(KEY_CORNER_RADIUS, style.cornerRadiusDp)
-            putInt(KEY_PADDING_HORIZONTAL, style.paddingHorizontalDp)
-            putInt(KEY_PADDING_VERTICAL, style.paddingVerticalDp)
-            putInt(KEY_MAX_WIDTH_PERCENT, style.maxWidthPercent)
-            putInt(KEY_ROTATION_DEGREES, FloatingLyricsRotation.normalize(style.rotationDegrees))
-            putInt(KEY_GRAVITY, style.gravity)
-            putString(KEY_FONT_FAMILY, available.fontFamily.key)
-            putString(KEY_CUSTOM_FONT_ID, available.customFontId)
-            putInt(KEY_FONT_WEIGHT, FloatingLyricsFontWeight.normalize(style.fontWeight))
-        }
+        val key = store.resolvePreset(style.presetName).key
+        val normalized = if (key == available.presetName) available else available.copy(presetName = key)
+        store.edit { writeStyle(normalized) }
     }
 
-    fun applyPreset(context: Context, preset: String) {
-        val values = presetValues[normalizePreset(preset)] ?: return
-        val prefs = prefs(context)
-        val textAlpha = Color.alpha(prefs.getInt(KEY_TEXT_COLOR, Color.WHITE))
-        prefs.edit {
-            putString(KEY_PRESET, values.key)
-            putInt(KEY_TEXT_COLOR, AirColorUtils.withAlpha(values.textColor, textAlpha))
-            putInt(KEY_WORD_BY_WORD_HIGHLIGHT_COLOR, values.wordByWordHighlightColor)
-            putBoolean(KEY_GLOW_ENABLED, true)
-            putInt(KEY_GLOW_STRENGTH, 100)
-            putInt(KEY_GLOW_SPREAD, 100)
-            putInt(KEY_SHADOW_COLOR, values.shadowColor)
-            putFloat(KEY_SHADOW_RADIUS, values.shadowRadius)
-            putBoolean(KEY_BACKGROUND_ENABLED, values.backgroundEnabled)
-            putInt(KEY_BACKGROUND_COLOR, values.backgroundColor)
-            putInt(KEY_BACKGROUND_ALPHA, values.backgroundAlpha)
-            putInt(KEY_BACKGROUND_BLUR, 0)
-            putInt(KEY_CORNER_RADIUS, values.cornerRadiusDp)
-            putInt(KEY_PADDING_HORIZONTAL, values.paddingHorizontalDp)
-            putInt(KEY_PADDING_VERTICAL, values.paddingVerticalDp)
-            putInt(KEY_MAX_WIDTH_PERCENT, values.maxWidthPercent)
-            putInt(KEY_GRAVITY, values.gravity)
+    private fun SharedPreferences.Editor.writeStyle(
+        style: FloatingLyricsStyle,
+        savedAs: FloatingLyricsPreset.Saved? = null,
+    ) {
+        val prefix = savedAs?.prefix.orEmpty()
+        putString(prefix + KEY_PRESET, savedAs?.key ?: style.presetName)
+        putFloat(prefix + KEY_TEXT_SIZE, FloatingLyricsTextSize.normalize(style.textSizeSp))
+        putInt(prefix + KEY_TEXT_COLOR, style.textColor)
+        putInt(prefix + KEY_WORD_BY_WORD_HIGHLIGHT_COLOR, style.wordByWordHighlightColor)
+        val (enabled, strength, spread) = style.glow.normalized()
+        putBoolean(prefix + KEY_GLOW_ENABLED, enabled)
+        putInt(prefix + KEY_GLOW_STRENGTH, strength)
+        putInt(prefix + KEY_GLOW_SPREAD, spread)
+        putInt(prefix + KEY_SHADOW_COLOR, style.shadowColor)
+        putFloat(prefix + KEY_SHADOW_RADIUS, style.shadowRadius)
+        putBoolean(prefix + KEY_BACKGROUND_ENABLED, style.backgroundEnabled)
+        putInt(prefix + KEY_BACKGROUND_COLOR, style.backgroundColor)
+        putInt(prefix + KEY_BACKGROUND_ALPHA, style.backgroundAlpha)
+        putInt(prefix + KEY_BACKGROUND_BLUR, style.backgroundBlurPercent.coerceIn(0, 100))
+        putInt(prefix + KEY_CORNER_RADIUS, style.cornerRadiusDp)
+        putInt(prefix + KEY_PADDING_HORIZONTAL, style.paddingHorizontalDp)
+        putInt(prefix + KEY_PADDING_VERTICAL, style.paddingVerticalDp)
+        putInt(prefix + KEY_MAX_WIDTH_PERCENT, style.maxWidthPercent)
+        putInt(prefix + KEY_ROTATION_DEGREES, FloatingLyricsRotation.normalize(style.rotationDegrees))
+        putInt(prefix + KEY_GRAVITY, style.gravity)
+        putString(prefix + KEY_FONT_FAMILY, style.fontFamily.key)
+        putString(prefix + KEY_CUSTOM_FONT_ID, style.customFontId)
+        putInt(prefix + KEY_FONT_WEIGHT, FloatingLyricsFontWeight.normalize(style.fontWeight))
+    }
+
+    fun applyPreset(context: Context, preset: String) = synchronized(FloatingLyricsFontStore.mutationLock) {
+        val store = prefs(context)
+        val selected = store.resolvePreset(preset)
+        val defaults = store.defaultsFor(selected)
+        val target = if (selected is FloatingLyricsPreset.Saved) defaults else {
+            val current = store.readStyle()
+            defaults.copy(
+                textSizeSp = current.textSizeSp,
+                textColor = AirColorUtils.withAlpha(defaults.textColor, Color.alpha(current.textColor)),
+                fontFamily = current.fontFamily,
+                customFontId = current.customFontId,
+                fontWeight = current.fontWeight,
+                rotationDegrees = current.rotationDegrees,
+            )
         }
+        setStyle(context, target)
     }
 
     fun setTextSize(context: Context, textSizeSp: Float) {

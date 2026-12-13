@@ -102,7 +102,7 @@ internal open class AdaptiveGridLayout(
 
     private fun textFits(view: View): Boolean = when {
         view.isGone -> true
-        view is TextView -> view.fullTextLineCount() <= comfortableLines
+        view is TextView -> view.measuredWidth >= view.minimumWidth && view.fullTextLineCount() <= comfortableLines
         view is ViewGroup -> (0 until view.childCount).all { textFits(view.getChildAt(it)) }
         else -> true
     }

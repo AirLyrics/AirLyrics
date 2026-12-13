@@ -28,6 +28,7 @@ import com.andsi.airlyrics.ui.components.SettingsPanelHeader
 import com.andsi.airlyrics.ui.components.SettingsSliderRow
 import com.andsi.airlyrics.app.MainActivity
 import com.andsi.airlyrics.R
+import com.andsi.airlyrics.core.model.FloatingLyricsFontFamily
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.design.tokens.AirUiTokens
@@ -607,6 +608,170 @@ class FloatingPanelMotionTest {
         advanceFrames(30)
         frame()
         return tile to requireNotNull(scope.activeBubble)
+    }
+
+    private fun presetButton(label: String): TextView =
+        all(requireNotNull(scope.activeBubble)).filterIsInstance<TextView>()
+            .singleOrNull { it.isShown && it.isClickable && it.text.toString() == label }
+            ?: error("Missing preset button '$label'")
+
+    @Test fun newPresetSavesTheLiveStyleAndRestoresItAfterReopening() {
+        val (tile, panel) = openVisiblePresetTile()
+        val create = presetButton("New")
+        val clean = presetButton("Clean")
+        assertSame(clean.parent, create.parent)
+        assertTrue(create.isFocusable)
+        assertFalse(create.createAccessibilityNodeInfo().isCheckable)
+        pixels(page, "preset-start-en")
+
+        assertTrue(clean.performClick())
+        val initial = host.floatingStyle().copy(
+            textSizeSp = 27f, textColor = Color.argb(97, 40, 90, 180),
+            backgroundBlurPercent = 35, rotationDegrees = 12, fontWeight = 700
+        )
+        host.applyFloatingStyle(initial)
+        val originalKeys = host.floatingPresets().map { it.key }
+        assertTrue(create.performClick())
+        frame()
+        val saved = presetButton("Preset 1")
+        val snapshot = host.floatingStyle()
+        assertEquals(initial.copy(presetName = snapshot.presetName), snapshot)
+        assertFalse(snapshot.presetName in originalKeys)
+        assertEquals(originalKeys + snapshot.presetName, host.floatingPresets().map { it.key })
+        assertEquals(snapshot, host.floatingStyleDefaults(snapshot.presetName))
+        assertSame(panel, scope.activeBubble)
+        assertSame(clean, presetButton("Clean"))
+        assertTrue(saved.isSelected)
+        assertFalse(clean.isSelected)
+        assertFalse(presetButton("New").isSelected)
+        val labels = all(tile).filterIsInstance<TextView>().map { it.text.toString() }
+        assertTrue("Expected Preset 1 on tile, got $labels", "Preset 1" in labels)
+        advanceFrames(3)
+        pixels(page, "preset-reveal-en")
+        val check = requireNotNull(saved.compoundDrawablesRelative[0])
+        assertTrue("Expected a fading checkmark, got alpha ${check.alpha}", check.alpha in 1..254)
+        settle()
+        assertEquals(255, check.alpha)
+        pixels(page, "preset-saved-en")
+
+        host.applyFloatingStyle(snapshot.copy(textSizeSp = 14f, textColor = Color.RED, rotationDegrees = 0))
+        assertTrue(presetButton("Vinyl").performClick())
+        assertTrue(host.floatingPanelBackHandler!!.invoke())
+        advanceFrames(30)
+        frame()
+        assertTrue(tile.performClick())
+        settle()
+        assertTrue(presetButton("Preset 1").performClick())
+        assertEquals(snapshot, host.floatingStyle())
+        @Suppress("DEPRECATION")
+        assertTrue(presetButton("Preset 1").createAccessibilityNodeInfo().isChecked)
+        assertTrue(presetButton("New").isEnabled)
+    }
+
+    @Config(qualifiers = "zh-rCN-w320dp-h640dp-night-mdpi")
+    @Test fun newPresetKeepsOneSelectionOnNarrowScreensWithoutAnimations() {
+        val (_, panel) = openVisiblePresetTile()
+        withoutAnimations {
+            val create = presetButton("新建")
+            create.isFocusableInTouchMode = true
+            assertTrue(create.requestFocus())
+            assertTrue(create.performClick())
+            frame()
+            val first = host.floatingStyle()
+            assertTrue(presetButton("预设 1").isFocused)
+            host.applyFloatingStyle(first.copy(textSizeSp = 33f))
+            assertTrue(presetButton("新建").performClick())
+            frame()
+            val second = host.floatingStyle()
+            assertNotEquals(first.presetName, second.presetName)
+            val buttons = listOf("纯净", "黑胶", "预设 1", "预设 2", "新建").map(::presetButton)
+            assertEquals("预设 2", buttons.single { it.isSelected }.text)
+            buttons.forEach { button ->
+                val visible = Rect()
+                assertTrue(button.getLocalVisibleRect(visible))
+                assertEquals(button.width, visible.width())
+                assertEquals(button.height, visible.height())
+                assertTrue(button.height >= 48)
+                assertEquals(1f, button.alpha)
+                assertEquals(1f, button.scaleX)
+                repeat(button.lineCount) { assertEquals(0, button.layout.getEllipsisCount(it)) }
+            }
+            pixels(page, "preset-saved-zh")
+            assertTrue(presetButton("预设 1").performClick())
+            assertEquals(first, host.floatingStyle())
+            assertTrue(presetButton("预设 2").performClick())
+            assertEquals(second, host.floatingStyle())
+            assertSame(panel, scope.activeBubble)
+        }
+    }
+
+    @Test fun newPresetSuppliesFontResetAndUndoKeepsOtherChanges() {
+        host.applyFloatingStyle(host.floatingStyle().copy(fontFamily = FloatingLyricsFontFamily.SERIF))
+        openVisiblePresetTile()
+        assertTrue(presetButton("New").performClick())
+        val saved = host.floatingStyle()
+        val edited = saved.copy(fontFamily = FloatingLyricsFontFamily.SYSTEM_DEFAULT, textSizeSp = 37f)
+        host.applyFloatingStyle(edited)
+        scope.panelOpeners.getValue(FloatingPanelId.FONT).invoke()
+        settle()
+        val reset = control("floating.panel.reset")
+        assertTrue(reset.isEnabled)
+        assertTrue(reset.performClick())
+        assertEquals(edited.copy(fontFamily = FloatingLyricsFontFamily.SERIF), host.floatingStyle())
+        assertTrue(control("floating.panel.undo").performClick())
+        assertEquals(edited, host.floatingStyle())
+    }
+
+    @Config(qualifiers = "es-rES-w320dp-h640dp-mdpi")
+    @Test fun newPresetRevealsTheNextActionInPlaceAndAcceptsAnotherTap() {
+        openVisiblePresetTile()
+        val create = presetButton("Nuevo")
+        pixels(page, "preset-before-save-es")
+        val start = Rect(create.left, create.top, create.right, create.bottom)
+        assertTrue(create.performClick())
+        frame()
+        val first = presetButton("Preajuste 1")
+        assertEquals(start, Rect(first.left, first.top, first.right, first.bottom))
+        advanceFrames(3)
+        pixels(page, "preset-reveal-es")
+        assertTrue("New action alpha was ${create.alpha}", create.alpha in 0.01f..0.99f)
+        val next = Rect(create.left, create.top, create.right, create.bottom)
+        assertFalse(Rect.intersects(start, next))
+        assertTrue(create.performClick())
+        settle()
+        val second = presetButton("Preajuste 2")
+        assertTrue(second.isSelected)
+        assertFalse(first.isSelected)
+        assertEquals(1f, create.alpha)
+        assertTrue(create.isEnabled)
+        listOf(first, second, create).forEach { button ->
+            repeat(button.lineCount) { assertEquals(0, button.layout.getEllipsisCount(it)) }
+        }
+        pixels(page, "preset-saved-es")
+    }
+
+    @Test fun newPresetOnlyDeletesSavedOptionsAfterConfirmation() {
+        openVisiblePresetTile()
+        assertFalse(presetButton("Vinyl").isLongClickable)
+        assertTrue(presetButton("New").performClick())
+        settle()
+        val saved = host.floatingStyle()
+        fun answer(label: Int) {
+            assertTrue(presetButton("Preset 1").performLongClick())
+            settle()
+            val dialog = requireNotNull(ShadowDialog.getLatestDialog())
+            val button = all(requireNotNull(dialog.window).decorView).filterIsInstance<TextView>()
+                .single { it.isClickable && it.text == host.getText(label) }
+            assertTrue(button.performClick())
+            settle()
+        }
+        answer(R.string.ui_cancel)
+        assertTrue(presetButton("Preset 1").isSelected)
+        answer(R.string.ui_delete)
+        assertFalse(host.floatingPresets().any { it.key == saved.presetName })
+        assertEquals(saved.copy(presetName = FloatingLyricsStyleStore.DEFAULT_PRESET), host.floatingStyle())
+        assertTrue(presetButton("Vinyl").isSelected)
+        assertTrue(presetButton("New").isEnabled)
     }
 
     @Test fun fastRepeatedSelectionKeepsFinalStateAndGeometry() {

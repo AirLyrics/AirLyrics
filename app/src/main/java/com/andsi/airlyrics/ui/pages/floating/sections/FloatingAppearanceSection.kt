@@ -4,12 +4,10 @@ import android.graphics.Color
 import com.andsi.airlyrics.ui.state.FloatingPanelId
 import android.widget.LinearLayout
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.core.model.FloatingLyricsFontFamily
 import com.andsi.airlyrics.core.model.FloatingLyricsFontWeight
 import com.andsi.airlyrics.core.model.FloatingLyricsRotation
 import com.andsi.airlyrics.core.model.FloatingLyricsStyle
 import com.andsi.airlyrics.core.model.FloatingLyricsTextSize
-import com.andsi.airlyrics.ui.model.KeyedOptionItem
 import com.andsi.airlyrics.ui.pages.floating.FloatingPageScope
 import com.andsi.airlyrics.ui.pages.floating.FloatingPanelNavigation
 import com.andsi.airlyrics.ui.pages.floating.FloatingColorPanelContent
@@ -20,6 +18,7 @@ import com.andsi.airlyrics.ui.pages.floating.floatingSectionTitle
 import com.andsi.airlyrics.ui.pages.floating.opacityPercentToAlpha
 import com.andsi.airlyrics.ui.pages.floating.openPanel
 import com.andsi.airlyrics.ui.pages.floating.openStylePanel
+import com.andsi.airlyrics.ui.pages.floating.presetGrid
 import com.andsi.airlyrics.core.color.AirColorUtils
 
 internal fun FloatingPageScope.addAppearanceSection(list: LinearLayout) = with(host) {
@@ -33,19 +32,7 @@ internal fun FloatingPageScope.addAppearanceSection(list: LinearLayout) = with(h
                 iconRes = R.drawable.ic_air_style,
                 onClick = { tile ->
                     openPanel(tile, getString(R.string.ui_skin_preset), "") {
-                        addView(liveOptionGrid(
-                            floatingPresets().map { preset ->
-                                KeyedOptionItem(
-                                    key = preset.key,
-                                    title = localizedPresetTitle(preset.key),
-                                    selected = preset.key == style().presetName,
-                                    action = {
-                                        applyFloatingPreset(preset.key)
-                                        refreshFloatingPreview()
-                                    }
-                                )
-                            }
-                        ))
+                        addView(presetGrid())
                     }
                 }
             ),
@@ -179,10 +166,10 @@ internal fun FloatingPageScope.addAppearanceSection(list: LinearLayout) = with(h
                         tile,
                         getString(R.string.ui_font),
                         navigation = navigation,
-                        restoreDefaults = { current, _ ->
+                        restoreDefaults = { current, defaults ->
                             current.copy(
-                                fontFamily = FloatingLyricsFontFamily.SYSTEM_DEFAULT,
-                                customFontId = null
+                                fontFamily = defaults.fontFamily,
+                                customFontId = defaults.customFontId
                             )
                         }
                     ) { edits ->

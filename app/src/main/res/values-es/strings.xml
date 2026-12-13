@@ -364,6 +364,11 @@ TTML de tiempo por palabra:
     <string name="ui_shown">Mostrado</string>
     <string name="ui_size">Tamaño</string>
     <string name="ui_skin_preset">Preajuste</string>
+    <string name="ui_new_preset">Nuevo</string>
+    <string name="ui_save_current_preset">Guardar el estilo actual como nuevo preajuste</string>
+    <string name="ui_saved_preset_name">Preajuste %1$d</string>
+    <string name="ui_delete_preset_confirm">¿Eliminar «%1$s»?</string>
+    <string name="ui_delete_preset_message">Se conservará el estilo actual.</string>
     <string name="ui_skipping_next">Pasando a la siguiente</string>
     <string name="ui_skipping_previous">Volviendo a la anterior</string>
     <string name="ui_skipping_queue">Saltando en la cola</string>

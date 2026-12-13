@@ -15,6 +15,8 @@ internal class PreferenceStore internal constructor(
     private val preferences: SharedPreferences =
         (context.applicationContext ?: context).getSharedPreferences(name, Context.MODE_PRIVATE)
 
+    val keys: Set<String> get() = preferences.all.keys
+
     fun contains(key: String): Boolean {
         return preferences.contains(key)
     }

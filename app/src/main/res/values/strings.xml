@@ -366,6 +366,11 @@ Word-timed TTML:
     <string name="ui_shown">Shown</string>
     <string name="ui_size">Size</string>
     <string name="ui_skin_preset">Preset</string>
+    <string name="ui_new_preset">New</string>
+    <string name="ui_save_current_preset">Save current style as a new preset</string>
+    <string name="ui_saved_preset_name">Preset %1$d</string>
+    <string name="ui_delete_preset_confirm">Delete “%1$s”?</string>
+    <string name="ui_delete_preset_message">Your current style will stay the same.</string>
     <string name="ui_skipping_next">Skipping next</string>
     <string name="ui_skipping_previous">Skipping previous</string>
     <string name="ui_skipping_queue">Skipping queue</string>

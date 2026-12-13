@@ -101,7 +101,19 @@ object FloatingLyricsFontWeight {
     fun fromLevel(level: Int): Int = level.coerceIn(LEVEL_MIN, LEVEL_MAX) * STEP
 }
 
-data class FloatingLyricsPreset(
-    val key: String,
-    val title: String
-)
+sealed class FloatingLyricsPreset(val key: String) {
+    data object Clean : FloatingLyricsPreset("subtitle")
+    data object Vinyl : FloatingLyricsPreset("bubble")
+    data class Saved(val number: Int) : FloatingLyricsPreset("$SAVED_PREFIX$number")
+
+    companion object {
+        private const val SAVED_PREFIX = "saved_"
+
+        fun fromKey(key: String?): FloatingLyricsPreset = when (key) {
+            Clean.key -> Clean
+            Vinyl.key -> Vinyl
+            else -> key?.removePrefix(SAVED_PREFIX)?.toIntOrNull()
+                ?.takeIf { it > 0 }?.let(::Saved)?.takeIf { it.key == key } ?: Vinyl
+        }
+    }
+}

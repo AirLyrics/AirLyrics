@@ -398,9 +398,13 @@ internal class FloatingPageScope(
         )
     }
 
+    internal fun refreshPresetTile(key: String) {
+        updateFloatingTileSubtitle(host.getString(R.string.ui_skin_preset), localizedPresetTitle(key))
+    }
+
     internal fun refreshFloatingSettingTiles() {
         val latestStyle = style()
-        updateFloatingTileSubtitle(host.getString(R.string.ui_skin_preset), localizedPresetTitle(latestStyle.presetName))
+        refreshPresetTile(latestStyle.presetName)
         updateFloatingTileSubtitle(host.getString(R.string.ui_text_color), compactColorSummary(latestStyle.textColor))
         updateFloatingTileSubtitle(host.getString(R.string.ui_background_bubble), host.getString(if (latestStyle.backgroundEnabled) R.string.ui_on else R.string.ui_off))
         updateFloatingTileSubtitle(host.getString(R.string.ui_font_size), "${latestStyle.textSizeSp.toInt()} sp")

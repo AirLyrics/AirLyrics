@@ -40,6 +40,7 @@ import com.andsi.airlyrics.app.platform.AppNightMode
 import com.andsi.airlyrics.app.render.MainActivityViewRefs
 import com.andsi.airlyrics.core.color.AirColorUtils
 import com.andsi.airlyrics.core.model.ButtonStyle
+import com.andsi.airlyrics.core.model.FloatingLyricsPreset
 import com.andsi.airlyrics.core.model.FloatingLyricsStyle
 import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
@@ -71,6 +72,7 @@ import com.andsi.airlyrics.settings.store.FloatingLyricsFontStore
 import com.andsi.airlyrics.settings.store.LyricsOffsetStore
 import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
+import com.andsi.airlyrics.ui.components.LiveOptionGrid
 import com.andsi.airlyrics.ui.model.AppUpdateUi
 import com.andsi.airlyrics.ui.model.CurrentLyricsUiState
 import com.andsi.airlyrics.ui.model.CurrentMediaUiInfo
@@ -250,7 +252,7 @@ internal class MainActivityUiHost(
         mediaSourceCardImpl(controller, selected)
 
     override fun liveOptionGrid(items: List<KeyedOptionItem>, comfortableLines: Int): LinearLayout =
-        liveOptionGridImpl(items, comfortableLines)
+        LiveOptionGrid(this, items, comfortableLines)
     override fun optionButton(item: OptionItem): TextView = optionButtonImpl(item)
     override fun applyOptionButtonState(button: TextView, title: String, selected: Boolean) = applyOptionButtonStateImpl(button, title, selected)
     override fun settingGrid(vararg items: FloatingSettingTile): LinearLayout = settingGridImpl(*items)
@@ -265,8 +267,11 @@ internal class MainActivityUiHost(
         content: LinearLayout.() -> Unit
     ): FloatingFocusBubbleHandle = floatingFocusBubbleImpl(title, subtitle, onReset, onClose, onUndo, onInteraction, content)
     override fun floatingStyle(): FloatingLyricsStyle = FloatingLyricsStyleStore.getStyle(this)
-    override fun floatingStyleDefaults(preset: String): FloatingLyricsStyle = FloatingLyricsStyleStore.getPresetDefaults(preset)
-    override fun floatingPresets() = FloatingLyricsStyleStore.presets
+    override fun floatingStyleDefaults(preset: String) = FloatingLyricsStyleStore.getPresetDefaults(this, preset)
+    override fun floatingPresets() = FloatingLyricsStyleStore.presets(this)
+    override fun saveFloatingPreset() = FloatingLyricsStyleStore.savePreset(this)
+    override fun removeFloatingPreset(preset: FloatingLyricsPreset.Saved) =
+        FloatingLyricsStyleStore.removePreset(this, preset)
     override val floatingFontOperations: FontPanelOperations = StoredFontPanelOperations(this)
     override fun floatingCustomFontName(): String? =
         FloatingLyricsFontStore.customFontDisplayName(this, floatingStyle().customFontId)

@@ -3,6 +3,8 @@ package com.andsi.airlyrics.settings.store
 import com.andsi.airlyrics.testutil.seedLegacyFloatingPosition
 import android.content.Context
 import android.graphics.Color
+import android.view.Gravity
+import com.andsi.airlyrics.core.model.LyricsGlowStyle
 import com.andsi.airlyrics.core.model.FloatingLyricsFontFamily
 import com.andsi.airlyrics.core.model.FloatingLyricsFontWeight
 import org.junit.Assert.assertEquals
@@ -97,6 +99,46 @@ class FloatingLyricsStyleStoreTest : SettingsStoreTestBase() {
         FloatingLyricsStyleStore.setStyle(context, defaults)
 
         assertEquals(defaults, FloatingLyricsStyleStore.getStyle(context))
+    }
+
+    @Test
+    fun savedPresetsRestoreIndependentStylesWithoutChangingWindowBehavior() = with(FloatingLyricsStyleStore) {
+        val custom = getStyle(context).copy(
+            textSizeSp = 31f, textColor = Color.argb(88, 1, 2, 3),
+            wordByWordHighlightColor = Color.GREEN, shadowColor = Color.BLUE, shadowRadius = 5.5f,
+            backgroundEnabled = false, backgroundColor = Color.GRAY, backgroundAlpha = 71,
+            backgroundBlurPercent = 61, cornerRadiusDp = 12, paddingHorizontalDp = 7,
+            paddingVerticalDp = 5, maxWidthPercent = 64, rotationDegrees = -36,
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL, fontFamily = FloatingLyricsFontFamily.SERIF,
+            fontWeight = 600, glow = LyricsGlowStyle(false, 75, 160)
+        )
+        setStyle(context, custom)
+        val first = savePreset(context)
+        val expected = custom.copy(presetName = first.key)
+        assertEquals(expected, getStyle(context))
+
+        setStyle(context, getPresetDefaults(PRESET_SUBTITLE))
+        val second = savePreset(context)
+        val other = getStyle(context)
+        setLocked(context, true)
+        setAutoHideWhenPaused(context, true)
+        seedLegacyFloatingPosition(context, 432, 123)
+
+        applyPreset(context, first.key)
+        assertEquals(expected, getStyle(context))
+        setTextSize(context, 12f)
+        assertEquals(expected, getPresetDefaults(context, first.key))
+        applyPreset(context, second.key)
+        assertEquals(other, getStyle(context))
+        assertTrue(isLocked(context))
+        assertTrue(isAutoHideWhenPaused(context))
+        assertEquals(432 to 123, getPosition(context))
+
+        removePreset(context, first)
+        assertEquals(other, getStyle(context))
+        assertEquals(listOf(PRESET_SUBTITLE, PRESET_BUBBLE, second.key), presets(context).map { it.key })
+        setStyle(context, expected)
+        assertEquals(DEFAULT_PRESET, getStyle(context).presetName)
     }
 
     @Test

@@ -61,6 +61,8 @@ internal interface FloatingUiHost {
     fun floatingStyle(): FloatingLyricsStyle
     fun floatingStyleDefaults(preset: String): FloatingLyricsStyle
     fun floatingPresets(): List<FloatingLyricsPreset>
+    fun saveFloatingPreset(): FloatingLyricsPreset.Saved
+    fun removeFloatingPreset(preset: FloatingLyricsPreset.Saved)
     val floatingFontOperations: FontPanelOperations
     fun floatingCustomFontName(): String?
     fun selectFloatingFontFile()
