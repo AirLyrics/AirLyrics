@@ -112,7 +112,15 @@ enum class LyricsSwitchAnimationMode(val key: String) {
 enum class WordByWordAnimationMode(val key: String) {
     CLASSIC("classic"),
     SPICY("spicy"),
-    SCALE_POP_IN("scale_pop_in");
+    SCALE_POP_IN("scale_pop_in"),
+    SIX_SEVEN("six_seven");
+
+    internal val highlightsWholeWord: Boolean
+        get() = when (this) {
+            CLASSIC, SPICY -> false
+            SCALE_POP_IN, SIX_SEVEN -> true
+        }
+
     companion object {
         fun fromKey(key: String?): WordByWordAnimationMode = entries.firstOrNull { it.key == key } ?: CLASSIC
     }

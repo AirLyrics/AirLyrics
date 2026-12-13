@@ -101,6 +101,7 @@ internal fun Context.localizedWordByWordAnimationTitle(mode: WordByWordAnimation
         WordByWordAnimationMode.CLASSIC -> R.string.ui_animation_classic
         WordByWordAnimationMode.SPICY -> R.string.ui_animation_spicy
         WordByWordAnimationMode.SCALE_POP_IN -> R.string.ui_animation_scale_pop_in
+        WordByWordAnimationMode.SIX_SEVEN -> R.string.ui_animation_six_seven
     }
     return getString(titleRes)
 }

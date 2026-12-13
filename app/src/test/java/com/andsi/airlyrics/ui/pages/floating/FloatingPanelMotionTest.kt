@@ -1308,10 +1308,10 @@ class FloatingPanelMotionTest {
         assertNull(reveal.clipBounds)
         val options = popupChoices()
         assertEquals(
-            listOf(host.getText(R.string.ui_animation_classic), host.getText(R.string.ui_animation_spicy), "弹出"),
+            listOf(host.getText(R.string.ui_animation_classic), host.getText(R.string.ui_animation_spicy), "弹出", "Six Seven"),
             options.map { it.text }
         )
-        assertEquals(listOf(true, false, false), options.map { it.isChecked })
+        assertEquals(listOf(true, false, false, false), options.map { it.isChecked })
         options.forEach { option ->
             val bounds = Rect()
             assertTrue(option.getLocalVisibleRect(bounds))
@@ -1362,7 +1362,7 @@ class FloatingPanelMotionTest {
         assertTrue(requireNotNull(retracting.clipBounds).height() <= visibleHeight)
         assertTrue(styleRow.performClick())
         settle()
-        assertEquals(3, popupChoices().size)
+        assertEquals(4, popupChoices().size)
         val selected = popupChoices().single { it.isChecked }
         assertEquals(host.getText(R.string.ui_animation_spicy), selected.text)
         selected.performClick()
@@ -1388,6 +1388,21 @@ class FloatingPanelMotionTest {
         assertEquals("scale_pop_in", host.wordByWordAnimationMode().key)
         assertTrue(reopenedToggle.isChecked)
         assertTrue(all(tile).filterIsInstance<TextView>().any { it.text.toString() == "弹出" })
+
+        assertTrue(reopenedStyleRow.performClick())
+        settle()
+        popupChoices().single { it.text.toString() == "Six Seven" }.performClick()
+        settle()
+        assertEquals("six_seven", host.wordByWordAnimationMode().key)
+        assertTrue(reopenedToggle.isChecked)
+        assertTrue(all(tile).filterIsInstance<TextView>().any { it.text.toString() == "Six Seven" })
+        assertTrue(reopenedStyleRow.performClick())
+        settle()
+        val selectedStyle = popupChoices().single { it.isChecked }
+        assertEquals("Six Seven", selectedStyle.text)
+        selectedStyle.performClick()
+        settle()
+        assertTrue(popupChoices().isEmpty())
     }
 
     @Config(qualifiers = "en-rUS-w320dp-h640dp-mdpi")
@@ -1417,6 +1432,11 @@ class FloatingPanelMotionTest {
         assertEquals(popIn.height, visible.height())
         val popInLabel = requireNotNull(popIn.layout)
         repeat(popInLabel.lineCount) { assertEquals(0, popInLabel.getEllipsisCount(it)) }
+        val sixSeven = popupChoices().single { it.text.toString() == "Six Seven" }
+        assertTrue(sixSeven.getLocalVisibleRect(visible))
+        assertEquals(sixSeven.width, visible.width())
+        assertEquals(sixSeven.height, visible.height())
+        assertEquals(0, requireNotNull(sixSeven.layout).getEllipsisCount(0))
         pixels(popIn.parent as View, "word-style-menu-pop-in-en")
     }
 

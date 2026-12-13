@@ -124,6 +124,39 @@ class FloatingPreviewRenderingTest {
     }
 
     @Test
+    fun sixSevenPreviewMovesThroughAnUnspacedLyricWithOrWithoutHidingWords() {
+        val lyric = "これは歌詞プレビューの一行です"
+        for (hideUnsung in listOf(false, true)) {
+            val view = preview(SpannableStringBuilder(lyric).apply {
+                applyPreviewLyricsHighlight(this, lyric, 0, Color.CYAN,
+                    WordByWordAnimationMode.SIX_SEVEN, hideUnsung)
+            })
+            measure(view, 500)
+            view.updateLyricsGlow(LyricsGlowStyle(enabled = false))
+            view.setTextColor(Color.WHITE)
+            view.syncPreviewVisibility(true)
+
+            fun sungEdge(): Int {
+                val ink = pixels(view)
+                var edge = -1
+                for (index in ink.indices) {
+                    if (ink[index] == Color.CYAN) edge = maxOf(edge, index % view.width)
+                }
+                return edge
+            }
+            val initial = pixels(view)
+            assertEquals(hideUnsung, initial.all { Color.alpha(it) == 0 })
+            ShadowSystemClock.advanceBy(Duration.ofMillis(350))
+            val first = sungEdge()
+            ShadowSystemClock.advanceBy(Duration.ofMillis(450))
+            val second = sungEdge()
+            assertTrue("The next word should join the first in the preview", first in 0 until second)
+            val right = view.compoundPaddingLeft + view.layout.getLineRight(0)
+            assertTrue("The last word should still be waiting", second < right - 1)
+        }
+    }
+
+    @Test
     fun scalePopInPreviewRevealsAnUnspacedLyricThenHoldsBeforeLooping() {
         val lyric = "これは歌詞プレビューの一行です"
         val text = SpannableStringBuilder(lyric).apply {

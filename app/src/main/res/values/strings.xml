@@ -521,6 +521,7 @@ Word-timed TTML:
     <string name="ui_animation_classic">Classic</string>
     <string name="ui_animation_spicy">Spicy</string>
     <string name="ui_animation_scale_pop_in">Pop-in</string>
+    <string name="ui_animation_six_seven" translatable="false">Six Seven</string>
     <string name="search_lyrics">Search lyrics</string>
     <string name="search_title">Song title</string>
     <string name="search_artist">Artist</string>

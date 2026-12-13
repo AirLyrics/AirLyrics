@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.floating
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -18,6 +19,7 @@ import com.andsi.airlyrics.test.ExtendedInstrumentationTest
 import com.andsi.airlyrics.test.HardwareFrameTest
 import com.andsi.airlyrics.test.InstrumentationFailureDiagnostics
 import com.andsi.airlyrics.app.MainActivity
+import com.andsi.airlyrics.core.model.LyricsGlowStyle
 import com.andsi.airlyrics.core.model.LyricsInterludeSettings
 import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.lyrics.WordByWordLine
@@ -179,6 +181,81 @@ class SpicyLyricsInstrumentedTest {
                 val nextLyric = frameAt(10_000L, "interlude-next-lyric.png")
                 scenario.onActivity { assertEquals("Next lyric", view.text.toString()) }
                 assertFalse("The next lyric must replace the dots", beforeLyric.sameAs(nextLyric))
+            } finally {
+                frames.forEach(Bitmap::recycle)
+            }
+        }
+    }
+
+    @Test fun sixSevenRestoresTheSamePairAfterSeekingBack() {
+        val clock = PlaybackClock { 0L }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var view: FloatingLyricsTextView
+            lateinit var renderer: FloatingLyricsRenderer
+            scenario.onActivity { activity ->
+                view = FloatingLyricsTextView(activity).apply {
+                    textSize = 36f
+                    includeFontPadding = false
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    setBackgroundColor(Color.rgb(25, 30, 40))
+                }
+                activity.setContentView(view)
+                renderer = FloatingLyricsRenderer(
+                    textViewProvider = { view },
+                    playbackClock = clock,
+                    wordByWordLyricsEnabledProvider = { true },
+                    wordByWordAnimationModeProvider = { WordByWordAnimationMode.SIX_SEVEN },
+                    wordByWordHighlightColorProvider = { Color.WHITE },
+                    glowStyleProvider = { LyricsGlowStyle(enabled = false) },
+                    hideUnsungWordsProvider = { true },
+                )
+                val lyric = "星光落下"
+                val words = lyric.mapIndexed { index, c ->
+                    WordByWordSegment(c.toString(), index * 500L, (index + 1) * 500L)
+                }
+                renderer.parseAndShow("", wordByWordLines = listOf(WordByWordLine(0, 3000, lyric, words)), emptyText = "")
+            }
+
+            val frames = mutableListOf<Bitmap>()
+            fun frameAt(position: Long): Bitmap {
+                scenario.onActivity {
+                    clock.update(position, isPlaying = false)
+                    renderer.tick()
+                }
+                return screenshot(view, "six-seven-$position.png").also(frames::add)
+            }
+
+            fun topInkX(frame: Bitmap): Int {
+                val pixels = IntArray(frame.width * frame.height)
+                frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
+                val first = pixels.indexOfFirst { Color.red(it) > 128 }
+                assertTrue("The pair must be visible", first >= 0)
+                return first % frame.width
+            }
+
+            try {
+                val start = frameAt(500)
+                val pair = frameAt(620)
+                val rebound = frameAt(740)
+                val secondRise = frameAt(860)
+                val lastDip = frameAt(940)
+                if (ValueAnimator.areAnimatorsEnabled()) {
+                    var boundary = 0f
+                    scenario.onActivity { boundary = view.compoundPaddingLeft + view.layout.getPrimaryHorizontal(1) }
+                    assertTrue("The previous word rebounds above the current one", topInkX(rebound) < boundary)
+                    assertTrue("The current word rises one last time", topInkX(secondRise) > boundary)
+                    assertTrue("The previous word rises again before handoff", topInkX(lastDip) < boundary)
+                } else {
+                    assertTrue(start.sameAs(rebound))
+                    assertTrue(start.sameAs(secondRise))
+                    assertTrue(start.sameAs(lastDip))
+                }
+                val later = frameAt(1120)
+                val end = frameAt(2200)
+                assertFalse("Later words must stay hidden until sung", later.sameAs(end))
+                assertEquals("Only enabled motion moves the pair", ValueAnimator.areAnimatorsEnabled(), !start.sameAs(pair))
+                assertTrue("Seeking must also hide later words and shadows", pair.sameAs(frameAt(620)))
             } finally {
                 frames.forEach(Bitmap::recycle)
             }

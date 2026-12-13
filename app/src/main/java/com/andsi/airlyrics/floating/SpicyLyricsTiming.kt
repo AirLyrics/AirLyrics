@@ -15,14 +15,15 @@ internal data class SpicyTiming(
     val start: Int, val end: Int, val startMs: Long, val endMs: Long,
     val emphasized: Boolean, val motion: Boolean,
     val groupStartMs: Long = startMs, val groupEndMs: Long = endMs,
-    val letterIndex: Int = 0, val letterCount: Int = 1
+    val letterIndex: Int = 0, val letterCount: Int = 1,
+    val sixSeven: SixSeven? = null,
 )
 
 internal fun spicyTimings(
     line: WordByWordLine,
     text: String,
     displaySegments: List<WordByWordSegment> = line.segments,
-    allowEmphasis: Boolean = true
+    mode: WordByWordAnimationMode = WordByWordAnimationMode.SPICY,
 ): List<SpicyTiming> {
     val iterator = BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(text) }
     val result = mutableListOf<SpicyTiming>()
@@ -43,15 +44,19 @@ internal fun spicyTimings(
                 script == Character.UnicodeScript.HANGUL || script == Character.UnicodeScript.COMMON ||
                 script == Character.UnicodeScript.INHERITED
         }
+        if (mode != WordByWordAnimationMode.SPICY || !motion || endMs - startMs < 1000L) {
+            val movable = motion && (mode != WordByWordAnimationMode.SIX_SEVEN ||
+                word.codePoints().anyMatch(Character::isLetterOrDigit))
+            result += SpicyTiming(start, end, startMs, endMs, emphasized = false, motion = movable)
+            continue
+        }
         val boundaries = mutableListOf(start)
         var next = iterator.following(start)
         while (next != BreakIterator.DONE && next <= end) {
             boundaries += next
             next = iterator.next()
         }
-        val duration = endMs - startMs
-        val emphasis = allowEmphasis && motion && duration >= 1000 && boundaries.size > 2
-        if (emphasis) {
+        if (boundaries.size > 2) {
             val count = boundaries.lastIndex
             val emphasisEndMs = endMs - EMPHASIS_END_LEAD_MS
             val emphasisDuration = emphasisEndMs - startMs
@@ -63,10 +68,26 @@ internal fun spicyTimings(
                     letterIndex = i, letterCount = count)
             }
         } else {
-            result += SpicyTiming(start, end, startMs, endMs, emphasized = false, motion = motion)
+            result += SpicyTiming(start, end, startMs, endMs, emphasized = false, motion = true)
         }
     }
+    if (mode == WordByWordAnimationMode.SIX_SEVEN) result.pairSixSevenWords()
     return result
+}
+
+private fun MutableList<SpicyTiming>.pairSixSevenWords() {
+    sortBy(SpicyTiming::startMs)
+    var next: SixSeven? = null
+    for (index in indices.reversed()) {
+        val word = this[index]
+        if (!word.motion) continue
+        val followingBeat = next?.lift
+        if (word.startMs != followingBeat?.startMs) {
+            val endMs = minOf(word.endMs, followingBeat?.startMs ?: word.endMs)
+            next = SixSeven(SixSeven.Beat(word.startMs, endMs), followingBeat)
+        }
+        this[index] = word.copy(sixSeven = next)
+    }
 }
 
 internal fun Spannable.addWordAnimationSpans(
@@ -78,7 +99,7 @@ internal fun Spannable.addWordAnimationSpans(
     segments: List<WordByWordSegment> = line.segments,
     offset: Int = 0,
 ): Boolean {
-    val timings = spicyTimings(line, displayText, segments, allowEmphasis = mode == WordByWordAnimationMode.SPICY)
+    val timings = spicyTimings(line, displayText, segments, mode)
     for (timing in timings) {
         setSpan(
             SpicyLyricsSpan(timing, highlight, mode, hideUnsungWords),

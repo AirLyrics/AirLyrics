@@ -37,10 +37,9 @@ internal fun applyPreviewLyricsHighlight(
     mode: WordByWordAnimationMode = WordByWordAnimationMode.SPICY,
     hideUnsungWords: Boolean = false,
 ) {
-    val popIn = mode == WordByWordAnimationMode.SCALE_POP_IN
-    val words = if (hideUnsungWords || popIn) previewWordRanges(currentLine)
+    val words = if (hideUnsungWords || mode.highlightsWholeWord) previewWordRanges(currentLine)
     else Regex("\\S+").findAll(currentLine).map { it.range }.toList()
-    var time = if (popIn) 200L else 0L
+    var time = if (mode.highlightsWholeWord) 200L else 0L
     val segments = words.mapIndexed { index, range ->
         val word = currentLine.substring(range)
         if (mode == WordByWordAnimationMode.CLASSIC) {

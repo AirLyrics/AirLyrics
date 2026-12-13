@@ -248,6 +248,128 @@ class SpicyLyricsTest {
         assertTrue("The red user shadow must survive the cyan dynamic glow", redPixels(pixels(view)) > 0)
     }
 
+    @Test fun sixSevenLiftsTheCurrentWordAndDipsOnlyItsPredecessor() {
+        val lyric = "M    M    M"
+        val line = WordByWordLine(0, 3000, lyric, listOf(
+            WordByWordSegment("M", 500, 1000),
+            WordByWordSegment("    M", 1000, 1500),
+            WordByWordSegment("    M", 1500, 2000)
+        ))
+        for (hideUnsung in listOf(false, true)) {
+            val view = FloatingLyricsTextView(context).apply {
+                layoutParams = android.view.ViewGroup.LayoutParams(400, 160)
+                textSize = 40f
+                setTextColor(Color.WHITE)
+                setPadding(0, 20, 0, 20)
+            }
+            var now = 1L
+            val clock = PlaybackClock { now }
+            val renderer = FloatingLyricsRenderer(
+                textViewProvider = { view },
+                playbackClock = clock,
+                wordByWordLyricsEnabledProvider = { true },
+                wordByWordAnimationModeProvider = { WordByWordAnimationMode.fromKey("six_seven") },
+                wordByWordHighlightColorProvider = { Color.WHITE },
+                glowStyleProvider = { LyricsGlowStyle(enabled = false) },
+                hideUnsungWordsProvider = { hideUnsung },
+            )
+            fun show(words: WordByWordLine) {
+                clock.update(499, isPlaying = false)
+                renderer.parseAndShow("[00:00.00]${words.text}", wordByWordLines = listOf(words), emptyText = "")
+                view.measure(exact(400), exact(160))
+                view.layout(0, 0, 400, 160)
+            }
+
+            show(line)
+            val layout = view.layout
+            val text = view.text
+
+            fun frameAt(position: Long): IntArray {
+                clock.update(position, isPlaying = false)
+                renderer.tick()
+                return pixels(view)
+            }
+
+            fun centers(frame: IntArray): List<Int?> {
+                val edges = listOf(0, 3, 8, lyric.length).map {
+                    view.compoundPaddingLeft + view.layout.getPrimaryHorizontal(it).toInt()
+                }
+                return edges.zipWithNext { left, right ->
+                    fun ink(index: Int) = (index % view.width in left until right) && (Color.alpha(frame[index]) > 64)
+                    val top = frame.indices.firstOrNull(::ink) ?: return@zipWithNext null
+                    val bottom = frame.indices.last(::ink)
+                    (top / view.width + bottom / view.width) / 2
+                }
+            }
+
+            val rest = frameAt(2400)
+            val resting = centers(rest).map { requireNotNull(it) }
+            val waiting = if (hideUnsung) listOf(null, null, null) else resting
+            assertEquals(waiting, centers(frameAt(499)))
+            val first = centers(frameAt(620))
+            assertTrue("The first word rises alone", requireNotNull(first[0]) < resting[0])
+            assertEquals(waiting.drop(1), first.drop(1))
+
+            val pair = frameAt(1120)
+            val second = centers(pair)
+            assertTrue("The previous word dips", requireNotNull(second[0]) > resting[0])
+            assertTrue("The singing word rises", requireNotNull(second[1]) < resting[1])
+            assertEquals(waiting[2], second[2])
+            now += 1000
+            assertArrayEquals("Pause freezes both words", pair, pixels(view))
+            val separation = requireNotNull(second[0]) - requireNotNull(second[1])
+            assertTrue("The two words should separate by at least 0.4 em", separation >= view.textSize * .40f)
+            val rebound = centers(frameAt(1240))
+            assertTrue("The previous word springs up", requireNotNull(rebound[0]) < resting[0])
+            assertTrue("The current word springs down", requireNotNull(rebound[1]) > resting[1])
+            assertEquals(waiting[2], rebound[2])
+            val lastDip = centers(frameAt(1440))
+            val lastGap = requireNotNull(lastDip[1]) - requireNotNull(lastDip[0])
+            assertTrue("The last counter-swing must still be visible", lastGap >= view.textSize * .08f)
+            assertEquals(waiting[2], lastDip[2])
+
+            val third = centers(frameAt(1620))
+            assertEquals(resting[0], third[0])
+            assertTrue(requireNotNull(third[1]) > resting[1])
+            assertTrue(requireNotNull(third[2]) < resting[2])
+            assertArrayEquals("Seeking restores the same pose", pair, frameAt(1120))
+            assertEquals(waiting, centers(frameAt(499)))
+            assertSame(text, view.text)
+            assertSame(layout, view.layout)
+
+            val systemScale = ValueAnimator.getDurationScale()
+            try {
+                setSystemAnimationScale(0f)
+                assertEquals(waiting, centers(frameAt(499)))
+                assertArrayEquals("Disabled motion keeps all sung words level", rest, frameAt(1620))
+            } finally {
+                setSystemAnimationScale(systemScale)
+            }
+
+            val outOfOrder = line.copy(segments = listOf(
+                WordByWordSegment("M", 500, 1000),
+                WordByWordSegment("    M", 1500, 2000),
+                WordByWordSegment("    M", 1000, 1500),
+            ))
+            show(outOfOrder)
+            val reordered = centers(frameAt(1120))
+            assertEquals("A later word cannot dip before its onset", waiting[1], reordered[1])
+            assertTrue("Pair by singing order", requireNotNull(reordered[0]) > resting[0])
+            assertTrue(requireNotNull(reordered[2]) < resting[2])
+
+            show(line.copy(text = "M    !    M", segments = listOf(
+                WordByWordSegment("M", 500, 1000),
+                WordByWordSegment("    !", 1000, 1500),
+                WordByWordSegment("    M", 1500, 2000),
+            )))
+            val punctuationRest = centers(frameAt(2400))
+            assertEquals("A punctuation mark has no beat", punctuationRest[1], centers(frameAt(1120))[1])
+            val afterMark = centers(frameAt(1620))
+            assertTrue("The previous lyric still dips", requireNotNull(afterMark[0]) > resting[0])
+            assertEquals(punctuationRest[1], afterMark[1])
+        }
+    }
+
     @Test fun scalePopInFollowsPlaybackWithOrWithoutHiddenWords() {
         for (hideUnsungWords in listOf(true, false)) {
             val lyric = "MMMM"
