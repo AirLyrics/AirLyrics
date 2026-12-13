@@ -19,6 +19,12 @@
         <item>Jamás te diré que puedes desactivar estos molestos consejos en «Ajustes»</item>
         <item>Solo puedes elegir una carpeta vacía para guardar las letras, así que prepara una de antemano</item>
         <item>Si eliges otra carpeta para guardar las letras, AirLyrics copia automáticamente a la nueva las que ya estaban guardadas en la anterior</item>
+        <item>«Ocultar palabras por cantar» funciona bien con «Solo original»</item>
+        <item>Vuelve a tocar una muestra guardada para ver la X roja y tócala para eliminar la muestra</item>
+        <item>La ventana flotante tarda un poco en ocultarse automáticamente</item>
+        <item>Si giras la ventana flotante en un ángulo que no sea múltiplo de 90°, el desenfoque de fondo requiere Android 17 QPR2 o posterior</item>
+        <item>Si aparece la animación de interludio antes de que termine un verso, prueba a alargar el intervalo entre líneas</item>
+        <item>Si eliminas el preajuste que estás usando, la ventana flotante conservará su estilo actual</item>
 
         <!-- 廢話 -->
         <item>El desarrollador quizá esté jugando a maimai ahora mismo</item>
@@ -72,6 +78,7 @@
         <item>Si sigues leyendo, voy a escribir unas tonterías nuevas</item>
         <item>Esta frase se lee de izquierda a derecha, al menos en la versión en chino</item>
         <item>¿Alguien quiere escribir el resto de las tonterías en lugar del desarrollador?</item>
+        <item>Aquí cada vez habrá más tonterías</item>
 
         <!-- 專案趣聞 -->
         <item>En realidad, AirLyrics se llama así porque al desarrollador le gusta Airy</item>
@@ -89,6 +96,7 @@
         <item>Este proyecto seguirá hasta que deje de gustarme la música</item>
         <item>Espero que AirLyrics no se convierta en una app que tengas que aguantar. ¡Si se te ocurre algo, puedes abrir un Issue!</item>
         <item>La verdad es que muchas veces el propio desarrollador no se atreve a mirar AirLyrics con ojo crítico</item>
+        <item>Puede que algunos errores ya se hayan corregido un montón de veces</item>
 
         <!-- 稀有彩蛋 -->
         <item>0706</item>
