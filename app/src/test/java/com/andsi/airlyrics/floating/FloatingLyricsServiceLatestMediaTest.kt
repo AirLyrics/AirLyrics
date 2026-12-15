@@ -346,6 +346,7 @@ class FloatingLyricsServiceLatestMediaTest {
         assertEquals("latest changed lyrics", lyricsView.text.toString())
 
         publishLyricsChanged(song(NEW_TITLE))
+        publishLyricsChanged(song(OLD_TITLE).copy(durationMs = DURATION_MS + 120_000L), LyricsChangeKind.DELETED)
         service.awaitLookupIdle()
         assertEquals(0, callbackDispatcher.pendingDeliveryCount())
 

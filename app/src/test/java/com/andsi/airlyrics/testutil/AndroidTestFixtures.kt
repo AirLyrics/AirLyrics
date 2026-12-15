@@ -12,7 +12,6 @@ import com.andsi.airlyrics.lyrics.storage.LyricsIndexStore
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.lyrics.storage.LyricsTextStorageOps
 import com.andsi.airlyrics.lyrics.storage.WordByWordLyricsJsonCodec
-import com.andsi.airlyrics.lyrics.storage.matchesTitleAndArtist
 import com.andsi.airlyrics.lyrics.storage.FALLBACK_LYRICS_DIR
 import com.andsi.airlyrics.lyrics.storage.PREFS_NAME
 import java.io.File
@@ -106,7 +105,7 @@ internal fun seedLegacyWordLyrics(
         wordByWordProviderId = wordByWordProviderId,
         updatedAt = now,
     )
-    val entries = LyricsIndexStore.read(context).filterNot { it.key == key || it.matchesTitleAndArtist(song) }
+    val entries = LyricsIndexStore.read(context).filterNot { (entryKey) -> entryKey == existing?.key }
     LyricsIndexStore.write(context, entries + updated).also { if (it) LyricsStorage.markContentChanged() }
 }
 

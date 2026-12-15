@@ -82,8 +82,10 @@ internal object LyricsTextStorageOps {
     ): Boolean {
         val identity = SongIdentity(title = title, artist = artist, album = album, durationMs = durationMs)
         val normalizedKey = identity.storageKey()
-        val existing = LyricsIndexStore.find(context, title, artist, durationMs)
+        val indexEntries = LyricsIndexStore.read(context)
+        val existing = LyricsIndexStore.find(indexEntries, identity)
         if (existing?.lyricsTextFile?.isNotBlank() == true && !overwrite) return false
+        if (indexEntries.any { it.key == normalizedKey && it != existing }) return false
 
         val now = System.currentTimeMillis()
         val fileName = LyricsFileNaming.managedLyricsTextFileName(identity, isUntimed)
@@ -97,9 +99,7 @@ internal object LyricsTextStorageOps {
         if (obsolete != null && oldSource == null && LyricsFileStore.managedLyricsExists(context, obsolete)) return false
         if (!LyricsFileStore.writeManagedLyrics(context, fileName, lyricsText)) return false
 
-        val entries = LyricsIndexStore.read(context)
-            .filterNot { it.matchesTitleAndArtist(identity) || it.key == normalizedKey }
-            .toMutableList()
+        val entries = indexEntries.filterNot { it.key == existing?.key }.toMutableList()
 
         entries += LyricsIndexEntry(
             key = normalizedKey,

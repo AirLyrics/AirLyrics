@@ -7,6 +7,7 @@ import java.util.Locale
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,6 +62,18 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
                 identity.durationMs
             )
         )
+    }
+
+    @Test
+    fun readsOneCompatibleDurationButDoesNotGuessWhenDurationIsMissing() {
+        val title = "Same track with player duration drift"
+        val artist = "Artist"
+        val lyrics = "[00:01.00]Stored lyrics"
+        assertTrue(seedPlainLyrics(context, title, artist, 180_000L, lyrics))
+
+        assertEquals(lyrics, LyricsStorage.readLyricsText(context, title, artist, 185_000L))
+        assertNull(LyricsStorage.readLyricsText(context, title, artist, 185_001L))
+        assertNull(LyricsStorage.readLyricsText(context, title, artist, 0L))
     }
 
     @Test

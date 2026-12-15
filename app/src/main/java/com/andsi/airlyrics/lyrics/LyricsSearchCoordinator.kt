@@ -34,7 +34,7 @@ internal object LyricsSearchCoordinator {
             val notify = lock.withLock {
                 if (!active) return
                 active = false
-                val key = song.copy(durationMs = 0L).storageKey()
+                val key = song.storageKey()
                 searches[key]?.let { entries ->
                     entries.remove(this)
                     if (entries.isEmpty()) searches.remove(key)
@@ -50,7 +50,7 @@ internal object LyricsSearchCoordinator {
     fun begin(song: SongIdentity, token: LyricsLookupCancellationToken, origin: LyricsSearchOrigin, mode: LyricsSearchMode, onWaiting: () -> Unit = {}): Lease {
         val retired = mutableListOf<Lease>()
         val lease = lock.withLock {
-            val key = song.copy(durationMs = 0L).storageKey()
+            val key = song.storageKey()
             while (origin == LyricsSearchOrigin.Automatic && searches[key]?.any { it.origin == LyricsSearchOrigin.Manual } == true) {
                 token.throwIfCancellationRequested()
                 onWaiting()
@@ -75,7 +75,7 @@ internal object LyricsSearchCoordinator {
     }
 
     fun manualMode(song: SongIdentity): LyricsSearchMode? = lock.withLock {
-        searches[song.copy(durationMs = 0L).storageKey()]?.firstOrNull { it.origin == LyricsSearchOrigin.Manual }?.mode
+        searches[song.storageKey()]?.firstOrNull { it.origin == LyricsSearchOrigin.Manual }?.mode
     }
 
     fun observe(observer: (SongIdentity) -> Unit): AutoCloseable {

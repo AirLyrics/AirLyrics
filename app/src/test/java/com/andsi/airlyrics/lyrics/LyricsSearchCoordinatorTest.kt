@@ -63,5 +63,20 @@ class LyricsSearchCoordinatorTest {
         }
     }
 
+    @Test
+    fun manualSearchOnlyPausesAutomaticSearchForItsOwnRecording() {
+        val studio = SongIdentity("Same song", "Artist", durationMs = 180_000L)
+        val live = studio.copy(durationMs = 300_000L)
+        LyricsSearchCoordinator.begin(studio, token("studio"), LyricsSearchOrigin.Manual, LyricsSearchMode.Original).use {
+            LyricsSearchCoordinator.begin(live, token("live"), LyricsSearchOrigin.Automatic, LyricsSearchMode.Original) {
+                error("A different recording must be able to load while the studio version is being searched")
+            }.use { liveSearch ->
+                liveSearch.commit {
+                    assertEquals(LyricsSearchMode.Original, LyricsSearchCoordinator.manualMode(studio))
+                }
+            }
+        }
+    }
+
     private fun token(key: String) = LyricsLookupCancellationToken(key, 1L)
 }

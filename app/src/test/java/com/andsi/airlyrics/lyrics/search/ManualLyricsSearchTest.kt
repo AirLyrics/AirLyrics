@@ -506,6 +506,45 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         assertEquals(preview.lineLrc, ManualLyricsSelectionStore.read(context, target)!!.result.lineLrc)
     }
 
+    @Test fun selectedSpicyLyricsAreOnlyUsedForTheChosenVersion() {
+        val spicy = candidate.copy(source = LyricsSearchSource.SPICY)
+        val service = ManualLyricsSearch(context) { _, _ -> spicyFixture().replace("synthetic", spicy.id) }
+        val preview = (service.fetchCandidateLyrics(spicy, target, token()) as ManualLyricsFetchResult.Available).lyrics
+        assertTrue(service.apply(target, preview, token(), null))
+
+        val live = target.copy(album = "Live", durationMs = 320_000L)
+        assertNull(LocalLyricsProvider.fetch(LyricsLookupRequest(
+            context, live.title, live.artist, live.album, live.durationMs
+        )).getOrThrow())
+        val selected = LocalLyricsProvider.fetch(LyricsLookupRequest(
+            context, target.title, target.artist, target.album, target.durationMs
+        )).getOrThrow()
+        assertEquals(preview.lineLrc, selected?.lineLrc)
+        assertTrue(selected?.selectedManually == true)
+    }
+
+    @Test fun manualSelectionsForDifferentVersionsSurviveReadingAndRemovingTheOther() {
+        val live = target.copy(album = "Live", durationMs = 320_000L)
+        val service = ManualLyricsSearch(context)
+        assertTrue(service.apply(target, lyrics(), token(), null))
+        val liveLyrics = lyrics().copy(lineLrc = "[00:02.00]Live lyrics")
+        assertTrue(service.apply(live, liveLyrics, LyricsLookupCancellationToken(live.storageKey(), 1L), null))
+
+        fun read(song: SongIdentity) = LocalLyricsProvider.fetch(LyricsLookupRequest(
+            context, song.title, song.artist, song.album, song.durationMs
+        )).getOrThrow()
+
+        assertEquals(lyrics().lineLrc, read(target)?.lineLrc)
+        assertTrue(read(target)?.selectedManually == true)
+        assertEquals(liveLyrics.lineLrc, read(live)?.lineLrc)
+        assertTrue(read(live)?.selectedManually == true)
+
+        assertTrue(LyricsStorage.deleteLocalLyrics(context, live.title, live.artist, live.durationMs))
+        assertNull(read(live))
+        assertEquals(lyrics().lineLrc, read(target)?.lineLrc)
+        assertTrue(read(target)?.selectedManually == true)
+    }
+
     @Test fun failedSpicySelectionDoesNotAdvanceTheCommittedRevision() = observeCommits { changes ->
         val spicy = candidate.copy(source = LyricsSearchSource.SPICY)
         val service = ManualLyricsSearch(context) { _, _ -> spicyFixture().replace("synthetic", spicy.id) }

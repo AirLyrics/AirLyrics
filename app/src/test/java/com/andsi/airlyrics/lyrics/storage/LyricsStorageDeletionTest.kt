@@ -52,6 +52,41 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
     }
 
     @Test
+    fun currentSongRemovalAndAvailabilityResolveOnlyOneVersion() {
+        val studio = SongIdentity("Same title", "Same artist", durationMs = 180_000L)
+        val live = studio.copy(durationMs = 300_000L)
+        val studioEntry = createIndexedLyricsEntry(studio, updatedAt = 1_000L)
+        val liveEntry = createIndexedLyricsEntry(live, updatedAt = 2_000L)
+        assertTrue(LyricsIndexStore.write(context, listOf(studioEntry, liveEntry)))
+
+        assertFalse(LyricsStorage.deletableLyrics(context, live.title, live.artist, 420_000L).all)
+        assertTrue(LyricsStorage.deleteLocalLyrics(context, live.title, live.artist, live.durationMs))
+
+        assertEquals("[00:01.00]180000", LyricsStorage.readLyricsText(context, studio.title, studio.artist, studio.durationMs))
+        assertNull(LyricsStorage.readLyricsText(context, live.title, live.artist, live.durationMs))
+        assertEquals(listOf(studio.durationMs), LyricsStorage.listAllLyrics(context).map { it.durationMs })
+        assertTrue(LyricsFileStore.managedLyricsExists(context, studioEntry.wordByWordFile))
+    }
+
+    @Test
+    fun exactDurationWinsOverNearbyVersionsAndAmbiguousDurationsDoNotResolve() {
+        val studio = SongIdentity("Same title", "Same artist", durationMs = 180_000L)
+        val other = studio.copy(durationMs = 184_000L)
+        assertTrue(LyricsIndexStore.write(context, listOf(
+            createIndexedLyricsEntry(studio, updatedAt = 1_000L),
+            createIndexedLyricsEntry(other, updatedAt = 2_000L),
+        )))
+
+        assertEquals("[00:01.00]180000", LyricsStorage.readLyricsText(context, studio.title, studio.artist, studio.durationMs))
+        for (durationMs in listOf(0L, 182_000L)) {
+            assertNull(LyricsStorage.readLyricsText(context, studio.title, studio.artist, durationMs))
+            assertFalse(LyricsStorage.deletableLyrics(context, studio.title, studio.artist, durationMs).all)
+            assertFalse(LyricsStorage.deleteLocalLyrics(context, studio.title, studio.artist, durationMs))
+        }
+        assertEquals(setOf(180_000L, 184_000L), LyricsStorage.listAllLyrics(context).map { it.durationMs }.toSet())
+    }
+
+    @Test
     fun deleteLocalLyricsItem_deletesOrdinaryRootLrcByExactBaseName() {
         val rootLyrics = File(
             LyricsStoragePaths.fallbackLyricsDir(context),

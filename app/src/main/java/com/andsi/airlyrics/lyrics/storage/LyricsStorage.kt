@@ -355,18 +355,17 @@ object LyricsStorage {
     }
 
     fun deletableLyrics(context: Context, title: String, artist: String, durationMs: Long): DeletableLyrics = withStorageLock {
-        val song = SongIdentity(title, artist, durationMs = durationMs)
-        val entries = LyricsIndexStore.read(context).filter { it.matchesTitleAndArtist(song) }
+        val entry = LyricsIndexStore.find(context, title, artist, durationMs)
         val cached = SpicyLyricsCache.forContext(context).read(SpicyLyricsCache.key(title, artist, durationMs))
         val cachedWords = cached?.wordByWordLines?.isNotEmpty() == true
+        val plain = entry != null && entry.provenance != PROVENANCE_WORD_BY_WORD_FALLBACK &&
+            entry.lyricsTextFile.isNotBlank() && LyricsFileStore.managedLyricsExists(context, entry.lyricsTextFile)
+        val words = entry != null && entry.wordByWordFile.isNotBlank() &&
+            LyricsFileStore.managedLyricsExists(context, entry.wordByWordFile)
         DeletableLyrics(
-            plain = (cached != null && !cachedWords) || entries.any {
-                it.provenance != PROVENANCE_WORD_BY_WORD_FALLBACK && it.lyricsTextFile.isNotBlank() &&
-                    LyricsFileStore.managedLyricsExists(context, it.lyricsTextFile)
-            } || LyricsFileStore.readLegacyPlainLyrics(context, title, artist, durationMs) != null,
-            wordByWord = cachedWords || entries.any {
-                it.wordByWordFile.isNotBlank() && LyricsFileStore.managedLyricsExists(context, it.wordByWordFile)
-            }
+            plain = plain || (cached != null && !cachedWords) ||
+                LyricsFileStore.readLegacyPlainLyrics(context, title, artist, durationMs) != null,
+            wordByWord = words || cachedWords,
         )
     }
 
@@ -382,11 +381,11 @@ object LyricsStorage {
         val payload = cache.read(key)
         val cacheMode = if (payload?.wordByWordLines?.isNotEmpty() == true) DeleteMode.WORD_BY_WORD else DeleteMode.PLAIN
         val cached = (mode == DeleteMode.ALL || (payload != null && mode == cacheMode)) && cache.delete(key)
-        val deleted = LocalLyricsDeleteOps.deleteLocalLyrics(context, title, artist, durationMs, mode) || cached
-        if (deleted) {
-            ManualLyricsSelectionStore.read(context, SongIdentity(title, artist, durationMs = durationMs))
-            markContentChanged()
+        if (cached) {
+            ManualLyricsSelectionStore.forget(context, SongIdentity(title, artist, durationMs = durationMs), SpicyLyricsCache.PREFIX + key)
         }
+        val deleted = LocalLyricsDeleteOps.deleteLocalLyrics(context, title, artist, durationMs, mode) || cached
+        if (deleted) markContentChanged()
         deleted
     }
 

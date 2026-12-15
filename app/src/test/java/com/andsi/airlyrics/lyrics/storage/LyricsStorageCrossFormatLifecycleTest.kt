@@ -2,10 +2,13 @@ package com.andsi.airlyrics.lyrics.storage
 
 import com.andsi.airlyrics.testutil.seedLegacyWordLyrics
 import com.andsi.airlyrics.testutil.seedPlainLyrics
+import com.andsi.airlyrics.lyrics.LyricsLookupRequest
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
+import com.andsi.airlyrics.lyrics.providers.LocalLyricsProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -160,6 +163,81 @@ class LyricsStorageCrossFormatLifecycleTest : LyricsStorageTestBase() {
             "[00:10.00]new",
             LyricsStorage.readLyricsText(context, "Karaoke Replace Fallback", "AndSi", 10_000L)
         )
+    }
+
+    @Test
+    fun playbackDoesNotReadWordByWordLyricsFromAnotherVersion() {
+        val title = "Shared title"
+        val artist = "Same artist"
+        assertEquals(
+            LyricsStorage.ImportLyricsResult.Saved,
+            LyricsStorage.importWordByWordLyricsFromUriWithResult(
+                context, writeImportFile("studio.lrc", "[00:01.00]<00:01.00>Studio<00:02.00>"),
+                title, artist, 180_000L
+            )
+        )
+        assertEquals("[00:01.00]Studio", LocalLyricsProvider.fetch(
+            LyricsLookupRequest(context, title, artist, durationMs = 180_000L)
+        ).getOrThrow()?.lineLrc)
+
+        assertNull(LocalLyricsProvider.fetch(
+            LyricsLookupRequest(context, title, artist, durationMs = 300_000L)
+        ).getOrThrow())
+        assertTrue(LyricsStorage.readWordByWordLyrics(context, title, artist, 300_000L).isEmpty())
+    }
+
+    @Test
+    fun importingAndEditingPlainLyricsPreservesAnotherVersion() {
+        val title = "Shared title"
+        val artist = "Same artist"
+        val studioLyrics = "[00:01.00]Studio lyrics"
+        fun importPlain(name: String, lyrics: String, durationMs: Long, overwrite: Boolean) {
+            assertEquals(
+                LyricsStorage.ImportLyricsResult.Saved,
+                LyricsStorage.importLyricsTextFromUriWithResult(
+                    context, writeImportFile(name, lyrics), title, artist, durationMs, overwrite = overwrite
+                )
+            )
+        }
+        importPlain("studio.lrc", studioLyrics, 180_000L, overwrite = false)
+        importPlain("live.lrc", "[00:02.00]Live lyrics", 300_000L, overwrite = false)
+        importPlain("live-replacement.lrc", "[00:03.00]Updated live lyrics", 300_000L, overwrite = true)
+
+        val live = LyricsStorage.listAllLyrics(context).single { it.durationMs == 300_000L }
+        assertEquals("[00:03.00]Updated live lyrics", LyricsStorage.readLocalLyricsItemText(
+            context, live, LyricsStorage.LocalLyricsEditTarget.PLAIN
+        ))
+        assertTrue(LyricsStorage.updateLyricsItemTextWithResult(context, live, "[00:04.00]Edited live lyrics").saved)
+
+        assertEquals(studioLyrics, LyricsStorage.readLyricsText(context, title, artist, 180_000L))
+        assertEquals("[00:04.00]Edited live lyrics", LyricsStorage.readLyricsText(context, title, artist, 300_000L))
+        assertEquals(setOf(180_000L, 300_000L), LyricsStorage.listAllLyrics(context).map { it.durationMs }.toSet())
+    }
+
+    @Test
+    fun importingAndEditingWordByWordLyricsPreservesAnotherVersion() {
+        val title = "Shared title"
+        val artist = "Same artist"
+        fun importWords(name: String, lyric: String, durationMs: Long) {
+            assertEquals(
+                LyricsStorage.ImportLyricsResult.Saved,
+                LyricsStorage.importWordByWordLyricsFromUriWithResult(
+                    context, writeImportFile(name, "[00:01.00]<00:01.00>$lyric<00:02.00>"),
+                    title, artist, durationMs
+                )
+            )
+        }
+        importWords("studio.lrc", "Studio", 180_000L)
+        importWords("live.lrc", "Live", 300_000L)
+        importWords("live-replacement.lrc", "Updated", 300_000L)
+
+        val live = LyricsStorage.listAllLyrics(context).single { it.durationMs == 300_000L }
+        replaceWordInEditor(live, original = "Updated", replacement = "Edited")
+
+        assertEquals("Studio", LyricsStorage.readWordByWordLyrics(context, title, artist, 180_000L).single().text)
+        assertEquals("Edited", LyricsStorage.readWordByWordLyrics(context, title, artist, 300_000L).single().text)
+        assertEquals("[00:01.00]Studio", LyricsStorage.readLyricsText(context, title, artist, 180_000L))
+        assertEquals("[00:01.00]Edited", LyricsStorage.readLyricsText(context, title, artist, 300_000L))
     }
 
     @Test

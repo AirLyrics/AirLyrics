@@ -22,23 +22,51 @@ internal object LocalLyricsDeleteOps {
         val entries = LyricsIndexStore.read(context)
         val entry = entries.singleOrNull { it.key == indexKey }
             ?: return LyricsStorage.DeleteLocalLyricsItemResult.NotFound
+        return deleteIndexedLyrics(context, entries, entry, LyricsStorage.DeleteMode.ALL)
+    }
 
+    private fun deleteIndexedLyrics(
+        context: Context,
+        entries: List<LyricsIndexEntry>,
+        entry: LyricsIndexEntry,
+        mode: LyricsStorage.DeleteMode,
+    ): LyricsStorage.DeleteLocalLyricsItemResult {
+        val generatedPlain = entry.provenance == LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK
+        val removePlain = when (mode) {
+            LyricsStorage.DeleteMode.ALL -> true
+            LyricsStorage.DeleteMode.PLAIN -> !generatedPlain
+            LyricsStorage.DeleteMode.WORD_BY_WORD -> generatedPlain
+        }
+        val removeWords = mode != LyricsStorage.DeleteMode.PLAIN
+        val paths = listOfNotNull(
+            entry.lyricsTextFile.takeIf { removePlain && it.isNotBlank() },
+            entry.wordByWordFile.takeIf { removeWords && it.isNotBlank() },
+        ).distinct()
+        if (paths.isEmpty()) return LyricsStorage.DeleteLocalLyricsItemResult.NotFound
+
+        val retained = entry.copy(
+            lyricsTextFile = if (removePlain) "" else entry.lyricsTextFile,
+            wordByWordFile = if (removeWords) "" else entry.wordByWordFile,
+            unisonOrigin = if (removePlain) null else entry.unisonOrigin,
+            wordByWordUnisonOrigin = if (removeWords) null else entry.wordByWordUnisonOrigin,
+            updatedAt = System.currentTimeMillis(),
+        ).takeIf { it.lyricsTextFile.isNotBlank() || it.wordByWordFile.isNotBlank() }
+        val updatedEntries = entries.mapNotNull { if (it.key == entry.key) retained else it }
         val rawIndex = LyricsIndexStore.captureRaw(context)
         if (rawIndex is LyricsIndexStore.RawSnapshot.Unreadable) {
             return LyricsStorage.DeleteLocalLyricsItemResult.Failed
         }
 
-        val fileSnapshots = listOf(entry.lyricsTextFile, entry.wordByWordFile)
-            .filter { it.isNotBlank() }
-            .distinct()
+        val fileSnapshots = paths
+            .filterNot { path ->
+                updatedEntries.any { (it.lyricsTextFile == path) || (it.wordByWordFile == path) }
+            }
             .map { relativeFile ->
                 ManagedFileSnapshot.capture(context, relativeFile)
                     ?: return LyricsStorage.DeleteLocalLyricsItemResult.Failed
             }
-        val updatedEntries = entries.filterNot { indexed -> indexed.key == entry.key }
 
-        // Remove the index entry first so an interrupted delete cannot leave a visible
-        // item pointing at an already deleted file.
+        // Update the index before deleting files so an interrupted delete leaves no broken entry.
         if (!LyricsIndexStore.write(context, updatedEntries)) {
             LyricsIndexStore.restoreRaw(context, rawIndex)
             return LyricsStorage.DeleteLocalLyricsItemResult.Failed
@@ -154,77 +182,18 @@ internal object LocalLyricsDeleteOps {
         mode: LyricsStorage.DeleteMode
     ): Boolean {
         val entries = LyricsIndexStore.read(context)
-        val identity = SongIdentity(title = title, artist = artist, durationMs = durationMs)
-        val matched = entries.filter { it.matchesTitleAndArtist(identity) }
-        val matchedKeys = matched.map { it.key }.toSet()
-        var deletedAny = false
-        val now = System.currentTimeMillis()
-
-        matched.forEach { entry ->
-            val deleteGeneratedPlainFallback =
-                mode == LyricsStorage.DeleteMode.WORD_BY_WORD &&
-                    entry.provenance == LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK
-            if (
-                ((mode == LyricsStorage.DeleteMode.PLAIN && entry.provenance != LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK) ||
-                    mode == LyricsStorage.DeleteMode.ALL ||
-                    deleteGeneratedPlainFallback) &&
-                entry.lyricsTextFile.isNotBlank()
-            ) {
-                LyricsFileStore.deleteManagedLyrics(context, entry.lyricsTextFile)
-                deletedAny = true
-            }
-            if (
-                (mode == LyricsStorage.DeleteMode.WORD_BY_WORD || mode == LyricsStorage.DeleteMode.ALL) &&
-                entry.wordByWordFile.isNotBlank()
-            ) {
-                LyricsFileStore.deleteManagedLyrics(context, entry.wordByWordFile)
-                deletedAny = true
-            }
+        val song = SongIdentity(title = title, artist = artist, durationMs = durationMs)
+        val entry = LyricsIndexStore.find(entries, song)
+        val deleted = entry?.let { deleteIndexedLyrics(context, entries, it, mode) }
+        if (deleted is LyricsStorage.DeleteLocalLyricsItemResult.Failed) return false
+        if (deleted is LyricsStorage.DeleteLocalLyricsItemResult.Deleted &&
+            (mode != LyricsStorage.DeleteMode.WORD_BY_WORD ||
+                entry.provenance == LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK)) {
+            ManualLyricsSelectionStore.forget(context, song, entry.key)
         }
 
-        val updatedEntries = entries.mapNotNull { entry ->
-            if (entry.key !in matchedKeys) return@mapNotNull entry
-
-            val deleteGeneratedPlainFallback =
-                mode == LyricsStorage.DeleteMode.WORD_BY_WORD &&
-                    entry.provenance == LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK
-            val lyricsTextFile = if (
-                (mode == LyricsStorage.DeleteMode.PLAIN && entry.provenance != LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK) ||
-                mode == LyricsStorage.DeleteMode.ALL ||
-                deleteGeneratedPlainFallback
-            ) {
-                ""
-            } else {
-                entry.lyricsTextFile
-            }
-            val wordByWordFile = if (mode == LyricsStorage.DeleteMode.WORD_BY_WORD || mode == LyricsStorage.DeleteMode.ALL) {
-                ""
-            } else {
-                entry.wordByWordFile
-            }
-
-            if (lyricsTextFile.isBlank() && wordByWordFile.isBlank()) {
-                null
-            } else {
-                entry.copy(
-                    lyricsTextFile = lyricsTextFile,
-                    wordByWordFile = wordByWordFile,
-                    unisonOrigin = entry.unisonOrigin.takeIf { lyricsTextFile.isNotBlank() },
-                    wordByWordUnisonOrigin = entry.wordByWordUnisonOrigin.takeIf { wordByWordFile.isNotBlank() },
-                    updatedAt = now
-                )
-            }
-        }
-
-        if (updatedEntries.size != entries.size || updatedEntries != entries) {
-            LyricsIndexStore.write(context, updatedEntries)
-        }
-
-        if (mode == LyricsStorage.DeleteMode.PLAIN || mode == LyricsStorage.DeleteMode.ALL) {
-            val legacyFileName = LyricsFileNaming.legacyPlainFileName(title, artist, durationMs)
-            deletedAny = LyricsFileStore.deleteLegacyPlainLyrics(context, legacyFileName) || deletedAny
-        }
-
-        return deletedAny
+        val legacyDeleted = mode != LyricsStorage.DeleteMode.WORD_BY_WORD &&
+            LyricsFileStore.deleteLegacyPlainLyrics(context, LyricsFileNaming.legacyPlainFileName(title, artist, durationMs))
+        return deleted is LyricsStorage.DeleteLocalLyricsItemResult.Deleted || legacyDeleted
     }
 }

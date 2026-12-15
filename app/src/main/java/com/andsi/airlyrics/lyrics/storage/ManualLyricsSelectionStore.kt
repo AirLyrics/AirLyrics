@@ -2,12 +2,15 @@ package com.andsi.airlyrics.lyrics.storage
 
 import android.content.Context
 import android.util.AtomicFile
+import android.util.Log
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.core.model.LyricsSearchMode
 import com.andsi.airlyrics.lyrics.parser.LrcParser
 import java.io.File
+import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 
 internal object ManualLyricsSelectionStore {
     internal var beforeCommitStep: ((String) -> Unit)? = null
@@ -39,13 +42,43 @@ internal object ManualLyricsSelectionStore {
         check(file.readFully().contentEquals(bytes)) { "Selection write failed" }
     }
 
+    private fun selections(bytes: ByteArray?): List<JSONObject> {
+        if (bytes == null) return emptyList()
+        return runCatching {
+            when (val stored = JSONTokener(String(bytes, Charsets.UTF_8)).nextValue()) {
+                is JSONObject -> listOf(stored)
+                is JSONArray -> (0 until stored.length()).mapNotNull(stored::optJSONObject)
+                else -> emptyList()
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun writeSelections(file: AtomicFile, records: List<JSONObject>) {
+        val text = when (records.size) {
+            0 -> null
+            1 -> records.single().toString()
+            else -> JSONArray(records).toString()
+        }
+        write(file, text?.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun JSONObject.itemKey(): String =
+        if (optString("kind") == "spicy") SpicyLyricsCache.PREFIX + optString("key") else optString("key")
+
+    private fun itemKeys(song: SongIdentity, localKey: String?): Set<String> = setOfNotNull(
+        localKey?.takeIf { it.isNotBlank() },
+        SpicyLyricsCache.PREFIX + SpicyLyricsCache.key(song.title, song.artist, song.durationMs),
+    )
+
     fun read(context: Context, song: SongIdentity): Selection? = LyricsStorage.withStorageLock {
-        val selectionFile = file(context, song)
-        val bytes = runCatching { snapshot(selectionFile) }.getOrNull() ?: return@withStorageLock null
-        val selected = runCatching {
-            val doc = JSONObject(String(bytes, Charsets.UTF_8))
-            if (doc.getString("directory") != LyricsStoragePaths.selectionScope(context)) return@runCatching null
-            val local = LyricsTextStorageOps.readLyricsTextInfo(context, song.title, song.artist, song.durationMs)
+        val records = selections(runCatching { snapshot(file(context, song)) }.getOrNull())
+        if (records.isEmpty()) return@withStorageLock null
+        val local = LyricsTextStorageOps.readLyricsTextInfo(context, song.title, song.artist, song.durationMs)
+        val keys = itemKeys(song, local?.indexKey)
+        val scope = LyricsStoragePaths.selectionScope(context)
+        val doc = records.lastOrNull { it.optString("directory") == scope && it.itemKey() in keys }
+            ?: return@withStorageLock null
+        runCatching {
             if (local != null && local.provenance in setOf(LyricsStorage.PROVENANCE_MANUAL_IMPORT, LyricsStorage.PROVENANCE_MANUAL_EDIT, LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK)
                 && local.updatedAt > doc.getLong("selectedAt")) return@runCatching null
             if (doc.getString("kind") == "spicy") {
@@ -81,19 +114,22 @@ internal object ManualLyricsSelectionStore {
                     unisonOrigin = local.unisonOrigin), local)
             }
         }.getOrNull()
-        if (selected == null) selectionFile.delete()
-        selected
     }
 
     fun forget(context: Context, song: SongIdentity, itemKey: String? = null) = LyricsStorage.withStorageLock {
         val selectionFile = file(context, song)
-        if (itemKey != null) {
-            val doc = runCatching { JSONObject(String(selectionFile.readFully(), Charsets.UTF_8)) }.getOrNull()
-                ?: return@withStorageLock
-            val selectedKey = (if (doc.optString("kind") == "spicy") SpicyLyricsCache.PREFIX else "") + doc.optString("key")
-            if (selectedKey != itemKey) return@withStorageLock
+        val records = selections(runCatching { snapshot(selectionFile) }.getOrNull())
+        if (records.isEmpty()) return@withStorageLock
+        val keys = if (itemKey != null) setOf(itemKey) else {
+            val entry = LyricsIndexStore.find(context, song.title, song.artist, song.durationMs)
+            itemKeys(song, entry?.key)
         }
-        selectionFile.delete()
+        val scope = LyricsStoragePaths.selectionScope(context)
+        val retained = records.filterNot { it.optString("directory") == scope && it.itemKey() in keys }
+        if (retained.size != records.size) {
+            runCatching { writeSelections(selectionFile, retained) }
+                .onFailure { Log.w("ManualLyricsSelectionStore", "Could not remove lyrics selection", it) }
+        }
     }
 
     /** Called only while the coordinator holds the winning request's commit lease. */
@@ -127,8 +163,12 @@ internal object ManualLyricsSelectionStore {
         check(index !is LyricsIndexStore.RawSnapshot.Unreadable) { "Cannot snapshot lyrics index" }
         val oldPlain = if (cacheKey == null) LyricsFileStore.readManagedLyrics(context, relativeFile) else null
         check(cacheKey != null || oldPlain != null || !LyricsFileStore.managedLyricsExists(context, relativeFile)) { "Cannot snapshot lyrics file" }
-        val oldPath = if (cacheKey == null) LyricsIndexStore.find(context, song.title, song.artist, song.durationMs)
-            ?.lyricsTextFile?.takeIf { it.isNotBlank() && it != relativeFile } else null
+        val previousEntry = if (manual || cacheKey == null) {
+            LyricsIndexStore.find(context, song.title, song.artist, song.durationMs)
+        } else null
+        val oldPath = if (cacheKey == null) {
+            previousEntry?.lyricsTextFile?.takeIf { it.isNotBlank() && it != relativeFile }
+        } else null
         val oldOther = oldPath?.let { LyricsFileStore.readManagedLyrics(context, it) }
         check(oldPath == null || oldOther != null || !LyricsFileStore.managedLyricsExists(context, oldPath)) { "Cannot snapshot previous lyrics" }
         val wordFileName = LyricsFileNaming.managedWordByWordFileName(song)
@@ -170,8 +210,13 @@ internal object ManualLyricsSelectionStore {
                 result
             }
             if (manual) {
+                val keys = itemKeys(song, previousEntry?.key) + doc.itemKey()
+                val scope = doc.getString("directory")
+                val retained = selections(previousSelection).filterNot {
+                    it.optString("directory") == scope && it.itemKey() in keys
+                }
                 beforeCommitStep?.invoke("selection")
-                write(selectionFile, doc.toString().toByteArray(Charsets.UTF_8))
+                writeSelections(selectionFile, retained + doc)
             }
             LyricsStorage.markContentChanged()
             CommitResult(

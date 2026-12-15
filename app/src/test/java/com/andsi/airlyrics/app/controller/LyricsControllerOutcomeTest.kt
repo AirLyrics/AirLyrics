@@ -188,6 +188,24 @@ class LyricsControllerOutcomeTest {
     }
 
     @Test
+    fun deletingLyricsForAnUnsavedVersionDoesNotRemoveAnotherVersion() {
+        val studio = media("Same song")
+        val live = studio.copy(album = "Live", durationMs = 300_000L)
+        val studioLyrics = "[00:01.00]Studio lyrics"
+        assertTrue(seedPlainLyrics(context, studio.title, studio.artist, studio.durationMs, studioLyrics))
+        val publisher = RecordingLyricsChangedPublisher()
+
+        val outcome = controller(publisher = publisher).deleteLyricsForCurrentMedia(
+            live,
+            LyricsStorage.DeleteMode.PLAIN
+        )
+
+        assertEquals(studioLyrics, LyricsStorage.readLyricsText(context, studio.title, studio.artist, studio.durationMs))
+        assertFalse(outcome.deleted)
+        assertTrue(publisher.changes.isEmpty())
+    }
+
+    @Test
     fun deleteAllLyrics_returnsStorageOutcomeAndPublishesGlobalDeletion() {
         val media = media("Delete all")
         assertTrue(

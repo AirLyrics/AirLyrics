@@ -33,11 +33,3 @@ internal fun LyricsIndexEntry.toSongIdentity(): SongIdentity {
         durationMs = durationMs
     )
 }
-
-internal fun LyricsIndexEntry.matchesTitleArtistAndDurationIfKnown(identity: SongIdentity): Boolean {
-    return toSongIdentity().matchesTitleArtistAndDurationIfKnown(identity)
-}
-
-internal fun LyricsIndexEntry.matchesTitleAndArtist(identity: SongIdentity): Boolean {
-    return toSongIdentity().matchesTitleAndArtist(identity)
-}

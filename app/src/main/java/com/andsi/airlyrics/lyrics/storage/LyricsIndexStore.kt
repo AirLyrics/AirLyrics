@@ -170,11 +170,15 @@ internal object LyricsIndexStore {
         }
     }
 
-    fun find(context: Context, title: String, artist: String, durationMs: Long): LyricsIndexEntry? {
-        val entries = read(context)
-        val identity = SongIdentity(title = title, artist = artist, durationMs = durationMs)
-        return entries.firstOrNull { it.matchesTitleArtistAndDurationIfKnown(identity) }
-            ?: entries.firstOrNull { it.matchesTitleAndArtist(identity) }
+    fun find(context: Context, title: String, artist: String, durationMs: Long): LyricsIndexEntry? =
+        find(read(context), SongIdentity(title = title, artist = artist, durationMs = durationMs))
+
+    fun find(entries: List<LyricsIndexEntry>, song: SongIdentity): LyricsIndexEntry? {
+        val candidates = entries.filter { it.toSongIdentity().matchesRecording(song) }
+        if (candidates.size <= 1) return candidates.singleOrNull()
+        val key = song.storageKey()
+        return candidates.singleOrNull { it.key == key }
+            ?: candidates.singleOrNull { it.durationMs == song.durationMs }
     }
 
 }

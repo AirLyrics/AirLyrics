@@ -71,14 +71,14 @@ internal fun FloatingLyricsService.reloadCurrentLyrics() {
 
 internal fun FloatingLyricsService.handleLyricsChanged(change: LyricsChange) {
     if (currentMedia.isEmpty) return
-    if (change.target?.let { !currentMedia.toSongIdentity().matchesTitleAndArtist(it) } == true) return
+    if (change.target?.let { !currentMedia.toSongIdentity().matchesRecording(it) } == true) return
 
     val currentSong = currentMedia.toSongIdentity()
     automaticOnlineLookupSuppressedSong = when (change.kind) {
         LyricsChangeKind.LIBRARY_CHANGED -> return
         LyricsChangeKind.DELETED -> currentSong
         LyricsChangeKind.UPDATED -> automaticOnlineLookupSuppressedSong
-            ?.takeUnless(currentSong::matchesTitleAndArtist)
+            ?.takeUnless(currentSong::matchesRecording)
     }
     reloadCurrentLyrics()
 }
@@ -196,7 +196,7 @@ internal fun FloatingLyricsService.isAutomaticOnlineLookupSuppressed(
     media: CurrentMediaInfo
 ): Boolean {
     return automaticOnlineLookupSuppressedSong
-        ?.matchesTitleAndArtist(media.toSongIdentity()) == true
+        ?.matchesRecording(media.toSongIdentity()) == true
 }
 
 internal fun FloatingLyricsService.showManualLyricsSearch(song: SongIdentity) {

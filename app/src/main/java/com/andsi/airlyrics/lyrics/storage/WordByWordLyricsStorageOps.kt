@@ -84,6 +84,10 @@ internal object WordByWordLyricsStorageOps {
                 indexIo = indexIo
             ) ?: return@withStorageLock LyricsStorage.ImportLyricsResult.SnapshotFailed
 
+            val normalizedKey = identity.storageKey()
+            if (importSnapshot.indexEntries.any { it.key == normalizedKey && it != existing }) {
+                return@withStorageLock LyricsStorage.ImportLyricsResult.SaveFailed
+            }
             val wordByWordFileName = LyricsFileNaming.managedWordByWordFileName(identity)
             val lyricsTextFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
             val wordByWordJson =
@@ -111,10 +115,7 @@ internal object WordByWordLyricsStorageOps {
             }
 
             val now = System.currentTimeMillis()
-            val normalizedKey = identity.storageKey()
-            val entries = importSnapshot.indexEntries
-                .filterNot { it.matchesTitleAndArtist(identity) || it.key == normalizedKey }
-                .toMutableList()
+            val entries = importSnapshot.indexEntries.filterNot { it.key == existing?.key }.toMutableList()
             val committedEntry = LyricsIndexEntry(
                 key = normalizedKey,
                 title = title.trim(),

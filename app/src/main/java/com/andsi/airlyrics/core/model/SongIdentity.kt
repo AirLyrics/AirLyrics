@@ -57,6 +57,9 @@ data class SongIdentity(
         return abs(durationMs - other.durationMs) <= DURATION_TOLERANCE_MS
     }
 
+    internal fun matchesRecording(other: SongIdentity): Boolean =
+        (durationMs > 0L) == (other.durationMs > 0L) && matchesTitleArtistAndDurationIfKnown(other)
+
     fun matchesTitleAndArtist(other: SongIdentity): Boolean {
         return normalizeText(title) == normalizeText(other.title) &&
             normalizeText(artist) == normalizeText(other.artist)

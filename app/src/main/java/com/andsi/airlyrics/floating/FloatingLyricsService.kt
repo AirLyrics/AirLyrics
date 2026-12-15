@@ -32,6 +32,7 @@ import com.andsi.airlyrics.media.displayText
 import com.andsi.airlyrics.media.MediaSourceStore
 import com.andsi.airlyrics.media.PlaybackClock
 import com.andsi.airlyrics.media.model.CurrentMediaInfo
+import com.andsi.airlyrics.media.toSongIdentity
 import com.andsi.airlyrics.settings.store.AppSettingsStore
 import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
 import com.andsi.airlyrics.settings.store.LyricsSettingsStore
@@ -253,10 +254,11 @@ open class FloatingLyricsService : Service() {
     private fun registerLyricsChangedReceiver() {
         manualSearchObservation = LyricsSearchCoordinator.observe { song ->
             syncHandler.post {
+                val currentSong = currentMedia.toSongIdentity()
                 if (manualSearchObservation != null && !currentMedia.isEmpty &&
-                    SongIdentity(currentMedia.title, currentMedia.artist, currentMedia.album, currentMedia.durationMs).matchesTitleAndArtist(song)) {
-                    if (LyricsSearchCoordinator.manualMode(song) == null) reloadCurrentLyrics()
-                    else showManualLyricsSearch(song)
+                    currentSong.storageKey() == song.storageKey()) {
+                    if (LyricsSearchCoordinator.manualMode(currentSong) == null) reloadCurrentLyrics()
+                    else showManualLyricsSearch(currentSong)
                 }
             }
         }
