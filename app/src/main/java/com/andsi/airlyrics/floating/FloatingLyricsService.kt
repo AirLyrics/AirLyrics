@@ -114,6 +114,7 @@ open class FloatingLyricsService : Service() {
     }
 
     private var manualSearchObservation: AutoCloseable? = null
+    internal val networkRetry = LyricsNetworkRetry()
     internal var currentMedia: CurrentMediaInfo = CurrentMediaInfo.Empty
     internal var lastPlaybackLyricsKey: PlaybackLyricsKey? = null
     internal var lastLookupSpotifyTrackId: String? = null
@@ -220,6 +221,7 @@ open class FloatingLyricsService : Service() {
         stylePreviewObservation = FloatingStylePreview.observe(windowController::previewStyle)
         prepareDisplayScopeStateForServiceStart()
         startForeground(FloatingServiceNotification.NOTIFICATION_ID, FloatingServiceNotification.create(this, currentQuickControlState()))
+        networkRetry.start(this)
         registerMediaReceiver()
         registerLyricsChangedReceiver()
         ContextCompat.registerReceiver(
@@ -292,6 +294,7 @@ open class FloatingLyricsService : Service() {
         displayScopeMonitor?.close()
         displayScopeMonitor = null
         activeLyricsLookupRequestKey = null
+        networkRetry.stop()
         lyricsLookupRunner.shutdown()
         runCatching { unregisterReceiver(mediaReceiver) }
         runCatching { unregisterReceiver(lyricsChangedReceiver) }

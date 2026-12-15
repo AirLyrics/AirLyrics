@@ -3,7 +3,11 @@ package com.andsi.airlyrics.floating
 import com.andsi.airlyrics.core.model.LyricsSearchMode
 import com.andsi.airlyrics.lyrics.LyricsSearchCoordinator
 import com.andsi.airlyrics.core.model.SongIdentity
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.SystemClock
+import com.andsi.airlyrics.lyrics.isLyricsNetworkFailure
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.i18n.lyrics.localizedUnisonAttributionTitle
 import com.andsi.airlyrics.i18n.lyrics.localizedLyricsLookupMessage
@@ -17,6 +21,56 @@ import com.andsi.airlyrics.media.model.CurrentMediaInfo
 import com.andsi.airlyrics.media.toSongIdentity
 import com.andsi.airlyrics.settings.store.LyricsOffsetStore
 import com.andsi.airlyrics.settings.store.LyricsSettingsStore
+
+internal class LyricsNetworkRetry : ConnectivityManager.NetworkCallback() {
+    private var manager: ConnectivityManager? = null
+    private var online = false
+    private var pending: (() -> Unit)? = null
+    var recoveries = 0L
+        private set
+
+    fun start(service: FloatingLyricsService) {
+        val connectivity = service.getSystemService(ConnectivityManager::class.java) ?: return
+        runCatching {
+            online = connectivity.getNetworkCapabilities(connectivity.activeNetwork).isOnline()
+            connectivity.registerDefaultNetworkCallback(this, service.syncHandler)
+            manager = connectivity
+        }
+    }
+
+    fun stop() {
+        cancel()
+        runCatching { manager?.unregisterNetworkCallback(this) }
+        manager = null
+    }
+
+    fun cancel() {
+        pending = null
+    }
+
+    fun afterRecovery(start: Long, retry: () -> Unit) {
+        if (manager == null) return
+        if (online && (recoveries != start)) retry() else pending = retry
+    }
+
+    override fun onLost(network: Network) {
+        online = false
+    }
+
+    override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+        val wasOnline = online
+        online = networkCapabilities.isOnline()
+        if (wasOnline || !online) return
+        recoveries++
+        val retry = pending
+        cancel()
+        retry?.invoke()
+    }
+
+    private fun NetworkCapabilities?.isOnline() =
+        this != null && hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+}
 
 internal fun FloatingLyricsService.shouldSyncLyrics(): Boolean {
     return isWindowControllerReady() && windowController.isVisible
@@ -50,7 +104,7 @@ internal fun FloatingLyricsService.applyLyricsOffset(offsetMs: Long) {
     }
 }
 
-internal fun FloatingLyricsService.reloadCurrentLyrics() {
+internal fun FloatingLyricsService.reloadCurrentLyrics(isNetworkRetry: Boolean = false) {
     if (currentMedia.isEmpty) {
         clearLyricsState { getString(R.string.ui_waiting_for_media_message) }
         return
@@ -65,7 +119,8 @@ internal fun FloatingLyricsService.reloadCurrentLyrics() {
     activeLyricsLookupRequestKey = lookupRequestKey
     loadLyricsForSong(
         media = currentMedia,
-        lookupRequestKey = lookupRequestKey
+        lookupRequestKey = lookupRequestKey,
+        isNetworkRetry = isNetworkRetry
     )
 }
 
@@ -84,6 +139,7 @@ internal fun FloatingLyricsService.handleLyricsChanged(change: LyricsChange) {
 }
 
 internal fun FloatingLyricsService.clearLyricsState(message: () -> String) {
+    networkRetry.cancel()
     lastPlaybackLyricsKey = null
     lastLookupSpotifyTrackId = null
     automaticOnlineLookupSuppressedSong = null
@@ -97,7 +153,10 @@ internal fun FloatingLyricsService.clearLyricsState(message: () -> String) {
 internal fun FloatingLyricsService.loadLyricsForSong(
     media: CurrentMediaInfo,
     lookupRequestKey: LyricsLookupRequestKey,
+    isNetworkRetry: Boolean = false,
 ) {
+    networkRetry.cancel()
+    val recoveriesAtStart = networkRetry.recoveries
     val suppressAutomaticOnlineLookup = isAutomaticOnlineLookupSuppressed(media)
     val lookupSettings = LyricsSettingsStore.getSettings(this).let { settings ->
         if (suppressAutomaticOnlineLookup) {
@@ -122,9 +181,23 @@ internal fun FloatingLyricsService.loadLyricsForSong(
             if (activeLyricsLookupRequestKey == LyricsLookupRequestKey(completedLookupRequestKey)) {
                 activeLyricsLookupRequestKey = null
                 applyLyricsResult(result = result, media = media)
+                if (!isNetworkRetry && lookupSettings.autoSearchOnline &&
+                    result.exceptionOrNull()?.isLyricsNetworkFailure() == true
+                ) {
+                    networkRetry.afterRecovery(recoveriesAtStart) {
+                        retryLyricsIfStillPlaying(media.playbackLyricsKey())
+                    }
+                }
             }
         }
     )
+}
+
+private fun FloatingLyricsService.retryLyricsIfStillPlaying(key: PlaybackLyricsKey) {
+    if (!currentMedia.isPlaying || currentMedia.playbackLyricsKey() != key) return
+    if (isAutomaticOnlineLookupSuppressed(currentMedia)) return
+    if (!LyricsSettingsStore.isAutoSearchOnlineEnabled(this)) return
+    reloadCurrentLyrics(isNetworkRetry = true)
 }
 
 internal fun FloatingLyricsService.applyLyricsResult(
@@ -201,6 +274,7 @@ internal fun FloatingLyricsService.isAutomaticOnlineLookupSuppressed(
 
 internal fun FloatingLyricsService.showManualLyricsSearch(song: SongIdentity) {
     val mode = LyricsSearchCoordinator.manualMode(song) ?: return
+    networkRetry.cancel()
     lyricsLookupRunner.cancelActive()
     activeLyricsLookupRequestKey = null
     renderer.show {

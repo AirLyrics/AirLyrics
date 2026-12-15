@@ -27,7 +27,6 @@ internal class UnisonLyricsClient(
     override val id = PROVIDER_ID
     override val name = PROVIDER_NAME
     override val supportsWordTiming = true
-    override val continueOnFailure = true
 
     override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> = runCatching {
         val song = SongIdentity(request.title, request.artist, request.album, request.durationMs)

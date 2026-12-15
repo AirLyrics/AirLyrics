@@ -3,6 +3,12 @@ package com.andsi.airlyrics.floating
 import com.andsi.airlyrics.testutil.seedLegacyWordLyrics
 import com.andsi.airlyrics.testutil.seedPlainLyrics
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import org.robolectric.shadows.ShadowNetwork
+import org.robolectric.shadows.ShadowNetworkCapabilities
+import com.andsi.airlyrics.lyrics.LyricsLookupException
+import com.andsi.airlyrics.lyrics.LyricsLookupErrorType
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
@@ -387,6 +393,94 @@ class FloatingLyricsServiceLatestMediaTest {
         assertNull(service.activeLyricsLookupRequestKey)
         assertEquals(0, service.callbackDispatcher.pendingDeliveryCount())
         assertEquals("automatically saved lyrics", service.lyricsView?.text.toString())
+    }
+
+    private fun offlineLookup(): RecordingLookupFloatingLyricsService {
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, true)
+        val service = Robolectric.buildService(RecordingLookupFloatingLyricsService::class.java)
+            .create().also { serviceController = it }.get()
+        service.showLyrics(manual = true)
+        service.lookupResult = Result.failure(
+            LyricsLookupException("test", "Test", LyricsLookupErrorType.NetworkError, "offline")
+        )
+        service.applyCurrentMediaInfo(media(OLD_TITLE, sequence = 1, isPlaying = true))
+        assertTrue(service.takeLookupSettings().autoSearchOnline)
+        service.callbackDispatcher.takeDelivery().invoke()
+        return service
+    }
+
+    private fun reconnect(service: FloatingLyricsService) {
+        val manager = requireNotNull(service.getSystemService(ConnectivityManager::class.java))
+        val activeBeforeRecovery = service.activeLyricsLookupRequestKey
+        val network = ShadowNetwork.newInstance(42)
+        val capabilities = ShadowNetworkCapabilities.newInstance()
+        shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        val callbacks = shadowOf(manager).networkCallbacks
+        assertTrue(callbacks.isNotEmpty())
+        callbacks.forEach {
+            it.onLost(network)
+            it.onCapabilitiesChanged(network, capabilities)
+        }
+        assertEquals(activeBeforeRecovery, service.activeLyricsLookupRequestKey)
+        shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        callbacks.forEach { it.onCapabilitiesChanged(network, capabilities) }
+    }
+
+    @Test
+    fun validatedNetworkRetriesPlayingSongOnlyOnceEvenIfRetryFails() {
+        val service = offlineLookup()
+        reconnect(service)
+        assertTrue(service.takeLookupSettings().autoSearchOnline)
+        assertEquals(OLD_TITLE, service.lastLookupMedia?.title)
+        service.callbackDispatcher.takeDelivery().invoke()
+        reconnect(service)
+        assertNull(service.activeLyricsLookupRequestKey)
+    }
+
+    @Test
+    fun recoveryBeforeFailureDeliveryStillDisplaysRetriedLyrics() {
+        val service = offlineLookup()
+        service.reloadCurrentLyrics()
+        service.takeLookupSettings()
+        val failure = service.callbackDispatcher.takeDelivery()
+        reconnect(service)
+        service.lookupResult = Result.success(LyricsProviderResult("test", "Test", "[00:00.00]recovered"))
+        failure()
+        assertTrue(service.takeLookupSettings().autoSearchOnline)
+        service.callbackDispatcher.takeDelivery().invoke()
+        assertEquals("recovered", service.lyricsView?.text.toString())
+        reconnect(service)
+        assertNull(service.activeLyricsLookupRequestKey)
+    }
+
+    @Test
+    fun pausedPlaybackDoesNotRetryAndDestroyReleasesNetworkCallback() {
+        val service = offlineLookup()
+        service.applyCurrentMediaInfo(media(OLD_TITLE, sequence = 2, isPlaying = false))
+        reconnect(service)
+        assertNull(service.activeLyricsLookupRequestKey)
+        val manager = requireNotNull(service.getSystemService(ConnectivityManager::class.java))
+        requireNotNull(serviceController).destroy()
+        serviceController = null
+        assertTrue(shadowOf(manager).networkCallbacks.isEmpty())
+    }
+
+    @Test
+    fun reconnectRespectsDisabledSearchAndTrackChanges() {
+        val service = offlineLookup()
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, false)
+        reconnect(service)
+        assertNull(service.activeLyricsLookupRequestKey)
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, true)
+        service.reloadCurrentLyrics()
+        service.takeLookupSettings()
+        service.callbackDispatcher.takeDelivery().invoke()
+        service.lookupResult = Result.success(null)
+        service.applyCurrentMediaInfo(media(NEW_TITLE, sequence = 2, isPlaying = true))
+        service.takeLookupSettings()
+        service.callbackDispatcher.takeDelivery().invoke()
+        reconnect(service)
+        assertNull(service.activeLyricsLookupRequestKey)
     }
 
     @Test

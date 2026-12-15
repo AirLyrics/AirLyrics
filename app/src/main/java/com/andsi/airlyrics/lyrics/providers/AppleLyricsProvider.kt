@@ -21,7 +21,6 @@ object AppleLyricsProvider : LyricsProvider {
     override val id = "apple"
     override val name = "Apple Music"
     override val supportsWordTiming = true
-    override val continueOnFailure = true
 
     private const val CACHE_LIMIT = 32
     private val cache = object : LinkedHashMap<String, LyricsProviderResult?>(CACHE_LIMIT, 0.75f, true) {

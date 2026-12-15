@@ -8,6 +8,12 @@ class LyricsLookupException(
     cause: Throwable? = null
 ) : Exception(detailMessage, cause)
 
+internal fun Throwable.isLyricsNetworkFailure(): Boolean = when (this) {
+    is LyricsLookupException -> errorType == LyricsLookupErrorType.NetworkError
+    is java.net.SocketException, is java.net.SocketTimeoutException, is java.net.UnknownHostException -> true
+    else -> false
+}
+
 enum class LyricsLookupErrorType {
     NotFound,
     NeedCredential,

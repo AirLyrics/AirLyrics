@@ -238,7 +238,7 @@ internal class LyricsRepositoryEngine(
             val started = timeSource.markNow()
             val result = try {
                 (prefetch?.result ?: provider.fetch(request)).getOrThrow()
-            } catch (error: Throwable) {
+            } catch (error: Exception) {
                 request.cancellationToken?.throwIfCancellationRequested()
                 if (error is CancellationException) {
                     throw error
@@ -252,12 +252,8 @@ internal class LyricsRepositoryEngine(
                     elapsedMs = prefetch?.elapsedMs ?: started.elapsedNow().inWholeMilliseconds,
                     debug = BuildConfig.DEBUG
                 )
-                if (provider.continueOnFailure) {
-                    lookupError = error
-                    continue
-                }
-                if (textFallback != null) { lookupError = error; continue }
-                throw error
+                if (lookupError?.isLyricsNetworkFailure() != true) lookupError = error
+                continue
             }
 
             request.cancellationToken?.throwIfCancellationRequested()

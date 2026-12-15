@@ -356,14 +356,14 @@ class LyricsRepositoryEngineTest {
     }
 
     @Test
-    fun findLyrics_stopsFallbackAtProviderFailureAndLogsIt() {
+    fun findLyrics_continuesAfterProviderFailureAndLogsIt() {
         val failure = IllegalStateException("provider down")
         val logger = RecordingLogger()
         val netease = FakePlainLyricsProvider("netease", Result.success(null))
         val musixmatch = FakePlainLyricsProvider("musixmatch", Result.failure(failure))
         val lrclib = FakePlainLyricsProvider(
             "lrclib",
-            Result.success(result("lrclib", "[00:01.00]unused"))
+            Result.success(result("lrclib", "[00:01.00]winner"))
         )
         val engine = engine(
             onlineProviders = mapOf(
@@ -377,11 +377,25 @@ class LyricsRepositoryEngineTest {
 
         val result = engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180_000L)
 
-        assertSame(failure, result.exceptionOrNull())
+        assertEquals("[00:01.00]winner", result.getOrThrow()?.lineLrc)
         assertEquals(1, netease.calls)
         assertEquals(1, musixmatch.calls)
-        assertEquals(0, lrclib.calls)
+        assertEquals(1, lrclib.calls)
         assertEquals(1, logger.failures)
+    }
+
+    @Test
+    fun networkFailureSurvivesLaterServiceErrorsWhenNoProviderMatches() {
+        val timeout = java.net.SocketTimeoutException()
+        val unavailable = FakePlainLyricsProvider("netease") { throw timeout }
+        val failed = FakePlainLyricsProvider("lrclib", Result.failure(IllegalStateException("down")))
+        val sources = mapOf(LyricsSearchSource.NETEASE to unavailable, LyricsSearchSource.LRCLIB to failed)
+        val engine = engine(onlineProviders = sources, settings = settings(lyricsSearchSources = sources.keys.toList()))
+
+        val result = engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180_000L)
+
+        assertSame(timeout, result.exceptionOrNull())
+        assertEquals(1, failed.calls)
     }
 
     @Test
@@ -808,7 +822,6 @@ class LyricsRepositoryEngineTest {
 
         override val name: String = id
         override var supportsWordTiming: Boolean = id == "spicy" || id == "apple"
-        override val continueOnFailure: Boolean = id == "apple"
         private val requests = mutableListOf<LyricsLookupRequest>()
         val calls: Int
             get() = requests.size
