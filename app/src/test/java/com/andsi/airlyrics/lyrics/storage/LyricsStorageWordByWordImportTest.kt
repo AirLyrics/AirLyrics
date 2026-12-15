@@ -66,6 +66,39 @@ class LyricsStorageWordByWordImportTest : LyricsStorageTestBase() {
     }
 
     @Test
+    fun importMixedLrcPreservesRepeatedLineTimingAndAttachedTranslations() {
+        val result = LyricsStorage.importWordByWordLyricsFromUriWithResult(
+            context = context,
+            uri = writeImportFile(
+                "mixed-repeated-lines.lrc",
+                """
+                [00:01.00]<00:01.00>歌<00:02.00>
+                [00:01.00]Song
+                [00:03.00][00:06.00]Refrain
+                [00:08.00]<00:08.00>聲<00:09.00>
+                """.trimIndent()
+            ),
+            title = "Mixed Refrain",
+            artist = "AndSi",
+            durationMs = 10_000L
+        )
+
+        assertTrue(result is LyricsStorage.ImportLyricsResult.Saved)
+        assertEquals(
+            "[00:01.00]歌 / Song\n[00:03.00]Refrain\n[00:06.00]Refrain\n[00:08.00]聲",
+            LyricsStorage.readLyricsText(context, "Mixed Refrain", "AndSi", 10_000L)
+        )
+        val lines = LyricsStorage.readWordByWordLyrics(context, "Mixed Refrain", "AndSi", 10_000L)
+        assertEquals(
+            listOf(
+                WordByWordLine(startMs = 3_000L, endMs = 6_000L, text = "Refrain", isLineOnly = true),
+                WordByWordLine(startMs = 6_000L, endMs = 8_000L, text = "Refrain", isLineOnly = true)
+            ),
+            lines.filter { it.isLineOnly }
+        )
+    }
+
+    @Test
     fun importWordByWordLyrics_convertsWordTimedTtmlAndGeneratesPlainFallback() {
         val result = LyricsStorage.importWordByWordLyricsFromUriWithResult(
             context = context,

@@ -564,33 +564,28 @@ private fun formatTranslationForStorage(translation: String?): String {
         .joinToString(" / ")
 }
 
-/**
- * Parses both common LRC layouts:
- *
- * [00:01.00]first line
- * [00:02.00]second line
- *
- * and compact files exported as one physical line:
- *
- * [00:01:00]first line[00:02:00]second line
- *
- * Consecutive tags before one text segment are also kept compatible:
- * [00:01.00][00:02.00]shared text
- */
-private fun parseTimedSegments(rawLine: String): List<LrcLine> {
+private fun parseTimedSegments(rawLine: String): List<LrcLine> =
+    parseLrcTimedText(rawLine).map { timedText ->
+        val (original, translation) = splitOriginalAndTranslation(normalizeDisplayText(timedText.text))
+        LrcLine(timedText.timeMs, original, translation)
+    }
+
+internal data class LrcTimedText(val timeMs: Long, val text: String)
+
+internal fun parseLrcTimedText(rawLine: String): List<LrcTimedText> {
     val line = rawLine.trim()
     if (line.isBlank()) return emptyList()
 
     val timeTags = timeTagRegex.findAll(line).toList()
     if (timeTags.isEmpty()) return emptyList()
 
-    val parsedLines = mutableListOf<LrcLine>()
+    val parsedLines = mutableListOf<LrcTimedText>()
     val tagsWaitingForText = mutableListOf<MatchResult>()
 
-    fun flushWaitingTags(text: String, translation: String? = null) {
+    fun flushWaitingTags(text: String) {
         tagsWaitingForText.mapNotNullTo(parsedLines) { pendingTag ->
             val timeMs = parseTimeTag(pendingTag) ?: return@mapNotNullTo null
-            LrcLine(timeMs, text, translation)
+            LrcTimedText(timeMs, text)
         }
         tagsWaitingForText.clear()
     }
@@ -598,12 +593,8 @@ private fun parseTimedSegments(rawLine: String): List<LrcLine> {
     timeTags.forEachIndexed { index, timeTag ->
         tagsWaitingForText += timeTag
 
-        val rawText = readRawTextUntilNextTag(line, timeTag, timeTags.getOrNull(index + 1))
-        if (rawText.isBlank()) return@forEachIndexed
-
-        val text = normalizeDisplayText(rawText)
-        val (originalText, translationText) = splitOriginalAndTranslation(text)
-        flushWaitingTags(originalText, translationText)
+        val text = readRawTextUntilNextTag(line, timeTag, timeTags.getOrNull(index + 1))
+        if (text.isNotBlank()) flushWaitingTags(text)
     }
 
     flushWaitingTags(text = "")

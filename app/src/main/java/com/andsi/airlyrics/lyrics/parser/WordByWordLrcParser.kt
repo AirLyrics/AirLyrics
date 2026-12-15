@@ -323,30 +323,12 @@ private fun parseRawWordByWordLine(line: String): RawWordByWordLine? {
 }
 
 private fun parseTimedTextSegments(line: String): List<TimedTextSegment> {
-    val matches = timeTagRegex.findAll(line).toList()
-    if (matches.isEmpty()) return emptyList()
-
-    val segments = mutableListOf<TimedTextSegment>()
-    val pendingTimeTags = mutableListOf<MatchResult>()
-
-    matches.forEachIndexed { index, match ->
-        pendingTimeTags += match
-
-        val segmentStart = match.range.last + 1
-        val segmentEnd = matches.getOrNull(index + 1)?.range?.first ?: line.length
-        if (segmentStart > segmentEnd) return@forEachIndexed
-
-        val text = line.substring(segmentStart, segmentEnd).trim()
-        if (text.isBlank()) return@forEachIndexed
-
-        pendingTimeTags.mapNotNullTo(segments) { pendingMatch ->
-            val timeMs = parseTimeTag(pendingMatch) ?: return@mapNotNullTo null
-            TimedTextSegment(timeMs, text, isPlainLine = (matches.size == 1) && (match.range.first == 0))
+    val startsWithTimeTag = timeTagRegex.find(line)?.range?.first == 0
+    return parseLrcTimedText(line).mapNotNull { timedText ->
+        timedText.text.takeIf { it.isNotBlank() }?.let {
+            TimedTextSegment(timedText.timeMs, it, isPlainLine = startsWithTimeTag)
         }
-        pendingTimeTags.clear()
     }
-
-    return segments
 }
 
 private fun formatPlainLrc(
