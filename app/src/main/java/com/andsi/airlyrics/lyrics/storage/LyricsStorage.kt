@@ -371,35 +371,18 @@ object LyricsStorage {
 
     fun deleteLocalLyrics(
         context: Context,
-        title: String,
-        artist: String,
-        durationMs: Long,
-        mode: DeleteMode = DeleteMode.ALL
-    ): Boolean = withStorageLock {
-        val cache = SpicyLyricsCache.forContext(context)
-        val key = SpicyLyricsCache.key(title, artist, durationMs)
-        val payload = cache.read(key)
-        val cacheMode = if (payload?.wordByWordLines?.isNotEmpty() == true) DeleteMode.WORD_BY_WORD else DeleteMode.PLAIN
-        val cached = (mode == DeleteMode.ALL || (payload != null && mode == cacheMode)) && cache.delete(key)
-        if (cached) {
-            ManualLyricsSelectionStore.forget(context, SongIdentity(title, artist, durationMs = durationMs), SpicyLyricsCache.PREFIX + key)
+        song: SongIdentity,
+        mode: DeleteMode = DeleteMode.ALL,
+    ): DeleteLocalLyricsItemResult = withStorageLock {
+        LocalLyricsDeleteOps.deleteLocalLyrics(context, song, mode).also {
+            if (it is DeleteLocalLyricsItemResult.Deleted) markContentChanged()
         }
-        val deleted = LocalLyricsDeleteOps.deleteLocalLyrics(context, title, artist, durationMs, mode) || cached
-        if (deleted) markContentChanged()
-        deleted
     }
 
     fun deleteLocalLyricsItem(
         context: Context,
         item: LocalLyricsItem
     ): DeleteLocalLyricsItemResult = withStorageLock {
-        if (item.indexKey.startsWith(SpicyLyricsCache.PREFIX)) {
-            return@withStorageLock if (SpicyLyricsCache.forContext(context).delete(item.indexKey.removePrefix(SpicyLyricsCache.PREFIX))) {
-                val song = SongIdentity(item.title, item.artist, item.album, item.durationMs)
-                ManualLyricsSelectionStore.forget(context, song, item.indexKey)
-                DeleteLocalLyricsItemResult.Deleted(song)
-            } else DeleteLocalLyricsItemResult.NotFound
-        }
         val result = LocalLyricsDeleteOps.deleteLocalLyricsItem(context, item)
         if (result is DeleteLocalLyricsItemResult.Deleted) {
             ManualLyricsSelectionStore.forget(context, SongIdentity(item.title, item.artist, item.album, item.durationMs), item.indexKey)
@@ -409,14 +392,11 @@ object LyricsStorage {
     }
 
     fun deleteAllSavedLyrics(context: Context): DeleteAllSavedLyricsResult = withStorageLock {
-        val cache = SpicyLyricsCache.forContext(context)
-        val hadCache = cache.list().isNotEmpty()
-        if (!cache.clear()) return@withStorageLock DeleteAllSavedLyricsResult.FAILED
-        val localResult = LocalLyricsDeleteOps.deleteAllSavedLyrics(context)
-        val result = if (hadCache && localResult == DeleteAllSavedLyricsResult.NOTHING_TO_DELETE) DeleteAllSavedLyricsResult.DELETED else localResult
-        if (result != DeleteAllSavedLyricsResult.NOTHING_TO_DELETE) markContentChanged()
-        result
+        LocalLyricsDeleteOps.deleteAllSavedLyrics(context).also {
+            if (it == DeleteAllSavedLyricsResult.DELETED) markContentChanged()
+        }
     }
+
     fun restrictedLyricsAccess(context: Context, itemKey: String): com.andsi.airlyrics.lyrics.LyricsAccess? =
         if (itemKey.startsWith(SpicyLyricsCache.PREFIX)) SpicyLyricsCache.forContext(context).read(itemKey.removePrefix(SpicyLyricsCache.PREFIX))?.access else null
 

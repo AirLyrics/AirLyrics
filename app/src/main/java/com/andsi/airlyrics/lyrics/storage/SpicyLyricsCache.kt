@@ -87,7 +87,7 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
         val atomic = AtomicFile(file(key))
         if (bytes == null) {
             atomic.delete()
-            check(!atomic.baseFile.exists() && !File(atomic.baseFile.path + ".bak").exists()) { "Cache delete failed" }
+            check(listOf("", ".bak", ".new").none { File(atomic.baseFile.path + it).exists() }) { "Cache delete failed" }
         } else write(key, bytes)
     }
 
@@ -162,11 +162,13 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
                 LyricsStorage.PROVENANCE_PROVIDER_CACHE, "spicy", true, payload.wordByWordLines.isNotEmpty(), payload.isUntimed)
         }.getOrNull()
     }
-    fun list(): List<LyricsStorage.LocalLyricsItem> = synchronized(lock) {
-        directory.listFiles()?.map { it.name.removeSuffix(".bak").removeSuffix(".new") }
+    internal fun keys(): List<String> = synchronized(lock) {
+        directory.listFiles()?.asSequence()
+            ?.map { it.name.removeSuffix(".bak").removeSuffix(".new") }
             ?.filter { it.endsWith(".json") && Regex("[0-9a-f]{64}").matches(it.removeSuffix(".json")) }
-            ?.distinct()?.mapNotNull { item(it.removeSuffix(".json")) }.orEmpty()
+            ?.distinct()?.map { it.removeSuffix(".json") }?.toList().orEmpty()
     }
+    fun list(): List<LyricsStorage.LocalLyricsItem> = synchronized(lock) { keys().mapNotNull(::item) }
     fun prune() { list() }
     fun clear(): Boolean = synchronized(lock) {
         val hadFiles = directory.listFiles()?.isNotEmpty() == true

@@ -2,7 +2,6 @@ package com.andsi.airlyrics.app.viewmodel
 
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
-import com.andsi.airlyrics.app.controller.CurrentLyricsDeleteOutcome
 import com.andsi.airlyrics.app.controller.FloatingFontImportOperation
 import com.andsi.airlyrics.app.controller.FloatingFontImportOutcome
 import com.andsi.airlyrics.app.controller.LyricsDocumentValidation
@@ -57,7 +56,7 @@ abstract class MainViewModelTestBase {
             plainImportEnabled = true,
             wordByWordImportEnabled = true
         )
-        var currentDeleteResult = CurrentLyricsDeleteOutcome(false, LyricsStorage.DeleteMode.ALL)
+        var currentDeleteResult: LyricsStorage.DeleteLocalLyricsItemResult = LyricsStorage.DeleteLocalLyricsItemResult.NotFound
         var deleteAllResult = LyricsStorage.DeleteAllSavedLyricsResult.NOTHING_TO_DELETE
         var lyricsDirectory = ""
         var setDirectoryResult = LyricsStorage.DirectoryChangeResult.CHANGED
@@ -95,7 +94,7 @@ abstract class MainViewModelTestBase {
         override fun deleteLyricsForCurrentMedia(
             media: CurrentMediaInfo,
             mode: LyricsStorage.DeleteMode
-        ): CurrentLyricsDeleteOutcome {
+        ): LyricsStorage.DeleteLocalLyricsItemResult {
             currentDeleteRequests += media to mode
             return currentDeleteResult
         }

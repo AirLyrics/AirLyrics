@@ -199,13 +199,9 @@ class LyricsStorageSafInstrumentedTest {
         assertFalse(fallbackManagedFile.exists())
         assertFallbackIndexUnchanged()
 
-        assertTrue(
-            LyricsStorage.deleteLocalLyrics(
-                context,
-                identity.title,
-                identity.artist,
-                identity.durationMs,
-            ),
+        assertEquals(
+            LyricsStorage.DeleteLocalLyricsItemResult.Deleted(identity),
+            LyricsStorage.deleteLocalLyrics(context, identity),
         )
         assertNull(managedDir.findFile(managedFileName))
         assertNull(

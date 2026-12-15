@@ -2,6 +2,7 @@ package com.andsi.airlyrics.app.viewmodel
 
 import androidx.annotation.StringRes
 import com.andsi.airlyrics.core.model.SongIdentity
+import com.andsi.airlyrics.ui.model.ConfirmationAction
 
 internal sealed interface MainUiEffect {
     data object RestoreOperationConfirmation : MainUiEffect
@@ -12,6 +13,8 @@ internal sealed interface MainUiEffect {
     data object SelectLyricsDirectory : MainUiEffect
     data object SelectLyricsFile : MainUiEffect
     data object SelectFloatingFontFile : MainUiEffect
+
+    data class RetryLyricsDeletion(val action: ConfirmationAction) : MainUiEffect
 
     data class ShowMessage(
         @param:StringRes val messageRes: Int,

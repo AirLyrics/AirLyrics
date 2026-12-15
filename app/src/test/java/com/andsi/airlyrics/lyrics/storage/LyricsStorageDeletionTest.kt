@@ -60,7 +60,7 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
         assertTrue(LyricsIndexStore.write(context, listOf(studioEntry, liveEntry)))
 
         assertFalse(LyricsStorage.deletableLyrics(context, live.title, live.artist, 420_000L).all)
-        assertTrue(LyricsStorage.deleteLocalLyrics(context, live.title, live.artist, live.durationMs))
+        assertEquals(LyricsStorage.DeleteLocalLyricsItemResult.Deleted(live), LyricsStorage.deleteLocalLyrics(context, live))
 
         assertEquals("[00:01.00]180000", LyricsStorage.readLyricsText(context, studio.title, studio.artist, studio.durationMs))
         assertNull(LyricsStorage.readLyricsText(context, live.title, live.artist, live.durationMs))
@@ -81,7 +81,10 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
         for (durationMs in listOf(0L, 182_000L)) {
             assertNull(LyricsStorage.readLyricsText(context, studio.title, studio.artist, durationMs))
             assertFalse(LyricsStorage.deletableLyrics(context, studio.title, studio.artist, durationMs).all)
-            assertFalse(LyricsStorage.deleteLocalLyrics(context, studio.title, studio.artist, durationMs))
+            assertEquals(
+                LyricsStorage.DeleteLocalLyricsItemResult.NotFound,
+                LyricsStorage.deleteLocalLyrics(context, studio.copy(durationMs = durationMs)),
+            )
         }
         assertEquals(setOf(180_000L, 184_000L), LyricsStorage.listAllLyrics(context).map { it.durationMs }.toSet())
     }

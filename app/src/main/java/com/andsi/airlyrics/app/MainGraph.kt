@@ -1,5 +1,8 @@
 package com.andsi.airlyrics.app
 
+import com.andsi.airlyrics.media.displayText
+import com.andsi.airlyrics.ui.model.ConfirmationAction
+import com.andsi.airlyrics.ui.state.confirmOperation
 import com.andsi.airlyrics.ui.state.restoreOperationConfirmation
 import com.andsi.airlyrics.ui.state.restoreAuxiliaryDialogs
 import com.andsi.airlyrics.app.host.observeEditorSession
@@ -543,6 +546,15 @@ internal class MainGraph(
                 } else {
                     feedback.showMessage(effect.messageRes)
                 }
+            }
+            is MainUiEffect.RetryLyricsDeletion -> {
+                val target = (effect.action as? ConfirmationAction.DeleteCurrent)?.target
+                uiHost.confirmOperation(
+                    action = effect.action,
+                    title = activity.getString(R.string.ui_delete_saved_lyrics_failed),
+                    message = target?.song?.displayText ?: activity.getString(R.string.ui_delete_all_saved_lyrics_confirm),
+                    positiveText = activity.getString(R.string.search_retry),
+                )
             }
             is MainUiEffect.ShowImportFormatError -> {
                 val message = if (effect.wordByWord) {

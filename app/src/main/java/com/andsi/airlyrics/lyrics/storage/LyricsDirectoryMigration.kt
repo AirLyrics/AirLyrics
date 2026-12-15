@@ -2,11 +2,12 @@ package com.andsi.airlyrics.lyrics.storage
 
 import android.content.Context
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.util.Log
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
+import com.andsi.airlyrics.lyrics.storage.LyricsStoragePaths.ChildDocument
+import com.andsi.airlyrics.lyrics.storage.LyricsStoragePaths.listDocumentChildren
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage.DirectoryChangeResult
 import java.io.File
 import java.io.OutputStream
@@ -17,12 +18,10 @@ internal object LyricsDirectoryMigration {
     private const val TAG = "LyricsDirectoryMigration"
     private val emptyIndex = "[]".toByteArray(Charsets.UTF_8)
 
-    private data class Entry(val name: String, val uri: Uri, val isDirectory: Boolean)
-
     private data class Library(
-        val rootLyrics: List<Entry>,
-        val managedLyrics: List<Entry>,
-        val index: Entry?,
+        val rootLyrics: List<ChildDocument>,
+        val managedLyrics: List<ChildDocument>,
+        val index: ChildDocument?,
         val hasIndexedLyrics: Boolean
     ) {
         val isEmpty: Boolean
@@ -61,7 +60,7 @@ internal object LyricsDirectoryMigration {
         checkActive()
         val target = checkNotNull(DocumentFile.fromTreeUri(context, uri))
         check(target.isDirectory && target.canRead() && target.canWrite())
-        val existing = listChildren(context, target.uri)
+        val existing = listDocumentChildren(context, target.uri)
         if (source != null && existing.isNotEmpty()) return false
 
         val createdFiles = mutableListOf<DocumentFile>()
@@ -94,10 +93,10 @@ internal object LyricsDirectoryMigration {
                 }
             }
 
-            val contents = listChildren(context, managed.uri)
+            val contents = listDocumentChildren(context, managed.uri)
             if (existingManaged == null) check(contents.map { it.uri }.toSet() == managedUris.toSet())
             val expectedRoot = existing.map { it.uri } + rootUris + managed.uri + indexUri
-            check(listChildren(context, target.uri).map { it.uri }.toSet() == expectedRoot.toSet())
+            check(listDocumentChildren(context, target.uri).map { it.uri }.toSet() == expectedRoot.toSet())
             checkActive()
             onReady()
             return true
@@ -112,7 +111,7 @@ internal object LyricsDirectoryMigration {
             checkNotNull(DocumentFile.fromTreeUri(context, it))
         }
         val rootEntries = if (documentRoot == null) localChildren(LyricsStoragePaths.fallbackLyricsDir(context))
-        else listChildren(context, documentRoot.uri)
+        else listDocumentChildren(context, documentRoot.uri)
         val index = rootEntries.firstOrNull { it.name == INDEX_FILE_NAME }
         val managed = rootEntries.firstOrNull { it.name == MANAGED_LYRICS_DIR }
         check(index == null || !index.isDirectory)
@@ -125,7 +124,7 @@ internal object LyricsDirectoryMigration {
         val managedEntries = when {
             managed == null -> emptyList()
             documentRoot == null -> localChildren(File(LyricsStoragePaths.fallbackLyricsDir(context), MANAGED_LYRICS_DIR))
-            else -> listChildren(context, managed.uri)
+            else -> listDocumentChildren(context, managed.uri)
         }
         return Library(
             rootLyrics = rootEntries.filter { !it.isDirectory && LyricsFileNaming.isReadableLyricsFile(it.name) },
@@ -137,32 +136,10 @@ internal object LyricsDirectoryMigration {
         )
     }
 
-    private fun localChildren(directory: File): List<Entry> =
-        checkNotNull(directory.listFiles()).map { Entry(it.name, it.toUri(), it.isDirectory) }
-
-    private fun listChildren(context: Context, directory: Uri): List<Entry> {
-        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
-            directory, DocumentsContract.getDocumentId(directory)
-        )
-        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
-        // DocumentFile.listFiles() can report an empty list after a provider error.
-        return checkNotNull(context.contentResolver.query(childrenUri, columns, null, null, null)).use { cursor ->
-            check(!cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING))
-            check(cursor.extras.getString(DocumentsContract.EXTRA_ERROR) == null)
-            val id = cursor.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
-            val name = cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
-            val type = cursor.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
-            buildList {
-                while (cursor.moveToNext()) {
-                    add(Entry(
-                        cursor.getString(name),
-                        DocumentsContract.buildDocumentUriUsingTree(directory, cursor.getString(id)),
-                        cursor.getString(type) == Document.MIME_TYPE_DIR
-                    ))
-                }
-            }
+    private fun localChildren(directory: File): List<ChildDocument> =
+        checkNotNull(directory.listFiles()).map {
+            ChildDocument(it.name, it.toUri(), if (it.isDirectory) Document.MIME_TYPE_DIR else "application/octet-stream")
         }
-    }
 
     private fun createFile(parent: DocumentFile, name: String, created: MutableList<DocumentFile>): DocumentFile {
         val type = if (name == INDEX_FILE_NAME) "application/json" else "application/octet-stream"
@@ -174,7 +151,7 @@ internal object LyricsDirectoryMigration {
 
     private fun copy(
         context: Context,
-        entry: Entry,
+        entry: ChildDocument,
         parent: DocumentFile,
         created: MutableList<DocumentFile>,
         checkActive: () -> Unit
@@ -209,7 +186,7 @@ internal object LyricsDirectoryMigration {
         }
         if (directory != null) {
             runCatching {
-                if (listChildren(context, directory.uri).isEmpty()) check(directory.delete())
+                if (listDocumentChildren(context, directory.uri).isEmpty()) check(directory.delete())
             }.onFailure { Log.w(TAG, "Unable to clean the destination lyrics folder", it) }
         }
     }

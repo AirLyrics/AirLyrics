@@ -74,7 +74,8 @@ class LyricsStorageInstrumentedTest {
         assertTrue(recentItem.hasLyricsText)
         assertFalse(recentItem.hasWordByWordLyrics)
 
-        assertTrue(LyricsStorage.deleteLocalLyrics(context, title, artist, durationMs))
+        val song = SongIdentity(title, artist, durationMs = durationMs)
+        assertEquals(LyricsStorage.DeleteLocalLyricsItemResult.Deleted(song), LyricsStorage.deleteLocalLyrics(context, song))
         assertNull(LyricsStorage.readLyricsText(context, title, artist, durationMs))
         assertFalse(LyricsStorage.hasLyricsText(context, title, artist, durationMs))
     }
@@ -104,14 +105,9 @@ class LyricsStorageInstrumentedTest {
         assertTrue(LyricsStorage.hasWordByWordLyrics(context, title, artist, durationMs))
         assertEquals(wordByWordLines, LyricsStorage.readWordByWordLyrics(context, title, artist, durationMs))
 
-        assertTrue(
-            LyricsStorage.deleteLocalLyrics(
-                context = context,
-                title = title,
-                artist = artist,
-                durationMs = durationMs,
-                mode = LyricsStorage.DeleteMode.WORD_BY_WORD
-            )
+        assertEquals(
+            LyricsStorage.DeleteLocalLyricsItemResult.Deleted(song),
+            LyricsStorage.deleteLocalLyrics(context, song, LyricsStorage.DeleteMode.WORD_BY_WORD),
         )
 
         assertEquals(lineLrc, LyricsStorage.readLyricsText(context, title, artist, durationMs))

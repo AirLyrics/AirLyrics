@@ -1,7 +1,7 @@
 package com.andsi.airlyrics.app.viewmodel
 
 import com.andsi.airlyrics.R
-import com.andsi.airlyrics.app.controller.CurrentLyricsDeleteOutcome
+import com.andsi.airlyrics.ui.model.ConfirmationAction
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -29,7 +29,8 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
             cases.forEach { case ->
                 val lyrics = FakeLyricsOperations().apply {
                     currentMedia = media(songA)
-                    currentDeleteResult = CurrentLyricsDeleteOutcome(case.deleted, case.mode)
+                    currentDeleteResult = if (case.deleted) LyricsStorage.DeleteLocalLyricsItemResult.Deleted(songA)
+                    else LyricsStorage.DeleteLocalLyricsItemResult.NotFound
                 }
                 val viewModel = viewModel(lyrics = lyrics)
                 val effects = recordEffects(viewModel)
@@ -51,7 +52,7 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
                 LyricsStorage.DeleteAllSavedLyricsResult.NOTHING_TO_DELETE to
                     MainUiEffect.ShowMessage(R.string.ui_no_saved_lyrics_to_delete),
                 LyricsStorage.DeleteAllSavedLyricsResult.FAILED to
-                    MainUiEffect.ShowMessage(R.string.ui_delete_all_saved_lyrics_failed, error = true)
+                    MainUiEffect.RetryLyricsDeletion(ConfirmationAction.DeleteAll)
             )
 
             cases.forEach { (outcome, expected) ->

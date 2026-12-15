@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.lyrics.storage
 
+import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.WordByWordSegment
 import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
 import com.andsi.airlyrics.lyrics.WordByWordTextEditor
@@ -128,7 +129,7 @@ class SpicyLyricsCacheTest {
             assertFalse(LyricsStorage.hasWordByWordLyrics(context, "Test", "Artist", 10000))
             assertTrue(LyricsStorage.readLyricsText(context, "Test", "Artist", 10000)!!.contains("Manual"))
         } finally {
-            LyricsStorage.deleteLocalLyrics(context, "Test", "Artist", 10000)
+            LyricsStorage.deleteLocalLyrics(context, SongIdentity("Test", "Artist", durationMs = 10_000L))
             cache.clear()
         }
     }

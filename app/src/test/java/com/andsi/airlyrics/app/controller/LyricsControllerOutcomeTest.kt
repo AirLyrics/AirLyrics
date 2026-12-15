@@ -178,7 +178,7 @@ class LyricsControllerOutcomeTest {
         )
 
         assertEquals(
-            CurrentLyricsDeleteOutcome(deleted = true, mode = LyricsStorage.DeleteMode.PLAIN),
+            LyricsStorage.DeleteLocalLyricsItemResult.Deleted(media.toSongIdentity()),
             outcome
         )
         assertFalse(
@@ -201,7 +201,7 @@ class LyricsControllerOutcomeTest {
         )
 
         assertEquals(studioLyrics, LyricsStorage.readLyricsText(context, studio.title, studio.artist, studio.durationMs))
-        assertFalse(outcome.deleted)
+        assertEquals(LyricsStorage.DeleteLocalLyricsItemResult.NotFound, outcome)
         assertTrue(publisher.changes.isEmpty())
     }
 

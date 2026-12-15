@@ -20,7 +20,7 @@ internal interface LyricsOperations {
     fun deleteLyricsForCurrentMedia(
         media: CurrentMediaInfo,
         mode: LyricsStorage.DeleteMode
-    ): CurrentLyricsDeleteOutcome
+    ): LyricsStorage.DeleteLocalLyricsItemResult
 
     fun deleteAllSavedLyrics(): LyricsStorage.DeleteAllSavedLyricsResult
 

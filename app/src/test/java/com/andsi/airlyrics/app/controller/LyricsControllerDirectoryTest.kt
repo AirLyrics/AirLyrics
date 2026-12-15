@@ -27,8 +27,9 @@ import com.andsi.airlyrics.app.MainActivity
 import com.andsi.airlyrics.app.contracts.MediaControllerProvider
 import com.andsi.airlyrics.core.model.LyricsSearchMode
 import com.andsi.airlyrics.core.model.SongIdentity
-import com.andsi.airlyrics.lyrics.BroadcastLyricsChangedPublisher
+import com.andsi.airlyrics.lyrics.LyricsChange
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
+import com.andsi.airlyrics.lyrics.providers.spicyFixture
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
 import com.andsi.airlyrics.lyrics.storage.INDEX_FILE_NAME
@@ -36,6 +37,8 @@ import com.andsi.airlyrics.lyrics.storage.LyricsFileNaming
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.lyrics.storage.LyricsStorageTestBase
 import com.andsi.airlyrics.lyrics.storage.ManualLyricsSelectionStore
+import com.andsi.airlyrics.lyrics.storage.SpicyLyricsCache
+import com.andsi.airlyrics.media.model.CurrentMediaInfo
 import com.andsi.airlyrics.testutil.awaitUiCondition
 import com.andsi.airlyrics.testutil.descendants
 import com.andsi.airlyrics.testutil.seedPlainLyrics
@@ -57,12 +60,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowContentResolver
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
     private lateinit var documentContext: Context
     private lateinit var provider: DirectoryProvider
     private lateinit var controller: LyricsController
+    private val publishedChanges = mutableListOf<LyricsChange>()
     private val song = SongIdentity("Selected song", "Artist", durationMs = 10_000)
     private val lyric = "[00:01.00]Saved words"
 
@@ -79,7 +84,7 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
         val media = object : MediaControllerProvider {
             override fun getActiveControllers(): List<MediaController> = emptyList()
         }
-        controller = LyricsController(documentContext, media, BroadcastLyricsChangedPublisher(documentContext))
+        controller = LyricsController(documentContext, media, lyricsChangedPublisher = { publishedChanges += it })
     }
 
     @Test
@@ -279,6 +284,130 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
     }
 
     @Test
+    fun failingToDeleteALegacyCopyRestoresTheManagedLyricsAndIndex() {
+        assertTrue(seedPlainLyrics(context, song.title, song.artist, song.durationMs, lyric))
+        val legacyName = LyricsFileNaming.legacyPlainFileName(song.title, song.artist, song.durationMs)
+        File(controller.lyricsDirectoryPath(), legacyName).writeText("[00:02.00]Older words")
+        val folder = provider.folder("legacy-delete")
+        controller.setLyricsDirectory(tree(folder.name))
+        val before = libraryFiles(folder)
+        provider.denyDeleteOf = legacyName
+
+        val outcome = controller.deleteLyricsForCurrentMedia(currentSong(), LyricsStorage.DeleteMode.PLAIN)
+
+        assertEquals(LyricsStorage.DeleteLocalLyricsItemResult.Failed, outcome)
+        assertEquals(before, libraryFiles(folder))
+        assertEquals(lyric, LyricsStorage.readLyricsText(documentContext, song.title, song.artist, song.durationMs))
+    }
+
+    @Test
+    fun failingToDeleteIndexedLyricsKeepsTheMatchingOnlineCache() {
+        assertTrue(seedPlainLyrics(context, song.title, song.artist, song.durationMs, lyric))
+        val folder = provider.folder("cache-delete")
+        controller.setLyricsDirectory(tree(folder.name))
+        val before = libraryFiles(folder)
+        provider.denyDeleteOf = LyricsFileNaming.managedLyricsTextFileName(song)
+        val cache = SpicyLyricsCache.forContext(context)
+        val key = SpicyLyricsCache.key(song.title, song.artist, song.durationMs)
+        val cached = requireNotNull(cache.save(key, song.title, song.artist, song.album, song.durationMs, spicyFixture("Line")))
+
+        val outcome = controller.deleteLyricsForCurrentMedia(currentSong(), LyricsStorage.DeleteMode.PLAIN)
+
+        assertEquals(LyricsStorage.DeleteLocalLyricsItemResult.Failed, outcome)
+        assertEquals(before, libraryFiles(folder))
+        assertEquals(cached.lineLrc, cache.read(key)?.lineLrc)
+        assertEquals(lyric, LyricsStorage.readLyricsText(documentContext, song.title, song.artist, song.durationMs))
+    }
+
+    @Test
+    fun failedCurrentLyricsRemovalShowsRetryAndCanFinishAfterAccessIsRestored() {
+        assertTrue(seedPlainLyrics(context, song.title, song.artist, song.durationMs, lyric))
+        val folder = provider.folder("retry-delete")
+        val uri = tree(folder.name)
+        controller.setLyricsDirectory(uri)
+        val fileName = LyricsFileNaming.managedLyricsTextFileName(song)
+        val before = libraryFiles(folder)
+        provider.denyDeleteOf = fileName
+        context.grantUriPermission(context.packageName, uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { activityController ->
+            val activity = activityController.get()
+            val resumeDelete = activity.getString(R.string.search_retry)
+            fun dialogText(text: String) = ShadowDialog.getLatestDialog()
+                ?.takeIf { it.isShowing }?.window?.decorView?.let(::descendants)
+                ?.asSequence()?.filterIsInstance<TextView>()?.firstOrNull { it.text == text }
+
+            activity.graph.viewModel.deleteLyricsForTarget(currentSong(), LyricsStorage.DeleteMode.PLAIN)
+            awaitUiCondition("A failed deletion should offer retry") { dialogText(resumeDelete) != null }
+            assertTrue(dialogText(activity.getString(R.string.ui_delete_saved_lyrics_failed)) != null)
+            assertEquals(before, libraryFiles(folder))
+            assertEquals(lyric, LyricsStorage.readLyricsText(documentContext, song.title, song.artist, song.durationMs))
+
+            provider.denyDeleteOf = null
+            assertTrue(requireNotNull(dialogText(resumeDelete)).performClick())
+            awaitUiCondition("Retry should remove the original lyrics") { libraryFiles(folder).keys.none { it.endsWith(fileName) } }
+            assertTrue(LyricsStorage.readLyricsText(documentContext, song.title, song.artist, song.durationMs) == null)
+        }
+    }
+
+    @Test
+    fun aProviderThatLeavesTheFileInPlaceDoesNotReportSuccess() {
+        assertTrue(seedPlainLyrics(context, song.title, song.artist, song.durationMs, lyric))
+        val folder = provider.folder("ignored-delete")
+        controller.setLyricsDirectory(tree(folder.name))
+        provider.ignoreDeleteOf = LyricsFileNaming.managedLyricsTextFileName(song)
+        val before = libraryFiles(folder)
+
+        val result = controller.deleteLyricsForCurrentMedia(currentSong(), LyricsStorage.DeleteMode.PLAIN)
+
+        assertEquals(LyricsStorage.DeleteLocalLyricsItemResult.Failed, result)
+        assertEquals(before, libraryFiles(folder))
+        assertTrue(publishedChanges.isEmpty())
+    }
+
+    @Test
+    fun aPartialIndexWriteIsRolledBackBeforeFilesAreRemoved() {
+        assertTrue(seedPlainLyrics(context, song.title, song.artist, song.durationMs, lyric))
+        val folder = provider.folder("partial-index-delete")
+        controller.setLyricsDirectory(tree(folder.name))
+        val before = libraryFiles(folder)
+        provider.failNextIndexWrite = true
+
+        val result = controller.deleteLyricsForCurrentMedia(currentSong(), LyricsStorage.DeleteMode.PLAIN)
+
+        assertEquals(LyricsStorage.DeleteLocalLyricsItemResult.Failed, result)
+        assertEquals(before, libraryFiles(folder))
+        assertEquals(lyric, LyricsStorage.readLyricsText(documentContext, song.title, song.artist, song.durationMs))
+        assertTrue(publishedChanges.isEmpty())
+    }
+
+    @Test
+    fun deleteAllRestoresEveryEntryWhenAnyFileCannotBeRemoved() {
+        assertTrue(seedPlainLyrics(context, song.title, song.artist, song.durationMs, lyric))
+        val legacyName = LyricsFileNaming.legacyPlainFileName("Legacy song", song.artist, 12_000L)
+        File(controller.lyricsDirectoryPath(), legacyName).writeText("[00:02.00]Legacy words")
+        val folder = provider.folder("delete-all-rollback")
+        controller.setLyricsDirectory(tree(folder.name))
+        val before = libraryFiles(folder)
+        provider.denyDeleteOf = legacyName
+
+        assertEquals(LyricsStorage.DeleteAllSavedLyricsResult.FAILED, controller.deleteAllSavedLyrics())
+        assertEquals(before, libraryFiles(folder))
+        assertTrue(publishedChanges.isEmpty())
+
+        provider.denyDeleteOf = null
+        assertEquals(LyricsStorage.DeleteAllSavedLyricsResult.DELETED, controller.deleteAllSavedLyrics())
+        assertTrue(LyricsStorage.listAllLyrics(documentContext).isEmpty())
+        assertEquals(listOf(LyricsChange.deleted()), publishedChanges)
+    }
+
+    private fun currentSong() = CurrentMediaInfo(
+        "test.player", song.title, song.artist, song.album, song.durationMs, isPlaying = false, positionMs = 0L,
+    )
+
+    @Test
     @Config(qualifiers = "en-rUS-w400dp-h840dp-mdpi")
     fun choosingASaveFolderUpdatesTheExistingSettingsPage() {
         assertTrue(seedPlainLyrics(context, song.title, song.artist, song.durationMs, lyric))
@@ -345,6 +474,9 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
     private class DirectoryProvider(private val root: File) : ContentProvider() {
         var denyIndexRead = false
         var denyListing = false
+        var denyDeleteOf: String? = null
+        var ignoreDeleteOf: String? = null
+        var failNextIndexWrite = false
 
         fun folder(name: String): File = File(root, name).apply { check(mkdir()) }
 
@@ -380,7 +512,8 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
                     Bundle().apply { putParcelable("uri", DocumentsContract.buildDocumentUriUsingTree(uri, documentId(file))) }
                 }
                 "android:deleteDocument" -> {
-                    check(document.delete())
+                    if (document.name == denyDeleteOf) throw SecurityException("Controlled deletion failure")
+                    if (document.name != ignoreDeleteOf) check(document.delete())
                     Bundle()
                 }
                 else -> error("Unsupported document operation: $method")
@@ -389,6 +522,11 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
 
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
             val file = document(uri)
+            if (failNextIndexWrite && mode.contains('w') && (file.name == INDEX_FILE_NAME)) {
+                failNextIndexWrite = false
+                file.writeText("[")
+                throw FileNotFoundException("Controlled index write failure")
+            }
             if (denyIndexRead && (mode == "r" && file.name == INDEX_FILE_NAME)) {
                 throw FileNotFoundException(file.name)
             }

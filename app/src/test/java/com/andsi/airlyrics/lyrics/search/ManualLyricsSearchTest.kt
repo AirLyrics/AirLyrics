@@ -539,7 +539,7 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         assertEquals(liveLyrics.lineLrc, read(live)?.lineLrc)
         assertTrue(read(live)?.selectedManually == true)
 
-        assertTrue(LyricsStorage.deleteLocalLyrics(context, live.title, live.artist, live.durationMs))
+        assertEquals(LyricsStorage.DeleteLocalLyricsItemResult.Deleted(live), LyricsStorage.deleteLocalLyrics(context, live))
         assertNull(read(live))
         assertEquals(lyrics().lineLrc, read(target)?.lineLrc)
         assertTrue(read(target)?.selectedManually == true)

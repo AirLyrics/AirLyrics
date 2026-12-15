@@ -37,11 +37,6 @@ internal sealed interface LyricsImportOutcome {
     ) : LyricsImportOutcome
 }
 
-internal data class CurrentLyricsDeleteOutcome(
-    val deleted: Boolean,
-    val mode: LyricsStorage.DeleteMode
-)
-
 /** Blocking lyrics operations. Callers own coroutine dispatching and UI outcomes. */
 internal class LyricsController(
     private val context: Context,
@@ -139,23 +134,17 @@ internal class LyricsController(
     override fun deleteLyricsForCurrentMedia(
         media: CurrentMediaInfo,
         mode: LyricsStorage.DeleteMode
-    ): CurrentLyricsDeleteOutcome {
-        val deleted = LyricsStorage.deleteLocalLyrics(
-            context = context,
-            title = media.title,
-            artist = media.artist,
-            durationMs = media.durationMs,
-            mode = mode
-        )
-        if (deleted) {
-            lyricsChangedPublisher.publishDeleted(media.toSongIdentity())
+    ): LyricsStorage.DeleteLocalLyricsItemResult {
+        val result = LyricsStorage.deleteLocalLyrics(context, media.toSongIdentity(), mode)
+        if (result is LyricsStorage.DeleteLocalLyricsItemResult.Deleted) {
+            lyricsChangedPublisher.publishDeleted(result.target)
         }
-        return CurrentLyricsDeleteOutcome(deleted = deleted, mode = mode)
+        return result
     }
 
     override fun deleteAllSavedLyrics(): LyricsStorage.DeleteAllSavedLyricsResult {
         val result = LyricsStorage.deleteAllSavedLyrics(context)
-        if (result != LyricsStorage.DeleteAllSavedLyricsResult.NOTHING_TO_DELETE) {
+        if (result == LyricsStorage.DeleteAllSavedLyricsResult.DELETED) {
             lyricsChangedPublisher.publishDeleted()
         }
         return result

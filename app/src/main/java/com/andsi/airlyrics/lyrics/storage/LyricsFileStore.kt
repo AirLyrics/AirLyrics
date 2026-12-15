@@ -17,11 +17,6 @@ internal object LyricsFileStore {
         object Failed : ReadTextResult()
     }
 
-    data class DeleteAllFilesResult(
-        val foundAny: Boolean,
-        val deletedAll: Boolean
-    )
-
     fun storedLyricsFileSize(context: Context, relativeFile: String): Long {
         val fileName = relativeFile.substringAfterLast('/')
         val treeUri = LyricsStoragePaths.getLyricsDirUri(context)
@@ -247,92 +242,7 @@ internal object LyricsFileStore {
         return file.readText()
     }
 
-    fun deleteLegacyPlainLyrics(context: Context, lyricsTextFileName: String): Boolean {
-        val treeUri = LyricsStoragePaths.getLyricsDirUri(context)
 
-        if (treeUri != null) {
-            return DocumentFile.fromTreeUri(context, treeUri)?.findFile(lyricsTextFileName)?.delete() == true
-        }
-
-        val file = File(LyricsStoragePaths.fallbackLyricsDir(context), lyricsTextFileName)
-        return file.exists() && file.delete()
-    }
-
-    fun legacyPlainLyricsExists(context: Context, lyricsTextFileName: String): Boolean {
-        val treeUri = LyricsStoragePaths.getLyricsDirUri(context)
-        return if (treeUri != null) {
-            DocumentFile.fromTreeUri(context, treeUri)?.findFile(lyricsTextFileName)?.isFile == true
-        } else {
-            File(LyricsStoragePaths.fallbackLyricsDir(context), lyricsTextFileName).isFile
-        }
-    }
-
-    fun deleteAllSavedLyricsFiles(
-        context: Context,
-        indexedRelativeFiles: Collection<String>
-    ): DeleteAllFilesResult {
-        val indexedFileNames = indexedRelativeFiles
-            .asSequence()
-            .filter { it.isNotBlank() }
-            .map { it.substringAfterLast('/') }
-            .toSet()
-        val treeUri = LyricsStoragePaths.getLyricsDirUri(context)
-
-        return if (treeUri != null) {
-            deleteAllSavedLyricsDocuments(context, treeUri, indexedFileNames)
-        } else {
-            deleteAllSavedLyricsFallbackFiles(context, indexedFileNames)
-        }
-    }
-
-    private fun deleteAllSavedLyricsDocuments(
-        context: Context,
-        treeUri: Uri,
-        indexedFileNames: Set<String>
-    ): DeleteAllFilesResult {
-        return runCatching {
-            val root = DocumentFile.fromTreeUri(context, treeUri)
-                ?.takeIf { it.canRead() && it.canWrite() }
-                ?: return DeleteAllFilesResult(foundAny = indexedFileNames.isNotEmpty(), deletedAll = false)
-            val managedFiles = root.findFile(MANAGED_LYRICS_DIR)
-                ?.takeIf { it.isDirectory }
-                ?.listFiles()
-                .orEmpty()
-                .filter { file ->
-                    file.isFile && LyricsFileNaming.isManagedLyricsCandidate(file.name, indexedFileNames)
-                }
-            val legacyFiles = root.listFiles().filter { file ->
-                file.isFile && LyricsFileNaming.isLegacyPlainLyricsFile(file.name)
-            }
-            val candidates = (managedFiles + legacyFiles).distinctBy { it.uri }
-            DeleteAllFilesResult(
-                foundAny = candidates.isNotEmpty(),
-                deletedAll = candidates.map { file -> file.delete() }.all { it }
-            )
-        }.getOrElse {
-            DeleteAllFilesResult(foundAny = indexedFileNames.isNotEmpty(), deletedAll = false)
-        }
-    }
-
-    private fun deleteAllSavedLyricsFallbackFiles(
-        context: Context,
-        indexedFileNames: Set<String>
-    ): DeleteAllFilesResult {
-        return runCatching {
-            val root = LyricsStoragePaths.fallbackLyricsDir(context)
-            val managedFiles = File(root, MANAGED_LYRICS_DIR).listFiles().orEmpty()
-                .filter { file -> file.isFile && LyricsFileNaming.isManagedLyricsCandidate(file.name, indexedFileNames) }
-            val legacyFiles = root.listFiles().orEmpty()
-                .filter { file -> file.isFile && LyricsFileNaming.isLegacyPlainLyricsFile(file.name) }
-            val candidates = (managedFiles + legacyFiles).distinctBy { it.absolutePath }
-            DeleteAllFilesResult(
-                foundAny = candidates.isNotEmpty(),
-                deletedAll = candidates.map { file -> file.delete() }.all { it }
-            )
-        }.getOrElse {
-            DeleteAllFilesResult(foundAny = indexedFileNames.isNotEmpty(), deletedAll = false)
-        }
-    }
 }
 
 internal interface ManagedLyricsIo {

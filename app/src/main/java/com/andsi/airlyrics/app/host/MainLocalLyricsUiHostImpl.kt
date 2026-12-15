@@ -15,6 +15,8 @@ import com.andsi.airlyrics.ui.components.LocalLyricsRowView
 import com.andsi.airlyrics.ui.components.showAirDialog
 import com.andsi.airlyrics.ui.layout.ResponsivePage
 import com.andsi.airlyrics.ui.components.showAirInfoDialog
+import com.andsi.airlyrics.ui.model.ConfirmationAction
+import com.andsi.airlyrics.ui.state.confirmOperation
 import com.andsi.airlyrics.ui.state.restoreOperationConfirmation
 import com.andsi.airlyrics.ui.model.LocalLyricsUiItem
 import com.andsi.airlyrics.ui.model.LocalLyricsUiChange
@@ -129,7 +131,12 @@ internal fun MainActivityUiHost.observeEditorSession() {
                                 savedLyricsDeletionPending = null
                                 lyricsSettingsContentRefresh?.invoke()
                             }
-                            showAirDialog(title = getString(R.string.ui_save_failed))
+                            confirmOperation(
+                                ConfirmationAction.DeleteEditor(session.id),
+                                getString(R.string.ui_delete_saved_lyrics_failed),
+                                session.item.displayTitle,
+                                getString(R.string.search_retry),
+                            )
                         }
                         EditorNotice.SAVE_FAILED -> showAirDialog(title = getString(R.string.ui_save_failed))
                     }

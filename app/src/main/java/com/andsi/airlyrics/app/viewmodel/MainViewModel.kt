@@ -11,8 +11,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.andsi.airlyrics.R
+import com.andsi.airlyrics.ui.model.ConfirmationAction
+import com.andsi.airlyrics.ui.model.LyricsDeleteMode
 import com.andsi.airlyrics.app.contracts.MediaControllerProvider
-import com.andsi.airlyrics.app.controller.CurrentLyricsDeleteOutcome
 import com.andsi.airlyrics.app.controller.FloatingFontImportOutcome
 import com.andsi.airlyrics.app.controller.FloatingFontImportOperation
 import com.andsi.airlyrics.app.controller.FloatingFontImporter
@@ -20,6 +21,7 @@ import com.andsi.airlyrics.app.controller.LyricsController
 import com.andsi.airlyrics.app.controller.LyricsDocumentValidation
 import com.andsi.airlyrics.app.controller.LyricsImportOutcome
 import com.andsi.airlyrics.app.controller.LyricsOperations
+import com.andsi.airlyrics.app.interaction.toOperationTarget
 import com.andsi.airlyrics.app.state.MainFloatingState
 import com.andsi.airlyrics.app.state.LyricsImportType
 import com.andsi.airlyrics.app.state.PendingLyricsImport
@@ -316,10 +318,20 @@ internal class MainViewModel(
 
     fun deleteLyricsForTarget(media: CurrentMediaInfo, mode: LyricsStorage.DeleteMode) {
         viewModelScope.launch {
-            val outcome = withContext(ioDispatcher) {
+            val result = withContext(ioDispatcher) {
                 lyricsController.deleteLyricsForCurrentMedia(media, mode)
             }
-            showCurrentLyricsDeleteMessage(outcome)
+            if (result == LyricsStorage.DeleteLocalLyricsItemResult.Failed) {
+                val uiMode = when (mode) {
+                    LyricsStorage.DeleteMode.PLAIN -> LyricsDeleteMode.PLAIN
+                    LyricsStorage.DeleteMode.WORD_BY_WORD -> LyricsDeleteMode.WORD_BY_WORD
+                    LyricsStorage.DeleteMode.ALL -> LyricsDeleteMode.ALL
+                }
+                val action = ConfirmationAction.DeleteCurrent(media.toOperationTarget(), uiMode)
+                uiEffectChannel.trySend(MainUiEffect.RetryLyricsDeletion(action))
+            } else {
+                showCurrentLyricsDeleteMessage(mode, result is LyricsStorage.DeleteLocalLyricsItemResult.Deleted)
+            }
         }
     }
 
@@ -349,7 +361,9 @@ internal class MainViewModel(
         when (result) {
             LyricsStorage.DeleteAllSavedLyricsResult.DELETED -> showMessage(R.string.ui_all_saved_lyrics_deleted)
             LyricsStorage.DeleteAllSavedLyricsResult.NOTHING_TO_DELETE -> showMessage(R.string.ui_no_saved_lyrics_to_delete)
-            LyricsStorage.DeleteAllSavedLyricsResult.FAILED -> showMessage(R.string.ui_delete_all_saved_lyrics_failed, error = true)
+            LyricsStorage.DeleteAllSavedLyricsResult.FAILED -> {
+                uiEffectChannel.trySend(MainUiEffect.RetryLyricsDeletion(ConfirmationAction.DeleteAll))
+            }
         }
     }
 
@@ -515,15 +529,15 @@ internal class MainViewModel(
         }
     }
 
-    private fun showCurrentLyricsDeleteMessage(outcome: CurrentLyricsDeleteOutcome) {
-        val messageRes = if (outcome.deleted) {
-            when (outcome.mode) {
+    private fun showCurrentLyricsDeleteMessage(mode: LyricsStorage.DeleteMode, deleted: Boolean) {
+        val messageRes = if (deleted) {
+            when (mode) {
                 LyricsStorage.DeleteMode.PLAIN -> R.string.ui_plain_lrc_removed_for_this_song
                 LyricsStorage.DeleteMode.WORD_BY_WORD -> R.string.ui_word_by_word_lyrics_removed
                 LyricsStorage.DeleteMode.ALL -> R.string.ui_all_local_lyrics_removed
             }
         } else {
-            when (outcome.mode) {
+            when (mode) {
                 LyricsStorage.DeleteMode.PLAIN -> R.string.ui_no_plain_lrc_to_remove_for_this_song
                 LyricsStorage.DeleteMode.WORD_BY_WORD -> R.string.ui_no_word_by_word_lyrics_to_remove
                 LyricsStorage.DeleteMode.ALL -> R.string.ui_no_local_lyrics_to_remove

@@ -48,33 +48,35 @@ internal object LyricsIndexStore {
             file.readText()
         } ?: return emptyList()
 
-        return runCatching {
-            val array = JSONArray(text)
-            List(array.length()) { index ->
-                val obj = array.getJSONObject(index)
-                LyricsIndexEntry(
-                    key = obj.optString("key"),
-                    title = obj.optString("title"),
-                    artist = obj.optString("artist"),
-                    album = obj.optString("album"),
-                    durationMs = obj.optLong("durationMs"),
-                    lyricsTextFile = obj.optString("file"),
-                    wordByWordFile = obj.optString(WORD_BY_WORD_FILE_JSON_FIELD),
-                    provenance = obj.optString("source", LyricsStorage.PROVENANCE_DOWNLOADED),
-                    providerId = obj.optString("provider", "local"),
-                    wordByWordProviderId = obj.optString(WORD_BY_WORD_PROVIDER_JSON_FIELD),
-                    createdAt = obj.optLong("createdAt"),
-                    updatedAt = obj.optLong("updatedAt"),
-                    matchedTitle = obj.optString("matchedTitle", ""),
-                    matchedArtist = obj.optString("matchedArtist", ""),
-                    matchedDurationMs = obj.optLong("matchedDurationMs", 0L),
-                    isUntimed = obj.optString("plainType") == "text" || LyricsFileNaming.isUntimedFile(obj.optString("file")),
-                    untimedTranslation = obj.optString("untimedTranslation").takeIf { it.isNotEmpty() },
-                    unisonOrigin = obj.unisonOrigin("unison"),
-                    wordByWordUnisonOrigin = obj.unisonOrigin("wordByWordUnison"),
-                )
-            }.filter { it.key.isNotBlank() && (it.lyricsTextFile.isNotBlank() || it.wordByWordFile.isNotBlank()) }
-        }.getOrDefault(emptyList())
+        return runCatching { decode(text) }.getOrDefault(emptyList())
+    }
+
+    fun decode(text: String): List<LyricsIndexEntry> {
+        val array = JSONArray(text)
+        return List(array.length()) { index ->
+            val obj = array.getJSONObject(index)
+            LyricsIndexEntry(
+                key = obj.optString("key"),
+                title = obj.optString("title"),
+                artist = obj.optString("artist"),
+                album = obj.optString("album"),
+                durationMs = obj.optLong("durationMs"),
+                lyricsTextFile = obj.optString("file"),
+                wordByWordFile = obj.optString(WORD_BY_WORD_FILE_JSON_FIELD),
+                provenance = obj.optString("source", LyricsStorage.PROVENANCE_DOWNLOADED),
+                providerId = obj.optString("provider", "local"),
+                wordByWordProviderId = obj.optString(WORD_BY_WORD_PROVIDER_JSON_FIELD),
+                createdAt = obj.optLong("createdAt"),
+                updatedAt = obj.optLong("updatedAt"),
+                matchedTitle = obj.optString("matchedTitle", ""),
+                matchedArtist = obj.optString("matchedArtist", ""),
+                matchedDurationMs = obj.optLong("matchedDurationMs", 0L),
+                isUntimed = obj.optString("plainType") == "text" || LyricsFileNaming.isUntimedFile(obj.optString("file")),
+                untimedTranslation = obj.optString("untimedTranslation").takeIf { it.isNotEmpty() },
+                unisonOrigin = obj.unisonOrigin("unison"),
+                wordByWordUnisonOrigin = obj.unisonOrigin("wordByWordUnison"),
+            )
+        }.filter { it.key.isNotBlank() && (it.lyricsTextFile.isNotBlank() || it.wordByWordFile.isNotBlank()) }
     }
 
     fun write(context: Context, entries: List<LyricsIndexEntry>): Boolean {

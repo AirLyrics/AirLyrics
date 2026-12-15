@@ -2,6 +2,8 @@ package com.andsi.airlyrics.lyrics.storage
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import android.util.Log
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
@@ -51,6 +53,34 @@ internal object LyricsStoragePaths {
     fun documentRoot(context: Context): DocumentFile? {
         val uri = getLyricsDirUri(context) ?: return null
         return DocumentFile.fromTreeUri(context, uri)
+    }
+
+    fun listDocumentChildren(context: Context, directory: Uri): List<ChildDocument> {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            directory, DocumentsContract.getDocumentId(directory)
+        )
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
+        // DocumentFile can report an empty list when the provider cannot list the folder.
+        return checkNotNull(context.contentResolver.query(childrenUri, columns, null, null, null)).use { cursor ->
+            check(!cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING))
+            check(cursor.extras.getString(DocumentsContract.EXTRA_ERROR) == null)
+            val id = cursor.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
+            val name = cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+            val type = cursor.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(ChildDocument(
+                        cursor.getString(name),
+                        DocumentsContract.buildDocumentUriUsingTree(directory, cursor.getString(id)),
+                        cursor.getString(type),
+                    ))
+                }
+            }
+        }
+    }
+
+    data class ChildDocument(val name: String, val uri: Uri, val mimeType: String) {
+        val isDirectory: Boolean get() = mimeType == Document.MIME_TYPE_DIR
     }
 
     fun managedDocumentDir(context: Context): DocumentFile? {
