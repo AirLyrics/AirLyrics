@@ -19,6 +19,7 @@ internal class AirLyricsApplication : Application(), AppearancePreferencesProvid
         super.onCreate()
         com.andsi.airlyrics.core.text.ChineseText.ensureLoaded(this)
         LanguageSettingsStore.initialize(this)
+        com.andsi.airlyrics.media.MediaRules.load(this)
         AppNightMode.applyStoredMode(this)
         com.andsi.airlyrics.lyrics.storage.LyricsStorage.scheduleCacheMaintenance(this)
         com.andsi.airlyrics.settings.store.FloatingLyricsFontStore.scheduleRetiredFontCleanup(this)

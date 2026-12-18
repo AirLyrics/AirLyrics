@@ -131,6 +131,7 @@ open class FloatingLyricsService : Service() {
     internal var displayScopeMonitor: DisplayScopeMonitor? = null
     internal var mediaRestoreAttempt = 0
     internal val mediaSnapshotGate = MediaSnapshotGate()
+    internal var ruleFallbackLookup: Runnable? = null
 
     internal val syncRunnable = object : Runnable {
         override fun run() {

@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.app
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -19,6 +20,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
+import android.widget.RadioButton
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
@@ -37,10 +39,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.util.ReflectionHelpers
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -50,6 +54,304 @@ import kotlin.math.roundToInt
 @Suppress("UsePropertyAccessSyntax")
 @RunWith(RobolectricTestRunner::class)
 class MainActivityMediaPageTest {
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "zh-rCN-w320dp-h640dp-night-mdpi")
+    fun narrowChineseMediaRuleOptionsWrapInDarkTheme() {
+        separateSongAndArtistNeedNoRuleAndSplitOptionsHaveRoomToWrap()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp")
+    fun separateSongAndArtistNeedNoRuleAndSplitOptionsHaveRoomToWrap() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val session = MediaSession(context, "standard")
+        val controller = MediaController(context, session.sessionToken)
+        val manager = shadowOf(context.getSystemService(MediaSessionManager::class.java)!!)
+        val source = "standard.player"
+        val title = "ハローニュージェネレーション"
+        val artist = "CY8ER, Yunomi & 苺りなはむ"
+        shadowOf(controller).setPackageName(source)
+        shadowOf(controller).setMetadata(metadata(title, artist, null, null))
+        manager.addController(controller)
+        try {
+            Robolectric.buildActivity(MainActivity::class.java).setup().use {
+                val root = it.get().graph.uiHost.contentContainer!!
+                val action = descendants(root).single { view -> view.tag == "media_rule:$source" }
+                action.performClick()
+                val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+                val texts = descendants(dialog).filterIsInstance<TextView>()
+                val (modes, options) = texts.filterIsInstance<RadioButton>().partition { button -> button.isShown }
+                assertEquals("Choose player info or custom recognition", 2, modes.size)
+                val (player, split) = modes
+                assertEquals(context.getString(R.string.media_rule_player), player.text)
+                assertTrue(player.isChecked)
+                val original = context.getString(R.string.media_rule_preview, title, artist)
+                assertTrue("Missing original song information", texts.any { view -> view.isShown && view.text.toString() == original })
+                val help = context.getString(R.string.media_rule_help)
+                assertTrue(texts.any { view -> view.isShown && view.text == help })
+                assertTrue(options.none { button -> button.isShown })
+                assertTrue(texts.none { view -> view.isShown && view.text == context.getString(R.string.ui_save) })
+                assertTrue(!split.isChecked)
+                val main = shadowOf(android.os.Looper.getMainLooper())
+                main.idleFor(1, TimeUnit.SECONDS)
+                split.performClick()
+                main.idleFor(1, TimeUnit.SECONDS)
+                val density = context.resources.displayMetrics.density
+                val width = (210 * density).roundToInt()
+                (modes + options).forEach { button ->
+                    assertTrue(button.isShown)
+                    button.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), 0)
+                    assertTrue(button.measuredHeight >= (48 * density).roundToInt())
+                    assertEquals(button.text.length, button.layout.getLineEnd(button.lineCount - 1))
+                }
+                player.performClick()
+                assertTrue(options.none { button -> button.isShown })
+                assertTrue(!action.isSelected)
+                split.performClick()
+                options.single { button -> button.text.contains(artist) }.performClick()
+                player.performClick()
+                assertTrue(texts.any { view -> view.isShown && view.text == context.getString(R.string.media_rule_unsaved) })
+                split.performClick()
+                val fallback = context.getString(R.string.media_rule_fallback)
+                assertTrue(texts.any { view -> view.isShown && view.text == fallback })
+                texts.single { view -> view.text == context.getString(R.string.ui_save) }.performClick()
+                main.idleFor(1, TimeUnit.SECONDS)
+                action.performClick()
+                main.idleFor(1, TimeUnit.SECONDS)
+                val reopened = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+                val summary = descendants(reopened).filterIsInstance<TextView>().filter { view -> view.isShown }
+                assertTrue(summary.any { view -> view.text.toString() == original })
+                assertTrue("Explain why the original song is still shown", summary.any { view -> view.text == fallback })
+                assertTrue(summary.none { view -> view.text == context.getString(R.string.media_rule_help) })
+                val reopenedModes = summary.filterIsInstance<RadioButton>()
+                assertTrue(reopenedModes[1].isChecked)
+                summary.single { view -> view.text == context.getString(R.string.media_rule_regex) }.performClick()
+                descendants(reopened).filterIsInstance<android.widget.EditText>().single().setText("(")
+                val save = summary.single { view -> view.text == context.getString(R.string.ui_save) }
+                assertTrue(!save.isEnabled)
+                reopenedModes.first().performClick()
+                assertTrue(save.isShown && save.isEnabled)
+                assertTrue(descendants(reopened).filterIsInstance<TextView>().none { view ->
+                    view.isShown && view.text == help
+                })
+                assertTrue(action.isSelected)
+                val other = "unrelated.player"
+                val previous = com.andsi.airlyrics.media.MediaRules[other]
+                val rule = requireNotNull(com.andsi.airlyrics.media.MediaRules[source])
+                try {
+                    com.andsi.airlyrics.media.MediaRules.save(context, other, rule)
+                    save.performClick()
+                    assertTrue(com.andsi.airlyrics.media.MediaRules[source] == null)
+                    assertEquals(rule.expression, com.andsi.airlyrics.media.MediaRules[other]?.expression)
+                } finally {
+                    com.andsi.airlyrics.media.MediaRules.save(context, other, previous)
+                }
+                assertTrue(!action.isSelected)
+            }
+        } finally {
+            com.andsi.airlyrics.media.MediaRules.save(context, source, null)
+            manager.clearControllers()
+            session.release()
+        }
+    }
+
+    @Test
+    fun radioRulePreviewsAndUpdatesCurrentSongFromPlayerCard() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val session = MediaSession(context, "radio")
+        val controller = MediaController(context, session.sessionToken)
+        val manager = shadowOf(context.getSystemService(MediaSessionManager::class.java)!!)
+        val source = "radio.player"
+        shadowOf(controller).setPackageName(source)
+        shadowOf(controller).setMetadata(metadata("Moby - In This World - Boris Brejcha Remix", "Radio Paradise", null, null))
+        manager.addController(controller)
+        MediaSourceStore.saveSelectedPackage(context, source)
+        try {
+            Robolectric.buildActivity(MainActivity::class.java).setup().use {
+                val root = it.get().graph.uiHost.contentContainer!!
+                val action = descendants(root).firstOrNull { view -> view.tag == "media_rule:$source" }
+                assertTrue("Missing player metadata rule action", action != null)
+                assertTrue("Expected a compact, labeled player control", action is ImageView && !action.contentDescription.isNullOrBlank())
+                action!!.performClick()
+                val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+                val input = descendants(dialog).asSequence().filterIsInstance<android.widget.EditText>().single()
+                val save = descendants(dialog).asSequence().filterIsInstance<TextView>()
+                    .first { view -> view.text.toString() == context.getString(R.string.ui_save) }
+                assertTrue(!input.isShown)
+                descendants(dialog).filterIsInstance<RadioButton>().single { button -> button.text == context.getString(R.string.media_rule_split) }.performClick()
+                val options = descendants(dialog).filterIsInstance<RadioButton>()
+                options.single { option -> option.text == context.getString(R.string.media_rule_regex) }.performClick()
+                assertTrue(input.isShown)
+                input.setText("(")
+                assertTrue(!save.isEnabled)
+                input.setText("(?<artist>.+?) - (?<title>.+)")
+                val texts = descendants(dialog).filterIsInstance<TextView>()
+                assertTrue(texts.any { view -> view.text.contains("In This World - Boris Brejcha Remix") && !view.text.contains("Moby -") })
+                assertTrue(save.isEnabled)
+                save.performClick()
+                val media = com.andsi.airlyrics.media.CurrentMediaReader.currentMediaFromController(controller)
+                assertEquals("Moby", media?.artist)
+                assertEquals("In This World - Boris Brejcha Remix", media?.title)
+            }
+        } finally {
+            com.andsi.airlyrics.media.MediaRules.save(context, source, null)
+            manager.clearControllers()
+            session.release()
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "en-rUS-w390dp-h844dp-mdpi")
+    fun chooseActualSongFromRadioAlternativesWithoutOpeningManualSettings() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val wasPaused = ShadowChoreographer.isPaused()
+        val frameDelay = ShadowChoreographer.getFrameDelay()
+        val originalScale = ReflectionHelpers.callStaticMethod<Float>(ValueAnimator::class.java, "getDurationScale")
+        fun setScale(scale: Float) {
+            ReflectionHelpers.callStaticMethod<Any?>(
+                ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, scale),
+            )
+        }
+        val session = MediaSession(context, "alternatives")
+        val controller = MediaController(context, session.sessionToken)
+        val manager = shadowOf(context.getSystemService(MediaSessionManager::class.java)!!)
+        val source = "alternatives.player"
+        shadowOf(controller).setPackageName(source)
+        shadowOf(controller).setMetadata(metadata("Station", "Vaporum - Kick Bong", null, null))
+        manager.addController(controller)
+        try {
+            Robolectric.buildActivity(MainActivity::class.java).setup().use {
+                val root = it.get().graph.uiHost.contentContainer!!
+                val action = descendants(root).single { view -> view.tag == "media_rule:$source" }
+                action.performClick()
+                val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+                fun visibleTexts() = descendants(dialog).filterIsInstance<TextView>().filter { view -> view.isShown }
+                val expected = context.getString(R.string.media_rule_preview, "Vaporum", "Kick Bong")
+                val choice = visibleTexts().singleOrNull { view -> view.text.toString() == expected }
+                assertTrue("Missing selectable song and artist", choice?.isClickable == true)
+                val main = shadowOf(android.os.Looper.getMainLooper())
+                main.idleFor(1, TimeUnit.SECONDS)
+                ShadowChoreographer.setPaused(true)
+                ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+                setScale(1f)
+                choice!!.requestFocusFromTouch()
+                choice.performClick()
+                fun drawFrame() {
+                    dialog.measure(
+                        View.MeasureSpec.makeMeasureSpec(dialog.width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(dialog.height, View.MeasureSpec.EXACTLY),
+                    )
+                    dialog.layout(0, 0, dialog.measuredWidth, dialog.measuredHeight)
+                    dialog.viewTreeObserver.dispatchOnPreDraw()
+                }
+                drawFrame()
+                repeat(4) { main.idleFor(16, TimeUnit.MILLISECONDS) }
+                val selected = visibleTexts().single { view -> view.text.toString() == expected }
+                val back = visibleTexts().single { view -> view.text.toString() == context.getString(R.string.ui_back) }
+                assertTrue("Keyboard focus should enter confirmation", back.hasFocus())
+                assertTrue("Selection should be in transit", selected.translationY != 0f)
+                assertTrue("Actions should wait for the moving row", (back.parent as View).alpha < 1f)
+
+                assertTrue(!action.isSelected)
+                assertTrue(visibleTexts().none { view -> view is RadioButton })
+                back.performClick()
+                assertTrue(!action.isSelected)
+                assertTrue(visibleTexts().none { view -> view.text.toString() == context.getString(R.string.ui_save) })
+                assertTrue("Focus should return to the chosen result", choice.hasFocus())
+                visibleTexts().single { view -> view.text.toString() == expected }.performClick()
+                drawFrame()
+                repeat(20) { main.idleFor(16, TimeUnit.MILLISECONDS) }
+                assertEquals(0f, selected.translationY, 0f)
+                assertEquals(1f, selected.alpha, 0f)
+                assertEquals(1f, (back.parent as View).alpha, 0f)
+                setScale(0f)
+                back.performClick()
+                drawFrame()
+                assertTrue(choice.isShown)
+                assertEquals(0f, choice.translationY, 0f)
+                choice.performClick()
+                drawFrame()
+                assertTrue(selected.isShown)
+                assertEquals(0f, selected.translationY, 0f)
+                visibleTexts().single { view -> view.text.toString() == context.getString(R.string.ui_save) }.performClick()
+                assertTrue(action.isSelected)
+                shadowOf(controller).setMetadata(metadata("Station", "In This World - Moby", null, null))
+                val song = com.andsi.airlyrics.media.CurrentMediaReader.currentMediaFromController(controller)
+                assertEquals("In This World", song?.title)
+                assertEquals("Moby", song?.artist)
+
+                main.idle()
+                setScale(1f)
+                action.performClick()
+                val reopened = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+                val decor = reopened.window!!.decorView
+                repeat(18) { main.idleFor(16, TimeUnit.MILLISECONDS) }
+                val close = descendants(decor).single { view ->
+                    view.contentDescription == context.getString(R.string.ui_close)
+                }
+                val surface = descendants(decor).asSequence().filterIsInstance<androidx.core.widget.NestedScrollView>().single()
+                assertEquals(1f, surface.alpha, 0f)
+                close.performClick()
+                repeat(5) { main.idleFor(16, TimeUnit.MILLISECONDS) }
+                assertTrue("Close must keep song details visible during the first part of the return", (close.parent as View).alpha > 0.3f)
+                repeat(6) { main.idleFor(16, TimeUnit.MILLISECONDS) }
+                assertTrue("The surface should fade before reaching the tune icon", surface.alpha in 0.001f..0.999f)
+                repeat(8) { main.idleFor(16, TimeUnit.MILLISECONDS) }
+                assertTrue(!reopened.isShowing)
+                assertEquals(1f, action.alpha, 0f)
+                assertTrue(action.isShown && action.isSelected)
+            }
+        } finally {
+            setScale(originalScale)
+            ShadowChoreographer.setFrameDelay(frameDelay)
+            ShadowChoreographer.setPaused(wasPaused)
+            com.andsi.airlyrics.media.MediaRules.save(context, source, null)
+            manager.clearControllers()
+            session.release()
+        }
+    }
+
+    @Test
+    fun playerPresetSplitsArtistFieldWithoutEditingRegexOrSelectingPlayer() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val session = MediaSession(context, "preset")
+        val controller = MediaController(context, session.sessionToken)
+        val manager = shadowOf(context.getSystemService(MediaSessionManager::class.java)!!)
+        val source = "preset.player"
+        shadowOf(controller).setPackageName(source)
+        shadowOf(controller).setMetadata(metadata("Station", "Vaporum - Kick Bong", null, null))
+        manager.addController(controller)
+        MediaSourceStore.saveSelectedPackage(context, "other.player")
+        try {
+            Robolectric.buildActivity(MainActivity::class.java).setup().use {
+                val root = it.get().graph.uiHost.contentContainer!!
+                val action = descendants(root).single { view -> view.tag == "media_rule:$source" }
+                action.performClick()
+                val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+                val texts = descendants(dialog).filterIsInstance<TextView>()
+                texts.filterIsInstance<RadioButton>().single { button -> button.text == context.getString(R.string.media_rule_split) }.performClick()
+                texts.single { view -> view is RadioButton && view.text.contains("Vaporum - Kick Bong") }.performClick()
+                val title = context.getString(R.string.media_rule_title)
+                val artist = context.getString(R.string.media_rule_artist)
+                texts.single { view -> view.text.toString() == "$title - $artist" }.performClick()
+                assertTrue(texts.any { view ->
+                    view.text.toString() == context.getString(R.string.media_rule_preview, "Vaporum", "Kick Bong")
+                })
+                texts.single { view -> view.text.toString() == context.getString(R.string.ui_save) }.performClick()
+                assertEquals("other.player", MediaSourceStore.getSelectedPackage(context))
+                assertEquals("Vaporum", com.andsi.airlyrics.media.CurrentMediaReader.currentMediaFromController(controller)?.title)
+                assertTrue(action.isSelected)
+            }
+        } finally {
+            com.andsi.airlyrics.media.MediaRules.save(context, source, null)
+            manager.clearControllers()
+            session.release()
+        }
+    }
+
     @Test
     fun playerCardsKeepTheirPositionsAcrossSessionReorderingAndMembershipChanges() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -381,6 +683,18 @@ class MainActivityMediaPageTest {
                 it.layoutParams.width == host.dp(40)
             }
             measurePage(page)
+            val tune = descendants(card).single { it.tag == "media_rule:${controller.packageName}" }
+            fun boundsInCard(view: View) = Rect(0, 0, view.width, view.height).also {
+                (card as ViewGroup).offsetDescendantRectToMyCoords(view, it)
+            }
+            val tuneBounds = boundsInCard(tune)
+            val iconBounds = boundsInCard(icon)
+            assertTrue("Tune belongs above the player icon", tuneBounds.bottom <= iconBounds.top)
+            assertTrue(tuneBounds.right >= iconBounds.right)
+            assertTrue(tune.width >= host.dp(48) && tune.height >= host.dp(48))
+            assertTrue(tune.width - tune.paddingLeft - tune.paddingRight <= host.dp(16))
+            assertEquals(host.dp(40), icon.width)
+            assertEquals(host.dp(40), icon.height)
 
             shadowOf(controller).setMetadata(metadata("Second song", "Second artist", null, null))
             host.refreshMediaContent()

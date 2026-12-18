@@ -66,6 +66,36 @@ class MediaSessionObserverTest {
     }
 
     @Test
+    fun savedRadioRulePublishesImmediatelyAndDropsUnmatchedStationUntilReset() {
+        val controller = createController(
+            packageName = TEST_PACKAGE,
+            metadata = metadata("Kick Bong - Vaporum"),
+            playbackState = playbackState(PlaybackState.STATE_PLAYING),
+        )
+        mediaSessionManagerShadow().addController(controller)
+        observer = createBroadcastingObserver()
+        observer!!.start()
+        idleMainLooper()
+        receivedIntents.clear()
+        try {
+            val rule = requireNotNull(MediaRule.compile(SongField.TITLE, MediaRule.EXAMPLE, skipUnmatched = true))
+            MediaRules.save(context, TEST_PACKAGE, rule)
+            idleMainLooper()
+            assertEquals("Vaporum", mediaUpdates().last().title)
+            assertEquals("Kick Bong", mediaUpdates().last().artist)
+            receivedIntents.clear()
+            Shadow.extract<ShadowMediaController>(controller).executeOnMetadataChanged(metadata("Groove Salad"))
+            idleMainLooper()
+            assertTrue(mediaUpdates().isEmpty())
+            assertEquals(listOf(TEST_PACKAGE), lostPackages())
+        } finally {
+            MediaRules.save(context, TEST_PACKAGE, null)
+        }
+        idleMainLooper()
+        assertEquals("Groove Salad", mediaUpdates().last().title)
+    }
+
+    @Test
     fun mediaControllerFixture_deliversProductionCallbacksOnMainLooper() {
         val controller =
             createController(

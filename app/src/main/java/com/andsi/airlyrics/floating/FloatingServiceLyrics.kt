@@ -105,6 +105,7 @@ internal fun FloatingLyricsService.applyLyricsOffset(offsetMs: Long) {
 }
 
 internal fun FloatingLyricsService.reloadCurrentLyrics(isNetworkRetry: Boolean = false) {
+    cancelRuleFallback()
     if (currentMedia.isEmpty) {
         clearLyricsState { getString(R.string.ui_waiting_for_media_message) }
         return

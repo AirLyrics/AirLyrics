@@ -37,6 +37,10 @@ import com.andsi.airlyrics.lyrics.createLyricsLookupExecutor
 import com.andsi.airlyrics.lyrics.storage.FALLBACK_LYRICS_DIR
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.lyrics.storage.PREFS_NAME
+import com.andsi.airlyrics.media.CurrentMediaBroadcast
+import com.andsi.airlyrics.media.MediaRule
+import com.andsi.airlyrics.media.MediaRules
+import com.andsi.airlyrics.media.SongField
 import com.andsi.airlyrics.media.MediaSourceStore
 import com.andsi.airlyrics.media.displayText
 import com.andsi.airlyrics.media.model.CurrentMediaInfo
@@ -63,6 +67,7 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowSystemClock
+import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
@@ -137,6 +142,90 @@ class FloatingLyricsServiceLatestMediaTest {
             assertEquals(0, service.callbackDispatcher.pendingDeliveryCount())
             assertEquals("local words", view.text.toString())
         } finally {
+            session.release()
+        }
+    }
+
+    @Suppress("UsePropertyAccessSyntax")
+    @Test
+    fun radioLookupWaitsAcrossBroadcastsAndPollsWithoutRestartingTheDeadline() {
+        val session = MediaSession(context, "radio")
+        val player = MediaController(context, session.sessionToken)
+        shadowOf(player).setPackageName(SOURCE_PACKAGE)
+        val manager = shadowOf(context.getSystemService(MediaSessionManager::class.java)!!)
+        val main = ShadowLooper.shadowMainLooper()
+        fun advance(ms: Long) {
+            val end = android.os.SystemClock.uptimeMillis() + ms
+            while (android.os.SystemClock.uptimeMillis() < end) {
+                main.idleFor(Duration.ofMillis(minOf(16L, end - android.os.SystemClock.uptimeMillis())))
+            }
+        }
+        fun publish(title: String, artist: String = "", duration: Long = -1) {
+            val metadata = MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, duration)
+                .build()
+            shadowOf(player).setMetadata(metadata)
+            val media = requireNotNull(CurrentMediaReader.currentMediaFromController(player))
+            context.sendBroadcast(CurrentMediaBroadcast.mediaUpdateIntent(context, media))
+            main.idle()
+        }
+        val rule = requireNotNull(MediaRule.compile(SongField.TITLE, MediaRule.EXAMPLE, skipUnmatched = false))
+        MediaRules.save(context, SOURCE_PACKAGE, rule)
+        val wasPaused = ShadowChoreographer.isPaused()
+        val oldDelay = ShadowChoreographer.getFrameDelay()
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        try {
+            val service = Robolectric.buildService(RecordingLookupFloatingLyricsService::class.java)
+                .create().also { serviceController = it }.get()
+            assertTrue(service.showLyrics(manual = true))
+            advance(64)
+            manager.addController(player)
+            publish("mp3-128")
+            advance(1542)
+            service.assertNoNewLookup()
+            publish("Radio Paradise")
+            advance(203)
+            service.assertNoNewLookup()
+            publish("David Gray - Nightblindness", "Radio Paradise")
+            service.takeLookupSettings()
+            assertEquals("Nightblindness", service.lastLookupMedia?.title)
+            assertEquals("David Gray", service.lastLookupMedia?.artist)
+            advance(4000)
+            service.assertNoNewLookup()
+
+            publish("stream")
+            advance(2000)
+            publish("Station")
+            advance(1499)
+            service.assertNoNewLookup()
+            advance(1)
+            service.takeLookupSettings()
+            assertEquals("Station", service.lastLookupMedia?.title)
+            publish("Station")
+            advance(4000)
+            service.assertNoNewLookup()
+
+            publish(NEW_TITLE, ARTIST, DURATION_MS)
+            advance(749)
+            service.assertNoNewLookup()
+            advance(1)
+            service.takeLookupSettings()
+            assertEquals(NEW_TITLE, service.lastLookupMedia?.title)
+            publish("last stream")
+            advance(32)
+            assertEquals("last stream", service.currentMedia.title)
+            manager.clearControllers()
+            service.handleMediaSourceLost(SOURCE_PACKAGE)
+            advance(4000)
+            service.assertNoNewLookup()
+        } finally {
+            ShadowChoreographer.setFrameDelay(oldDelay)
+            ShadowChoreographer.setPaused(wasPaused)
+            MediaRules.save(context, SOURCE_PACKAGE, null)
+            manager.clearControllers()
             session.release()
         }
     }
@@ -750,6 +839,11 @@ class FloatingLyricsServiceLatestMediaTest {
             lastLookupMedia = media
             lookupSettings.put(settings)
             return lookupResult
+        }
+
+        fun assertNoNewLookup() {
+            lookupExecutor.submit {}.get(5, TimeUnit.SECONDS)
+            assertTrue("Unexpected lookup for ${lastLookupMedia?.title}", lookupSettings.isEmpty())
         }
 
         fun takeLookupSettings(): LyricsSettings {

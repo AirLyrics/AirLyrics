@@ -6,7 +6,20 @@ internal data class MediaSongMetadata(val title: String?, val artist: String?)
 
 internal fun resolveMediaSongMetadata(
     packageName: String,
-    metadata: MediaMetadata?
+    metadata: MediaMetadata?,
+    onRuleFallback: () -> Unit = {},
+): MediaSongMetadata {
+    MediaRules[packageName]?.let { rule ->
+        rule.extract(metadata)?.let { return it }
+        if (rule.skipUnmatched) return MediaSongMetadata(null, null)
+        onRuleFallback()
+    }
+    return defaultMediaSongMetadata(packageName, metadata)
+}
+
+internal fun defaultMediaSongMetadata(
+    packageName: String,
+    metadata: MediaMetadata?,
 ): MediaSongMetadata {
     if (packageName == "com.netease.cloudmusic") {
         val title = metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)

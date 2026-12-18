@@ -10,6 +10,7 @@ object CurrentMediaBroadcast {
     private const val ACTION_MEDIA_SOURCE_LOST = "com.andsi.airlyrics.MEDIA_SOURCE_LOST"
 
     private const val EXTRA_SPOTIFY_TRACK_ID = "spotifyTrackId"
+    private const val EXTRA_RULE_FALLBACK = "ruleFallback"
     private const val EXTRA_TITLE = "title"
     private const val EXTRA_ARTIST = "artist"
     private const val EXTRA_ALBUM = "album"
@@ -36,6 +37,7 @@ object CurrentMediaBroadcast {
             setPackage(context.packageName)
             putExtra(EXTRA_SPOTIFY_TRACK_ID, media.spotifyTrackId)
             putExtra(EXTRA_TITLE, media.title)
+            putExtra(EXTRA_RULE_FALLBACK, media.isRuleFallback)
             putExtra(EXTRA_ARTIST, media.artist)
             putExtra(EXTRA_ALBUM, media.album)
             putExtra(EXTRA_DURATION_MS, media.durationMs)
@@ -70,6 +72,7 @@ object CurrentMediaBroadcast {
                 sourcePackage, intent.getStringExtra(EXTRA_SPOTIFY_TRACK_ID), null,
             ),
             title = title,
+            isRuleFallback = intent.getBooleanExtra(EXTRA_RULE_FALLBACK, false),
             artist = intent.getStringExtra(EXTRA_ARTIST).orEmpty(),
             album = intent.getStringExtra(EXTRA_ALBUM).orEmpty(),
             durationMs = intent.getLongExtra(EXTRA_DURATION_MS, 0L),

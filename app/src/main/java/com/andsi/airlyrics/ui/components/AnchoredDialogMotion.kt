@@ -8,6 +8,8 @@ import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.ImageButton
 import android.window.BackEvent
 import android.window.OnBackAnimationCallback
 import android.window.OnBackInvokedDispatcher
@@ -21,6 +23,8 @@ import com.andsi.airlyrics.design.tokens.AirUiTokens
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
+private const val CONTENT_START = 0.32f
+
 internal class AnchoredDialogMotion(
     private val anchor: View,
     private val root: View,
@@ -29,6 +33,7 @@ internal class AnchoredDialogMotion(
     private val cardRadius: Float,
     private val onProgress: (Float) -> Unit,
 ) : ViewOutlineProvider() {
+    private val iconAnchor = anchor is ImageButton && anchor.background == null
     private var progress = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f
     private var origin: Rect? = null
     private val screenPosition = IntArray(2)
@@ -106,6 +111,13 @@ internal class AnchoredDialogMotion(
         if (!anchor.isShown || !anchor.getLocalVisibleRect(visible) ||
             visible.width() != anchor.width || visible.height() != anchor.height
         ) return null
+        if (iconAnchor) {
+            visible.left += anchor.paddingLeft
+            visible.top += anchor.paddingTop
+            visible.right -= anchor.paddingRight
+            visible.bottom -= anchor.paddingBottom
+            if (visible.isEmpty) return null
+        }
         anchor.getLocationOnScreen(screenPosition)
         visible.offset(screenPosition[0], screenPosition[1])
         return visible
@@ -121,7 +133,7 @@ internal class AnchoredDialogMotion(
         }
         val next = ValueAnimator.ofFloat(progress, target).apply {
             duration = (fullDuration * kotlin.math.abs(target - progress)).roundToLong().coerceAtLeast(1L)
-            interpolator = floatingPanelEaseOut
+            interpolator = if (iconAnchor && closing) AccelerateDecelerateInterpolator() else floatingPanelEaseOut
             addUpdateListener { render(it.animatedValue as Float) }
             doOnEnd {
                 if (animator === it) {
@@ -144,10 +156,14 @@ internal class AnchoredDialogMotion(
     private fun render(amount: Float) {
         progress = amount
         val spatial = origin != null && ValueAnimator.areAnimatorsEnabled()
-        card.alpha = if (spatial) 1f else amount
+        card.alpha = when {
+            !spatial -> amount
+            iconAnchor -> (amount / CONTENT_START).coerceAtMost(1f)
+            else -> 1f
+        }
         card.clipToOutline = spatial && amount < 1f
         for (index in 0 until content.childCount) {
-            val start = 0.32f + index.coerceAtMost(3) * 0.07f
+            val start = CONTENT_START + index.coerceAtMost(3) * 0.07f
             content.getChildAt(index).alpha = if (spatial) ((amount - start) / 0.46f).coerceIn(0f, 1f) else 1f
         }
         positionCard()

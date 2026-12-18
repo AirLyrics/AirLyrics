@@ -603,4 +603,24 @@
     <string name="search_edit_query">修改搜尋</string>
     <string name="search_source_retry">%1$s · 載入失敗 · %2$s</string>
     <string name="search_lyric_number">歌詞 %1$d</string>
+    <string name="media_rule">%1$s 的歌曲辨識</string>
+    <string name="media_rule_source">哪個欄位同時包含歌手和歌名？</string>
+    <string name="media_rule_title">歌名</string>
+    <string name="media_rule_artist">歌手</string>
+    <string name="media_rule_album">專輯</string>
+    <string name="media_rule_regex">自訂正規表示式</string>
+    <string name="media_rule_invalid">請檢查表示式，並包含 (?&lt;artist&gt;…) 和 (?&lt;title&gt;…) 兩個群組。</string>
+    <string name="media_rule_fallback">規則未符合這首歌，顯示的是播放器提供的資訊。</string>
+    <string name="media_rule_unsaved">自訂變更尚未儲存。</string>
+    <string name="media_rule_preview">歌名：%1$s\n歌手：%2$s</string>
+    <string name="media_rule_field">%1$s：%2$s</string>
+    <string name="media_rule_format">這一列的排列順序</string>
+    <string name="media_rule_result">辨識結果</string>
+    <string name="media_rule_custom_hint">RE2 · (?&lt;artist&gt;…) · (?&lt;title&gt;…)</string>
+    <string name="media_rule_player">使用播放器資訊（預設）</string>
+    <string name="media_rule_split">自訂辨識</string>
+    <string name="media_rule_default">使用以下資訊搜尋歌詞</string>
+    <string name="media_rule_help">歌名和歌手都正確嗎？直接關閉即可。</string>
+    <string name="media_rule_alternatives">辨識有誤？選擇正確的歌名和歌手</string>
+    <string name="media_rule_confirm">之後也用這個格式辨識 %1$s 的歌曲嗎？</string>
 </resources>

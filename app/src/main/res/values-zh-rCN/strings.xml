@@ -603,4 +603,24 @@
     <string name="search_edit_query">修改搜索</string>
     <string name="search_source_retry">%1$s · 加载失败 · %2$s</string>
     <string name="search_lyric_number">歌词 %1$d</string>
+    <string name="media_rule">%1$s 的歌曲识别</string>
+    <string name="media_rule_source">哪个字段同时包含歌手和歌名？</string>
+    <string name="media_rule_title">歌名</string>
+    <string name="media_rule_artist">歌手</string>
+    <string name="media_rule_album">专辑</string>
+    <string name="media_rule_regex">自定义正则表达式</string>
+    <string name="media_rule_invalid">请检查表达式，并包含 (?&lt;artist&gt;…) 和 (?&lt;title&gt;…) 两个分组。</string>
+    <string name="media_rule_fallback">规则未匹配这首歌，显示的是播放器提供的信息。</string>
+    <string name="media_rule_unsaved">自定义修改尚未保存。</string>
+    <string name="media_rule_preview">歌名：%1$s\n歌手：%2$s</string>
+    <string name="media_rule_field">%1$s：%2$s</string>
+    <string name="media_rule_format">这一行里的排列顺序</string>
+    <string name="media_rule_result">识别结果</string>
+    <string name="media_rule_custom_hint">RE2 · (?&lt;artist&gt;…) · (?&lt;title&gt;…)</string>
+    <string name="media_rule_player">使用播放器信息（默认）</string>
+    <string name="media_rule_split">自定义识别</string>
+    <string name="media_rule_default">用这些信息查找歌词</string>
+    <string name="media_rule_help">歌名和歌手都正确？直接关闭即可。</string>
+    <string name="media_rule_alternatives">识别有误？选择正确的歌名和歌手</string>
+    <string name="media_rule_confirm">今后也按这个格式识别 %1$s 的歌曲吗？</string>
 </resources>

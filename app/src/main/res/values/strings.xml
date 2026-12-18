@@ -613,4 +613,24 @@ Word-timed TTML:
     <string name="search_edit_query">Edit search</string>
     <string name="search_source_retry">%1$s · Failed to load · %2$s</string>
     <string name="search_lyric_number">Lyrics %1$d</string>
+    <string name="media_rule">Song recognition for %1$s</string>
+    <string name="media_rule_source">Which field contains both artist and title?</string>
+    <string name="media_rule_title">Title</string>
+    <string name="media_rule_artist">Artist</string>
+    <string name="media_rule_album">Album</string>
+    <string name="media_rule_regex">Custom regular expression</string>
+    <string name="media_rule_invalid">Check the expression and include both (?&lt;artist&gt;…) and (?&lt;title&gt;…).</string>
+    <string name="media_rule_fallback">This rule didn’t match. Showing the player’s song info.</string>
+    <string name="media_rule_unsaved">Custom changes haven’t been saved.</string>
+    <string name="media_rule_preview">Title: %1$s\nArtist: %2$s</string>
+    <string name="media_rule_field">%1$s: %2$s</string>
+    <string name="media_rule_format">Order in that line</string>
+    <string name="media_rule_result">Preview</string>
+    <string name="media_rule_custom_hint">RE2 · (?&lt;artist&gt;…) · (?&lt;title&gt;…)</string>
+    <string name="media_rule_player">Use player info (default)</string>
+    <string name="media_rule_split">Custom recognition</string>
+    <string name="media_rule_default">Search for lyrics using</string>
+    <string name="media_rule_help">If both are correct, just close this window.</string>
+    <string name="media_rule_alternatives">Wrong song? Choose the correct match</string>
+    <string name="media_rule_confirm">Use this format for future tracks in %1$s?</string>
 </resources>

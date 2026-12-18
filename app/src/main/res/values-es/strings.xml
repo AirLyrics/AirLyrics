@@ -609,4 +609,24 @@ TTML de tiempo por palabra:
     <string name="search_edit_query">Editar búsqueda</string>
     <string name="search_source_retry">%1$s · Error al cargar · %2$s</string>
     <string name="search_lyric_number">Letra %1$d</string>
+    <string name="media_rule">Identificación de canciones de %1$s</string>
+    <string name="media_rule_source">¿Qué campo contiene el artista y el título?</string>
+    <string name="media_rule_title">Título</string>
+    <string name="media_rule_artist">Artista</string>
+    <string name="media_rule_album">Álbum</string>
+    <string name="media_rule_regex">Expresión regular personalizada</string>
+    <string name="media_rule_invalid">Revisa la expresión e incluye (?&lt;artist&gt;…) y (?&lt;title&gt;…).</string>
+    <string name="media_rule_fallback">La regla no coincide. Se muestran los datos del reproductor.</string>
+    <string name="media_rule_unsaved">Los cambios personalizados no se han guardado.</string>
+    <string name="media_rule_preview">Título: %1$s\nArtista: %2$s</string>
+    <string name="media_rule_field">%1$s: %2$s</string>
+    <string name="media_rule_format">Orden en esa línea</string>
+    <string name="media_rule_result">Vista previa</string>
+    <string name="media_rule_custom_hint">RE2 · (?&lt;artist&gt;…) · (?&lt;title&gt;…)</string>
+    <string name="media_rule_player">Usar datos del reproductor (por defecto)</string>
+    <string name="media_rule_split">Reconocimiento personalizado</string>
+    <string name="media_rule_default">Buscar letras con estos datos</string>
+    <string name="media_rule_help">Si ambos datos son correctos, cierra esta ventana.</string>
+    <string name="media_rule_alternatives">¿Datos incorrectos? Elige la opción correcta</string>
+    <string name="media_rule_confirm">¿Usar este formato para las próximas canciones de %1$s?</string>
 </resources>

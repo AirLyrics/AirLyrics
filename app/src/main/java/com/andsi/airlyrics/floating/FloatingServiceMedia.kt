@@ -12,6 +12,16 @@ import com.andsi.airlyrics.media.toSongIdentity
 import com.andsi.airlyrics.settings.store.LyricsOffsetStore
 import com.andsi.airlyrics.settings.store.QuickFloatingStore
 
+// VLC may send a stream name, then a station name, before the first song. Both share one deadline.
+private const val STREAM_METADATA_WAIT_MS = 3_500L
+private const val TRACK_METADATA_WAIT_MS = 750L
+
+internal fun FloatingLyricsService.cancelRuleFallback() {
+    val pending = ruleFallbackLookup ?: return
+    syncHandler.removeCallbacks(pending)
+    ruleFallbackLookup = null
+}
+
 internal fun FloatingLyricsService.shouldObserveSelectedMedia(): Boolean {
     return isWindowControllerReady() &&
         QuickFloatingStore.isDesiredVisible(this) &&
@@ -31,6 +41,7 @@ internal fun FloatingLyricsService.startSelectedMediaObservation() {
 
 internal fun FloatingLyricsService.stopSelectedMediaObservation() {
     syncHandler.removeCallbacks(currentMediaRefreshRunnable)
+    cancelRuleFallback()
 }
 
 internal fun FloatingLyricsService.scheduleSelectedCurrentMediaInfoRefresh() {
@@ -80,6 +91,11 @@ internal fun FloatingLyricsService.applyCurrentMediaInfo(media: CurrentMediaInfo
         automaticOnlineLookupSuppressedSong = null
     }
     val samePlayback = playbackLyricsKey == lastPlaybackLyricsKey
+    if (media.isRuleFallback && !samePlayback) {
+        awaitRuleMatch(media)
+        return true
+    }
+    cancelRuleFallback()
     val idArrived = media.spotifyTrackId != null && media.spotifyTrackId != lastLookupSpotifyTrackId
     val retryWithId = samePlayback && idArrived &&
         autoHideState.lyricsAvailability != LyricsAvailability.AVAILABLE &&
@@ -98,6 +114,24 @@ internal fun FloatingLyricsService.applyCurrentMediaInfo(media: CurrentMediaInfo
     loadLyricsForSong(media = media, lookupRequestKey = lookupRequestKey)
 
     return true
+}
+
+private fun FloatingLyricsService.awaitRuleMatch(media: CurrentMediaInfo) {
+    if (ruleFallbackLookup != null) return
+    if (lastPlaybackLyricsKey != null) {
+        clearLyricsState { getString(R.string.ui_waiting_for_media_message) }
+    }
+    val waitMs = if (media.durationMs > 0L && media.artist.isNotBlank()) {
+        TRACK_METADATA_WAIT_MS
+    } else {
+        STREAM_METADATA_WAIT_MS
+    }
+    val pending = Runnable {
+        ruleFallbackLookup = null
+        reloadCurrentLyrics()
+    }
+    ruleFallbackLookup = pending
+    syncHandler.postDelayed(pending, waitMs)
 }
 
 internal fun CurrentMediaInfo.playbackLyricsKey(): PlaybackLyricsKey {
@@ -163,6 +197,7 @@ internal fun FloatingLyricsService.requestNotificationListenerRebind() {
 internal fun FloatingLyricsService.handleMediaSourceLost(sourcePackage: String) {
     if (sourcePackage.isBlank()) return
     if (sourcePackage != selectedSourcePackage) return
+    cancelRuleFallback()
     if (currentMedia.isEmpty || currentMedia.sourcePackage != sourcePackage) return
 
     currentMedia = currentMedia.copy(
@@ -177,6 +212,7 @@ internal fun FloatingLyricsService.syncSelectedMediaSource() {
     val packageName = MediaSourceStore.getSelectedPackage(this)
     if (selectedSourcePackage == packageName) return
 
+    cancelRuleFallback()
     selectedSourcePackage = packageName
     syncHandler.removeCallbacks(mediaRestoreRunnable)
     mediaRestoreAttempt = 0

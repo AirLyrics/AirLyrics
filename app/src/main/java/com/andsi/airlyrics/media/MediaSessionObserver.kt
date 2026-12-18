@@ -37,7 +37,10 @@ internal class MediaSessionObserver(
             refresh(controllers)
         }
 
+    private val onRuleChanged: () -> Unit = { publishBestControllers() }
+
     fun start() {
+        MediaRules.addListener(onRuleChanged)
         if (!activeSessionsListenerRegistered) {
             runCatching {
                 mediaSessionManager.addOnActiveSessionsChangedListener(
@@ -65,6 +68,7 @@ internal class MediaSessionObserver(
     }
 
     fun stop() {
+        MediaRules.removeListener(onRuleChanged)
         if (activeSessionsListenerRegistered) {
             runCatching {
                 mediaSessionManager.removeOnActiveSessionsChangedListener(activeSessionsChangedListener)

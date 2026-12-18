@@ -12,6 +12,7 @@ data class CurrentMediaInfo(
     val positionMs: Long,
     val snapshotSequence: Long = UNSPECIFIED_SNAPSHOT_SEQUENCE,
     val spotifyTrackId: String? = null,
+    val isRuleFallback: Boolean = false,
 ) {
     val isEmpty: Boolean
         get() = title.isBlank()

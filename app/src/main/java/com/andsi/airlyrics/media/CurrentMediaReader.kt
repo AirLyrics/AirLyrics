@@ -117,7 +117,8 @@ object CurrentMediaReader {
 
     fun MediaController.toCurrentMediaInfo(): CurrentMediaInfo? {
         val metadata = this.metadata ?: return null
-        val song = resolveMediaSongMetadata(packageName, metadata)
+        var ruleFallback = false
+        val song = resolveMediaSongMetadata(packageName, metadata) { ruleFallback = true }
         val title = song.title.orEmpty().trim()
         if (title.isBlank()) return null
 
@@ -126,6 +127,7 @@ object CurrentMediaReader {
 
         return CurrentMediaInfo(
             sourcePackage = this.packageName,
+            isRuleFallback = ruleFallback,
             title = title,
             artist = artist,
             album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty(),
