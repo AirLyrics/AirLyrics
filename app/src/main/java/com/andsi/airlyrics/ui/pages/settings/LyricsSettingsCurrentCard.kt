@@ -84,6 +84,9 @@ internal fun createCurrentLyricsCard(activity: MainUiHost): RefreshableSettingsC
         else -> R.string.ui_not_imported
     }
 
+    fun offsetHintText(state: CurrentLyricsUiState) =
+        getString(if (state.usesPlayerOffset) R.string.ui_offset_per_player_hint else R.string.ui_offset_per_song_hint)
+
     fun buildDetails(state: CurrentLyricsUiState): Pair<LinearLayout, CurrentLyricsDetailTexts?> {
         val details = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val media = state.media
@@ -97,7 +100,7 @@ internal fun createCurrentLyricsCard(activity: MainUiHost): RefreshableSettingsC
         val plain = settingRow(activity, getString(R.string.ui_plain_lyrics), state.plainLyricsTitle ?: getString(R.string.ui_not_bound), valuePolicy = TextDisplayPolicy.ExpandableSummary)
         val wordByWord = wordByWordStatusRow(activity, wordByWordSummaryRes(state))
         val offset = settingRow(activity, getString(R.string.ui_current_offset), localizedOffsetDescription(state.offsetMs))
-        val offsetHint = smallHint(activity, getString(R.string.ui_offset_per_song_hint)).apply {
+        val offsetHint = smallHint(activity, offsetHintText(state)).apply {
             visibility = if (state.offsetMs == 0L) View.GONE else View.VISIBLE
         }
         details.addView(expandableText(title))
@@ -129,6 +132,7 @@ internal fun createCurrentLyricsCard(activity: MainUiHost): RefreshableSettingsC
                     previous.wordByWordLyricsEnabled != state.wordByWordLyricsEnabled) {
                     wordByWord.text = getString(wordByWordSummaryRes(state))
                 }
+                if (previous.usesPlayerOffset != state.usesPlayerOffset) offsetHint.text = offsetHintText(state)
                 if (previous.offsetMs != state.offsetMs) {
                     offset.text = localizedOffsetDescription(state.offsetMs)
                     offsetHint.visibility = if (state.offsetMs == 0L) View.GONE else View.VISIBLE
@@ -205,7 +209,7 @@ private data class CurrentLyricsDetailTexts(
     val plain: TextView,
     val wordByWord: TextView,
     val offset: TextView,
-    val offsetHint: View
+    val offsetHint: TextView
 )
 
 private fun View.settingValueText(): TextView {

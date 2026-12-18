@@ -65,7 +65,7 @@ internal class FloatingPageScope(
     internal var activeStylePanel: FloatingStylePanelEdits? = null
     internal var activePanelNavigation: FloatingPanelNavigation? = null
     internal var activeDisplayScopePanelRefresh: (() -> Unit)? = null
-    internal var renderLyricsOffsetControls: ((String, Boolean) -> Unit)? = null
+    internal var renderLyricsOffsetControls: ((String, Long?) -> Unit)? = null
     internal val pageRefs = FloatingPageRefs()
     internal var previewExpanded = host.isFloatingPreviewExpanded()
 
@@ -475,7 +475,7 @@ internal class FloatingPageScope(
         val offsetMs = host.uiActions.currentLyricsOffsetMs()
         val summary = currentLyricsOffsetSummary(offsetMs)
         updateFloatingTileSubtitle(host.getString(R.string.ui_lyrics_offset), summary)
-        renderLyricsOffsetControls?.invoke(summary, offsetMs != null && offsetMs != 0L)
+        renderLyricsOffsetControls?.invoke(summary, offsetMs)
     }
 
     internal fun refreshFloatingPreview() {

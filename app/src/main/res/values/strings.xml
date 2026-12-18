@@ -204,6 +204,12 @@
     <string name="ui_lyrics_not_found">Lyrics not found</string>
     <string name="ui_lyrics_removed_auto_search_paused">Lyrics removed. Auto-search is paused for this song.</string>
     <string name="ui_lyrics_offset">Lyrics offset</string>
+    <string name="ui_offset_late" translatable="false">LATE</string>
+    <string name="ui_offset_fast" translatable="false">FAST</string>
+    <string name="ui_offset_scope_song">This song</string>
+    <string name="ui_offset_scope_player">This player</string>
+    <string name="ui_reset_player_offset">Reset</string>
+    <string name="ui_offset_per_player_hint">Applies to all songs in this player</string>
     <string name="ui_offset_per_song_hint">Saved for this song only</string>
     <string name="ui_lyrics_save_folder">Lyrics save folder</string>
     <string name="ui_lyrics_save_folder_copied">Lyrics save folder copied</string>
@@ -332,7 +338,7 @@ Word-timed TTML:
     <string name="ui_remove_plain_lrc">Remove plain lyrics</string>
     <string name="ui_remove_plain_lrc_confirm">Remove plain lyrics?</string>
     <string name="ui_no_saved_lyrics_to_delete">No saved lyrics</string>
-    <string name="ui_reset_current_song_offset">Reset current song offset</string>
+    <string name="ui_reset_current_song_offset">Reset</string>
     <string name="ui_rewinding">Rewinding</string>
     <string name="ui_custom_color">Custom color</string>
     <string name="ui_save_color_swatch">Save swatch</string>

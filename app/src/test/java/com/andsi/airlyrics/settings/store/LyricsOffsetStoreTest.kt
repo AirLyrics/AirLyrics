@@ -2,6 +2,7 @@ package com.andsi.airlyrics.settings.store
 
 import android.content.Context
 import com.andsi.airlyrics.core.model.SongIdentity
+import com.andsi.airlyrics.media.model.CurrentMediaInfo
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -11,6 +12,26 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class LyricsOffsetStoreTest : SettingsStoreTestBase() {
+    @Test
+    fun playerOffsetIsIsolatedAndSurvivesSwitchingBackToSongMode() {
+        val radio = CurrentMediaInfo.Empty.copy(sourcePackage = "radio", title = "First")
+        val other = radio.copy(sourcePackage = "local")
+        LyricsOffsetStore.adjustOffsetMs(context, radio, 500L)
+        LyricsOffsetStore.setUsePlayerOffset(context, "radio", true)
+        assertEquals(0L, LyricsOffsetStore.getOffsetMs(context, radio))
+        assertEquals(-300_000L, LyricsOffsetStore.adjustOffsetMs(context, radio, -400_000L))
+        assertEquals(-300_000L, LyricsOffsetStore.getOffsetMs(context, radio.copy(title = "Second")))
+        assertEquals(500L, LyricsOffsetStore.getOffsetMs(context, other))
+        LyricsOffsetStore.setUsePlayerOffset(context, "local", true)
+        assertEquals(0L, LyricsOffsetStore.getOffsetMs(context, other))
+        LyricsOffsetStore.setUsePlayerOffset(context, "radio", false)
+        assertEquals(500L, LyricsOffsetStore.getOffsetMs(context, radio))
+        LyricsOffsetStore.setUsePlayerOffset(context, "radio", true)
+        assertEquals(-300_000L, LyricsOffsetStore.getOffsetMs(context, radio))
+        LyricsOffsetStore.resetOffset(context, radio)
+        assertEquals(0L, LyricsOffsetStore.getOffsetMs(context, radio))
+    }
+
     @Test
     fun clampsMigratesNearbyDurationAndResets() {
         val identity = SongIdentity("Song", "Artist", durationMs = 180_000L)

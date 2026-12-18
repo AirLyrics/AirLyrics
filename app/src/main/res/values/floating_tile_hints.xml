@@ -7,7 +7,7 @@
         <item>Turn off background battery restrictions for AirLyrics so it can show lyrics in almost any situation</item>
         <item>After searching for lyrics, you can copy them right away</item>
         <item>Use Display scope to show lyrics only in the apps you choose</item>
-        <item>Your lyrics offset is saved separately for each song without changing the original lyrics file</item>
+        <item>Save lyrics offsets by song or player without changing the original lyrics file</item>
         <item>On the NetEase source page, try searching for word-synced lyrics from NetEase Cloud Music, Kugou, or QQ Music</item>
         <item>In manual search, use a Spotify track link or ID to look up that exact track on Spicy Lyrics. When you play music on Spotify, AirLyrics does the same automatically once it gets the track ID</item>
         <item>You can save and edit plain-text lyrics, but they won\'t show in the floating lyrics window</item>

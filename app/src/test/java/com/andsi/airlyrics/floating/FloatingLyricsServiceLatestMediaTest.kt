@@ -321,6 +321,32 @@ class FloatingLyricsServiceLatestMediaTest {
     }
 
     @Test
+    fun playerOffsetSurvivesSongChangeAndLyricsDelivery() {
+        val first = media(OLD_TITLE, sequence = 1L)
+        val second = media(NEW_TITLE, sequence = 2L)
+        saveLocalPlainLyrics(OLD_TITLE, "[00:00.00]first")
+        saveLocalPlainLyrics(NEW_TITLE, "[00:00.00]early\n[00:01.00]later")
+        val service = Robolectric.buildService(QueuedLookupFloatingLyricsService::class.java)
+            .create()
+            .also { serviceController = it }
+            .get()
+        LyricsOffsetStore.setUsePlayerOffset(context, SOURCE_PACKAGE, true)
+        try {
+            LyricsOffsetStore.adjustOffsetMs(context, first, -500L)
+            assertTrue(service.showLyrics(manual = true))
+            assertTrue(service.applyCurrentMediaInfo(first))
+            service.callbackDispatcher.takeDelivery()()
+            assertTrue(service.applyCurrentMediaInfo(second))
+            service.callbackDispatcher.takeDelivery()()
+            assertEquals(500L, service.renderer.getEstimatedPositionMs())
+            assertEquals("early", requireNotNull(service.lyricsView).text.toString())
+        } finally {
+            LyricsOffsetStore.resetOffset(context, first)
+            LyricsOffsetStore.setUsePlayerOffset(context, SOURCE_PACKAGE, false)
+        }
+    }
+
+    @Test
     fun selectedSessionDisappears_appliesPositiveOffsetOnce() {
         assertPositionFrozenOnSourceLoss(offsetMs = 450L)
     }

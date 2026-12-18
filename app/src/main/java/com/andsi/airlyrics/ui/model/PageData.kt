@@ -34,7 +34,8 @@ internal data class CurrentLyricsUiState(
     val offsetMs: Long,
     val operationTarget: LyricsOperationTarget? = null,
     val canRemovePlainLyrics: Boolean = false,
-    val canRemoveWordByWordLyrics: Boolean = false
+    val canRemoveWordByWordLyrics: Boolean = false,
+    val usesPlayerOffset: Boolean = false
 )
 
 internal data class LocalLyricsUiItem(

@@ -45,17 +45,17 @@ internal class LyricsReadSession(
     private val read: suspend (LyricsReadRequest) -> LyricsReadSnapshot = defaultReader(context.applicationContext)
 ) {
     private val context = context.applicationContext
-    private data class Key(val song: SongIdentity?, val revision: Long, val directory: String, val offset: Long, val word: Boolean, val limit: Int, val onlineWords: Boolean)
+    private data class Key(val song: SongIdentity?, val sourcePackage: String?, val revision: Long, val directory: String, val offset: Long, val word: Boolean, val limit: Int, val onlineWords: Boolean)
     private data class Entry(val key: Key, val task: Deferred<Result<LyricsReadSnapshot>>)
     private val entries = mutableMapOf<LyricsReadKind, Entry>()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun load(kind: LyricsReadKind, media: CurrentMediaInfo?, limit: Int = 8, force: Boolean = false): Deferred<Result<LyricsReadSnapshot>> {
         val target = media?.takeUnless { it.isEmpty || kind == LyricsReadKind.SAVED }
-        val offset = target?.let { LyricsOffsetStore.getOffsetMs(context, it.toSongIdentity()) } ?: 0L
+        val offset = target?.let { LyricsOffsetStore.getOffsetMs(context, it) } ?: 0L
         val word = LyricsSettingsStore.isWordByWordLyricsEnabled(context)
         val onlineWords = word && LyricsSearchSource.SPICY in LyricsSettingsStore.getLyricsSearchSources(context)
-        val key = Key(target?.toSongIdentity(), LyricsStorage.currentRevision(), LyricsStorage.getLyricsDirRawPath(context), offset, word, limit, onlineWords)
+        val key = Key(target?.toSongIdentity(), target?.sourcePackage, LyricsStorage.currentRevision(), LyricsStorage.getLyricsDirRawPath(context), offset, word, limit, onlineWords)
         val old = entries[kind]
         if (!force && old?.key == key && !old.task.isCancelled && (!old.task.isCompleted || old.task.getCompleted().isSuccess)) return old.task
         old?.task?.cancel()

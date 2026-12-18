@@ -215,7 +215,7 @@ internal fun FloatingLyricsService.applyLyricsResult(
     renderer.setLyricsAccess(lyricsResult?.access, attribution)
 
     if (lineLrc != null) {
-        renderer.setLyricsOffset(LyricsOffsetStore.getOffsetMs(this, media.toSongIdentity()))
+        renderer.setLyricsOffset(LyricsOffsetStore.getOffsetMs(this, media))
         val availability = renderer.parseAndShow(
             lineLrc = lineLrc,
             translatedLrc = lyricsResult.translatedLrc,

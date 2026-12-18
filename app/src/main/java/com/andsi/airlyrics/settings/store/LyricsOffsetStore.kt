@@ -3,6 +3,8 @@ package com.andsi.airlyrics.settings.store
 import android.content.Context
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.core.prefs.prefs
+import com.andsi.airlyrics.media.model.CurrentMediaInfo
+import com.andsi.airlyrics.media.toSongIdentity
 import java.util.Locale
 
 object LyricsOffsetStore {
@@ -11,6 +13,39 @@ object LyricsOffsetStore {
     private const val MAX_OFFSET_MS = 300_000L
 
     private fun store(context: Context) = prefs(context, PREFS_NAME)
+
+    fun usesPlayerOffset(context: Context, sourcePackage: String): Boolean =
+        sourcePackage.isNotBlank() && store(context).getBoolean("use_player_offset_$sourcePackage", defaultValue = false)
+
+    fun setUsePlayerOffset(context: Context, sourcePackage: String, enabled: Boolean) {
+        if (sourcePackage.isNotBlank()) store(context).setBoolean("use_player_offset_$sourcePackage", enabled)
+    }
+
+    private fun playerKey(media: CurrentMediaInfo) = "player_offset_ms_${media.sourcePackage}"
+
+    fun getOffsetMs(context: Context, media: CurrentMediaInfo): Long =
+        if (usesPlayerOffset(context, media.sourcePackage)) store(context).getLong(playerKey(media), 0L)
+        else getOffsetMs(context, media.toSongIdentity())
+
+    fun setOffsetMs(context: Context, media: CurrentMediaInfo, offsetMs: Long): Long {
+        if (!usesPlayerOffset(context, media.sourcePackage)) {
+            return setOffsetMs(context, media.toSongIdentity(), offsetMs)
+        }
+        val offset = offsetMs.coerceIn(-MAX_OFFSET_MS, MAX_OFFSET_MS)
+        store(context).setLong(playerKey(media), offset)
+        return offset
+    }
+
+    fun adjustOffsetMs(context: Context, media: CurrentMediaInfo, deltaMs: Long): Long =
+        setOffsetMs(context, media, getOffsetMs(context, media) + deltaMs)
+
+    fun resetOffset(context: Context, media: CurrentMediaInfo) {
+        if (usesPlayerOffset(context, media.sourcePackage)) {
+            store(context).edit { remove(playerKey(media)) }
+        } else {
+            resetOffset(context, media.toSongIdentity())
+        }
+    }
 
     fun getOffsetMs(context: Context, identity: SongIdentity): Long {
         if (identity.title.isBlank()) return 0L

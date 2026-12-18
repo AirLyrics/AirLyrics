@@ -20,6 +20,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import com.andsi.airlyrics.R
@@ -444,7 +445,7 @@ class CompactSettingsLayoutTest {
         assertTrue(clickThrough.isChecked)
     }
 
-    @Test fun offsetControlsGroupBothStepsAndOnlyResetAChangedSongOffset() {
+    @Test fun offsetControlsDragAcrossZeroAndResetOnlyTheActiveScope() {
         RuntimeEnvironment.setQualifiers("en-rUS-w360dp-h640dp-mdpi")
         val host = host()
         host.setWordByWordLyricsEnabled(false)
@@ -475,34 +476,99 @@ class CompactSettingsLayoutTest {
             val reset = controls.single { it.text == host.getText(R.string.ui_reset_current_song_offset) }
             assertFalse(reset.isEnabled)
             assertTrue(controls.any { it.text == host.getText(R.string.ui_no_offset) })
-            val delayFine = controls.single { it.contentDescription == host.getText(R.string.ui_delay_0_1s) }
-            val delayCoarse = controls.single { it.contentDescription == host.getText(R.string.ui_delay_1s) }
-            val advanceFine = controls.single { it.contentDescription == host.getText(R.string.ui_advance_0_1s) }
-            val advanceCoarse = controls.single { it.contentDescription == host.getText(R.string.ui_advance_1s) }
-            assertEquals("0.1 s", delayFine.text)
-            assertEquals("1 s", delayCoarse.text)
-            assertTrue(delayFine.top < delayCoarse.top)
-            assertTrue(advanceFine.top < advanceCoarse.top)
-            assertEquals(delayFine.top, advanceFine.top)
-            assertTrue((delayFine.parent as View).left < (advanceFine.parent as View).left)
+            val scopeSwitch = controls.filterIsInstance<SwitchCompat>().single()
+            assertFalse(scopeSwitch.isChecked)
+            val slider = descendants(panel).filterIsInstance<SeekBar>().single()
+            assertTrue(slider.height >= host.dp(48))
+            assertTrue(slider.width >= panel.width - host.dp(48))
+            assertEquals(slider.max, slider.progress * 2)
+            fun touch(action: Int, fraction: Float) {
+                val x = slider.paddingLeft + fraction * (slider.width - slider.paddingLeft - slider.paddingRight)
+                val event = MotionEvent.obtain(0, 0, action, x, slider.height / 2f, 0)
+                try {
+                    assertTrue(slider.dispatchTouchEvent(event))
+                } finally {
+                    event.recycle()
+                }
+            }
+            fun dragTo(fraction: Float) {
+                touch(MotionEvent.ACTION_DOWN, 0.5f)
+                touch(MotionEvent.ACTION_MOVE, fraction)
+                touch(MotionEvent.ACTION_UP, fraction)
+            }
 
             fun boundsInPanel(view: View) = Rect(0, 0, view.width, view.height).apply {
                 panel.offsetDescendantRectToMyCoords(view, this)
             }
             val resetBounds = boundsInPanel(reset)
-            val advanceBounds = boundsInPanel(advanceCoarse)
-            assertTrue(resetBounds.left > boundsInPanel(delayCoarse).left)
-            assertEquals(advanceBounds.right, resetBounds.right)
-            assertTrue(resetBounds.top >= advanceBounds.bottom)
+            val sliderBounds = boundsInPanel(slider)
+            assertTrue(resetBounds.left > sliderBounds.left)
+            assertEquals(sliderBounds.right, resetBounds.right)
+            assertTrue(resetBounds.top >= sliderBounds.bottom)
             assertTrue(reset.height >= host.dp(AirUiTokens.Layout.IconTouchSize))
             assertNotNull(reset.compoundDrawablesRelative[0])
-            capturePanel(page, "options-en-offset-with-song")
+            capturePanel(page, "offset-slider-neutral")
 
-            delayFine.performClick()
+            requireNotNull(controller).visible().get().setContentView(page)
+            layoutPage(page, 360, 640)
+            val status = controls.single { it.text == host.getText(R.string.ui_no_offset) }
+            touch(MotionEvent.ACTION_DOWN, 0.5f)
+            touch(MotionEvent.ACTION_MOVE, 0.25f)
+            assertEquals("Lyrics delayed by 5.00s", status.text)
+            assertEquals(0L, host.uiActions.currentLyricsOffsetMs())
+            touch(MotionEvent.ACTION_CANCEL, 0.25f)
+            assertEquals(host.getText(R.string.ui_no_offset), status.text)
+            assertEquals(slider.max, slider.progress * 2)
+            dragTo(0.495f)
+            assertEquals(-100L, host.uiActions.currentLyricsOffsetMs())
+            assertTrue(status.alpha < 1f)
+            repeat(3) { mainLooper.idleFor(Duration.ofMillis(16)) }
+            assertTrue(status.translationY > 0f)
+            layoutPage(page, 360, 640)
+            assertEquals("−0.10", status.layout.text.toString())
+            val late = controls.single { it.text == host.getText(R.string.ui_offset_late) }
+            assertEquals(late.currentTextColor, status.currentTextColor)
+            capturePanel(page, "offset-feedback")
             assertTrue(reset.isEnabled)
             assertTrue(controls.any { it.text == "Lyrics delayed by 0.10s" })
-            advanceCoarse.performClick()
+            dragTo(0.545f)
             assertTrue(controls.any { it.text == "Lyrics advanced by 0.90s" })
+
+            assertTrue(status.translationY < 0f)
+            repeat(3) { mainLooper.idleFor(Duration.ofMillis(16)) }
+            layoutPage(page, 360, 640)
+            capturePanel(page, "offset-reversal")
+            repeat(17) { mainLooper.idleFor(Duration.ofMillis(16)) }
+            assertEquals(1f, status.alpha, 0f)
+            assertEquals(0f, status.translationY, 0f)
+            layoutPage(page, 360, 640)
+            assertEquals("+0.90", status.layout.text.toString())
+            val fast = controls.single { it.text == host.getText(R.string.ui_offset_fast) }
+            assertTrue(late.currentTextColor != fast.currentTextColor)
+            assertEquals(fast.currentTextColor, status.currentTextColor)
+            capturePanel(page, "offset-slider-advanced")
+            assertEquals(sliderBounds.top, boundsInPanel(slider).top)
+            val playerScope = controls.single { it.text == "This player" }
+            val songScope = controls.single { it.text == "This song" }
+            assertTrue(songScope.isSelected)
+            playerScope.performClick()
+            assertTrue(playerScope.isSelected)
+            assertTrue(scopeSwitch.isChecked)
+            scopeSwitch.performClick()
+            assertTrue(songScope.isSelected)
+            assertTrue(controls.any { it.text == "Lyrics advanced by 0.90s" })
+            scopeSwitch.performClick()
+            assertFalse(reset.isEnabled)
+            dragTo(0.45f)
+            showSong("Second song")
+            graph.viewModel.refreshForegroundState()
+            mainLooper.idle()
+            assertTrue(controls.any { it.text == "Lyrics delayed by 1.00s" })
+            assertTrue(reset.isEnabled)
+            reset.performClick()
+            assertFalse(reset.isEnabled)
+            songScope.performClick()
+            assertTrue(songScope.isSelected)
 
             showSong("Second song")
             graph.viewModel.refreshForegroundState()
@@ -515,10 +581,24 @@ class CompactSettingsLayoutTest {
             assertTrue(reset.isEnabled)
             assertTrue(controls.any { it.text == "Lyrics advanced by 0.90s" })
 
-            delayCoarse.performClick()
-            advanceFine.performClick()
+            touch(MotionEvent.ACTION_DOWN, 0.545f)
+            touch(MotionEvent.ACTION_MOVE, 0.25f)
+            showSong("Second song")
+            graph.viewModel.refreshForegroundState()
+            mainLooper.idle()
+            touch(MotionEvent.ACTION_UP, 0.25f)
+            assertEquals(0L, host.uiActions.currentLyricsOffsetMs())
+            assertEquals(slider.max, slider.progress * 2)
+            showSong("First song")
+            graph.viewModel.refreshForegroundState()
+            mainLooper.idle()
+            assertEquals(900L, host.uiActions.currentLyricsOffsetMs())
+            dragTo(0.5f)
             assertFalse(reset.isEnabled)
-            advanceCoarse.performClick()
+            dragTo(0f)
+            assertEquals(-300_000L, host.uiActions.currentLyricsOffsetMs())
+            dragTo(1f)
+            assertEquals(300_000L, host.uiActions.currentLyricsOffsetMs())
             assertTrue(reset.isEnabled)
             reset.performClick()
             assertFalse(reset.isEnabled)
@@ -557,6 +637,11 @@ class CompactSettingsLayoutTest {
                             }
                         }
                         capturePanel(page, "options-$locale-${id.name.lowercase()}")
+                        if (id == FloatingPanelId.OFFSET) {
+                            for (label in textViews.filter { it.isClickable }) {
+                                assertTrue(label.height >= label.layout.height + label.compoundPaddingTop + label.compoundPaddingBottom)
+                            }
+                        }
                     }
                 } finally {
                     controller?.close()

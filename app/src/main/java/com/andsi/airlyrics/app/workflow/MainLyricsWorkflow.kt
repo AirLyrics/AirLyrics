@@ -107,25 +107,36 @@ internal class MainLyricsWorkflow(
         graph.viewModel.setLyricsDirectory(uri)
     }
 
-    fun currentLyricsOffsetMs(): Long? {
-        val media = graph.viewModel.currentMediaInfo() ?: return null
-        return LyricsOffsetStore.getOffsetMs(activity, media.toSongIdentity())
+    fun usesPlayerOffset(): Boolean? = graph.viewModel.currentMediaInfo()?.sourcePackage
+        ?.takeIf { it.isNotBlank() }?.let { LyricsOffsetStore.usesPlayerOffset(activity, it) }
+
+    fun setUsePlayerOffset(enabled: Boolean) {
+        val media = graph.viewModel.currentMediaInfo() ?: return
+        LyricsOffsetStore.setUsePlayerOffset(activity, media.sourcePackage, enabled)
+        graph.floatingController.applyLyricsOffset(LyricsOffsetStore.getOffsetMs(activity, media))
     }
 
-    fun adjustLyricsOffsetForCurrentMedia(deltaMs: Long): Long? {
+    fun currentLyricsOffsetMs(): Long? {
         val media = graph.viewModel.currentMediaInfo() ?: return null
-        val offset = LyricsOffsetStore.adjustOffsetMs(
-            activity,
-            media.toSongIdentity(),
-            deltaMs
-        )
-        graph.floatingController.applyLyricsOffset(offset)
-        return offset
+        return LyricsOffsetStore.getOffsetMs(activity, media)
+    }
+
+    fun beginOffsetEdit(): ((Long) -> Unit)? {
+        val target = graph.viewModel.currentMediaInfo() ?: return null
+        val player = LyricsOffsetStore.usesPlayerOffset(activity, target.sourcePackage)
+        return apply@{ offsetMs ->
+            val media = graph.viewModel.currentMediaInfo() ?: return@apply
+            if (media.sourcePackage != target.sourcePackage) return@apply
+            if (player != usesPlayerOffset()) return@apply
+            if (!player && !media.toSongIdentity().matchesRecording(target.toSongIdentity())) return@apply
+            val saved = LyricsOffsetStore.setOffsetMs(activity, media, offsetMs)
+            graph.floatingController.applyLyricsOffset(saved)
+        }
     }
 
     fun resetLyricsOffsetForCurrentMedia(): Boolean {
         val media = graph.viewModel.currentMediaInfo() ?: return false
-        LyricsOffsetStore.resetOffset(activity, media.toSongIdentity())
+        LyricsOffsetStore.resetOffset(activity, media)
         graph.floatingController.applyLyricsOffset(0L)
         return true
     }

@@ -203,6 +203,10 @@
     <string name="ui_lyrics_not_found">Letras no encontradas</string>
     <string name="ui_lyrics_removed_auto_search_paused">Letras eliminadas. No se buscarán automáticamente para esta canción.</string>
     <string name="ui_lyrics_offset">Desfase de letras</string>
+    <string name="ui_offset_scope_song">Esta canción</string>
+    <string name="ui_offset_scope_player">Este reproductor</string>
+    <string name="ui_reset_player_offset">Restablecer</string>
+    <string name="ui_offset_per_player_hint">Se aplica a todas las canciones de este reproductor</string>
     <string name="ui_offset_per_song_hint">Guardado solo para esta canción</string>
     <string name="ui_lyrics_save_folder">Carpeta de guardado de letras</string>
     <string name="ui_lyrics_save_folder_copied">Se copió la carpeta de guardado de letras</string>
@@ -331,7 +335,7 @@ TTML de tiempo por palabra:
     <string name="ui_remove_plain_lrc">Quitar letras simples</string>
     <string name="ui_remove_plain_lrc_confirm">¿Quitar las letras simples?</string>
     <string name="ui_no_saved_lyrics_to_delete">No hay letras guardadas</string>
-    <string name="ui_reset_current_song_offset">Restablecer el desfase de la canción actual</string>
+    <string name="ui_reset_current_song_offset">Restablecer</string>
     <string name="ui_rewinding">Retrocediendo</string>
     <string name="ui_custom_color">Color personalizado</string>
     <string name="ui_save_color_swatch">Guardar muestra</string>
