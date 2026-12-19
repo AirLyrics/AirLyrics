@@ -61,6 +61,7 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
             )
         }
     }.apply {
+        applyAirScrollbar(this@showLyricsFormatGuideDialog)
         isFillViewport = true
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         setPadding(

@@ -27,6 +27,7 @@ import androidx.core.widget.NestedScrollView
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.components.styleAirTonalButton
 import com.andsi.airlyrics.ui.theme.AirLyricsPalette
 import com.google.android.material.button.MaterialButton
@@ -82,6 +83,7 @@ internal class MissingSourcesDialog(
         })
 
         card = NestedScrollView(context).apply {
+            applyAirScrollbar(palette)
             isFillViewport = false
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             background = GradientDrawable().apply {

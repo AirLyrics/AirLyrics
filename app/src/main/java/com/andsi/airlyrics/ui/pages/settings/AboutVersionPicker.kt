@@ -32,6 +32,7 @@ import androidx.core.view.isVisible
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.airIconView
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.colorAccent
@@ -87,6 +88,7 @@ internal class AboutVersionPicker(
         }
     }
     private val versions = ListView(host).apply {
+        applyAirScrollbar(host)
         divider = null
         choiceMode = ListView.CHOICE_MODE_SINGLE
         selector = RippleDrawable(

@@ -32,6 +32,7 @@ import com.andsi.airlyrics.ui.components.CaretEditText
 import com.andsi.airlyrics.ui.components.ExpandableTextLayout
 import com.andsi.airlyrics.ui.components.expandableText
 import com.andsi.airlyrics.ui.components.airIconView
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
 import com.andsi.airlyrics.ui.components.showAirDialog
 import com.andsi.airlyrics.ui.theme.airLyricsPalette
@@ -297,7 +298,7 @@ internal class MainDisplayScopeWorkflow(
                     divider = null
                     dividerHeight = 0
                     emptyView = emptyState
-                    isVerticalScrollBarEnabled = true
+                    applyAirScrollbar(this@with)
                     isNestedScrollingEnabled = true
                     overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
                 }

@@ -41,6 +41,7 @@ import com.andsi.airlyrics.design.tokens.AirUiTokens.Motion
 import com.andsi.airlyrics.i18n.lyrics.localizedLyricsProviderName
 import com.andsi.airlyrics.lyrics.search.LyricsCandidate
 import com.andsi.airlyrics.lyrics.search.ManualWordSource
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.components.styleAirTextButton
 import com.andsi.airlyrics.ui.theme.AirLyricsPalette
 import com.andsi.airlyrics.ui.widgets.mainTabInterpolator
@@ -469,6 +470,7 @@ internal class LyricsSourcePages(
     // Motion Prompt #072 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#072
     private inner class Page(val frame: FrameLayout) : RecyclerView.ViewHolder(frame) {
         val list = RecyclerView(context).apply {
+            applyAirScrollbar(palette)
             clipToPadding = false
             setPadding(0, dp(12), 0, dp(24))
             layoutManager = LinearLayoutManager(context)

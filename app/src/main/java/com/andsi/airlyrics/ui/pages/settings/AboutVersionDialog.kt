@@ -26,6 +26,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.airIconView
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.components.showAirDialog
 import com.andsi.airlyrics.ui.layout.WindowLayoutSpec
 import com.andsi.airlyrics.ui.model.AppUpdateCheckStatus
@@ -244,6 +245,7 @@ private class ReleaseNotesAdapter(
             setPadding(0, 0, 0, dp(AirUiTokens.Space.Sm))
         }
         val scroll = NestedScrollView(this).apply {
+            applyAirScrollbar(host)
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             addView(notes)
         }

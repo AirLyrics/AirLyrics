@@ -34,6 +34,7 @@ import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.CaretEditText
 import com.andsi.airlyrics.ui.components.airIconView
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.components.card
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
 import com.andsi.airlyrics.ui.components.normalText
@@ -58,6 +59,7 @@ private const val SEARCH_FILTER_DELAY_MS = 100L
 internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) {
     val container = pageContainer(activity, animateChanges = false)
     val listBody = ListView(activity).apply {
+        applyAirScrollbar(activity)
         divider = null
         dividerHeight = 0
         cacheColorHint = Color.TRANSPARENT

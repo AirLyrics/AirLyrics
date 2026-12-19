@@ -15,6 +15,7 @@ import androidx.core.view.children
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.color.AirColorUtils
 import com.andsi.airlyrics.design.tokens.AirUiTokens
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.state.bindInteractionScroll
 import com.andsi.airlyrics.ui.state.markInteractionAnchors
@@ -44,6 +45,7 @@ internal class ResponsivePage(
     init {
         source.layoutTransition = null
         source.children.forEachIndexed { index, view -> view.markInteractionAnchors("$key.card.$index") }
+        scroll.applyAirScrollbar(host)
         scroll.addView(source)
         addView(scroll)
         header?.let(::addView)

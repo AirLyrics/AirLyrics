@@ -21,6 +21,7 @@ import com.andsi.airlyrics.ui.components.SettingsPanelHeader
 import com.andsi.airlyrics.ui.components.panelResetButton
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.core.color.AirColorUtils
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.model.FloatingFocusBubbleHandle
 import com.andsi.airlyrics.ui.model.FloatingSettingTile
 import com.andsi.airlyrics.ui.model.MainUiHost
@@ -73,6 +74,7 @@ internal fun MainUiHost.floatingFocusBubbleImpl(
         addView(reset)
     }
     val scroll = ScrollView(this).apply {
+        applyAirScrollbar(this@floatingFocusBubbleImpl)
         isFillViewport = false
         clipToPadding = false
         addView(scrollContent, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))

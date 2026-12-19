@@ -266,6 +266,26 @@ class CompactSettingsLayoutTest {
         }
     }
 
+    @Test
+    @org.robolectric.annotation.Config(sdk = [34])
+    fun floatingPageAndPreviewUseThinFadingIndicators() {
+        val host = host()
+        val scope = FloatingPageScope(host)
+        val page = scope.createView()
+        layoutPage(page, 360, 640)
+        val preview = requireNotNull(scope.previewHandle).cardView
+        val body = descendants(preview).filterIsInstance<ScrollView>().single()
+        val outer = descendants(page).filterIsInstance<ScrollView>().first()
+        assertNotSame(outer, body)
+        for (scroll in listOf(body, outer)) {
+            assertTrue(scroll.isVerticalScrollBarEnabled)
+            assertTrue(scroll.isScrollbarFadingEnabled)
+            assertEquals(View.SCROLLBARS_INSIDE_OVERLAY, scroll.scrollBarStyle)
+            assertEquals(host.dp(4), scroll.verticalScrollbarThumbDrawable?.intrinsicWidth)
+            assertNull(scroll.verticalScrollbarTrackDrawable)
+        }
+    }
+
     @Test fun floatingPanelActionsStayVisibleWhenLongContentScrolls() {
         RuntimeEnvironment.setQualifiers("es-w320dp-h470dp-mdpi")
         RuntimeEnvironment.setFontScale(2f)

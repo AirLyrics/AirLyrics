@@ -41,6 +41,7 @@ internal fun pageContainer(activity: MainUiHost, animateChanges: Boolean = true)
 
 internal fun scroll(activity: MainUiHost, child: View, animateChildren: Boolean = true, maxWidthDp: Int = 760): ScrollView  = with(activity) scroll@ {
     return ScrollView(this).apply {
+        applyAirScrollbar(activity)
         isFillViewport = false
         addView(object : android.widget.FrameLayout(activity) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

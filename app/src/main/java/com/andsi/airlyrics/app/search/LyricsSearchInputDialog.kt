@@ -25,6 +25,7 @@ import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import com.andsi.airlyrics.design.tokens.AirUiTokens
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.theme.AirLyricsPalette
 import kotlin.math.abs
 
@@ -44,6 +45,7 @@ internal class LyricsSearchInputDialog(
     private val useEntryMotion = animateEntry && ValueAnimator.areAnimatorsEnabled()
     private val targetDimAmount = maxOf(AirUiTokens.Layout.DialogDimAmount, backgroundDimAmount)
     internal val card = NestedScrollView(context).apply {
+        applyAirScrollbar(palette)
         isFillViewport = false
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         background = GradientDrawable().apply {

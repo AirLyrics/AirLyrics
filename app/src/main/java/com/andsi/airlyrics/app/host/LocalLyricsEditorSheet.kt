@@ -53,6 +53,7 @@ import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.CaretEditText
 import com.andsi.airlyrics.ui.components.airTonalButtonStyle
 import com.andsi.airlyrics.ui.components.airIconView
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
 import com.andsi.airlyrics.ui.components.styleAirTonalButton
 import com.andsi.airlyrics.ui.model.ConfirmationAction
@@ -154,6 +155,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     }
 
     val list = RecyclerView(this).apply {
+        applyAirScrollbar(this@showLocalLyricsEditorSheet)
         layoutManager = LinearLayoutManager(this@showLocalLyricsEditorSheet)
         itemAnimator = null
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
@@ -212,6 +214,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         background = null
     }
     val textPane = NestedScrollView(this).apply {
+        applyAirScrollbar(this@showLocalLyricsEditorSheet)
         isFillViewport = true
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         val translation = session.untimedTranslation?.takeIf { session.item.isUntimed }
@@ -1300,6 +1303,7 @@ private class FloatingLineEditor(
 
     private fun showForm(form: LinearLayout) {
         val editorCard = HeightBoundScrollView(host).apply {
+            applyAirScrollbar(host)
             isFillViewport = false
             clipToOutline = false
             background = GradientDrawable().apply {

@@ -58,6 +58,7 @@ import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.CaretTextInputEditText
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.components.dismissAirDialogImmediately
 import com.andsi.airlyrics.ui.components.showAirConfirmDialog
 import com.andsi.airlyrics.ui.components.styleAirTonalButton
@@ -360,6 +361,7 @@ class LyricsSearchActivity : AppCompatActivity() {
             behavior = appBarBehavior
         })
         queryScroll=NestedScrollView(this).apply {
+            applyAirScrollbar(palette)
             isFillViewport=true
             isNestedScrollingEnabled=false
             visibility=View.GONE
@@ -482,7 +484,10 @@ class LyricsSearchActivity : AppCompatActivity() {
         panel.addView(previewPanel,CoordinatorLayout.LayoutParams(-1,-1).apply {
             behavior=AppBarLayout.ScrollingViewBehavior()
         })
-        scroll=ScrollView(this).apply { isFillViewport=true }
+        scroll=ScrollView(this).apply {
+            applyAirScrollbar(palette)
+            isFillViewport=true
+        }
         val previewContent = column()
         previewDetails = text("", 15f).apply { setTextColor(palette.textMuted) }
         previewContent.addView(previewDetails)

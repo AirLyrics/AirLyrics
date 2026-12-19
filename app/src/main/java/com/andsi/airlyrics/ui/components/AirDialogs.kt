@@ -389,6 +389,7 @@ private fun Context.presentAirDialog(
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
     }.apply {
+        applyAirScrollbar(palette)
         isFillViewport = false
         layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,

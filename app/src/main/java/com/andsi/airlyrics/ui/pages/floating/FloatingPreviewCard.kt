@@ -21,6 +21,7 @@ import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.color.AirColorUtils
 import com.andsi.airlyrics.core.model.FloatingLyricsStyle
 import com.andsi.airlyrics.design.RotatingContentLayout
+import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.components.canAnimateFloatingControl
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
 import com.andsi.airlyrics.ui.components.floatingPanelEaseOut
@@ -203,7 +204,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
         }.apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-            isScrollbarFadingEnabled = false
+            applyAirScrollbar(this@createFloatingPreviewCard)
             addView(
                 lyricLayout,
                 ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
