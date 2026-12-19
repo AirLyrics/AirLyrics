@@ -1,20 +1,28 @@
 package com.andsi.airlyrics.app.search
 
-import android.annotation.SuppressLint
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.animation.doOnEnd
+import androidx.core.graphics.withSave
+import androidx.core.view.OneShotPreDrawListener
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
@@ -25,14 +33,17 @@ import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import androidx.viewpager2.widget.ViewPager2
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsSearchSource
+import com.andsi.airlyrics.design.tokens.AirUiTokens.Motion
 import com.andsi.airlyrics.i18n.lyrics.localizedLyricsProviderName
 import com.andsi.airlyrics.lyrics.search.LyricsCandidate
 import com.andsi.airlyrics.lyrics.search.ManualWordSource
 import com.andsi.airlyrics.ui.components.styleAirTextButton
 import com.andsi.airlyrics.ui.theme.AirLyricsPalette
+import com.andsi.airlyrics.ui.widgets.mainTabInterpolator
 import com.google.android.material.tabs.TabLayout
 import java.util.Locale
 import java.util.concurrent.Executor
@@ -49,10 +60,28 @@ internal class LyricsSourcePages(
     private val onCandidate: (LyricsCandidate, SearchPreviewAnchor, SearchPreviewInput) -> Unit,
 ) : LinearLayout(context) {
     private val tabs = object : TabLayout(context) {
+        var input = SearchPreviewInput.TOUCH
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) input = event.previewInput()
+            return super.dispatchTouchEvent(event)
+        }
+
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            input = SearchPreviewInput.KEYBOARD
+            return super.dispatchKeyEvent(event)
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            if ((oldw > 0) && (w != oldw)) stopTabMotion()
+        }
+
         override fun selectTab(tab: Tab?, updateIndicator: Boolean) {
             super.selectTab(tab, false)
         }
     }
+    private val indicator = SourceIndicator()
     private val pager = ViewPager2(context)
     private var sources = emptyList<LyricsSearchSource>()
     private var results = emptyMap<LyricsSearchSource, SourceResults>()
@@ -63,6 +92,7 @@ internal class LyricsSourcePages(
         set(value) {
             if (field == value) return
             field = value
+            if (value) stopTabMotion()
             mountedPages.forEach(Page::finish)
         }
 
@@ -79,39 +109,46 @@ internal class LyricsSourcePages(
         tabs.tabMode = TabLayout.MODE_SCROLLABLE
         tabs.setTabTextColors(palette.textMuted, palette.textStrong)
         tabs.setSelectedTabIndicatorColor(palette.accent)
-        tabs.setSelectedTabIndicator(GradientDrawable().apply {
-            setColor(palette.accent)
-            cornerRadius = dp(3).toFloat()
-            setSize(dp(24), dp(3))
-        })
+        indicator.setColor(palette.accent)
+        indicator.cornerRadius = dp(3).toFloat()
+        indicator.setSize(dp(24), dp(3))
+        tabs.setSelectedTabIndicator(indicator)
         tabs.isTabIndicatorFullWidth = false
         tabs.tabIndicatorAnimationMode = TabLayout.INDICATOR_ANIMATION_MODE_ELASTIC
         tabs.tabRippleColor = null
-        tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab) {
-                if (pager.currentItem != tab.position) {
-                    pager.setCurrentItem(tab.position, ValueAnimator.areAnimatorsEnabled())
+        tabs.addOnTabSelectedListener(
+            object : TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(tab: TabLayout.Tab) {
+                    if (changingSources) return
+                    if (pager.currentItem != tab.position) {
+                        indicator.move(indicator.position(), tab, tabs.input)
+                        pager.setCurrentItem(tab.position, ValueAnimator.areAnimatorsEnabled())
+                    }
                 }
-            }
-            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
-            override fun onTabReselected(tab: TabLayout.Tab) = onTabSelected(tab)
-        })
+                override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+                override fun onTabReselected(tab: TabLayout.Tab) = onTabSelected(tab)
+            },
+        )
         addView(tabs, LayoutParams(-1, -2))
         pager.adapter = pages
-        pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                sources.getOrNull(position)?.let { session.activeSource = it }
-                if (pager.scrollState == ViewPager2.SCROLL_STATE_IDLE) settleTabSelection()
-            }
+        pager.registerOnPageChangeCallback(
+            object : ViewPager2.OnPageChangeCallback() {
+                override fun onPageSelected(position: Int) {
+                    if (changingSources) return
+                    sources.getOrNull(position)?.let { session.activeSource = it }
+                    if (pager.scrollState == ViewPager2.SCROLL_STATE_IDLE) settleTabSelection()
+                }
 
-            override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
-                tabs.setScrollPosition(position, positionOffset, false)
-            }
+                override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
+                    tabs.setScrollPosition(position, positionOffset, false)
+                }
 
-            override fun onPageScrollStateChanged(state: Int) {
-                if (state == ViewPager2.SCROLL_STATE_IDLE) settleTabSelection()
-            }
-        })
+                override fun onPageScrollStateChanged(state: Int) {
+                    if (state == ViewPager2.SCROLL_STATE_DRAGGING) indicator.stop()
+                    if (state == ViewPager2.SCROLL_STATE_IDLE) settleTabSelection()
+                }
+            },
+        )
         addView(pager, LayoutParams(-1, 0, 1f))
     }
 
@@ -137,30 +174,254 @@ internal class LyricsSourcePages(
                     previousKeys[oldItemPosition] == keys[newItemPosition]
                 override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int) = false
             }).dispatchUpdatesTo(pages)
-            tabs.removeAllTabs()
-            sources.forEach { source ->
-                tabs.addTab(tabs.newTab().apply {
-                    customView = sourceTab(source)
-                    contentDescription = tabDescription(source)
-                }, false)
+            updateTabs(previousKeys, selected)
+        } else {
+            sources.forEachIndexed { index, source ->
+                if (previous[source] != next[source]) {
+                    updateLabel(index, source)
+                    pages.notifyItemChanged(index, source)
+                }
+            }
+        }
+    }
+
+    private var changingSources = false
+    private var tabAnimation: ValueAnimator? = null
+    private var fadeFrame: Runnable? = null
+    private val retiring = mutableMapOf<LyricsSearchSource, View>()
+    private var pendingLayout: OneShotPreDrawListener? = null
+
+    private fun updateTabs(previous: List<LyricsSearchSource>, selected: LyricsSearchSource?) {
+        val animate = previous.isNotEmpty() && tabs.isLaidOut && tabs.isShown && !blocksInteraction
+        val spatial = animate && ValueAnimator.areAnimatorsEnabled()
+        val oldScroll = tabs.scrollX
+        val oldWidth = tabs.width
+        val labels = previous.mapIndexed { index, source ->
+            source to requireNotNull(tabs.getTabAt(index)?.customView)
+        }.toMap()
+        val oldX = labels.mapValues { (_, label) -> ((label.parent as View).left + label.x) - oldScroll }
+        val oldAlpha = labels.mapValues { (_, label) -> label.alpha }
+        val origin = indicator.position()
+        stopTabMotion()
+        changingSources = true
+        try {
+            // The picker always filters the same provider order. Remove backwards to keep surviving tabs attached.
+            for (index in previous.indices.reversed()) {
+                val source = previous[index]
+                if (source in sources) continue
+                val label = labels.getValue(source)
+                val top = label.top
+                tabs.removeTabAt(index)
+                if (animate) {
+                    tabs.overlay.add(label)
+                    label.x = oldX.getValue(source)
+                    label.y = top.toFloat()
+                    retiring[source] = label
+                }
+            }
+            sources.forEachIndexed { index, source ->
+                if (source !in labels) {
+                    val tab = tabs.newTab().apply {
+                        customView = sourceTab(source)
+                        contentDescription = tabDescription(source)
+                        view.clipChildren = false
+                        view.clipToPadding = false
+                    }
+                    tabs.addTab(tab, index, false)
+                } else {
+                    updateLabel(index, source)
+                }
             }
             val index = sources.indexOf(selected).coerceAtLeast(0)
+            session.activeSource = sources.getOrNull(index)
             if (sources.isNotEmpty()) {
                 pager.setCurrentItem(index, false)
                 settleTabSelection()
             }
-        } else {
-            sources.forEachIndexed { index, source ->
-                if (previous[source] != next[source]) {
-                    tabs.getTabAt(index)?.let { tab ->
-                        ((tab.customView as? LinearLayout)?.getChildAt(0) as? TextView)?.text = label(source)
-                        // Updating accessibility text also refreshes Material's selected state.
-                        val wasSelected = tab.view.isSelected
-                        tab.contentDescription = tabDescription(source)
-                        tab.view.isSelected = wasSelected
+        } finally {
+            changingSources = false
+        }
+        if (!animate) return
+        pendingLayout = tabs.doOnPreDraw {
+            pendingLayout = null
+            if ((tabs.width != oldWidth) || blocksInteraction) {
+                stopTabMotion()
+                return@doOnPreDraw
+            }
+            settleTabSelection()
+            if (selected in sources) tabs.scrollTo(oldScroll, 0)
+            tabs.getTabAt(tabs.selectedTabPosition)?.let { indicator.move(origin, it, SearchPreviewInput.TOUCH) }
+            val offsets = sources.mapIndexed { index, source ->
+                val label = requireNotNull(tabs.getTabAt(index)?.customView)
+                val x = ((label.parent as View).left + label.left) - tabs.scrollX
+                val offset = if (spatial) oldX[source]?.minus(x) ?: 0f else 0f
+                label to offset
+            }
+            val ease = AccelerateDecelerateInterpolator()
+            fun draw(fraction: Float) {
+                val travel = ease.getInterpolation(fraction)
+                var added = 0
+                offsets.forEachIndexed { index, (label, offset) ->
+                    label.translationX = offset * (1f - travel)
+                    val alpha = oldAlpha[sources[index]]
+                    if (alpha == null && spatial) {
+                        val delay = added++ * Motion.SearchStaggerMs
+                        val elapsed = (fraction - 0.5f) * Motion.SearchReorderMs
+                        val fade = (Motion.SearchReorderMs / 2f - delay).coerceAtLeast(1f)
+                        val enter = if (fraction == 1f) 1f else ((elapsed - delay) / fade).coerceIn(0f, 1f)
+                        label.alpha = enter
+                        label.scaleX = 0.8f + (0.2f * enter)
+                    } else {
+                        val start = alpha ?: 0f
+                        label.alpha = start + ((1f - start) * fraction)
                     }
-                    pages.notifyItemChanged(index, source)
                 }
+                val exit = if (spatial) (fraction / 0.3f).coerceAtMost(1f) else fraction
+                retiring.forEach { (source, view) -> view.alpha = oldAlpha.getValue(source) * (1f - exit) }
+            }
+            draw(0f)
+            if (spatial) {
+                val animation = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = Motion.SearchReorderMs
+                    interpolator = LinearInterpolator()
+                    addUpdateListener { draw(it.animatedFraction) }
+                    doOnEnd { if (tabAnimation === it) clearRetiring() }
+                }
+                tabAnimation = animation
+                animation.start()
+            } else {
+                fadeFrame = fadeTabs { fraction ->
+                    draw(fraction)
+                    if (fraction == 1f) clearRetiring()
+                }
+            }
+        }
+    }
+
+    private fun fadeTabs(draw: (Float) -> Unit): Runnable {
+        val frame = object : Runnable {
+            private var start = -1L
+
+            override fun run() {
+                val now = SystemClock.uptimeMillis()
+                if (start < 0L) start = now
+                val fraction = ((now - start).toFloat() / Motion.SearchFadeMs).coerceAtMost(1f)
+                draw(fraction)
+                if (fraction < 1f) tabs.postOnAnimation(this)
+            }
+        }
+        tabs.postOnAnimation(frame)
+        return frame
+    }
+
+    private fun clearRetiring() {
+        retiring.values.forEach { tabs.overlay.remove(it) }
+        retiring.clear()
+        tabAnimation = null
+        fadeFrame = null
+    }
+
+    private fun stopTabMotion() {
+        pendingLayout?.removeListener()
+        pendingLayout = null
+        indicator.stop()
+        tabAnimation?.cancel()
+        fadeFrame?.let(tabs::removeCallbacks)
+        clearRetiring()
+        for (index in 0 until tabs.tabCount) {
+            tabs.getTabAt(index)?.customView?.apply {
+                translationX = 0f
+                scaleX = 1f
+                alpha = 1f
+            }
+        }
+    }
+
+    private fun updateLabel(index: Int, source: LyricsSearchSource) {
+        val tab = tabs.getTabAt(index) ?: return
+        ((tab.customView as? LinearLayout)?.getChildAt(0) as? TextView)?.text = label(source)
+        // Updating accessibility text also refreshes Material's selected state.
+        val wasSelected = tab.view.isSelected
+        tab.contentDescription = tabDescription(source)
+        tab.view.isSelected = wasSelected
+    }
+
+    private inner class SourceIndicator : GradientDrawable() {
+        private val drawn = RectF()
+        private var clock: ValueAnimator? = null
+        private var fade: Runnable? = null
+        private val strip get() = tabs.getChildAt(0)
+
+        fun position(): RectF = (if (clock == null) RectF(bounds) else RectF(drawn)).apply {
+            offset(-tabs.scrollX.toFloat(), 0f)
+        }
+
+        fun stop() {
+            clock?.cancel()
+            clock = null
+            fade?.let(tabs::removeCallbacks)
+            fade = null
+            alpha = 255
+            strip.invalidate()
+        }
+
+        fun move(origin: RectF, target: TabLayout.Tab, input: SearchPreviewInput) {
+            stop()
+            if (origin.width() <= 0f || !target.view.isLaidOut) return
+            val start = RectF(origin).apply { offset(tabs.scrollX.toFloat(), 0f) }
+            // Material rounds the content edges internally. Use its resting bounds for the handoff.
+            val scroll = tabs.scrollX
+            tabs.setScrollPosition(target.position, 0f, false)
+            tabs.scrollTo(scroll, 0)
+            val end = RectF(bounds)
+            if (end.width() <= 0f || (start.left == end.left && start.right == end.right)) return
+            if (!ValueAnimator.areAnimatorsEnabled()) {
+                alpha = 0
+                fade = fadeTabs { fraction ->
+                    alpha = (255 * fraction).toInt()
+                    strip.invalidate()
+                    if (fraction == 1f) fade = null
+                }
+                return
+            }
+            val rightward = end.centerX() > start.centerX()
+            drawn.set(start)
+            val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = when (input) {
+                    SearchPreviewInput.TOUCH -> Motion.MainTabTouchMs
+                    SearchPreviewInput.POINTER -> Motion.MainTabPointerMs
+                    SearchPreviewInput.KEYBOARD -> Motion.MainTabKeyboardMs
+                }
+                interpolator = LinearInterpolator()
+                addUpdateListener {
+                    val t = it.animatedFraction
+                    val travel = (t / 0.9f).coerceAtMost(1f)
+                    val lead = mainTabInterpolator.getInterpolation((travel / 0.88f).coerceAtMost(1f))
+                    val trail = mainTabInterpolator.getInterpolation(((travel - 0.12f) / 0.88f).coerceAtLeast(0f))
+                    val left = if (rightward) trail else lead
+                    val right = if (rightward) lead else trail
+                    drawn.left = start.left + ((end.left - start.left) * left)
+                    drawn.right = start.right + ((end.right - start.right) * right)
+                    val height = start.height() + ((intrinsicHeight - start.height()) * t)
+                    drawn.bottom = drawn.top + height * (1f - 0.15f * kotlin.math.sin(t * Math.PI).toFloat())
+                    strip.invalidate()
+                }
+                doOnEnd { clock = null }
+            }
+            clock = animator
+            animator.start()
+        }
+
+        override fun draw(canvas: Canvas) {
+            if (clock == null || bounds.isEmpty || drawn.isEmpty) {
+                super.draw(canvas)
+                return
+            }
+            canvas.withSave {
+                translate(drawn.left, bounds.exactCenterY() - drawn.height() / 2f)
+                scale(drawn.width() / bounds.width(), drawn.height() / bounds.height())
+                translate(-bounds.left.toFloat(), -bounds.top.toFloat())
+                super@SourceIndicator.draw(this)
             }
         }
     }
@@ -220,6 +481,8 @@ internal class LyricsSourcePages(
             })
         }
         private val rows = Rows()
+        private val reorder = ResultRowAnimator()
+        private var fadeFrame: Runnable? = null
 
         fun previewAnchor(key: SearchPreviewRowKey): SearchPreviewAnchor? {
             for (index in 0 until list.childCount) {
@@ -351,7 +614,7 @@ internal class LyricsSourcePages(
             addView(recordingHeading,LayoutParams(-1,-2))
             visibility = GONE
         }
-        private val loading = LyricsLoadingView(context, palette)
+        private val loading = LyricsLoadingView(context, palette).apply { setBackgroundColor(palette.background) }
         private val messageTitle = TextView(context).apply {
             textSize = 19f
             setTextColor(palette.textStrong)
@@ -398,7 +661,6 @@ internal class LyricsSourcePages(
         private var restoreCatalogueOnCommit=false
 
         init {
-            // The list is hidden while loading, so the status scroller must receive swipes across the page.
             val content = FrameLayout(context).apply {
                 addView(list, FrameLayout.LayoutParams(-1, -1))
                 addView(status, FrameLayout.LayoutParams(-1, -1))
@@ -485,11 +747,18 @@ internal class LyricsSourcePages(
             }
             val animate = sameSource && frame.isShown && !blocksInteraction &&
                 ValueAnimator.areAnimatorsEnabled()
-            val firstResults = animate && previous?.candidates?.isEmpty() == true &&
+            val retainRows = sameSource && (previous?.wordQuery == null) && (result.wordQuery == null) &&
+                (rows.itemCount > 0) && list.isVisible && !blocksInteraction
+            val firstResults = animate && !retainRows && previous?.candidates?.isEmpty() == true &&
                 result.candidates.isNotEmpty()
-            val pageGeneration=generation
+            val pageGeneration = generation
+            stopFade()
             list.animate().cancel()
-            list.translationY=0f
+            if (!retainRows) {
+                list.translationY = 0f
+                list.alpha = 1f
+                list.itemAnimator = null
+            }
             rows.canOpen=keepCatalogue
 
             val preparing=result.loading || (result.candidates.isNotEmpty() && !rows.isCurrentList(key,result.candidates))
@@ -500,12 +769,25 @@ internal class LyricsSourcePages(
                 }
             } else {
                 appendLoading=false
-                if(preparing) {
-                    list.visibility=INVISIBLE
-                    showStatus(SourceVisual.LOADING,result,animate)
+                if (preparing && !retainRows) {
+                    list.visibility = INVISIBLE
+                    showStatus(SourceVisual.LOADING, result, animate)
+                } else if (retainRows && result.loading) {
+                    list.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    val offset = (status.paddingTop + loading.layoutParams.height).toFloat()
+                    if (animate) {
+                        list.animate().translationY(offset).alpha(0.5f)
+                            .setDuration(Motion.SearchReorderMs).setInterpolator(AccelerateDecelerateInterpolator()).start()
+                    } else {
+                        list.itemAnimator = null
+                        list.translationY = 0f
+                        fadeRowsTo(0f)
+                    }
+                    showStatus(SourceVisual.LOADING, result, animate)
                 }
             }
             if(result.loading) {
+                rows.cancelPendingDiff()
                 if(result.candidates.isEmpty()) session.pagePositions.remove(key)
                 if(blocksInteraction) finish()
                 return
@@ -526,7 +808,19 @@ internal class LyricsSourcePages(
                 rows.canOpen=result.candidates.isNotEmpty()
                 if(previous?.wordDetail?.options!=result.wordDetail?.options && rows.itemCount>0)
                     rows.notifyItemRangeChanged(0,rows.itemCount)
-                list.alpha=if(firstResults) 0f else 1f
+                list.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                if (retainRows && animate && result.candidates.isNotEmpty()) {
+                    if (list.itemAnimator !== reorder) list.itemAnimator = reorder
+                    list.animate().translationY(0f).alpha(1f).setDuration(Motion.SearchReorderMs)
+                        .setInterpolator(AccelerateDecelerateInterpolator()).start()
+                } else {
+                    list.itemAnimator = null
+                    list.translationY = 0f
+                    if (retainRows && !blocksInteraction && !ValueAnimator.areAnimatorsEnabled() &&
+                        result.candidates.isNotEmpty()) {
+                        fadeRowsTo(1f)
+                    } else list.alpha = if (firstResults) 0f else 1f
+                }
                 if(resetScrollOnResult && result.candidates.isNotEmpty()) {
                     list.scrollToPosition(0)
                     resetScrollOnResult=false
@@ -545,6 +839,33 @@ internal class LyricsSourcePages(
                 showStatus(if(result.wordQuery!=null) SourceVisual.RESULTS else nextVisual,result,animate)
                 if(blocksInteraction) finish()
             }
+        }
+
+        private fun stopFade() {
+            fadeFrame?.let(list::removeCallbacks)
+            fadeFrame = null
+        }
+
+        // A zero duration scale also disables ViewPropertyAnimator opacity changes.
+        private fun fadeRowsTo(target: Float) {
+            stopFade()
+            val start = list.alpha
+            if (start == target) return
+            val tick = object : Runnable {
+                private var began = -1L
+
+                override fun run() {
+                    if (fadeFrame !== this) return
+                    val now = SystemClock.uptimeMillis()
+                    if (began < 0L) began = now
+                    val elapsed = now - began
+                    val fraction = (elapsed.toFloat() / Motion.SearchFadeMs).coerceAtMost(1f)
+                    list.alpha = start + ((target - start) * fraction)
+                    if (fraction < 1f) list.postOnAnimation(this) else fadeFrame = null
+                }
+            }
+            fadeFrame = tick
+            list.postOnAnimation(tick)
         }
 
         private fun revealFirstRows(result: SourceResults) {
@@ -634,6 +955,8 @@ internal class LyricsSourcePages(
         }
 
         fun finish() {
+            stopFade()
+            list.itemAnimator = null
             list.descendantFocusability=FOCUS_AFTER_DESCENDANTS
             list.animate().cancel()
             for (index in 0 until list.childCount) {
@@ -770,6 +1093,11 @@ internal class LyricsSourcePages(
         fun isCurrentList(key:LyricsSearchSource,next:List<LyricsCandidate>)=
             committedSource==key && committedList===next
 
+        fun cancelPendingDiff() {
+            // Submitting the committed instance invalidates older background diffs without changing rows.
+            differ.submitList(committedList?.takeIf { it.isNotEmpty() })
+        }
+
         fun submit(key:LyricsSearchSource,next:List<LyricsCandidate>,onCommitted:()->Unit) {
             differ.submitList(next.takeIf { it.isNotEmpty() }) {
                 committedSource=key
@@ -780,7 +1108,7 @@ internal class LyricsSourcePages(
         fun candidateAt(position: Int): LyricsCandidate? = differ.currentList.getOrNull(position)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Row(
-            SearchCandidateRow(context).apply { layoutParams = RecyclerView.LayoutParams(-1, -2) }
+            SearchCandidateRow(context, palette.background).apply { layoutParams = RecyclerView.LayoutParams(-1, -2) }
         )
 
         override fun onBindViewHolder(holder: Row, position: Int) {
@@ -835,11 +1163,13 @@ internal class LyricsSourcePages(
     }
 
     override fun onDetachedFromWindow() {
+        stopTabMotion()
         mountedPages.forEach(Page::finish)
         super.onDetachedFromWindow()
     }
 
     fun dispose() {
+        stopTabMotion()
         disposed=true
         mountedPages.forEach(Page::finish)
         tabs.clearOnTabSelectedListeners()
@@ -847,7 +1177,109 @@ internal class LyricsSourcePages(
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }
 
-private class SearchCandidateRow(context: Context) : LinearLayout(context) {
+private class ResultRowAnimator : SimpleItemAnimator() {
+    private val running = mutableMapOf<RecyclerView.ViewHolder, ValueAnimator>()
+    private val ease = AccelerateDecelerateInterpolator()
+    private var additions = 0
+
+    init {
+        supportsChangeAnimations = false
+    }
+
+    override fun animateMove(holder: RecyclerView.ViewHolder, fromX: Int, fromY: Int, toX: Int, toY: Int): Boolean {
+        val offset = holder.itemView.translationY + fromY - toY
+        val alpha = holder.itemView.alpha
+        endAnimation(holder)
+        if (offset > 0f) {
+            holder.itemView.translationZ = 1f
+            holder.itemView.invalidate()
+        }
+        return animate(holder, Motion.SearchReorderMs) { view, fraction ->
+            view.translationY = offset * (1f - fraction)
+            view.alpha = alpha + ((1f - alpha) * fraction)
+        }
+    }
+
+    override fun animateAdd(holder: RecyclerView.ViewHolder): Boolean {
+        endAnimation(holder)
+        val delay = (Motion.SearchReorderMs / 2) + (additions++ * Motion.SearchStaggerMs)
+        return animate(holder, Motion.SearchReorderMs / 2, delay) { view, fraction ->
+            view.alpha = fraction
+        }
+    }
+
+    override fun animateRemove(holder: RecyclerView.ViewHolder): Boolean {
+        val alpha = holder.itemView.alpha
+        val offset = holder.itemView.translationY
+        endAnimation(holder)
+        return animate(holder, Motion.SearchReorderMs * 3 / 10) { view, fraction ->
+            view.translationY = offset
+            view.alpha = alpha * (1f - fraction)
+        }
+    }
+
+    override fun animateChange(
+        oldHolder: RecyclerView.ViewHolder, newHolder: RecyclerView.ViewHolder,
+        fromX: Int, fromY: Int, toX: Int, toY: Int,
+    ): Boolean {
+        if (oldHolder === newHolder) return animateMove(oldHolder, fromX, fromY, toX, toY)
+        animateRemove(oldHolder)
+        return animateAdd(newHolder)
+    }
+
+    private fun animate(
+        holder: RecyclerView.ViewHolder,
+        durationMs: Long,
+        delayMs: Long = 0,
+        applyFrame: (View, Float) -> Unit,
+    ): Boolean {
+        val view = holder.itemView
+        view.animate().cancel()
+        applyFrame(view, 0f)
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            interpolator = ease
+            duration = durationMs
+            startDelay = delayMs
+            addUpdateListener { applyFrame(view, it.animatedFraction) }
+            doOnEnd {
+                running.remove(holder)
+                view.alpha = 1f
+                view.translationY = 0f
+                if (view.translationZ > 0f) {
+                    view.translationZ = 0f
+                    view.invalidate()
+                }
+                dispatchAnimationFinished(holder)
+                if (running.isEmpty()) dispatchAnimationsFinished()
+            }
+        }
+        running[holder] = animator
+        animator.start()
+        return true
+    }
+
+    override fun runPendingAnimations() {
+        additions = 0
+    }
+
+    override fun isRunning() = running.isNotEmpty()
+
+    override fun endAnimation(item: RecyclerView.ViewHolder) {
+        running[item]?.cancel()
+    }
+
+    override fun endAnimations() {
+        running.values.toList().forEach { it.cancel() }
+        additions = 0
+    }
+}
+
+private class SearchCandidateRow(context: Context, private val surface: Int) : LinearLayout(context) {
+    override fun draw(canvas: Canvas) {
+        if (translationZ > 0f) canvas.drawColor(surface)
+        super.draw(canvas)
+    }
+
     var input = SearchPreviewInput.TOUCH
         private set
 

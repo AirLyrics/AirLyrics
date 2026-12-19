@@ -14,6 +14,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.LifecycleDestroyedException
 import androidx.lifecycle.lifecycleScope
@@ -648,6 +649,18 @@ internal class MainGraph(
 
     private fun registerBackNavigationCallback() {
         activity.onBackPressedDispatcher.addCallback(activity, object : OnBackPressedCallback(true) {
+            override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                mainViewRenderer.beginSettingsBack()
+            }
+
+            override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                mainViewRenderer.progressSettingsBack(backEvent.progress)
+            }
+
+            override fun handleOnBackCancelled() {
+                mainViewRenderer.cancelSettingsBack()
+            }
+
             override fun handleOnBackPressed() {
                 if (handleBackNavigation()) return
                 isEnabled = false

@@ -472,6 +472,155 @@ class LyricsSearchLayoutTest {
     }
 
     @Config(qualifiers = "en-rUS-w1240dp-h775dp-land-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun sourceIndicatorStretchesAndReversesFromItsCurrentPosition() = withPreviewFrameClock {
+        fixture.launch(listOf(netease, LyricsSearchSource.LRCLIB), fixture.intent(target)).use { controller ->
+            val content = fixture.content(controller.get())
+            fixture.layout(content, height = 775, width = 1240)
+            val tabs = descendants(content).filterIsInstance<TabLayout>().single()
+            fun marker(name: String): Rect {
+                val pixels = renderPixels(tabs, name)
+                val row = pixels.takeLast(tabs.width)
+                val background = row.last()
+                val left = row.indexOfFirst { it != background }
+                val right = row.indexOfLast { it != background }
+                assertTrue("The selected source must have an indicator", left >= 0)
+                return Rect(left, 0, right + 1, 1)
+            }
+            val first = marker("source-first")
+            requireNotNull(tabs.getTabAt(1)).select()
+            repeat(13) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            val middle = marker("source-middle")
+            assertTrue("The leading edge should stretch: $first, $middle", middle.width() > first.width())
+            requireNotNull(tabs.getTabAt(0)).select()
+            assertEquals(middle, marker("source-reverse"))
+            repeat(36) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            assertEquals(first, marker("source-rest"))
+            assertEquals(0, tabs.selectedTabPosition)
+            requireNotNull(tabs.getTabAt(1)).select()
+            repeat(25) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            val landing = marker("source-landing")
+            repeat(12) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            val settled = marker("source-second")
+            assertTrue("The indicator should move to the second tab", settled.centerX() > first.centerX())
+            assertEquals("The last moving frame should meet the resting indicator", settled, landing)
+        }
+    }
+
+    @Config(qualifiers = "en-rUS-w1240dp-h775dp-land-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun sourceChangesKeepTheActiveLabelAndPage() = withPreviewFrameClock {
+        val lrclib = LyricsSearchSource.LRCLIB
+        fixture.launch(listOf(netease, lrclib), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            fixture.layout(content, height = 775, width = 1240)
+            val tabs = descendants(content).filterIsInstance<TabLayout>().single()
+            val pager = descendants(content).filterIsInstance<androidx.viewpager2.widget.ViewPager2>().single()
+            val active = requireNotNull(tabs.getTabAt(1))
+            val label = requireNotNull(active.customView)
+            active.select()
+            fixture.layout(content, height = 775, width = 1240)
+            assertEquals(1, pager.currentItem)
+            fun x() = IntArray(2).also(label::getLocationInWindow)[0]
+            fun toggle(source: LyricsSearchSource) {
+                val sheet = fixture.showSources(activity)
+                val picker = descendants(sheet.requireDialog().window!!.decorView)
+                val name = activity.localizedLyricsProviderName(source.key)
+                assertTrue(picker.single { it.contentDescription == name }.performClick())
+                assertTrue(picker.filterIsInstance<MaterialButton>()
+                    .single { it.text == activity.getString(R.string.ui_apply) }.performClick())
+                fixture.renderPendingState()
+                fixture.layoutFrame(content, height = 775, width = 1240)
+            }
+            fun frames(count: Int) = repeat(count) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            val right = x()
+            val removed = requireNotNull(tabs.getTabAt(0)?.customView)
+            toggle(netease)
+            frames(4)
+            assertTrue(removed.isAttachedToWindow)
+            assertTrue(removed.alpha > 0f && removed.alpha < 1f)
+            val removal = renderPixels(tabs, "source-removal-frame")
+            assertTrue("The indicator must stay at the bottom during removal",
+                removal.takeLast(tabs.width).any { it != removal.last() })
+            frames(2)
+            assertSame("The retained source must keep its label", label, tabs.getTabAt(0)?.customView)
+            assertTrue(label.isShown)
+            val movingLeft = x()
+            frames(30)
+            val left = x()
+            assertFalse(removed.isAttachedToWindow)
+            assertTrue("Expected a slide: $right, $movingLeft, $left", movingLeft in (left + 1) until right)
+            assertEquals(0, pager.currentItem)
+            assertEquals(0, tabs.selectedTabPosition)
+            assertTrue(label.isSelected)
+            toggle(netease)
+            frames(8)
+            assertSame(label, tabs.getTabAt(1)?.customView)
+            assertTrue(x() in (left + 1) until right)
+            frames(30)
+            assertEquals(right, x())
+            assertEquals(1, tabs.selectedTabPosition)
+            assertEquals(1, pager.currentItem)
+            assertTrue(label.isSelected)
+            toggle(lrclib)
+            frames(35)
+            assertEquals(1, tabs.tabCount)
+            assertEquals(0, tabs.selectedTabPosition)
+            assertEquals(0, pager.currentItem)
+            assertFalse(label.isAttachedToWindow)
+        }
+    }
+
+    @Config(qualifiers = "en-rUS-w320dp-h900dp-mdpi")
+    @Test fun sourceChangesPreserveHorizontalScrollAndFadeWithoutMotion() = withPreviewFrameClock {
+        val sources = LyricsSearchSource.onlineSources.toList()
+        val originalScale = ValueAnimator.getDurationScale()
+        fun setScale(value: Float) {
+            ReflectionHelpers.callStaticMethod<Any?>(
+                ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, value),
+            )
+        }
+        fixture.launch(sources, fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            fixture.layout(content, width = 320)
+            val tabs = descendants(content).filterIsInstance<TabLayout>().single()
+            fun toggleLast() {
+                val picker = descendants(fixture.showSources(activity).requireDialog().window!!.decorView)
+                val name = activity.localizedLyricsProviderName(sources.last().key)
+                assertTrue(picker.single { it.contentDescription == name }.performClick())
+                assertTrue(picker.filterIsInstance<MaterialButton>()
+                    .single { it.text == activity.getString(R.string.ui_apply) }.performClick())
+                fixture.renderPendingState()
+                fixture.layoutFrame(content, width = 320)
+            }
+            try {
+                setScale(0f)
+                tabs.scrollTo(50, 0)
+                val scroll = tabs.scrollX
+                assertTrue("A narrow source strip must scroll", scroll > 0)
+                toggleLast()
+                fixture.layout(content, width = 320)
+                assertEquals(sources.size - 1, tabs.tabCount)
+                assertEquals("Removing the last source must preserve the visible strip", scroll, tabs.scrollX)
+                toggleLast()
+                repeat(5) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+                val added = requireNotNull(tabs.getTabAt(tabs.tabCount - 1)?.customView)
+                assertTrue(added.alpha > 0f && added.alpha < 1f)
+                assertEquals(0f, added.translationX)
+                assertEquals(1f, added.scaleX)
+                fixture.layout(content, width = 320)
+                assertEquals(1f, added.alpha)
+                assertEquals(scroll, tabs.scrollX)
+            } finally {
+                setScale(originalScale)
+            }
+        }
+    }
+
+    @Config(qualifiers = "en-rUS-w1240dp-h775dp-land-mdpi")
     @Test fun previewBackRestoresTheQuerySourceAndReadingPositionAfterResize() {
         val lrclib = LyricsSearchSource.LRCLIB
         fixture.access.candidates = (1..24).map { index ->
@@ -1114,6 +1263,132 @@ class LyricsSearchLayoutTest {
             val end = visibleTextViews(list).single { it.text == activity.getString(R.string.search_no_more_results) }
             assertFalse(end.isClickable)
             assertFalse(visibleTextViews(list).any { it.text == activity.getString(R.string.search_more_songs) })
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun repeatedSearchKeepsMatchingRowsThroughLoadingAndMovesThemIntoRankOrder() = withPreviewFrameClock {
+        fun song(name: String, score: Double) = LyricsCandidate(netease, name, target.copy(title = name), score)
+        fixture.access.candidates = listOf(song("First", 1.0), song("Kept", 0.8), song("Removed", 0.5))
+        fixture.launch(listOf(netease), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            submitSearch(activity)
+            val list = wordList(content)
+            val kept = fixture.row(activity, "Kept")
+            val oldTop = kept.top
+            val destination = fixture.row(activity, "First").top
+            assertTrue(oldTop > destination)
+            fixture.access.candidates = listOf(song("Kept", 1.0), song("First", 0.8), song("Added", 0.6))
+            assertTrue(fixture.button(activity, R.string.search_regular_search).performClick())
+            fixture.layout(content)
+            assertTrue("Keep the existing song visible while refreshing", kept.isShown && kept.alpha > 0f)
+            kept.performClick()
+            fixture.finishRequests()
+            fixture.layout(content)
+            assertSame(list, wordList(content))
+            assertSame(kept, fixture.row(activity, "Kept"))
+            var moving = false
+            var entering = false
+            observeDiffFrames(content, list) {
+                if (kept.isShown && (kept.y > destination) && (kept.y < oldTop) && (kept.alpha == 1f)) moving = true
+                val added = visibleTextViews(list).firstOrNull { it.text.toString() == "Added" }
+                val row = added?.let(list::findContainingItemView)
+                if ((row != null) && (row.alpha > 0f) && (row.alpha < 1f)) entering = true
+            }
+            assertTrue("The retained song should travel between ranks", moving)
+            assertTrue("Inserted songs should fade in", entering)
+            assertSame(kept, fixture.row(activity, "Kept"))
+            assertEquals(destination.toFloat(), kept.y, 0f)
+            assertEquals(1f, fixture.row(activity, "Added").alpha)
+            assertFalse(visibleTextViews(list).any { it.text.toString() == "Removed" })
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun newerSearchSupersedesAPendingDiffAndCanFinishEmpty() {
+        fun song(name: String) = LyricsCandidate(netease, name, target.copy(title = name), 1.0)
+        fixture.access.candidates = listOf(song("Original"))
+        fixture.launch(listOf(netease), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            submitSearch(activity)
+            val original = fixture.row(activity, "Original")
+            fixture.access.candidates = listOf(song("Outdated"))
+            submitSearch(activity)
+            fixture.access.candidates = emptyList()
+            assertTrue(fixture.button(activity, R.string.search_regular_search).performClick())
+            fixture.layout(content)
+            fixture.finishDiffs()
+            fixture.layout(content)
+            assertSame(original, fixture.row(activity, "Original"))
+            assertFalse(visibleTextViews(content).any { it.text == "Outdated" })
+            fixture.finishRequests()
+            fixture.layout(content)
+            assertEquals(0, wordList(content).adapter!!.itemCount)
+            assertTrue(visibleTextViews(content).any { it.text == activity.getString(R.string.search_empty) })
+            assertFalse(original.isShown)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun reducedMotionRefreshFadesInPlace() = withPreviewFrameClock {
+        val scale = ValueAnimator.getDurationScale()
+        fun setScale(value: Float) {
+            ReflectionHelpers.callStaticMethod<Any?>(
+                ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, value),
+            )
+        }
+        fixture.access.candidates = listOf(LyricsCandidate(netease, "1", target.copy(title = "Before"), 1.0))
+        fixture.launch(listOf(netease), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            submitSearch(activity)
+            val list = wordList(content)
+            fixture.access.candidates = listOf(LyricsCandidate(netease, "2", target.copy(title = "After"), 1.0))
+            try {
+                setScale(0f)
+                assertTrue(fixture.button(activity, R.string.search_regular_search).performClick())
+                fixture.layout(content)
+                fixture.finishRequests()
+                fixture.layout(content)
+                assertEquals("Results should have faded out", 0f, list.alpha, 0f)
+                var fading = false
+                observeDiffFrames(content, list) {
+                    if (list.isShown && (list.alpha > 0f) && (list.alpha < 1f)) {
+                        assertEquals(0f, list.translationY)
+                        for (index in 0 until list.childCount) assertEquals(0f, list.getChildAt(index).translationY)
+                        fading = true
+                    }
+                }
+                assertTrue("Reduced motion should fade the refreshed list in place", fading)
+                assertEquals(1f, list.alpha)
+                assertTrue(fixture.row(activity, "After").isShown)
+            } finally {
+                setScale(scale)
+            }
+        }
+    }
+
+    private fun observeDiffFrames(content: View, list: RecyclerView, onFrame: () -> Unit) {
+        val sample = object : Runnable {
+            override fun run() {
+                onFrame()
+                list.postOnAnimation(this)
+            }
+        }
+        list.postOnAnimation(sample)
+        try {
+            fixture.finishDiffs()
+            fixture.layoutFrame(content)
+            repeat(24) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            fixture.layout(content)
+        } finally {
+            list.removeCallbacks(sample)
         }
     }
 

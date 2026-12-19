@@ -1,15 +1,21 @@
 package com.andsi.airlyrics.ui.components
 
+import android.animation.ValueAnimator
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatCheckedTextView
+import androidx.core.graphics.withTranslation
 import androidx.core.view.ViewCompat
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
@@ -19,6 +25,7 @@ import com.andsi.airlyrics.ui.theme.colorCard
 import com.andsi.airlyrics.ui.theme.colorStroke
 import com.andsi.airlyrics.ui.theme.colorTextMuted
 import com.andsi.airlyrics.ui.theme.colorTextStrong
+import kotlin.math.roundToInt
 
 private const val CHOICE_MENU_WIDTH_DP = 184
 private const val CHOICE_CHECK_WIDTH_DP = 16
@@ -62,18 +69,7 @@ internal fun MainUiHost.panelChoiceRow(
         ViewCompat.setScreenReaderFocusable(this, true)
         enableSoftPressFeedback()
     }
-    val menu = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        val inset = dp(AirUiTokens.Space.Sm)
-        setPadding(inset, inset, inset, inset)
-        val surface = GradientDrawable().apply {
-            cornerRadius = dp(AirUiTokens.Radius.Md).toFloat()
-        }
-        background = surface
-        bindAppearance(this) {
-            surface.setColor(colorCard)
-            surface.setStroke(dp(AirUiTokens.Stroke.Hairline), colorStroke)
-        }
+    val menu = ChoiceMenu(this, selectedIndex).apply {
         ViewCompat.setAccessibilityPaneTitle(this, label)
     }
     val popup = AnchoredMenuPopup(menu) { fraction ->
@@ -95,6 +91,7 @@ internal fun MainUiHost.panelChoiceRow(
                 button.isChecked = true
                 updatePanelMenuSelection(button)
                 currentIndex = index
+                menu.select(index)
                 valueView.text = options[index]
             }
             popup.dismiss()
@@ -112,7 +109,7 @@ internal fun MainUiHost.panelChoiceRow(
     )
     row.setOnClickListener {
         if (popup.isShowing) {
-            popup.dismiss()
+            if (!popup.reopenIfFading()) popup.dismiss()
             return@setOnClickListener
         }
         if (!row.isAttachedToWindow || !row.isShown || (row.width <= 0)) return@setOnClickListener
@@ -129,6 +126,7 @@ private fun MainUiHost.panelMenuOption(
 ): AppCompatCheckedTextView = AppCompatCheckedTextView(this).apply {
     text = title
     setCheckMarkDrawable(null)
+    background = null
     isChecked = selected
     textSize = AirUiTokens.TextSize.Button
     gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -150,10 +148,147 @@ private fun MainUiHost.panelMenuOption(
 
 private fun MainUiHost.updatePanelMenuSelection(option: AppCompatCheckedTextView) {
     if (option.isChecked) {
-        applyAirTonalButtonStyle(option, AirTonalButtonTone.SELECTED, AirUiTokens.Radius.Sm)
+        option.setTextColor(airTonalButtonStyle(AirTonalButtonTone.SELECTED).textColor)
     } else {
-        option.background = null
         option.setTextColor(colorTextStrong)
     }
     option.compoundDrawablesRelative[0]?.setTint(if (option.isChecked) option.currentTextColor else Color.TRANSPARENT)
+}
+
+internal class ChoiceMenu(host: MainUiHost, private var selected: Int) : LinearLayout(host) {
+    var activation = PanelActivation.TOUCH
+    private val surface = GradientDrawable()
+    private val highlight = GradientDrawable()
+    val surfaceBounds get() = surface.bounds
+    private var revealAmount = 0f
+    private var fromBottom = false
+    private var position = selected.toFloat()
+    private var destination = selected
+    private var slide: ValueAnimator? = null
+
+    init {
+        orientation = VERTICAL
+        val inset = host.dp(AirUiTokens.Space.Sm)
+        setPadding(inset, inset, inset, inset)
+        setWillNotDraw(false)
+        surface.cornerRadius = host.dp(AirUiTokens.Radius.Md).toFloat()
+        highlight.cornerRadius = host.dp(AirUiTokens.Radius.Sm).toFloat()
+        host.bindAppearance(this) {
+            surface.setColor(host.colorCard)
+            surface.setStroke(host.dp(AirUiTokens.Stroke.Hairline), host.colorStroke)
+            val (fill, stroke, _, strokeWidth) = host.airTonalButtonStyle(AirTonalButtonTone.SELECTED)
+            highlight.setColor(fill)
+            highlight.setStroke(host.dp(strokeWidth), stroke)
+            invalidate()
+        }
+    }
+
+    fun reveal(amount: Float, time: Float, above: Boolean, durationMs: Int) {
+        revealAmount = amount
+        fromBottom = above
+        updateSurface()
+        // The opening curve crosses half the travel at 12% of the full menu timeline.
+        val elapsed = (time - 0.12f) * durationMs
+        val remaining = durationMs * 0.88f
+        val fade = (remaining - ((childCount - 1) * AirUiTokens.Motion.MenuStaggerMs)).coerceAtLeast(1f)
+        for (index in 0 until childCount) {
+            val delay = index * AirUiTokens.Motion.MenuStaggerMs
+            getChildAt(index).alpha = if (time == 1f) 1f else
+                ((elapsed - delay) / fade).coerceIn(0f, 1f)
+        }
+        invalidate()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        updateSurface()
+    }
+
+    private fun updateSurface() {
+        val w = (width * revealAmount).roundToInt()
+        val h = (height * revealAmount).roundToInt()
+        val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) 0 else width - w
+        val y = if (fromBottom) height - h else 0
+        surface.setBounds(x, y, x + w, y + h)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        surface.draw(canvas)
+        val index = position.toInt()
+        val first = getChildAt(index)
+        val next = getChildAt((index + 1).coerceAtMost(childCount - 1))
+        val fraction = position - index
+        val top = first.top + ((next.top - first.top) * fraction).roundToInt()
+        val bottom = first.bottom + ((next.bottom - first.bottom) * fraction).roundToInt()
+        highlight.setBounds(0, 0, first.width, bottom - top)
+        highlight.alpha = (first.alpha * 255).roundToInt()
+        canvas.withTranslation(first.left.toFloat(), top.toFloat()) {
+            highlight.draw(this)
+        }
+    }
+
+    fun setOptionsActive(active: Boolean) {
+        importantForAccessibility = if (active) IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            else IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        for (index in 0 until childCount) getChildAt(index).isClickable = active
+    }
+
+    fun select(index: Int) {
+        selected = index
+        moveTo(index)
+    }
+
+    private fun moveTo(index: Int) {
+        if (destination == index) return
+        destination = index
+        slide?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            position = index.toFloat()
+            invalidate()
+            return
+        }
+        slide = ValueAnimator.ofFloat(position, index.toFloat()).apply {
+            duration = AirUiTokens.Motion.TextCursorSlideMs
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener {
+                position = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    private fun track(event: MotionEvent) {
+        val index = (0 until childCount).firstOrNull {
+            val child = getChildAt(it)
+            (event.x >= child.left) && (event.x < child.right) && (event.y >= child.top) && (event.y < child.bottom)
+        }
+        moveTo(index ?: selected)
+    }
+
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) moveTo(selected) else track(event)
+        return super.dispatchHoverEvent(event)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        activation = event.panelActivation()
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> track(event)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> moveTo(selected)
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        activation = PanelActivation.KEYBOARD
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onDetachedFromWindow() {
+        slide?.cancel()
+        destination = selected
+        position = selected.toFloat()
+        super.onDetachedFromWindow()
+    }
 }

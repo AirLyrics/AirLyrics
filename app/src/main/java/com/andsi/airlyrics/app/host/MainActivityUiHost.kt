@@ -18,6 +18,7 @@ import android.media.session.MediaController
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.allViews
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -466,9 +467,19 @@ internal class MainActivityUiHost(
     override fun notifyFloatingStyleChanged() = graph.floatingController.notifyStyleChanged()
     override fun notifyFloatingTextChanged() = graph.floatingController.notifyTextChanged()
 
-    override fun settingsHomeHeader(): View = settingsHomeHeaderImpl()
+    override fun settingsHomeHeader(): View = settingsHomeHeaderImpl().apply {
+        markHeading(getString(R.string.ui_settings), SettingsSubPage.HOME)
+    }
+
+    private fun View.markHeading(title: String, page: SettingsSubPage) {
+        allViews.filterIsInstance<TextView>().firstOrNull { it.text == title }?.transitionName = page.name
+    }
+
     override fun settingsBackHeader(title: String, subtitle: String, titleAction: View?, inlineTitleAction: View?): View =
-        settingsBackHeaderImpl(title, subtitle, titleAction, inlineTitleAction)
+        settingsBackHeaderImpl(title, subtitle, titleAction, inlineTitleAction).apply {
+            markHeading(title, settingsSubPage)
+            markHeading(getString(R.string.ui_settings), SettingsSubPage.HOME)
+        }
     override fun themeToggleButton(): View = themeToggleButtonImpl()
     override fun settingsCategoryCard(
         title: String,

@@ -1303,7 +1303,19 @@ class FloatingPanelMotionTest {
         val styleRow = requireNotNull(styleLabel()).parent as View
         assertTrue(styleRow.performClick())
         val reveal = awaitPopupReveal()
+        val openingBounds = requireNotNull(reveal.clipBounds)
+        assertTrue("Menu should expand from the end corner", openingBounds.left > 0)
+        assertEquals(reveal.width, openingBounds.right)
+        assertTrue(popupChoices().all { it.alpha == 0f })
         pixels(reveal, "word-style-menu-opening-zh")
+        var staggered = false
+        repeat(24) {
+            advanceFrames(1)
+            val choices = popupChoices()
+            if (choices.first().alpha > choices.last().alpha) staggered = true
+        }
+        assertTrue("Options should appear in sequence", staggered)
+        assertTrue(popupChoices().all { it.alpha == 1f })
         settle()
         assertNull(reveal.clipBounds)
         val options = popupChoices()
@@ -1324,7 +1336,39 @@ class FloatingPanelMotionTest {
                 assertEquals(0, textLayout.getEllipsisCount(line))
             }
         }
-        pixels(requireNotNull(options.first().parent as? View), "word-style-menu-zh")
+        val menu = options.first().parent as View
+        pixels(menu, "word-style-menu-zh")
+        val rest = pixels(menu)
+        assertArrayEquals("Two idle frames", rest, pixels(menu))
+        fun point(action: Int, option: View) {
+            val now = SystemClock.uptimeMillis()
+            val event = MotionEvent.obtain(now, now, action, menu.width / 2f, option.y + option.height / 2f, 0)
+            try {
+                if (action == MotionEvent.ACTION_HOVER_MOVE || action == MotionEvent.ACTION_HOVER_EXIT) {
+                    event.source = android.view.InputDevice.SOURCE_MOUSE
+                    menu.dispatchGenericMotionEvent(event)
+                } else {
+                    menu.dispatchTouchEvent(event)
+                }
+            } finally {
+                event.recycle()
+            }
+        }
+        point(MotionEvent.ACTION_HOVER_MOVE, options.last())
+        advanceFrames(10)
+        val sample = (options.last().top + options.last().height / 2) * menu.width + options.last().right - 4
+        assertFalse(rest[sample] == pixels(menu)[sample])
+        assertTrue(options.first().isChecked)
+        point(MotionEvent.ACTION_HOVER_EXIT, options.last())
+        advanceFrames(10)
+        assertArrayEquals(rest, pixels(menu))
+        point(MotionEvent.ACTION_DOWN, options.first())
+        point(MotionEvent.ACTION_MOVE, options.last())
+        advanceFrames(10)
+        assertFalse(rest[sample] == pixels(menu)[sample])
+        point(MotionEvent.ACTION_CANCEL, options.last())
+        settle()
+        assertArrayEquals(rest, pixels(menu))
 
         options.single { it.text == host.getText(R.string.ui_animation_spicy) }.performClick()
         assertStyle(R.string.ui_animation_spicy)
@@ -1332,6 +1376,8 @@ class FloatingPanelMotionTest {
         pixels(collapse, "word-style-menu-closing-zh")
         settle()
         assertTrue(popupChoices().isEmpty())
+        advanceFrames(5)
+        assertFalse(menu.isAttachedToWindow)
         assertSummary(R.string.ui_animation_spicy)
         assertTrue(requireNotNull(hideUnstartedToggle()).isChecked)
         toggle.performClick()
@@ -1437,6 +1483,8 @@ class FloatingPanelMotionTest {
         assertEquals(sixSeven.width, visible.width())
         assertEquals(sixSeven.height, visible.height())
         assertEquals(0, requireNotNull(sixSeven.layout).getEllipsisCount(0))
+        advanceFrames(6)
+        assertTrue(popupChoices().all { it.alpha == 1f })
         pixels(popIn.parent as View, "word-style-menu-pop-in-en")
     }
 
@@ -1476,9 +1524,13 @@ class FloatingPanelMotionTest {
             val choice = popupChoices().single()
             assertTrue(all(choice.rootView).none { it.clipBounds != null })
             assertTrue(choice.isChecked)
+            val menu = choice.parent as View
+            assertTrue(menu.alpha > 0f && menu.alpha < 1f)
             choice.performClick()
             advanceFrames(2)
             assertTrue(popupChoices().isEmpty())
+            advanceFrames(10)
+            assertFalse(menu.isAttachedToWindow)
         }
     }
 

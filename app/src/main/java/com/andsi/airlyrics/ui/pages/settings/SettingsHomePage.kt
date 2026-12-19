@@ -35,7 +35,7 @@ internal fun createSettingsHomePage(activity: MainUiHost, animateChildren: Boole
             iconRes = R.drawable.ic_air_music_note
         ) {
             uiActions.openSettingsSubPage(SettingsSubPage.LYRICS)
-        }
+        }.apply { transitionName = SettingsSubPage.LYRICS.name }
     )
 
     categories.addView(
@@ -46,7 +46,7 @@ internal fun createSettingsHomePage(activity: MainUiHost, animateChildren: Boole
             iconRes = R.drawable.ic_air_shield
         ) {
             uiActions.openSettingsSubPage(SettingsSubPage.SYSTEM)
-        }
+        }.apply { transitionName = SettingsSubPage.SYSTEM.name }
     )
 
     categories.addLeading(aboutSettingsCard())
@@ -63,6 +63,7 @@ private fun MainUiHost.aboutSettingsCard(): View {
         status = "AirLyrics ${getAppVersionName()}",
         iconRes = R.drawable.ic_air_info
     ) { uiActions.openSettingsSubPage(SettingsSubPage.ABOUT) }
+    card.transitionName = SettingsSubPage.ABOUT.name
     val updates = appUpdates ?: return card
     val dot = GradientDrawable().apply {
         shape = GradientDrawable.OVAL

@@ -36,7 +36,6 @@ class WaterTabHighlightView @JvmOverloads constructor(
     private val requested = RectF()
     private var animator: ValueAnimator? = null
     private var vertical = false
-    private var direction = 0
     var hasPosition = false
         private set
     var isAnimating = false
@@ -104,12 +103,6 @@ class WaterTabHighlightView @JvmOverloads constructor(
 
         start.set(drawn)
         this.vertical = vertical
-        val delta = if (vertical) target.centerY() - start.centerY() else target.centerX() - start.centerX()
-        direction = when {
-            abs(delta) < 0.5f -> 0
-            delta > 0f -> 1
-            else -> -1
-        }
         isAnimating = true
         return true
     }
@@ -117,32 +110,9 @@ class WaterTabHighlightView @JvmOverloads constructor(
     // Motion Prompt #057 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#057
     internal fun drawProgress(fraction: Float) {
         if (!isAnimating) return
-        if (fraction <= 0f) {
-            drawn.set(start)
-        } else if (fraction >= 1f) {
-            drawn.set(target)
-            isAnimating = false
-        } else {
-            val progress = mainTabInterpolator.getInterpolation(fraction)
-            val lead = if (direction == 0) progress else ease(fraction / 0.88f)
-            val trail = if (direction == 0) progress else ease((fraction - 0.12f) / 0.88f)
-            val near = if (direction > 0) trail else lead
-            val far = if (direction > 0) lead else trail
-            val compression = if (direction == 0) 1f else 1f - 0.15f * sin(fraction * PI).toFloat()
-
-            if (vertical) {
-                val center = interpolate(start.centerX(), target.centerX(), progress)
-                val radius = interpolate(start.width(), target.width(), progress) * compression / 2f
-                drawn.set(center - radius, interpolate(start.top, target.top, near),
-                    center + radius, interpolate(start.bottom, target.bottom, far))
-            } else {
-                val center = interpolate(start.centerY(), target.centerY(), progress)
-                val radius = interpolate(start.height(), target.height(), progress) * compression / 2f
-                drawn.set(interpolate(start.left, target.left, near), center - radius,
-                    interpolate(start.right, target.right, far), center + radius)
-            }
-            fitInView(drawn)
-        }
+        interpolateTabBounds(drawn, start, target, fraction, vertical)
+        if (fraction >= 1f) isAnimating = false
+        fitInView(drawn)
         invalidate()
     }
 
@@ -176,10 +146,6 @@ class WaterTabHighlightView @JvmOverloads constructor(
         animator = null
     }
 
-    private fun interpolate(start: Float, end: Float, fraction: Float): Float = start + (end - start) * fraction
-
-    private fun ease(fraction: Float): Float = mainTabInterpolator.getInterpolation(fraction.coerceIn(0f, 1f))
-
     private fun fitInView(rect: RectF) {
         val inset = (resources.displayMetrics.density * 8f).coerceAtMost(width / 2f)
         val right = width - inset
@@ -196,3 +162,44 @@ class WaterTabHighlightView @JvmOverloads constructor(
         rect.offset(dx, dy)
     }
 }
+
+internal fun interpolateTabBounds(
+    drawn: RectF,
+    start: RectF,
+    target: RectF,
+    fraction: Float,
+    vertical: Boolean = false,
+) {
+    if (fraction <= 0f || fraction >= 1f) {
+        drawn.set(if (fraction <= 0f) start else target)
+        return
+    }
+    val delta = if (vertical) target.centerY() - start.centerY() else target.centerX() - start.centerX()
+    val direction = when {
+        abs(delta) < 0.5f -> 0
+        delta > 0f -> 1
+        else -> -1
+    }
+    val progress = mainTabInterpolator.getInterpolation(fraction)
+    val lead = if (direction == 0) progress else ease(fraction / 0.88f)
+    val trail = if (direction == 0) progress else ease((fraction - 0.12f) / 0.88f)
+    val near = if (direction > 0) trail else lead
+    val far = if (direction > 0) lead else trail
+    val compression = if (direction == 0) 1f else 1f - 0.15f * sin(fraction * PI).toFloat()
+
+    if (vertical) {
+        val center = interpolate(start.centerX(), target.centerX(), progress)
+        val radius = interpolate(start.width(), target.width(), progress) * compression / 2f
+        drawn.set(center - radius, interpolate(start.top, target.top, near),
+            center + radius, interpolate(start.bottom, target.bottom, far))
+    } else {
+        val center = interpolate(start.centerY(), target.centerY(), progress)
+        val radius = interpolate(start.height(), target.height(), progress) * compression / 2f
+        drawn.set(interpolate(start.left, target.left, near), center - radius,
+            interpolate(start.right, target.right, far), center + radius)
+    }
+}
+
+private fun interpolate(start: Float, end: Float, fraction: Float): Float = start + (end - start) * fraction
+
+private fun ease(fraction: Float): Float = mainTabInterpolator.getInterpolation(fraction.coerceIn(0f, 1f))

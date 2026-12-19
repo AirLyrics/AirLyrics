@@ -90,6 +90,17 @@ object AirUiTokens {
         const val UndoControlMs = 280L
         const val ColorSampleSlideMs = 712L
         const val UndoArrowMs = 320L
+        const val SearchReorderMs = 260L
+        const val SearchFadeMs = 150L
+        const val SearchStaggerMs = 25L
+        const val MenuEnterMs = 380L
+        const val MenuExitMs = 350L
+        const val MenuFadeMs = 150L
+        const val MenuStaggerMs = 25
+        const val SettingsCardTouchMs = 480L
+        const val SettingsCardPointerMs = 320L
+        const val SettingsCardKeyboardMs = 240L
+        const val SettingsCardFadeMs = 150L
         const val MainTabTouchMs = 420L
         const val MainTabPointerMs = 280L
         const val MainTabKeyboardMs = 210L

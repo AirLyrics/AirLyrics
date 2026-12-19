@@ -7,11 +7,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.BackEventCompat
 import com.andsi.airlyrics.ui.components.AdaptiveGridLayout
 import com.andsi.airlyrics.ui.navigation.SettingsSubPage
 import java.io.File
@@ -121,6 +123,174 @@ class MainActivityWindowLayoutTest {
             assertEquals(0f, content.getChildAt(0).translationY, 0f)
             val root = descendants(activity.window.decorView).filterIsInstance<AdaptiveWindowLayout>().single()
             capture(root, "zh-TW-night", "${root.width}x${root.height}", "media")
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "en-rUS-w412dp-h820dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun settingsCardOpensAndPredictiveBackCanCancelOrCommit() = withFrameClock {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+            advanceFrames(3)
+            val activity = controller.get()
+            val host = activity.graph.uiHost
+            val content = requireNotNull(host.contentContainer)
+            val back = activity.onBackPressedDispatcher
+            assertTrue((host.tabViews.getValue(Page.SETTINGS).parent as View).performClick())
+            advanceFrames(36)
+            fun category(): View {
+                val label = descendants(content).filterIsInstance<TextView>()
+                    .single { it.text == activity.getString(R.string.ui_system) }
+                return generateSequence(label as View) { it.parent as? View }.first(View::isClickable)
+            }
+            val home = content.getChildAt(0)
+            capture(content, "en", "phone", "settings-start")
+            assertTrue(category().performClick())
+            advanceFrames(4)
+            assertEquals(SettingsSubPage.SYSTEM, host.settingsSubPage)
+            assertEquals("Both pages should participate without a touch shield", 2, content.childCount)
+            val detail = content.getChildAt(1)
+            assertEquals(0f, detail.translationX)
+            assertEquals(1f, detail.scaleX)
+            assertTrue(home.isAttachedToWindow)
+            advanceFrames(35)
+            assertSame(detail, content.getChildAt(0))
+            assertEquals(1, content.childCount)
+            val opened = pixels(content)
+            capture(content, "en", "phone", "settings-end")
+            fun drag() {
+                back.dispatchOnBackStarted(BackEventCompat(0f, 300f, 0f, BackEventCompat.EDGE_LEFT))
+                advanceFrames(2)
+                assertArrayEquals("Starting back must preserve the page", opened, pixels(content))
+                back.dispatchOnBackProgressed(BackEventCompat(80f, 300f, 0.25f, BackEventCompat.EDGE_LEFT))
+                advanceFrames(1)
+                capture(content, "en", "phone", "settings-back-label")
+                back.dispatchOnBackProgressed(BackEventCompat(160f, 300f, 0.6f, BackEventCompat.EDGE_LEFT))
+                advanceFrames(1)
+                assertFalse("Back progress must change the visible card", opened.contentEquals(pixels(content)))
+                capture(content, "en", "phone", "settings-back-60")
+                back.dispatchOnBackProgressed(BackEventCompat(300f, 300f, 0.9f, BackEventCompat.EDGE_LEFT))
+                advanceFrames(1)
+                capture(content, "en", "phone", "settings-back-90")
+                assertEquals(SettingsSubPage.SYSTEM, host.settingsSubPage)
+            }
+            drag()
+            back.dispatchOnBackProgressed(BackEventCompat(150f, 300f, 0.5f, BackEventCompat.EDGE_LEFT))
+            advanceFrames(1)
+            val halfway = pixels(content)
+            back.dispatchOnBackCancelled()
+            assertArrayEquals("Cancellation should start from the dragged frame", halfway, pixels(content))
+            advanceFrames(36)
+            assertEquals(1, content.childCount)
+            assertSame(detail, content.getChildAt(0))
+            assertArrayEquals(opened, pixels(content))
+            drag()
+            val released = pixels(content)
+            back.onBackPressed()
+            assertArrayEquals("Commit should preserve the released frame", released, pixels(content))
+            advanceFrames(36)
+            assertEquals(SettingsSubPage.HOME, host.settingsSubPage)
+            assertEquals(1, content.childCount)
+            assertTrue(category().isShown)
+            assertTrue(category().performClick())
+            advanceFrames(3)
+            back.onBackPressed()
+            advanceFrames(36)
+            assertEquals(SettingsSubPage.HOME, host.settingsSubPage)
+            assertEquals(1, content.childCount)
+            assertTrue(category().isShown)
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "zh-rTW-w1240dp-h775dp-night-mdpi")
+    @Test fun settingsCardReducedMotionFadesInPlace() = withFrameClock {
+        val original = ValueAnimator.getDurationScale()
+        try {
+            setAnimationScale(0f)
+            Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+                advanceFrames(3)
+                val host = controller.get().graph.uiHost
+                val content = requireNotNull(host.contentContainer)
+                assertTrue((host.tabViews.getValue(Page.SETTINGS).parent as View).performClick())
+                advanceFrames(16)
+                val label = descendants(content).filterIsInstance<TextView>()
+                    .single { it.text == host.getString(R.string.ui_lyrics) }
+                assertTrue(generateSequence(label as View) { it.parent as? View }.first(View::isClickable).performClick())
+                advanceFrames(4)
+                val lyrics = content.getChildAt(content.childCount - 1)
+                assertTrue("Reduced motion should only fade", lyrics.alpha > 0f && lyrics.alpha < 1f)
+                assertEquals(0f, lyrics.translationX)
+                assertEquals(0f, lyrics.translationY)
+                assertEquals(1f, lyrics.scaleX)
+                advanceFrames(14)
+                assertEquals(1, content.childCount)
+                assertEquals(1f, lyrics.alpha)
+            }
+        } finally {
+            setAnimationScale(original)
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "en-rUS-w320dp-h480dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun settingsCardReturnsToScrolledAboutEntry() = withFrameClock {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+            advanceFrames(3)
+            val host = controller.get().graph.uiHost
+            val content = requireNotNull(host.contentContainer)
+            assertTrue((host.tabViews.getValue(Page.SETTINGS).parent as View).performClick())
+            advanceFrames(36)
+            fun title(id: Int) = descendants(content).filterIsInstance<TextView>()
+                .single { it.text == host.getString(id) }
+            fun clickLabel(id: Int) {
+                val button = generateSequence(title(id) as View) { it.parent as? View }.first(View::isClickable)
+                assertTrue(button.performClick())
+            }
+            val scroll = descendants(content).filterIsInstance<ScrollView>().single()
+            scroll.scrollTo(0, scroll.getChildAt(0).height)
+            advanceFrames(2)
+            assertTrue(scroll.scrollY > 0)
+            val before = location(title(R.string.ui_about))
+            clickLabel(R.string.ui_about)
+            advanceFrames(4)
+            assertEquals(2, content.childCount)
+            advanceFrames(35)
+            assertEquals(SettingsSubPage.ABOUT, host.settingsSubPage)
+            clickLabel(R.string.ui_settings)
+            advanceFrames(4)
+            assertEquals(2, content.childCount)
+            advanceFrames(35)
+            assertEquals(1, content.childCount)
+            assertEquals(SettingsSubPage.HOME, host.settingsSubPage)
+            assertArrayEquals(before, location(title(R.string.ui_about)))
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "en-rUS-w840dp-h720dp-mdpi")
+    @Test fun settingsCardKeyboardFocusFollowsTheHeadingAndReturnsToTheEntry() = withFrameClock {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+            advanceFrames(3)
+            val host = controller.get().graph.uiHost
+            val content = requireNotNull(host.contentContainer)
+            assertTrue((host.tabViews.getValue(Page.SETTINGS).parent as View).performClick())
+            advanceFrames(36)
+            fun control(id: Int): View {
+                val label = descendants(content).filterIsInstance<TextView>().single { it.text == host.getString(id) }
+                return generateSequence(label as View) { it.parent as? View }.first(View::isClickable)
+            }
+            fun enter() {
+                content.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+                content.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+                advanceFrames(22)
+                assertEquals(1, content.childCount)
+            }
+            val card = control(R.string.ui_system)
+            assertTrue(card.requestFocusFromTouch())
+            enter()
+            assertEquals(SettingsSubPage.SYSTEM, host.settingsSubPage)
+            assertTrue("Focus should move to Back", control(R.string.ui_settings).hasFocus())
+            enter()
+            assertEquals(SettingsSubPage.HOME, host.settingsSubPage)
+            assertTrue("Focus should return to System", control(R.string.ui_system).hasFocus())
         }
     }
 

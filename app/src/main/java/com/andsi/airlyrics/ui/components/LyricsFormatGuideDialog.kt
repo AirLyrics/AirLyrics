@@ -1,23 +1,34 @@
 package com.andsi.airlyrics.ui.components
 
-import com.andsi.airlyrics.ui.state.bindInteractionScroll
 import android.animation.ValueAnimator
 import android.app.Dialog
+import android.graphics.Canvas
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.view.Gravity
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.model.MainUiHost
+import com.andsi.airlyrics.ui.state.bindInteractionScroll
+import com.andsi.airlyrics.ui.theme.bindAppearance
 import com.andsi.airlyrics.ui.theme.colorStroke
 import com.andsi.airlyrics.ui.theme.colorSurfaceLight
 import com.andsi.airlyrics.ui.theme.colorTextMuted
+import com.andsi.airlyrics.ui.widgets.interpolateTabBounds
+import com.andsi.airlyrics.ui.widgets.mainTabInterpolator
+import kotlin.math.roundToInt
 
 private const val MAX_PAGE_HEIGHT_DP = 360
 
@@ -28,7 +39,7 @@ private enum class LyricsFormatGuidePage {
 
 internal fun MainUiHost.showLyricsFormatGuideDialog(
     lrcGuide: String,
-    ttmlGuide: String
+    ttmlGuide: String,
 ): Dialog {
     val restoredPage = interactions.read("formatGuide")?.getString("page")
     if (interactions.read("formatGuide") == null) interactions.write("formatGuide") { putString("page", "LRC") }
@@ -78,59 +89,9 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
         )
     }
 
-    lateinit var lrcSelection: TonalSelectionMotion
-    lateinit var ttmlSelection: TonalSelectionMotion
-    var selectedPage = if (restoredPage == "TTML") LyricsFormatGuidePage.TTML else LyricsFormatGuidePage.LRC
     bindInteractionScroll(pageScroll, "formatGuide.scroll")
-    var transitionGeneration = 0
-
-    fun selectPage(page: LyricsFormatGuidePage, animate: Boolean) {
-        if (page == selectedPage) return
-
-        val direction = if (page == LyricsFormatGuidePage.TTML) 1f else -1f
-        val slideDistance = dp(AirUiTokens.Layout.LyricsSlideDistanceDp).toFloat()
-        selectedPage = page
-        interactions.write("formatGuide") { putString("page", page.name) }
-        transitionGeneration += 1
-        val generation = transitionGeneration
-        lrcSelection.select(page == LyricsFormatGuidePage.LRC, animate)
-        ttmlSelection.select(page == LyricsFormatGuidePage.TTML, animate)
-
-        val targetText = if (page == LyricsFormatGuidePage.LRC) lrcGuide else ttmlGuide
-        pageText.animate().cancel()
-        if (!animate || !ValueAnimator.areAnimatorsEnabled() || !pageText.isAttachedToWindow) {
-            pageText.text = targetText
-            pageScroll.scrollTo(0, 0)
-            pageText.alpha = 1f
-            pageText.translationX = 0f
-            return
-        }
-        if (pageText.text.toString() == targetText) {
-            pageText.animate().alpha(1f).translationX(0f)
-                .setDuration(AirUiTokens.Motion.LayoutChangeMs)
-                .setInterpolator(floatingPanelEaseOut)
-                .start()
-            return
-        }
-        pageText.animate()
-            .alpha(0f)
-            .translationX(-direction * slideDistance)
-            .setDuration(AirUiTokens.Layout.FastFadeMs)
-            .withEndAction {
-                if (generation != transitionGeneration) return@withEndAction
-                pageText.text = targetText
-                pageScroll.scrollTo(0, 0)
-                pageText.translationX = direction * slideDistance
-                pageText.animate()
-                    .alpha(AirUiTokens.Motion.RestAlpha)
-                    .translationX(0f)
-                    .setDuration(AirUiTokens.Motion.LayoutChangeMs)
-                    .setInterpolator(DecelerateInterpolator())
-                    .withLayer()
-                    .start()
-            }
-            .start()
-    }
+    val host = this
+    var selectedPage = if (restoredPage == "TTML") LyricsFormatGuidePage.TTML else LyricsFormatGuidePage.LRC
 
     fun formatTab(label: String, page: LyricsFormatGuidePage): TextView {
         return TextView(this).apply {
@@ -147,34 +108,224 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
                 1f
             )
             enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
-            setOnClickListener { selectPage(page, animate = canAnimateFloatingControl()) }
+            isSelected = page == selectedPage
         }
     }
 
     val lrcTab = formatTab(getString(R.string.ui_lyrics_format_lrc_tab), LyricsFormatGuidePage.LRC)
     val ttmlTab = formatTab(getString(R.string.ui_lyrics_format_ttml_tab), LyricsFormatGuidePage.TTML)
-    lrcSelection = TonalSelectionMotion(this, lrcTab, selectedPage == LyricsFormatGuidePage.LRC, AirUiTokens.Radius.Sm)
-    ttmlSelection = TonalSelectionMotion(this, ttmlTab, selectedPage == LyricsFormatGuidePage.TTML, AirUiTokens.Radius.Sm)
 
-    val tabs = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        setPadding(
-            dp(AirUiTokens.Space.Xs),
-            dp(AirUiTokens.Space.Xs),
-            dp(AirUiTokens.Space.Xs),
-            dp(AirUiTokens.Space.Xs)
-        )
-        background = GradientDrawable().apply {
-            cornerRadius = dp(AirUiTokens.Radius.Md).toFloat()
-            setColor(colorSurfaceLight)
-            setStroke(dp(AirUiTokens.Stroke.Hairline), colorStroke)
+    val tabs = object : LinearLayout(host) {
+        private val capsule = RectF()
+        private val idle = GradientDrawable()
+        private val active = GradientDrawable()
+        private var idleText = 0
+        private var activeText = 0
+        private var durationMs = AirUiTokens.Motion.MainTabTouchMs
+        private var animator: ValueAnimator? = null
+        private var fadeFrame: Runnable? = null
+        private val selectedTab get() = if (lrcTab.isSelected) lrcTab else ttmlTab
+        private val selectedText get() = if (lrcTab.isSelected) lrcGuide else ttmlGuide
+
+        init {
+            orientation = HORIZONTAL
+            setPadding(
+                dp(AirUiTokens.Space.Xs),
+                dp(AirUiTokens.Space.Xs),
+                dp(AirUiTokens.Space.Xs),
+                dp(AirUiTokens.Space.Xs)
+            )
+            background = GradientDrawable().apply {
+                cornerRadius = dp(AirUiTokens.Radius.Md).toFloat()
+                setColor(colorSurfaceLight)
+                setStroke(dp(AirUiTokens.Stroke.Hairline), colorStroke)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            addView(lrcTab)
+            addView(ttmlTab)
+            lrcTab.setOnClickListener { select(LyricsFormatGuidePage.LRC) }
+            ttmlTab.setOnClickListener { select(LyricsFormatGuidePage.TTML) }
+            host.bindAppearance(this) {
+                idleText = style(idle, AirTonalButtonTone.DEFAULT)
+                activeText = style(active, AirTonalButtonTone.SELECTED)
+                updateLabels()
+            }
         }
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+
+        private fun style(shape: GradientDrawable, tone: AirTonalButtonTone): Int {
+            val (fillColor, strokeColor, textColor, strokeWidthDp) = host.airTonalButtonStyle(tone)
+            shape.cornerRadius = dp(AirUiTokens.Radius.Sm).toFloat()
+            shape.setColor(fillColor)
+            shape.setStroke(dp(strokeWidthDp), strokeColor)
+            return textColor
+        }
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                durationMs = if (event.isFromSource(InputDevice.SOURCE_MOUSE) ||
+                    event.isFromSource(InputDevice.SOURCE_TOUCHPAD)) AirUiTokens.Motion.MainTabPointerMs
+                else AirUiTokens.Motion.MainTabTouchMs
+            }
+            return super.dispatchTouchEvent(event)
+        }
+
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            durationMs = AirUiTokens.Motion.MainTabKeyboardMs
+            return super.dispatchKeyEvent(event)
+        }
+
+        private fun bounds(tab: View) = RectF(
+            tab.left.toFloat(), tab.top.toFloat(), tab.right.toFloat(), tab.bottom.toFloat(),
         )
-        addView(lrcTab)
-        addView(ttmlTab)
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            if (changed || capsule.isEmpty) {
+                stop()
+                finish()
+            }
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            for (index in 0 until childCount) {
+                val tab = getChildAt(index)
+                val distance = kotlin.math.abs(capsule.centerX() - (tab.left + (tab.width / 2f)))
+                idle.alpha = (255 * (distance / tab.width.coerceAtLeast(1)).coerceAtMost(1f)).roundToInt()
+                idle.setBounds(tab.left, tab.top, tab.right, tab.bottom)
+                idle.draw(canvas)
+            }
+            active.setBounds(
+                capsule.left.roundToInt(), capsule.top.roundToInt(),
+                capsule.right.roundToInt(), capsule.bottom.roundToInt(),
+            )
+            active.draw(canvas)
+        }
+
+        private fun updateLabels() {
+            fun tint(tab: TextView) {
+                val center = tab.left + tab.width / 2f
+                val covered = if (capsule.isEmpty) tab.isSelected else center in capsule.left..capsule.right
+                val amount = if (covered) active.alpha / 255f else 0f
+                val color = ColorUtils.blendARGB(idleText, activeText, amount)
+                if (tab.currentTextColor != color) tab.setTextColor(color)
+            }
+            tint(lrcTab)
+            tint(ttmlTab)
+            invalidate()
+        }
+
+        private fun stop() {
+            animator?.cancel()
+            animator = null
+            fadeFrame?.let { removeCallbacks(it) }
+            fadeFrame = null
+        }
+
+        private fun showSelectedText() {
+            if (pageText.text == selectedText) return
+            pageText.text = selectedText
+            pageScroll.scrollTo(0, 0)
+        }
+
+        private fun finish() {
+            capsule.set(bounds(selectedTab))
+            active.alpha = 255
+            updateLabels()
+            showSelectedText()
+            pageText.alpha = 1f
+            pageText.translationX = 0f
+        }
+
+        override fun onDetachedFromWindow() {
+            stop()
+            super.onDetachedFromWindow()
+        }
+
+        private fun select(page: LyricsFormatGuidePage) {
+            if (page == selectedPage) return
+            stop()
+            selectedPage = page
+            interactions.write("formatGuide") { putString("page", page.name) }
+            lrcTab.isSelected = page == LyricsFormatGuidePage.LRC
+            ttmlTab.isSelected = page == LyricsFormatGuidePage.TTML
+            if (!isLaidOut || !isAttachedToWindow) {
+                finish()
+                return
+            }
+            val from = RectF(capsule)
+            val to = bounds(selectedTab)
+            val spatial = ValueAnimator.areAnimatorsEnabled()
+            val distance = if (spatial) dp(AirUiTokens.Layout.LyricsSlideDistanceDp).toFloat() else 0f
+            val travel = if (to.centerX() > from.centerX()) distance else -distance
+            val sameText = pageText.text == selectedText
+            val startOpacity = active.alpha
+            val startAlpha = pageText.alpha
+            val startX = pageText.translationX
+            fun drawFrame(fraction: Float) {
+                if (fraction >= 1f) {
+                    animator = null
+                    finish()
+                    return
+                }
+                if (spatial) {
+                    interpolateTabBounds(capsule, from, to, fraction)
+                    active.alpha = (startOpacity + (255 - startOpacity) * fraction).roundToInt()
+                } else {
+                    if (fraction >= 0.5f) capsule.set(to)
+                    active.alpha = when {
+                        from == to -> startOpacity + (255 - startOpacity) * fraction
+                        fraction < 0.5f -> startOpacity * (1f - 2f * fraction)
+                        else -> 255 * (2f * fraction - 1f)
+                    }.roundToInt()
+                }
+                updateLabels()
+                val exitEnd = if (spatial) AirUiTokens.Motion.MainTabExitEnd else 0.5f
+                when {
+                    sameText -> {
+                        val progress = mainTabInterpolator.getInterpolation(fraction)
+                        pageText.alpha = startAlpha + ((1f - startAlpha) * progress)
+                        pageText.translationX = startX * (1f - progress)
+                    }
+                    fraction < exitEnd -> {
+                        val progress = fraction / exitEnd
+                        pageText.alpha = startAlpha * (1f - progress)
+                        pageText.translationX = startX - ((travel + startX) * progress)
+                    }
+                    else -> {
+                        showSelectedText()
+                        val enter = ((fraction - AirUiTokens.Motion.MainTabEnterStart) * 2f).coerceAtLeast(0f)
+                        pageText.alpha = enter
+                        pageText.translationX = travel * (1f - enter)
+                    }
+                }
+            }
+            if (spatial) {
+                val running = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = durationMs
+                    interpolator = LinearInterpolator()
+                    addUpdateListener { drawFrame(it.animatedFraction) }
+                }
+                animator = running
+                running.start()
+            } else {
+                val began = SystemClock.uptimeMillis()
+                val frame = object : Runnable {
+                    override fun run() {
+                        if (fadeFrame !== this) return
+                        val elapsed = SystemClock.uptimeMillis() - began
+                        val progress = (elapsed.toFloat() / AirUiTokens.Motion.MainTabReducedMotionMs).coerceAtMost(1f)
+                        drawFrame(progress)
+                        if (progress < 1f) postOnAnimation(this) else fadeFrame = null
+                    }
+                }
+                fadeFrame = frame
+                postOnAnimation(frame)
+            }
+        }
     }
 
     return showAirDialog(

@@ -1,12 +1,8 @@
 package com.andsi.airlyrics.app.render
 
-import com.andsi.airlyrics.ui.state.bindInteractionScroll
-import com.andsi.airlyrics.ui.state.findInteractionScroll
-import com.andsi.airlyrics.ui.state.markInteractionAnchors
 import android.animation.ValueAnimator
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.andsi.airlyrics.app.MainGraph
 import com.andsi.airlyrics.design.tokens.AirUiTokens
@@ -16,18 +12,23 @@ import com.andsi.airlyrics.ui.navigation.Page
 import com.andsi.airlyrics.ui.navigation.SettingsNavigation
 import com.andsi.airlyrics.ui.navigation.SettingsNavigationDirection
 import com.andsi.airlyrics.ui.navigation.SettingsSubPage
+import com.andsi.airlyrics.ui.navigation.parentPage
 import com.andsi.airlyrics.ui.navigation.prepareTabSelection
 import com.andsi.airlyrics.ui.navigation.takeTabSelectionDuration
 import com.andsi.airlyrics.ui.navigation.updateTabs
 import com.andsi.airlyrics.ui.pages.floating.createFloatingPage
-import com.andsi.airlyrics.ui.pages.media.createMediaPage
-import com.andsi.airlyrics.ui.pages.media.MediaPageBinding
 import com.andsi.airlyrics.ui.pages.media.MediaArtworkMotionState
+import com.andsi.airlyrics.ui.pages.media.MediaPageBinding
 import com.andsi.airlyrics.ui.pages.media.MediaPlayerEntranceMotion
+import com.andsi.airlyrics.ui.pages.media.createMediaPage
+import com.andsi.airlyrics.ui.pages.settings.createSettingsHomePage
 import com.andsi.airlyrics.ui.pages.settings.createSettingsPage
 import com.andsi.airlyrics.ui.refresh.PageRebuildReason
-import com.andsi.airlyrics.ui.theme.colorBackground
+import com.andsi.airlyrics.ui.state.bindInteractionScroll
+import com.andsi.airlyrics.ui.state.findInteractionScroll
+import com.andsi.airlyrics.ui.state.markInteractionAnchors
 import com.andsi.airlyrics.ui.theme.bindAppearance
+import com.andsi.airlyrics.ui.theme.colorBackground
 
 internal class MainViewRenderer(
     private val graph: MainGraph
@@ -46,10 +47,11 @@ internal class MainViewRenderer(
         get() = graph.state
 
     fun createMainView(): View {
-        val content = FrameLayout(host)
+        val content = SettingsMotionLayout(host)
         content.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) = Unit
             override fun onViewDetachedFromWindow(v: View) {
+                content.motion?.finish()
                 pageTransition.cancel()
                 settingsPageTransition.cancel()
             }
@@ -61,7 +63,10 @@ internal class MainViewRenderer(
             addOnLayoutChangeListener { _, left, top, right, bottom, oldL, oldT, oldR, oldB ->
                 val widthChanged = right - left != oldR - oldL
                 val heightChanged = bottom - top != oldB - oldT
-                if (widthChanged || heightChanged) pageTransition.cancel()
+                if (widthChanged || heightChanged) {
+                    content.motion?.finish()
+                    pageTransition.cancel()
+                }
             }
         }
     }
@@ -78,6 +83,17 @@ internal class MainViewRenderer(
         graph.beginPageRebuild()
         rememberRenderedPageScroll()
 
+        val layout = container as? SettingsMotionLayout
+        val running = layout?.motion
+        if (running != null && settingsNavigation?.from == running.category &&
+            settingsNavigation.to == SettingsSubPage.HOME && state.currentPage == Page.SETTINGS) {
+            graph.viewRefs.clearPageRefs()
+            renderedSettingsSubPage = SettingsSubPage.HOME
+            running.settle(opening = false)
+            return
+        }
+        val resume = running?.progress?.takeIf { running.category == settingsNavigation?.to }
+        running?.finish()
         val oldPage = renderedPage
         val outgoingPage = container.getChildAt(container.childCount - 1)
         val pageNavigation = animateContent && outgoingPage != null && state.currentPage != oldPage &&
@@ -90,7 +106,9 @@ internal class MainViewRenderer(
         val laidOut = container.isAttachedToWindow && container.width > 0 && container.height > 0
         val shouldAnimatePage = pageNavigation && laidOut
         val reducedMotion = !ValueAnimator.areAnimatorsEnabled()
-        val shouldAnimateSettings = settingsRoute != null && outgoingPage != null && laidOut && !reducedMotion
+        val sharedCard = settingsRoute?.depth == 1 && layout != null
+        val shouldAnimateSettings = settingsRoute != null && outgoingPage != null && laidOut &&
+            (sharedCard || !reducedMotion)
         if (shouldAnimatePage) {
             pageTransition.pauseForReplacement()
         } else {
@@ -122,12 +140,7 @@ internal class MainViewRenderer(
                 }
             }
             Page.FLOATING -> createFloatingPage(host)
-            Page.SETTINGS -> createSettingsPage(
-                host,
-                animateChildren = shouldAnimateSettings &&
-                    settingsRoute.to == SettingsSubPage.ABOUT &&
-                    settingsRoute.direction == SettingsNavigationDirection.PUSH
-            )
+            Page.SETTINGS -> createSettingsPage(host)
         }
 
         val scrollKey = "scroll.${state.currentPage.name}.${if (state.currentPage == Page.SETTINGS) state.settingsSubPage.name else "root"}"
@@ -149,7 +162,20 @@ internal class MainViewRenderer(
                 triggerLabel = host.tabViews[state.currentPage]
             )
         } else if (shouldAnimateSettings) {
-            settingsPageTransition.start(container, outgoingPage, pageView, settingsRoute, host.colorBackground, host::dp)
+            if (sharedCard) {
+                val opening = settingsRoute.direction == SettingsNavigationDirection.PUSH
+                SettingsCardMotion(
+                    layout,
+                    if (opening) outgoingPage else pageView,
+                    if (opening) pageView else outgoingPage,
+                    if (opening) settingsRoute.to else settingsRoute.from,
+                    host,
+                    opening,
+                    resume ?: if (opening) 0f else 1f,
+                ).start()
+            } else {
+                settingsPageTransition.start(container, outgoingPage, pageView, settingsRoute, host.colorBackground, host::dp)
+            }
         }
         renderedPage = state.currentPage
         renderedSettingsSubPage = if (state.currentPage == Page.SETTINGS) state.settingsSubPage else null
@@ -215,7 +241,33 @@ internal class MainViewRenderer(
         host.interactionUi.capture()
     }
 
+    fun beginSettingsBack() {
+        val layout = host.contentContainer as? SettingsMotionLayout ?: return
+        val category = renderedSettingsSubPage ?: return
+        if (renderedPage != Page.SETTINGS || category != state.settingsSubPage ||
+            category.parentPage() != SettingsSubPage.HOME || !layout.isLaidOut) return
+        layout.motion?.let {
+            it.beginBack()
+            return
+        }
+        val detail = layout.getChildAt(layout.childCount - 1) ?: return
+        settingsPageTransition.cancel()
+        val home = createSettingsHomePage(host, animateChildren = false)
+        home.markInteractionAnchors("scroll.SETTINGS.HOME")
+        layout.addView(home, 0)
+        SettingsCardMotion(layout, home, detail, category, host, opening = true, initial = 1f).start(gesture = true)
+    }
+
+    fun progressSettingsBack(progress: Float) {
+        (host.contentContainer as? SettingsMotionLayout)?.motion?.seekBack(progress)
+    }
+
+    fun cancelSettingsBack() {
+        (host.contentContainer as? SettingsMotionLayout)?.motion?.cancelBack()
+    }
+
     fun finishPageTransition() {
+        (host.contentContainer as? SettingsMotionLayout)?.motion?.finish()
         pageTransition.cancel()
         settingsPageTransition.cancel()
     }
