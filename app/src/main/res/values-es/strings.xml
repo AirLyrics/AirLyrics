@@ -27,9 +27,6 @@
     <string name="ui_about">Acerca de</string>
     <string name="ui_active_players">Reproductores disponibles</string>
     <string name="ui_adjustment_mode">Modo de ajuste</string>
-    <string name="ui_advance">Adelantar</string>
-    <string name="ui_advance_0_1s">Adelantar 0.1s</string>
-    <string name="ui_advance_1s">Adelantar 1s</string>
     <string name="ui_airlyrics_floating_lyrics">Letras flotantes de AirLyrics</string>
     <string name="ui_alignment">Alineación</string>
     <string name="ui_all_local_lyrics_removed">Se eliminaron todas las letras locales de esta canción</string>
@@ -103,14 +100,10 @@
     <string name="ui_current_setup">Configuración actual</string>
     <string name="ui_current_song_lyrics">Letras de la canción actual</string>
     <string name="ui_cyan">Cian</string>
-    <string name="ui_delay">Retrasar</string>
-    <string name="ui_delay_0_1s">Retrasar 0.1s</string>
-    <string name="ui_delay_1s">Retrasar 1s</string>
     <string name="ui_offset_step_seconds">%1$s s</string>
     <string name="ui_delete">Eliminar</string>
     <string name="ui_delete_all_saved_lyrics">Eliminar todas las letras guardadas</string>
     <string name="ui_delete_all_saved_lyrics_confirm">¿Eliminar todas las letras guardadas?</string>
-    <string name="ui_delete_all_saved_lyrics_failed">No se pudieron eliminar algunas letras; verifica el acceso a la carpeta</string>
     <string name="ui_delete_all_saved_lyrics_message">Esto no se puede deshacer</string>
     <string name="ui_delete_saved_lyrics_confirm">¿Eliminar “%1$s”?</string>
     <string name="ui_delete_saved_lyrics_action">Eliminar letras guardadas de “%1$s”</string>

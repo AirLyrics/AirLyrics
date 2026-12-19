@@ -107,7 +107,8 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_7
-          disable-animations: true
+          # The fast and hardware suites sample intermediate animation frames.
+          disable-animations: ${{ matrix.suite == 'stress' }}
           script: bash scripts/run_instrumentation_ci.sh --${{ matrix.suite }}
 
       - name: Verify instrumentation test results

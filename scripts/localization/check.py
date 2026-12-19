@@ -9,13 +9,6 @@ MAX_STRING_KEY_LENGTH = 40
 STRING_NAME_RE = re.compile(r'^[a-z][a-z0-9_]*$')
 CJK_RE = re.compile(r'[\u4e00-\u9fff]')
 
-NUMERIC_KEY_ALLOWLIST = {
-    'ui_advance_0_1s',
-    'ui_advance_1s',
-    'ui_delay_0_1s',
-    'ui_delay_1s',
-}
-
 # Language names may intentionally be shown in their own writing system even
 # when the app is currently using the default English resource bundle. The
 # floating preview samples also intentionally use Japanese as the original
@@ -85,7 +78,7 @@ for path in resource_paths:
             fail(f'{path}: string key is too long ({len(name)}>{MAX_STRING_KEY_LENGTH}): {name}')
         if re.search(r'_[0-9a-f]{6}$', name):
             fail(f'{path}: generated hash-like string key is not allowed: {name}')
-        if name not in NUMERIC_KEY_ALLOWLIST and re.search(r'_(?:\d+_){2,}\d+|_\d+s?$', name):
+        if re.search(r'_(?:\d+_){2,}\d+|_\d+s?$', name):
             fail(f'{path}: sentence-derived numeric/time fragment in string key: {name}')
         if name.endswith('_') or '__' in name:
             fail(f'{path}: malformed string key: {name}')

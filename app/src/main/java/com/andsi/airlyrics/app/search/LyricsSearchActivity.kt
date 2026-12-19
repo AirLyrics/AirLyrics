@@ -487,9 +487,7 @@ class LyricsSearchActivity : AppCompatActivity() {
         previewDetails = text("", 15f).apply { setTextColor(palette.textMuted) }
         previewContent.addView(previewDetails)
         preview = column()
-        previewLoadingLabel = text(getString(R.string.ui_loading)).apply {
-            gravity = Gravity.CENTER
-            setTextColor(palette.textMuted)
+        previewLoadingLabel = LyricsLoadingView(this, palette).apply {
             visibility = View.INVISIBLE
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }

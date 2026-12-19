@@ -375,6 +375,8 @@ internal class LyricsSourcePages(
                 source?.let(session::retry) }
         }
         private val status = NestedScrollView(context).apply {
+            isFillViewport = true
+            setPadding(0, dp(12), 0, 0)
             minimumHeight = dp(80)
             isVerticalScrollBarEnabled = false
             overScrollMode = OVER_SCROLL_NEVER
@@ -396,16 +398,21 @@ internal class LyricsSourcePages(
         private var restoreCatalogueOnCommit=false
 
         init {
-            // Keep this scroll child visible even without rows so blank space can expand the AppBarLayout.
+            // The list is hidden while loading, so the status scroller must receive swipes across the page.
             val content = FrameLayout(context).apply {
                 addView(list, FrameLayout.LayoutParams(-1, -1))
-                addView(status, FrameLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+                addView(status, FrameLayout.LayoutParams(-1, -1))
             }
             list.adapter=ConcatAdapter(ConcatAdapter.Config.Builder()
                 .setStableIdMode(ConcatAdapter.Config.StableIdMode.ISOLATED_STABLE_IDS).build(),rows,footer)
             frame.addView(LinearLayout(context).apply {
                 orientation = VERTICAL
-                addView(tools, LayoutParams(-1, -2))
+                // Swipes starting on the source buttons must also reach the collapsing search bar.
+                addView(NestedScrollView(context).apply {
+                    overScrollMode = OVER_SCROLL_NEVER
+                    isVerticalScrollBarEnabled = false
+                    addView(tools, FrameLayout.LayoutParams(-1, -2))
+                }, LayoutParams(-1, -2))
                 addView(content, LayoutParams(-1, 0, 1f))
             }, FrameLayout.LayoutParams(-1, -1))
             list.addOnScrollListener(object : RecyclerView.OnScrollListener() {

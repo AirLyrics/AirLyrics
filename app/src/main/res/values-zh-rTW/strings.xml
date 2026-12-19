@@ -27,9 +27,6 @@
     <string name="ui_about">關於</string>
     <string name="ui_active_players">可選播放器</string>
     <string name="ui_adjustment_mode">調整模式</string>
-    <string name="ui_advance">提前</string>
-    <string name="ui_advance_0_1s">提前 0.1s</string>
-    <string name="ui_advance_1s">提前 1s</string>
     <string name="ui_airlyrics_floating_lyrics">AirLyrics 懸浮歌詞</string>
     <string name="ui_alignment">對齊</string>
     <string name="ui_all_local_lyrics_removed">目前歌曲的本機歌詞已全部移除</string>
@@ -103,14 +100,10 @@
     <string name="ui_current_setup">目前設定</string>
     <string name="ui_current_song_lyrics">目前歌曲歌詞</string>
     <string name="ui_cyan">青</string>
-    <string name="ui_delay">延後</string>
-    <string name="ui_delay_0_1s">延後 0.1s</string>
-    <string name="ui_delay_1s">延後 1s</string>
     <string name="ui_offset_step_seconds">%1$s 秒</string>
     <string name="ui_delete">刪除</string>
     <string name="ui_delete_all_saved_lyrics">刪除所有儲存的歌詞</string>
     <string name="ui_delete_all_saved_lyrics_confirm">刪除所有儲存的歌詞？</string>
-    <string name="ui_delete_all_saved_lyrics_failed">部分歌詞刪除失敗，請檢查資料夾權限</string>
     <string name="ui_delete_all_saved_lyrics_message">此操作無法復原</string>
     <string name="ui_delete_saved_lyrics_confirm">刪除「%1$s」？</string>
     <string name="ui_delete_saved_lyrics_action">刪除「%1$s」的已儲存歌詞</string>

@@ -45,6 +45,15 @@ collect_diagnostics() {
   return "$result"
 }
 trap collect_diagnostics EXIT
+# The runner sends a key during cold boot. A Launcher3 ANR can retain focus over every test.
+if [[ ${GITHUB_ACTIONS:-} == true && $(adb shell getprop ro.kernel.qemu | tr -d '\r') == 1 ]]; then
+  windows=$(adb shell dumpsys window)
+  if [[ $windows =~ mCurrentFocus=Window\{[^}]*Application\ Not\ Responding:\ com\.android\.launcher3\} ]]; then
+    printf '%s\n' 'Restarting Launcher3 after a cold-boot ANR'
+    adb shell am force-stop com.android.launcher3
+    adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
+  fi
+fi
 device_abi=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
 case "$device_abi" in
   x86_64) abi_args=(-Pairlyrics.buildX86_64=true) ;;
