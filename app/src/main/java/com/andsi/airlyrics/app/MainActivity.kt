@@ -21,12 +21,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (::graph.isInitialized) graph.uiHost.onNightModeChanged()
+        if (::graph.isInitialized) graph.uiHost.onAppearanceConfigurationChanged()
     }
 
     override fun onNightModeChanged(mode: Int) {
         super.onNightModeChanged(mode)
-        if (::graph.isInitialized) graph.uiHost.onNightModeChanged()
+        if (::graph.isInitialized) graph.uiHost.onAppearanceConfigurationChanged()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -230,6 +230,7 @@ internal fun MainUiHost.showAirDialog(
     titleView: View? = null,
     preferredHeightDp: Int? = null,
     revealFrom: View? = null,
+    onRevealProgress: ((Float) -> Unit)? = null,
 ): Dialog {
     dismissMessage()
     return presentAirDialog(
@@ -257,6 +258,7 @@ internal fun MainUiHost.showAirDialog(
         titleView = titleView,
         preferredHeightDp = preferredHeightDp,
         revealFrom = revealFrom,
+        onRevealProgress = onRevealProgress,
     )
 }
 
@@ -286,6 +288,7 @@ private fun Context.presentAirDialog(
     titleView: View? = null,
     preferredHeightDp: Int? = null,
     revealFrom: View? = null,
+    onRevealProgress: ((Float) -> Unit)? = null,
     cancelOnBackdrop: Boolean = false,
 ): Dialog {
     val synchronizeDim = coordinatedDim || revealFrom != null
@@ -451,6 +454,7 @@ private fun Context.presentAirDialog(
 
     val anchoredMotion = revealFrom?.let { anchor ->
         AnchoredDialogMotion(anchor, root, animatedContent, panel, dp(AirUiTokens.Radius.Dialog).toFloat()) { amount ->
+            onRevealProgress?.invoke(amount)
             dialog.window?.setDimAmount(
                 dialog.backgroundDimAmount + (dialog.targetDimAmount - dialog.backgroundDimAmount) * amount,
             )

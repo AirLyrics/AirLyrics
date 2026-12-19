@@ -78,6 +78,7 @@ internal class MainViewRenderer(
         settingsNavigation: SettingsNavigation?
     ) {
         val container = host.contentContainer ?: return
+        host.languageTextMotion.finish()
         host.appearance.finish()
         settingsPageTransition.cancel(settleIncoming = false)
         graph.beginPageRebuild()

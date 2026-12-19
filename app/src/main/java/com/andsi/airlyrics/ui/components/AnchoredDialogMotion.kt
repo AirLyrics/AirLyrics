@@ -34,6 +34,9 @@ internal class AnchoredDialogMotion(
     private val onProgress: (Float) -> Unit,
 ) : ViewOutlineProvider() {
     private val iconAnchor = anchor is ImageButton && anchor.background == null
+    private val cardAnchor = anchor is ViewGroup
+    private val enterMs = if (cardAnchor) AirUiTokens.Motion.MenuEnterMs else AirUiTokens.Motion.InputDialogFadeInMs
+    private val exitMs = if (cardAnchor) AirUiTokens.Motion.MenuExitMs else AirUiTokens.Motion.InputDialogExitMs
     private var progress = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f
     private var origin: Rect? = null
     private val screenPosition = IntArray(2)
@@ -52,13 +55,13 @@ internal class AnchoredDialogMotion(
     fun enter() {
         if (closing || (backStart != null)) return
         origin = captureAnchor()
-        animateTo(1f, AirUiTokens.Motion.InputDialogFadeInMs)
+        animateTo(1f, enterMs)
     }
 
     fun exit(onFinished: () -> Unit) {
         closing = true
         if (progress == 1f) origin = captureAnchor()
-        animateTo(0f, AirUiTokens.Motion.InputDialogExitMs, onFinished)
+        animateTo(0f, exitMs, onFinished)
     }
 
     fun stop() {
@@ -88,7 +91,7 @@ internal class AnchoredDialogMotion(
             override fun onBackCancelled() {
                 if (closing || backStart == null) return
                 backStart = null
-                animateTo(1f, AirUiTokens.Motion.InputDialogFadeInMs)
+                animateTo(1f, enterMs)
             }
 
             override fun onBackInvoked() {
@@ -133,7 +136,11 @@ internal class AnchoredDialogMotion(
         }
         val next = ValueAnimator.ofFloat(progress, target).apply {
             duration = (fullDuration * kotlin.math.abs(target - progress)).roundToLong().coerceAtLeast(1L)
-            interpolator = if (iconAnchor && closing) AccelerateDecelerateInterpolator() else floatingPanelEaseOut
+            interpolator = if (cardAnchor || (iconAnchor && closing)) {
+                AccelerateDecelerateInterpolator()
+            } else {
+                floatingPanelEaseOut
+            }
             addUpdateListener { render(it.animatedValue as Float) }
             doOnEnd {
                 if (animator === it) {

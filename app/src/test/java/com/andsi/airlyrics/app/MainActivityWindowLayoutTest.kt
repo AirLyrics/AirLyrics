@@ -667,6 +667,192 @@ class MainActivityWindowLayoutTest {
         }
     }
 
+    @Config(sdk = [34], qualifiers = "en-rUS-w412dp-h820dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun languageChangeKeepsWindowAndTranslatesSystemPage() = withFrameClock {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+            val activity = controller.get()
+            val host = activity.graph.uiHost
+            val window = activity.window.decorView
+            assertTrue((host.tabViews.getValue(Page.SETTINGS).parent as View).performClick())
+            advanceFrames(36)
+            fun label(id: Int) = descendants(window).filterIsInstance<TextView>()
+                .single { it.text == activity.getString(id) }
+            val category = label(R.string.ui_system)
+            generateSequence(category as View) { it.parent as? View }.first(View::isClickable).performClick()
+            advanceFrames(36)
+            val language = label(R.string.ui_language)
+            val oldLabel = language.text
+            generateSequence(language as View) { it.parent as? View }.first(View::isClickable).performClick()
+            val dialog = ShadowDialog.getLatestDialog()
+            val panel = descendants(dialog.window!!.decorView).filterIsInstance<androidx.core.widget.NestedScrollView>().first()
+            advanceFrames(4)
+            val openingY = panel.translationY
+            advanceFrames(32)
+            assertTrue(openingY < panel.translationY)
+            assertEquals(0f, panel.translationY, 0.01f)
+            val english = activity.getString(R.string.ui_english)
+            val choice = descendants(dialog.window!!.decorView).single { row ->
+                row.isClickable && descendants(row).filterIsInstance<TextView>().map { it.text.toString() }.toList() == listOf(english)
+            }
+            choice.performClick()
+            advanceFrames(4)
+            assertTrue("Opening $openingY, closing ${panel.translationY}", panel.translationY > openingY)
+            assertTrue(panel.translationY < 0f)
+            advanceFrames(15)
+            assertTrue(language.alpha > 0f && language.alpha < 1f)
+            advanceFrames(25)
+            assertFalse(dialog.isShowing)
+            assertTrue(descendants(window).filterIsInstance<TextView>().any { it.text == english })
+
+            assertEquals(1f, language.alpha, 0f)
+            generateSequence(language as View) { it.parent as? View }.first(View::isClickable).performClick()
+            advanceFrames(36)
+            val picker = ShadowDialog.getLatestDialog()
+            val chinese = activity.getString(R.string.ui_chinese_simplified)
+            val option = descendants(picker.window!!.decorView).single { row ->
+                row.isClickable && descendants(row).filterIsInstance<TextView>().map { it.text.toString() }.toList() == listOf(chinese)
+            }
+            option.performClick()
+            advanceFrames(40)
+            assertFalse(picker.isShowing)
+            assertTrue(language.alpha < 1f)
+            assertFalse(descendants(window).filterIsInstance<TextView>().any { it.text == chinese })
+
+            val content = host.contentContainer
+            val tab = host.tabViews.getValue(Page.SETTINGS)
+            controller.configurationChange(Configuration(activity.resources.configuration).apply {
+                setLocale(java.util.Locale.SIMPLIFIED_CHINESE)
+                screenLayout = screenLayout xor Configuration.SCREENLAYOUT_LONG_MASK
+            })
+            assertSame(window, controller.get().window.decorView)
+            assertSame(content, host.contentContainer)
+            assertSame(tab, host.tabViews.getValue(Page.SETTINGS))
+            assertEquals(SettingsSubPage.SYSTEM, host.settingsSubPage)
+            val translated = label(R.string.ui_language)
+            assertNotEquals(oldLabel, translated.text)
+            advanceFrames(4)
+            assertTrue(translated.alpha > 0f && translated.alpha < 1f)
+            assertTrue(tab.alpha > 0f && tab.alpha < 1f)
+            assertEquals(1f, requireNotNull(content).alpha, 0f)
+            advanceFrames(24)
+            assertEquals(1f, translated.alpha, 0f)
+            assertEquals(1f, tab.alpha, 0f)
+
+            controller.configurationChange(Configuration(activity.resources.configuration).apply {
+                setLocale(java.util.Locale.TAIWAN)
+            })
+            advanceFrames(4)
+            val interrupted = label(R.string.ui_language)
+            assertTrue(interrupted.alpha < 1f)
+            activity.onBackPressedDispatcher.onBackPressed()
+            advanceFrames(2)
+            assertEquals(1f, interrupted.alpha, 0f)
+            advanceFrames(36)
+            val system = label(R.string.ui_system)
+            generateSequence(system as View) { it.parent as? View }.first(View::isClickable).performClick()
+            advanceFrames(36)
+
+            val scale = ValueAnimator.getDurationScale()
+            try {
+                setAnimationScale(0f)
+                controller.configurationChange(Configuration(activity.resources.configuration).apply {
+                    setLocale(java.util.Locale.US)
+                })
+                assertEquals(oldLabel, label(R.string.ui_language).text)
+                assertEquals(1f, label(R.string.ui_language).alpha, 0f)
+                assertEquals(1f, tab.alpha, 0f)
+            } finally {
+                setAnimationScale(scale)
+            }
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "en-rUS-w412dp-h820dp-mdpi")
+    @Test fun languageCloseButtonDismissesWithoutChangingSelection() {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+            val host = controller.get().graph.uiHost
+            val original = host.languageSettingsState().currentMode
+            showLanguageDialog(host)
+            advanceFrames(32)
+            val dialog = ShadowDialog.getLatestDialog()
+            val close = descendants(dialog.window!!.decorView).single {
+                it.isClickable && it.contentDescription == host.getString(R.string.ui_close)
+            }
+            assertTrue(close.performClick())
+            advanceFrames(32)
+            assertFalse(dialog.isShowing)
+            assertEquals(original, host.languageSettingsState().currentMode)
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "en-rUS-w412dp-h820dp-mdpi")
+    @Test fun languageOptionAnimatesOnPressAndRecoversOnCancel() {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+            showLanguageDialog(controller.get().graph.uiHost)
+            advanceFrames(32)
+            val dialog = ShadowDialog.getLatestDialog()
+            val row = descendants(dialog.window!!.decorView).single { it.isClickable && it.isSelected }
+            val down = android.os.SystemClock.uptimeMillis()
+            fun touch(action: Int) {
+                val event = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, 8f, 8f, 0)
+                row.dispatchTouchEvent(event)
+                event.recycle()
+            }
+            touch(MotionEvent.ACTION_DOWN)
+            advanceFrames(4)
+            assertTrue(row.scaleX in 0f..<1f)
+            touch(MotionEvent.ACTION_CANCEL)
+            advanceFrames(24)
+            assertEquals(1f, row.scaleX, 0.001f)
+            assertTrue(dialog.isShowing)
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "en-rUS")
+    @Test fun languageDialogShowsSystemLanguageAndSelectsOnlyTheExplicitChoice() {
+        val app = RuntimeEnvironment.getApplication()
+        val store = com.andsi.airlyrics.i18n.LanguageSettingsStore
+        val previous = store.getMode(app)
+        fun awaitDismissal(dialog: android.app.Dialog) {
+            val main = shadowOf(Looper.getMainLooper())
+            val deadline = android.os.SystemClock.uptimeMillis() + TimeUnit.SECONDS.toMillis(1)
+            while (dialog.isShowing && android.os.SystemClock.uptimeMillis() < deadline) {
+                main.idleFor(Duration.ofMillis(16))
+            }
+            assertFalse(dialog.isShowing)
+        }
+
+        try {
+            store.setMode(app, store.MODE_ES)
+            Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+                val host = controller.get().graph.uiHost
+                showLanguageDialog(host)
+                val dialog = ShadowDialog.getLatestDialog()
+                val rows = descendants(dialog.window!!.decorView).filter { it.isClickable }.toList()
+                fun labels(row: View) = descendants(row).filterIsInstance<TextView>().map { it.text.toString() }.toList()
+                val system = host.getString(R.string.ui_follow_system)
+                assertTrue(rows.any { labels(it) == listOf(system, host.getString(R.string.ui_english)) })
+                val selected = rows.single { it.isSelected }
+                assertEquals(listOf(host.getString(R.string.ui_spanish)), labels(selected))
+                selected.performClick()
+                awaitDismissal(dialog)
+                assertEquals(store.MODE_ES, store.getMode(app))
+
+                showLanguageDialog(host)
+                val reopened = ShadowDialog.getLatestDialog()
+                val followSystem = descendants(reopened.window!!.decorView).single {
+                    it.isClickable && labels(it) == listOf(system, host.getString(R.string.ui_english))
+                }
+                followSystem.performClick()
+                awaitDismissal(reopened)
+                assertEquals(store.MODE_SYSTEM, store.getMode(app))
+            }
+        } finally {
+            store.setMode(app, previous)
+        }
+    }
+
     @Test fun languageDialogRestoresAndUserDismissDoesNotReopenIt() {
         Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
             showLanguageDialog(controller.get().graph.uiHost)

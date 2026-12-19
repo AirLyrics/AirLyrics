@@ -50,6 +50,7 @@ import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.ThemeAccent
 import com.andsi.airlyrics.design.tokens.AirUiTokens
+import com.andsi.airlyrics.ui.pages.settings.refreshLanguageSummary
 import com.andsi.airlyrics.displayscope.DisplayScopeCapability
 import com.andsi.airlyrics.i18n.LanguageSettingsStore
 import com.andsi.airlyrics.i18n.lyrics.localizedLocalLyricsMeta
@@ -622,7 +623,8 @@ internal class MainActivityUiHost(
             options = listOf(
                 LanguageOptionUiItem(
                     mode = LanguageSettingsStore.MODE_SYSTEM,
-                    title = getString(R.string.ui_follow_system)
+                    title = getString(R.string.ui_follow_system),
+                    subtitle = LanguageSettingsStore.systemLanguageName(this)
                 ),
                 LanguageOptionUiItem(
                     mode = LanguageSettingsStore.MODE_ZH_CN,
@@ -645,7 +647,9 @@ internal class MainActivityUiHost(
     }
 
     override fun setLanguageMode(mode: String) {
+        val sameLanguage = LanguageSettingsStore.matchesCurrentLanguage(this, mode)
         LanguageSettingsStore.setMode(this, mode)
+        if (sameLanguage) refreshLanguageSummary()
     }
 
     override fun areStatusPopupsMuted(): Boolean = AppSettingsStore.areStatusPopupsMuted(this)
@@ -655,16 +659,30 @@ internal class MainActivityUiHost(
         if (muted) graph.feedback.dismiss()
     }
 
+    private var lastLocales = resources.configuration.locales
     private var lastDarkTheme = isDarkTheme()
 
     fun toggleThemeMode() {
         // MainActivity handles uiMode changes without recreation.
         AppNightMode.setDark(this, enabled = !isDarkTheme())
-        onNightModeChanged()
+        onAppearanceConfigurationChanged()
     }
 
-    fun onNightModeChanged() {
+    fun onAppearanceConfigurationChanged() {
         val dark = isDarkTheme()
+        val locales = resources.configuration.locales
+        if (lastLocales != locales) {
+            lastLocales = locales
+            lastDarkTheme = dark
+            appearance.transition(animate = false)
+            if (currentPage == Page.SETTINGS && settingsSubPage == SettingsSubPage.SYSTEM && auxiliaryDialogs.isEmpty()) {
+                graph.uiInvalidator.rebuildCurrentPage(animateContent = false, animateTabs = false)
+                languageTextMotion.reveal()
+            } else {
+                rebuildMainView()
+            }
+            return
+        }
         if (lastDarkTheme == dark) return
         lastDarkTheme = dark
         val settingsHome = currentPage == Page.SETTINGS && settingsSubPage == SettingsSubPage.HOME

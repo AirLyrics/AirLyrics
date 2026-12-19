@@ -130,10 +130,21 @@ object LanguageSettingsStore {
             return context.getString(languageRes)
         }
 
-        val systemLocale = Resources.getSystem().configuration.locales.get(0)
-        val languageRes = languageNameRes(systemLocale)
-        val languageName = context.getString(languageRes)
-        return context.getString(R.string.ui_follow_system) + " · " + languageName
+        return context.getString(R.string.ui_follow_system) + " · " + systemLanguageName(context)
+    }
+
+    internal fun matchesCurrentLanguage(context: Context, mode: String): Boolean {
+        val target = if (mode == MODE_SYSTEM) {
+            Resources.getSystem().configuration.locales[0]
+        } else {
+            Locale.forLanguageTag(mode)
+        }
+        return languageNameRes(target) == languageNameRes(context.resources.configuration.locales[0])
+    }
+
+    internal fun systemLanguageName(context: Context): String {
+        val locale = Resources.getSystem().configuration.locales[0]
+        return context.getString(languageNameRes(locale))
     }
 
     internal fun languageNameRes(locale: Locale): Int {

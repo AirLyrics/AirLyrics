@@ -79,7 +79,8 @@ internal data class LyricsSettingsUiState(
 
 internal data class LanguageOptionUiItem(
     val mode: String,
-    val title: String
+    val title: String,
+    val subtitle: String? = null
 )
 
 internal data class LanguageSettingsUiState(

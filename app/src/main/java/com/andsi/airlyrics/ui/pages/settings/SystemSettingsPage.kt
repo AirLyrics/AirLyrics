@@ -6,7 +6,15 @@ import com.andsi.airlyrics.ui.state.forgetAuxiliaryDialog
 
 import com.andsi.airlyrics.R
 
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import androidx.core.graphics.ColorUtils
+import com.andsi.airlyrics.ui.model.LanguageOptionUiItem
+import com.andsi.airlyrics.ui.theme.colorStroke
+import com.andsi.airlyrics.ui.theme.colorTextMuted
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -69,17 +77,25 @@ private fun statusPopupsMuteCard(activity: MainUiHost): View = with(activity) st
     }
 }
 
+private object LanguageSummary
+
+internal fun MainUiHost.refreshLanguageSummary() {
+    contentContainer?.findViewWithTag<TextView>(LanguageSummary)?.text = languageSettingsState().displayName
+    languageTextMotion.reveal()
+}
+
 private fun languageChoiceCard(activity: MainUiHost): View = with(activity) languageChoiceCard@ {
     return card(activity) {
         setPadding(dp(AirUiTokens.Space.CardH), dp(AirUiTokens.Space.CardV), dp(AirUiTokens.Space.CardH), dp(AirUiTokens.Space.CardV))
         isClickable = true
         isFocusable = true
         enableSoftPressFeedback(AirUiTokens.Motion.DefaultPressScale)
-        setOnClickListener { showLanguageDialog(activity) }
+        setOnClickListener { showLanguageDialog(activity, it) }
 
         val labelView = bigText(activity, getString(R.string.ui_language))
 
         val valueView = TextView(activity).apply {
+            tag = LanguageSummary
             text = languageSettingsState().displayName
             textSize = AirUiTokens.TextSize.Body
             setTextColor(colorText)
@@ -110,7 +126,7 @@ private fun languageChoiceCard(activity: MainUiHost): View = with(activity) lang
     }
 }
 
-internal fun showLanguageDialog(activity: MainUiHost) = with(activity) showLanguageDialog@ {
+internal fun showLanguageDialog(activity: MainUiHost, anchor: View? = null) = with(activity) showLanguageDialog@ {
     if (isAuxiliaryDialogShowing("language")) return@showLanguageDialog
     val languageState = languageSettingsState()
     rememberAuxiliaryDialog("language")
@@ -122,6 +138,12 @@ internal fun showLanguageDialog(activity: MainUiHost) = with(activity) showLangu
         positiveText = null,
         onUserDismiss = { forgetAuxiliaryDialog("language") },
         scrollStateKey = "aux.language.scroll",
+        showCloseButton = true,
+        revealFrom = anchor,
+        onRevealProgress = { progress ->
+            if (selectedMode != null) languageTextMotion.fadeOut(progress)
+        },
+        coordinatedDim = true,
         afterUserDismiss = {
             selectedMode?.let { mode ->
                 setLanguageMode(mode)
@@ -130,17 +152,11 @@ internal fun showLanguageDialog(activity: MainUiHost) = with(activity) showLangu
         },
         body = {
             val selectMode: (String) -> Unit = { mode ->
-                if (mode == languageState.currentMode) {
-                    dialog.dismiss()
-                } else {
-                    // Applying an app locale recreates the Activity. Let the dialog
-                    // finish leaving the old window before triggering recreation.
-                    selectedMode = mode
-                    dialog.dismiss()
-                }
+                selectedMode = mode.takeUnless { it == languageState.currentMode }
+                dialog.dismiss()
             }
             languageState.options.forEach { option ->
-                addLanguageOption(activity, option.title, option.mode, languageState.currentMode, selectMode)
+                addLanguageOption(activity, option, option.mode == languageState.currentMode, selectMode)
             }
         }
     )
@@ -149,36 +165,55 @@ internal fun showLanguageDialog(activity: MainUiHost) = with(activity) showLangu
 
 private fun LinearLayout.addLanguageOption(
     activity: MainUiHost,
-    title: String,
-    mode: String,
-    currentMode: String,
+    option: LanguageOptionUiItem,
+    selected: Boolean,
     onSelect: (String) -> Unit
-) {
-    val selected = mode == currentMode
-    addView(TextView(activity).apply {
-        text = title
-        textSize = AirUiTokens.TextSize.Button
-        typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        val tone = if (selected) AirTonalButtonTone.SELECTED else AirTonalButtonTone.DEFAULT
-        val style = activity.airTonalButtonStyle(tone)
-        setTextColor(style.textColor)
-        setAirStartIcon(
-            host = activity,
-            iconRes = R.drawable.ic_air_check.takeIf { selected },
-            tint = style.textColor
-        )
+) = with(activity) {
+    val vertical = dp(AirUiTokens.Space.Xl)
+    addView(LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(activity.dp(AirUiTokens.Space.Xl + AirUiTokens.Space.Lg), activity.dp(AirUiTokens.Space.ControlV), activity.dp(AirUiTokens.Space.Xl + AirUiTokens.Space.Lg), activity.dp(AirUiTokens.Space.ControlV))
-        val params = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        params.setMargins(0, activity.dp(AirUiTokens.Space.Xxl), 0, 0)
-        layoutParams = params
-        activity.styleAirTonalButton(this, tone)
-        enableSoftPressFeedback(AirUiTokens.Motion.DefaultPressScale)
-        setOnClickListener {
-            onSelect(mode)
+        minimumHeight = dp(AirUiTokens.SettingsPanel.OptionMinHeight)
+        setPadding(0, vertical, 0, vertical)
+        isSelected = selected
+        isFocusable = true
+        val mask = GradientDrawable().apply {
+            cornerRadius = dp(AirUiTokens.Radius.Sm).toFloat()
+            setColor(Color.WHITE)
         }
-    })
+        background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(colorAccentText, 32)), null, mask)
+        addView(LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(activity).apply {
+                text = option.title
+                textSize = 16f
+                setTextColor(if (selected) colorAccentText else colorText)
+                if (selected) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            })
+            option.subtitle?.let { subtitle ->
+                addView(TextView(activity).apply {
+                    text = subtitle
+                    textSize = AirUiTokens.TextSize.BodySmall
+                    setTextColor(colorTextMuted)
+                })
+            }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (selected) {
+            addView(airIconView(R.drawable.ic_air_check, colorAccentText).apply {
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+                marginStart = dp(AirUiTokens.Space.Xl)
+            })
+        }
+        enableSoftPressFeedback()
+        setOnClickListener { onSelect(option.mode) }
+    }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    if (option.subtitle != null) {
+        addView(View(activity).apply {
+            setBackgroundColor(colorStroke)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(AirUiTokens.Stroke.Hairline)).apply {
+            bottomMargin = dp(AirUiTokens.Space.Sm)
+        })
+    }
 }
