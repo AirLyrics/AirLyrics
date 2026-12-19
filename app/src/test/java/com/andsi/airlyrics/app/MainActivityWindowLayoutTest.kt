@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -43,6 +44,109 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityWindowLayoutTest {
+    @Config(sdk = [34], qualifiers = "en-rUS-w412dp-h820dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun bottomDropTracksTouchAndCommitsOnlyOnRelease() = withFrameClock {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+            advanceFrames(4)
+            val host = controller.get().graph.uiHost
+            val row = requireNotNull(host.tabRow)
+            val bar = row.parent as View
+            val highlight = requireNotNull(host.tabHighlight)
+            fun center(page: Page): Float {
+                val slot = host.tabViews.getValue(page).parent as View
+                return row.left + slot.left + (slot.width / 2f)
+            }
+            val media = center(Page.MEDIA)
+            val floating = center(Page.FLOATING)
+            val settings = center(Page.SETTINGS)
+            val y = row.top + row.height / 2f
+            var down = 0L
+            fun touch(action: Int, x: Float) {
+                val now = android.os.SystemClock.uptimeMillis()
+                if (action == MotionEvent.ACTION_DOWN) down = now
+                val event = MotionEvent.obtain(down, now, action, x, y, 0)
+                try {
+                    bar.dispatchTouchEvent(event)
+                } finally {
+                    event.recycle()
+                }
+            }
+            fun dropCenter(): Float {
+                val line = (y.toInt() - highlight.top) * highlight.width
+                val image = pixels(highlight)
+                val xs = (0 until highlight.width).filter { image[line + it] != 0 }
+                return highlight.left + (xs.first() + xs.last() + 1) / 2f
+            }
+            val original = pixels(highlight)
+            touch(MotionEvent.ACTION_DOWN, floating)
+            touch(MotionEvent.ACTION_MOVE, settings)
+            touch(MotionEvent.ACTION_UP, settings)
+            advanceFrames(30)
+            assertEquals(Page.MEDIA, host.currentPage)
+            assertArrayEquals(original, pixels(highlight))
+
+            touch(MotionEvent.ACTION_DOWN, media)
+            touch(MotionEvent.ACTION_MOVE, media + 37f)
+            assertEquals(media + 37f, dropCenter(), 1f)
+            touch(MotionEvent.ACTION_MOVE, settings)
+            advanceFrames(3)
+            assertEquals(Page.MEDIA, host.currentPage)
+            touch(MotionEvent.ACTION_CANCEL, settings)
+            advanceFrames(30)
+            assertEquals(Page.MEDIA, host.currentPage)
+            assertArrayEquals(original, pixels(highlight))
+
+            touch(MotionEvent.ACTION_DOWN, media)
+            touch(MotionEvent.ACTION_MOVE, settings)
+            touch(MotionEvent.ACTION_MOVE, floating + 15f)
+            assertEquals(floating + 15f, dropCenter(), 1f)
+            assertEquals(Page.MEDIA, host.currentPage)
+            touch(MotionEvent.ACTION_UP, floating + 15f)
+            advanceFrames(30)
+            assertEquals(Page.FLOATING, host.currentPage)
+            assertEquals(floating, dropCenter(), 1f)
+            val quick = host.quickFloatingDesiredVisible
+            touch(MotionEvent.ACTION_DOWN, floating)
+            touch(MotionEvent.ACTION_MOVE, media)
+            touch(MotionEvent.ACTION_MOVE, floating)
+            touch(MotionEvent.ACTION_UP, floating)
+            advanceFrames(30)
+            assertEquals(quick, host.quickFloatingDesiredVisible)
+            assertEquals(Page.FLOATING, host.currentPage)
+            touch(MotionEvent.ACTION_DOWN, settings)
+            touch(MotionEvent.ACTION_UP, settings)
+            advanceFrames(10)
+            assertEquals(Page.SETTINGS, host.currentPage)
+            val moving = dropCenter()
+            touch(MotionEvent.ACTION_DOWN, moving)
+            touch(MotionEvent.ACTION_MOVE, moving - 35f)
+            advanceFrames(30)
+            assertEquals(moving - 35f, dropCenter(), 1f)
+            assertEquals(Page.SETTINGS, host.currentPage)
+            touch(MotionEvent.ACTION_MOVE, media)
+            touch(MotionEvent.ACTION_UP, media)
+            advanceFrames(30)
+            assertEquals(Page.MEDIA, host.currentPage)
+            assertArrayEquals(original, pixels(highlight))
+
+            val scale = ValueAnimator.getDurationScale()
+            try {
+                setAnimationScale(0f)
+                touch(MotionEvent.ACTION_DOWN, media)
+                touch(MotionEvent.ACTION_MOVE, settings)
+                assertArrayEquals(original, pixels(highlight))
+                assertEquals(Page.MEDIA, host.currentPage)
+                touch(MotionEvent.ACTION_UP, settings)
+                advanceFrames(14)
+                assertEquals(Page.SETTINGS, host.currentPage)
+                assertTrue(dropCenter() > floating)
+            } finally {
+                setAnimationScale(scale)
+            }
+        }
+    }
+
     @Config(sdk = [34], qualifiers = "en-rUS-w412dp-h820dp-mdpi")
     @Test fun reducedMotionTabSwitchUsesOnlyOpacity() = withFrameClock {
         val originalScale = ValueAnimator.getDurationScale()

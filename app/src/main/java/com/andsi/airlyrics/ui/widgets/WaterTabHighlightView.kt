@@ -49,6 +49,24 @@ class WaterTabHighlightView @JvmOverloads constructor(
         invalidate()
     }
 
+    internal fun grabBounds(x: Float, y: Float): RectF? {
+        if (!hasPosition || !drawn.contains(x, y)) return null
+        val radius = minOf(drawn.width(), drawn.height()) / 2f
+        val dx = (abs(x - drawn.centerX()) - (drawn.width() / 2f - radius)).coerceAtLeast(0f)
+        val dy = (abs(y - drawn.centerY()) - (drawn.height() / 2f - radius)).coerceAtLeast(0f)
+        return if ((dx * dx) + (dy * dy) <= radius * radius) RectF(drawn) else null
+    }
+
+    internal fun dragTo(origin: RectF, dx: Float): Float {
+        stopAnimator()
+        isAnimating = false
+        drawn.set(origin)
+        drawn.offset(dx, 0f)
+        fitInView(drawn)
+        invalidate()
+        return drawn.centerX()
+    }
+
     fun moveTo(
         targetCenterX: Float,
         targetCenterY: Float,

@@ -17,6 +17,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
@@ -37,8 +38,117 @@ import com.andsi.airlyrics.ui.theme.colorTextMuted
 import com.andsi.airlyrics.ui.widgets.WaterTabHighlightView
 import com.andsi.airlyrics.ui.widgets.mainTabInterpolator
 import com.andsi.airlyrics.design.tokens.AirUiTokens
-private class TabBar(context: Context) : FrameLayout(context) {
+
+private class TabBar(private val host: MainUiHost) : FrameLayout(host) {
     var selectionMotion: TabSelectionMotion? = null
+
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var grab: RectF? = null
+    private var downX = 0f
+    private var downY = 0f
+    var dragging = false
+        private set
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                grab = host.tabHighlight?.takeIf { host.tabRow?.orientation == LinearLayout.HORIZONTAL }
+                    ?.let { it.grabBounds(downX - it.left, downY - it.top) }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val origin = grab ?: return false
+                val dx = kotlin.math.abs(event.x - downX)
+                val dy = kotlin.math.abs(event.y - downY)
+                if (maxOf(dx, dy) <= touchSlop) return false
+                if (dy >= dx) {
+                    grab = null
+                    return false
+                }
+                dragging = true
+                parent?.requestDisallowInterceptTouchEvent(true)
+                selectionMotion?.finish()
+                track(origin, event.x)
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> grab = null
+        }
+        return false
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val origin = grab?.takeIf { dragging } ?: return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> track(origin, event.x)
+            MotionEvent.ACTION_UP -> {
+                val target = track(origin, event.x)
+                release(target, event.fromPointer())
+            }
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> release(null)
+        }
+        return true
+    }
+
+    private fun track(origin: RectF, x: Float): Page? {
+        val row = host.tabRow ?: return null
+        val highlight = host.tabHighlight ?: return null
+        val dx = x - downX
+        val motion = ValueAnimator.areAnimatorsEnabled()
+        val center = if (motion) highlight.dragTo(origin, dx) else origin.centerX() + dx
+        val rowX = center + highlight.left - row.left
+        var nearest: Page? = null
+        var distance = Float.MAX_VALUE
+        host.tabViews.forEach { (page, label) ->
+            val slot = label.parent as View
+            val gap = kotlin.math.abs(slot.left + (slot.width / 2f) - rowX)
+            if (gap < distance) {
+                nearest = page
+                distance = gap
+            }
+        }
+        if (motion) tintTabs(nearest.takeIf { distance <= origin.width() / 2f })
+        return nearest
+    }
+
+    private fun tintTabs(page: Page?) {
+        host.tabViews.forEach { (key, label) ->
+            val selected = key == page
+            val color = if (selected) host.colorOnAccent else host.colorTextMuted
+            if (label.currentTextColor != color) {
+                label.setTextColor(color)
+                label.compoundDrawablesRelative.forEach {
+                    it?.setTint(if (selected) host.colorIconOnAccent else color)
+                }
+            }
+        }
+    }
+
+    private fun release(target: Page?, pointer: Boolean = false) {
+        grab = null
+        if (!dragging) return
+        dragging = false
+        parent?.requestDisallowInterceptTouchEvent(false)
+        if (target != null && target != host.currentPage) {
+            val slot = host.tabViews.getValue(target).parent as TabSlot
+            slot.activateFromDrag(pointer)
+        } else {
+            tintTabs(host.currentPage)
+            host.positionTabHighlight(animate = true)
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        release(null)
+    }
+
+    override fun onDetachedFromWindow() {
+        grab = null
+        dragging = false
+        super.onDetachedFromWindow()
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         // Measure the labels first so the match-parent highlight cannot expand the bar.
@@ -88,6 +198,11 @@ private class TabSlot(context: Context) : FrameLayout(context) {
         super.performClick()
     } finally {
         clickDuration = AirUiTokens.Motion.MainTabTouchMs
+    }
+
+    fun activateFromDrag(pointer: Boolean) {
+        clickDuration = if (pointer) AirUiTokens.Motion.MainTabPointerMs else AirUiTokens.Motion.MainTabTouchMs
+        performClick()
     }
 
     fun recordSelection() {
@@ -472,6 +587,7 @@ private fun MainUiHost.highlightBounds(): RectF? {
 }
 
 private fun MainUiHost.positionTabHighlight(animate: Boolean) {
+    if (tabBar?.dragging == true) return
     val bounds = highlightBounds() ?: return
     val highlight = tabHighlight ?: return
     highlight.moveTo(bounds.centerX(), bounds.centerY(), bounds.width(), bounds.height(),
