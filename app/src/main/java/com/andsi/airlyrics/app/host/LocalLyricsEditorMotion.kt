@@ -129,7 +129,6 @@ internal class LocalLyricsEditorMotion(
             val top = hiddenTop + (expandedTop() - hiddenTop) * position
             panel.translationY = top - panel.top
             panel.alpha = (position / 0.5f).coerceIn(0f, 1f)
-            contents.alpha = ((position - 0.1f) / 0.55f).coerceIn(0f, 1f)
         }
     }
 

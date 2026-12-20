@@ -183,7 +183,11 @@ class MainActivityAuxiliaryRecreationTest {
                 val layers = generateSequence<View>(list) { it.parent as? View }.toList()
                 val reveal = awaitRevealFrame(layers)
                 previewVersionLayout(root, "picker-motion-en", settleMs = 0, overlay = list.rootView)
-                previewVersionLayout(root, "picker-en", overlay = list.parent as View)
+                previewVersionLayout(root, "picker-en", settleMs = AirUiTokens.Motion.MenuEnterMs, overlay = list.parent as View)
+                assertEquals(1f, reveal.alpha, 0f)
+                assertEquals(1f, reveal.scaleX, 0f)
+                assertEquals(1f, reveal.scaleY, 0f)
+                assertEquals(0f, reveal.translationY, 0f)
                 assertNull(reveal.clipBounds)
                 selectRelease(list, older.version)
             }
@@ -435,8 +439,8 @@ class MainActivityAuxiliaryRecreationTest {
     private fun awaitRevealFrame(views: List<View>): View {
         repeat(16) {
             views.firstOrNull { view ->
-                val clip = view.clipBounds ?: return@firstOrNull false
-                clip.height() in 1 until view.height
+                view.alpha > 0f && view.alpha < 1f &&
+                    view.scaleX != 1f && view.scaleY != 1f
             }?.let { return it }
             ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
         }

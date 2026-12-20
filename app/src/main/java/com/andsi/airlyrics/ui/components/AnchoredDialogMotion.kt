@@ -36,7 +36,11 @@ internal class AnchoredDialogMotion(
     private val iconAnchor = anchor is ImageButton && anchor.background == null
     private val cardAnchor = anchor is ViewGroup
     private val enterMs = if (cardAnchor) AirUiTokens.Motion.MenuEnterMs else 180L
-    private val exitMs = if (cardAnchor) 350L else AirUiTokens.Motion.InputDialogExitMs
+    private val exitMs = when {
+        cardAnchor -> 350L
+        iconAnchor -> 200L
+        else -> AirUiTokens.Motion.InputDialogExitMs
+    }
     private var progress = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f
     private var origin: Rect? = null
     private val screenPosition = IntArray(2)
