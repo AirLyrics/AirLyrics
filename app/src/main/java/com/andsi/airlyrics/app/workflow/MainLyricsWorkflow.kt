@@ -113,12 +113,12 @@ internal class MainLyricsWorkflow(
     fun setUsePlayerOffset(enabled: Boolean) {
         val media = graph.viewModel.currentMediaInfo() ?: return
         LyricsOffsetStore.setUsePlayerOffset(activity, media.sourcePackage, enabled)
-        graph.floatingController.applyLyricsOffset(LyricsOffsetStore.getOffsetMs(activity, media))
+        graph.floatingController.applyLyricsOffset(LyricsOffsetStore.getOffsetMs(activity, media.toSongIdentity(), media.sourcePackage))
     }
 
     fun currentLyricsOffsetMs(): Long? {
         val media = graph.viewModel.currentMediaInfo() ?: return null
-        return LyricsOffsetStore.getOffsetMs(activity, media)
+        return LyricsOffsetStore.getOffsetMs(activity, media.toSongIdentity(), media.sourcePackage)
     }
 
     fun beginOffsetEdit(): ((Long) -> Unit)? {
@@ -129,14 +129,14 @@ internal class MainLyricsWorkflow(
             if (media.sourcePackage != target.sourcePackage) return@apply
             if (player != usesPlayerOffset()) return@apply
             if (!player && !media.toSongIdentity().matchesRecording(target.toSongIdentity())) return@apply
-            val saved = LyricsOffsetStore.setOffsetMs(activity, media, offsetMs)
+            val saved = LyricsOffsetStore.setOffsetMs(activity, media.toSongIdentity(), offsetMs, media.sourcePackage)
             graph.floatingController.applyLyricsOffset(saved)
         }
     }
 
     fun resetLyricsOffsetForCurrentMedia(): Boolean {
         val media = graph.viewModel.currentMediaInfo() ?: return false
-        LyricsOffsetStore.resetOffset(activity, media)
+        LyricsOffsetStore.resetOffset(activity, media.toSongIdentity(), media.sourcePackage)
         graph.floatingController.applyLyricsOffset(0L)
         return true
     }

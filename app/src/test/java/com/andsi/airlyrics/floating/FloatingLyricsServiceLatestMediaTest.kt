@@ -43,6 +43,7 @@ import com.andsi.airlyrics.media.MediaRules
 import com.andsi.airlyrics.media.SongField
 import com.andsi.airlyrics.media.MediaSourceStore
 import com.andsi.airlyrics.media.displayText
+import com.andsi.airlyrics.media.toSongIdentity
 import com.andsi.airlyrics.media.model.CurrentMediaInfo
 import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
 import com.andsi.airlyrics.settings.store.LyricsOffsetStore
@@ -332,7 +333,7 @@ class FloatingLyricsServiceLatestMediaTest {
             .get()
         LyricsOffsetStore.setUsePlayerOffset(context, SOURCE_PACKAGE, true)
         try {
-            LyricsOffsetStore.adjustOffsetMs(context, first, -500L)
+            LyricsOffsetStore.adjustOffsetMs(context, first.toSongIdentity(), -500L, first.sourcePackage)
             assertTrue(service.showLyrics(manual = true))
             assertTrue(service.applyCurrentMediaInfo(first))
             service.callbackDispatcher.takeDelivery()()
@@ -341,7 +342,7 @@ class FloatingLyricsServiceLatestMediaTest {
             assertEquals(500L, service.renderer.getEstimatedPositionMs())
             assertEquals("early", requireNotNull(service.lyricsView).text.toString())
         } finally {
-            LyricsOffsetStore.resetOffset(context, first)
+            LyricsOffsetStore.resetOffset(context, first.toSongIdentity(), first.sourcePackage)
             LyricsOffsetStore.setUsePlayerOffset(context, SOURCE_PACKAGE, false)
         }
     }

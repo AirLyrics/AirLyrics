@@ -3,6 +3,7 @@ package com.andsi.airlyrics.settings.store
 import android.content.Context
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.media.model.CurrentMediaInfo
+import com.andsi.airlyrics.media.toSongIdentity
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -16,20 +17,20 @@ class LyricsOffsetStoreTest : SettingsStoreTestBase() {
     fun playerOffsetIsIsolatedAndSurvivesSwitchingBackToSongMode() {
         val radio = CurrentMediaInfo.Empty.copy(sourcePackage = "radio", title = "First")
         val other = radio.copy(sourcePackage = "local")
-        LyricsOffsetStore.adjustOffsetMs(context, radio, 500L)
+        LyricsOffsetStore.adjustOffsetMs(context, radio.toSongIdentity(), 500L, radio.sourcePackage)
         LyricsOffsetStore.setUsePlayerOffset(context, "radio", true)
-        assertEquals(0L, LyricsOffsetStore.getOffsetMs(context, radio))
-        assertEquals(-300_000L, LyricsOffsetStore.adjustOffsetMs(context, radio, -400_000L))
-        assertEquals(-300_000L, LyricsOffsetStore.getOffsetMs(context, radio.copy(title = "Second")))
-        assertEquals(500L, LyricsOffsetStore.getOffsetMs(context, other))
+        assertEquals(0L, LyricsOffsetStore.getOffsetMs(context, radio.toSongIdentity(), radio.sourcePackage))
+        assertEquals(-300_000L, LyricsOffsetStore.adjustOffsetMs(context, radio.toSongIdentity(), -400_000L, radio.sourcePackage))
+        assertEquals(-300_000L, LyricsOffsetStore.getOffsetMs(context, radio.copy(title = "Second").toSongIdentity(), radio.sourcePackage))
+        assertEquals(500L, LyricsOffsetStore.getOffsetMs(context, other.toSongIdentity(), other.sourcePackage))
         LyricsOffsetStore.setUsePlayerOffset(context, "local", true)
-        assertEquals(0L, LyricsOffsetStore.getOffsetMs(context, other))
+        assertEquals(0L, LyricsOffsetStore.getOffsetMs(context, other.toSongIdentity(), other.sourcePackage))
         LyricsOffsetStore.setUsePlayerOffset(context, "radio", false)
-        assertEquals(500L, LyricsOffsetStore.getOffsetMs(context, radio))
+        assertEquals(500L, LyricsOffsetStore.getOffsetMs(context, radio.toSongIdentity(), radio.sourcePackage))
         LyricsOffsetStore.setUsePlayerOffset(context, "radio", true)
-        assertEquals(-300_000L, LyricsOffsetStore.getOffsetMs(context, radio))
-        LyricsOffsetStore.resetOffset(context, radio)
-        assertEquals(0L, LyricsOffsetStore.getOffsetMs(context, radio))
+        assertEquals(-300_000L, LyricsOffsetStore.getOffsetMs(context, radio.toSongIdentity(), radio.sourcePackage))
+        LyricsOffsetStore.resetOffset(context, radio.toSongIdentity(), radio.sourcePackage)
+        assertEquals(0L, LyricsOffsetStore.getOffsetMs(context, radio.toSongIdentity(), radio.sourcePackage))
     }
 
     @Test

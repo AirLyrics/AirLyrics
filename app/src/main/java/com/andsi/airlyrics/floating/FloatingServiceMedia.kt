@@ -80,7 +80,7 @@ internal fun FloatingLyricsService.applyCurrentMediaInfo(media: CurrentMediaInfo
     syncHandler.removeCallbacks(mediaRestoreRunnable)
     mediaRestoreAttempt = 0
 
-    renderer.setLyricsOffset(LyricsOffsetStore.getOffsetMs(this, media))
+    renderer.setLyricsOffset(LyricsOffsetStore.getOffsetMs(this, media.toSongIdentity(), media.sourcePackage))
     renderer.updateSpicyPlayback()
     reevaluateAutoHide()
 

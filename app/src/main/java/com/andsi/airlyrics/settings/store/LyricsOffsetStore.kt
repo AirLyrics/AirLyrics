@@ -3,8 +3,6 @@ package com.andsi.airlyrics.settings.store
 import android.content.Context
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.core.prefs.prefs
-import com.andsi.airlyrics.media.model.CurrentMediaInfo
-import com.andsi.airlyrics.media.toSongIdentity
 import java.util.Locale
 
 object LyricsOffsetStore {
@@ -21,33 +19,12 @@ object LyricsOffsetStore {
         if (sourcePackage.isNotBlank()) store(context).setBoolean("use_player_offset_$sourcePackage", enabled)
     }
 
-    private fun playerKey(media: CurrentMediaInfo) = "player_offset_ms_${media.sourcePackage}"
+    private fun playerKey(sourcePackage: String) = "player_offset_ms_$sourcePackage"
 
-    fun getOffsetMs(context: Context, media: CurrentMediaInfo): Long =
-        if (usesPlayerOffset(context, media.sourcePackage)) store(context).getLong(playerKey(media), 0L)
-        else getOffsetMs(context, media.toSongIdentity())
-
-    fun setOffsetMs(context: Context, media: CurrentMediaInfo, offsetMs: Long): Long {
-        if (!usesPlayerOffset(context, media.sourcePackage)) {
-            return setOffsetMs(context, media.toSongIdentity(), offsetMs)
+    fun getOffsetMs(context: Context, identity: SongIdentity, sourcePackage: String = ""): Long {
+        if (usesPlayerOffset(context, sourcePackage)) {
+            return store(context).getLong(playerKey(sourcePackage), 0L)
         }
-        val offset = offsetMs.coerceIn(-MAX_OFFSET_MS, MAX_OFFSET_MS)
-        store(context).setLong(playerKey(media), offset)
-        return offset
-    }
-
-    fun adjustOffsetMs(context: Context, media: CurrentMediaInfo, deltaMs: Long): Long =
-        setOffsetMs(context, media, getOffsetMs(context, media) + deltaMs)
-
-    fun resetOffset(context: Context, media: CurrentMediaInfo) {
-        if (usesPlayerOffset(context, media.sourcePackage)) {
-            store(context).edit { remove(playerKey(media)) }
-        } else {
-            resetOffset(context, media.toSongIdentity())
-        }
-    }
-
-    fun getOffsetMs(context: Context, identity: SongIdentity): Long {
         if (identity.title.isBlank()) return 0L
         val preferences = store(context)
         val exactKey = offsetKey(identity)
@@ -83,9 +60,13 @@ object LyricsOffsetStore {
         return 0L
     }
 
-    fun setOffsetMs(context: Context, identity: SongIdentity, offsetMs: Long): Long {
-        if (identity.title.isBlank()) return 0L
+    fun setOffsetMs(context: Context, identity: SongIdentity, offsetMs: Long, sourcePackage: String = ""): Long {
         val safeOffset = offsetMs.coerceIn(-MAX_OFFSET_MS, MAX_OFFSET_MS)
+        if (usesPlayerOffset(context, sourcePackage)) {
+            store(context).setLong(playerKey(sourcePackage), safeOffset)
+            return safeOffset
+        }
+        if (identity.title.isBlank()) return 0L
         val exactKey = offsetKey(identity)
         val weakKey = weakOffsetKey(identity)
         store(context).edit {
@@ -95,12 +76,16 @@ object LyricsOffsetStore {
         return safeOffset
     }
 
-    fun adjustOffsetMs(context: Context, identity: SongIdentity, deltaMs: Long): Long {
-        val current = getOffsetMs(context, identity)
-        return setOffsetMs(context, identity, current + deltaMs)
+    fun adjustOffsetMs(context: Context, identity: SongIdentity, deltaMs: Long, sourcePackage: String = ""): Long {
+        val current = getOffsetMs(context, identity, sourcePackage)
+        return setOffsetMs(context, identity, current + deltaMs, sourcePackage)
     }
 
-    fun resetOffset(context: Context, identity: SongIdentity) {
+    fun resetOffset(context: Context, identity: SongIdentity, sourcePackage: String = "") {
+        if (usesPlayerOffset(context, sourcePackage)) {
+            store(context).edit { remove(playerKey(sourcePackage)) }
+            return
+        }
         if (identity.title.isBlank()) return
         store(context).edit {
             remove(offsetKey(identity))

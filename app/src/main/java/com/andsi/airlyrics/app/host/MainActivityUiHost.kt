@@ -65,6 +65,7 @@ import com.andsi.airlyrics.media.mediaArtwork
 import com.andsi.airlyrics.media.mediaArtworkRefreshKey
 import com.andsi.airlyrics.media.resolveMediaSongMetadata
 import com.andsi.airlyrics.media.displayText
+import com.andsi.airlyrics.media.toSongIdentity
 import com.andsi.airlyrics.settings.store.AppSettingsStore
 import com.andsi.airlyrics.settings.store.DisplayScopeStore
 import com.andsi.airlyrics.settings.store.FloatingColorSwatchStore
@@ -556,7 +557,7 @@ internal class MainActivityUiHost(
 
     override fun currentLyricsState(): CurrentLyricsUiState {
         val media = graph.viewModel.currentMediaInfo()
-        val offsetMs = media?.let { LyricsOffsetStore.getOffsetMs(this, it) } ?: 0L
+        val offsetMs = media?.let { LyricsOffsetStore.getOffsetMs(this, it.toSongIdentity(), it.sourcePackage) } ?: 0L
         val localInfo = media?.let {
             LyricsStorage.readLyricsTextInfo(
                 context = this,
