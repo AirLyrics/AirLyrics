@@ -165,9 +165,9 @@ class LyricsSourcesSheet : DialogFragment() {
                     view.alpha = alpha
                     view.translationY = dp(6) * (1f - alpha)
                 }
-                reveal(heading, 310f, 100f)
-                reveal(footer, 320f, 100f)
-                rows.forEachIndexed { index, row -> reveal(row, 300f + minOf(index, 2) * 30f, 90f) }
+                reveal(heading, 225f, 110f)
+                reveal(footer, 285f, 110f)
+                rows.forEachIndexed { index, row -> reveal(row, 250f + minOf(index, 3) * 30f, 90f) }
             },
             onDim = { p -> windowDialog.window?.setDimAmount(0.6f * p) },
             onCancel = ::requestClose,

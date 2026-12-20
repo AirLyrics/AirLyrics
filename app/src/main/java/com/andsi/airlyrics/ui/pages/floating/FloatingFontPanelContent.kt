@@ -185,10 +185,22 @@ internal class FloatingFontPanelContent(
         }
         scrollParent()?.scrollTo(0, 0)
         if (animate && canAnimateFloatingControl()) {
-            alpha = .85f
-            animate().alpha(1f).setDuration(AirUiTokens.Motion.LayoutChangeMs)
-                .setInterpolator(floatingPanelEaseOut).start()
-        } else alpha = 1f
+            if (alpha == 1f && translationX == 0f) {
+                val direction = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
+                translationX = host.dp(8).toFloat() * direction * if (font == null && collection == null) -1 else 1
+                alpha = 0.72f
+                scaleX = 0.99f
+                scaleY = 0.99f
+            }
+            animate().alpha(1f).translationX(0f).scaleX(1f).scaleY(1f)
+                .setDuration(240L).setInterpolator(floatingPanelEaseOut).start()
+        } else {
+            animate().cancel()
+            alpha = 1f
+            scaleX = 1f
+            scaleY = 1f
+            translationX = 0f
+        }
     }
 
     private fun renderList() {

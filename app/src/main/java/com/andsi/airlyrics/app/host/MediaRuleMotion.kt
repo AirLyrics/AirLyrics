@@ -8,8 +8,8 @@ import android.view.ViewGroup
 import androidx.core.animation.doOnEnd
 import androidx.core.view.doOnDetach
 import androidx.core.view.doOnPreDraw
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.design.tokens.AirUiTokens
-import com.andsi.airlyrics.ui.components.floatingPanelEaseOut
 
 internal class MediaRuleMotion(private val panel: ViewGroup) {
     private var running: ValueAnimator? = null
@@ -40,7 +40,7 @@ internal class MediaRuleMotion(private val panel: ViewGroup) {
             addTarget(scroll)
             addTarget(panel)
             duration = durationMs
-            interpolator = floatingPanelEaseOut
+            interpolator = EntranceMotion.ease
         }
         TransitionManager.beginDelayedTransition(root, bounds)
         update()
@@ -52,17 +52,23 @@ internal class MediaRuleMotion(private val panel: ViewGroup) {
             val fades = entering.filter { it.isShown && it !== to }
             running = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = durationMs
-                interpolator = floatingPanelEaseOut
+                interpolator = EntranceMotion.ease
                 addUpdateListener {
                     val progress = it.animatedFraction
                     val distance = offset * (1f - progress)
                     to?.translationY = distance
                     val opacity = minOf(progress, (1f - kotlin.math.abs(distance) / clearance).coerceAtLeast(0f))
-                    for (view in fades) view.alpha = opacity
+                    for (view in fades) {
+                        view.alpha = ((opacity - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                        view.translationY = (1f - view.alpha) * panel.resources.displayMetrics.density * 6f
+                    }
                 }
                 doOnEnd {
                     to?.translationY = 0f
-                    for (view in fades) view.alpha = 1f
+                    for (view in fades) {
+                        view.alpha = 1f
+                        view.translationY = 0f
+                    }
                     running = null
                 }
                 start()

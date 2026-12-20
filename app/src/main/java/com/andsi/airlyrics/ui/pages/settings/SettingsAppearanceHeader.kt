@@ -581,6 +581,7 @@ private class SettingsAppearanceHeader(
         pickerProgress = progress
         pickerContainer.visibility = if (progress == 0f && pickerTarget == 0f) GONE else VISIBLE
         pickerContent.alpha = AppearancePanelMotion.contentAlpha(progress)
+        pickerContent.translationY = -resources.displayMetrics.density * 6f * (1f - pickerContent.alpha)
         syncInteractiveContent()
         pickerContainer.requestLayout()
         invalidate()

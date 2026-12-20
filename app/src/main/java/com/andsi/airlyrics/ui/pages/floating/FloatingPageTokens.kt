@@ -17,10 +17,10 @@ internal object FloatingPageTokens {
     const val PANEL_POINTER_MS = 280L
     const val PANEL_KEYBOARD_MS = 210L
     const val PANEL_FADE_MS = 150L
-    const val PREVIEW_EXPAND_MS = 250L
-    const val PREVIEW_COLLAPSE_MS = 180L
+    const val PREVIEW_EXPAND_MS = 280L
+    const val PREVIEW_COLLAPSE_MS = 200L
     const val PREVIEW_FADE_MS = 170L
-    const val PREVIEW_SLIDE_Y_DP = 8
+    const val PREVIEW_SLIDE_Y_DP = 6
     const val PREVIEW_LOOP_START_DELAY_MS = 600L
     const val PREVIEW_LOOP_INTERVAL_MS = 3_200L
     const val PREVIEW_CLASSIC_FILL_MS = 2_800L

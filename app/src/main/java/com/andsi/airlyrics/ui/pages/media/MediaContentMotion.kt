@@ -32,7 +32,7 @@ internal class MediaStatusMotion(
     private val host: MainUiHost,
     private val view: TextView,
     private var playing: Boolean? = null,
-    private val textFadeFloor: Float = 0.8f,
+    private val textFadeFloor: Float = 0.72f,
 ) {
     private var shownText = view.text.toString()
     private var foregroundOverride: Int? = null
@@ -363,7 +363,7 @@ internal class MediaArtworkSwap(
         motionState.presented(key, next.bitmap())
         val old = if (incoming != null) current else null
         val rise = host.dp(6).toFloat()
-        val overshoot = OvershootInterpolator(1.55f)
+        val overshoot = OvershootInterpolator(1.1f)
         val running = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = AirUiTokens.Motion.MediaArtworkSwapMs
             interpolator = LinearInterpolator()
@@ -372,7 +372,7 @@ internal class MediaArtworkSwap(
                 val fraction = animation.animatedValue as Float
                 val spring = overshoot.getInterpolation(fraction)
                 val fade = outCubic(fraction / 0.48f)
-                next.scaleX = 0.86f + 0.14f * spring
+                next.scaleX = 0.94f + 0.06f * spring
                 next.scaleY = next.scaleX
                 next.translationY = rise * (1f - spring)
                 next.alpha = fade
@@ -429,8 +429,8 @@ internal class MediaArtworkSwap(
 
     private fun prepareEntrance(view: ImageView) {
         view.alpha = 0f
-        view.scaleX = 0.86f
-        view.scaleY = 0.86f
+        view.scaleX = 0.94f
+        view.scaleY = 0.94f
         view.translationY = host.dp(6).toFloat()
     }
 

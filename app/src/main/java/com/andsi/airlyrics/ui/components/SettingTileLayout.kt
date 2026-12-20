@@ -21,6 +21,7 @@ import androidx.core.graphics.withTranslation
 import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import com.andsi.airlyrics.design.tokens.AirUiTokens
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.ui.model.FloatingSettingTile
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.colorAccent
@@ -157,13 +158,16 @@ internal class SettingTileLayout(host: MainUiHost, item: FloatingSettingTile) : 
         val label = hintLabel
         stopHintScroll()
         label.animate().cancel()
-        if (animateReplacement && hintLayer.isVisible && label.text.isNotEmpty()) {
+        if (animateReplacement && hintLayer.isVisible && label.text.isNotEmpty() && ValueAnimator.areAnimatorsEnabled()) {
             label.animate().alpha(0f).setDuration(120L).withEndAction {
                 replaceHintText(next)
-                label.animate().alpha(1f).setDuration(180L).withEndAction(::startHintScroll).start()
+                label.translationY = 4f * resources.displayMetrics.density
+                label.animate().translationY(0f).alpha(1f).setDuration(160L)
+                    .setInterpolator(EntranceMotion.ease).withEndAction(::startHintScroll).start()
             }.start()
         } else {
             label.alpha = 1f
+            label.translationY = 0f
             replaceHintText(next)
             startHintScroll()
         }

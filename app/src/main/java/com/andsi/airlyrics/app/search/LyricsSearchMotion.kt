@@ -3,6 +3,7 @@ package com.andsi.airlyrics.app.search
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -95,8 +96,9 @@ internal class LyricsSearchReveal(
             return
         }
         val running = ValueAnimator.ofFloat(progress, target).apply {
-            duration = (durationMs * distance).roundToInt().toLong().coerceAtLeast(50L)
-            interpolator = if (next) PathInterpolator(0.2f, 0f, 0f, 1f)
+            val fullDuration = if (next) durationMs else minOf(200L, durationMs)
+            duration = (fullDuration * distance).roundToInt().toLong().coerceAtLeast(50L)
+            interpolator = if (next) EntranceMotion.ease
                 else PathInterpolator(0.4f, 0f, 1f, 1f)
             addUpdateListener { animation ->
                 if (animator !== animation) return@addUpdateListener
@@ -155,8 +157,9 @@ internal class LyricsSearchReveal(
             params.bottomMargin = margin
             slot.layoutParams = params
         }
-        content.alpha = segment(progress, alphaStart, 1f)
-        content.translationY = slidePx * (1f - progress)
+        val reveal = segment(progress, alphaStart, 1f)
+        content.alpha = (reveal * 1.6f).coerceAtMost(1f)
+        content.translationY = slidePx * (1f - reveal)
     }
 
     private fun settle() {
@@ -644,7 +647,7 @@ internal class LyricsSearchPaneMotion(
         val (position, resultsAlpha, previewAlpha) = if (previewSelected) RESTING_PREVIEW else RESTING_RESULTS
         val spatial = !reduced && element?.destination != null
         val exiting = segment(fraction, 0f, if (spatial) 0.3f else 0.5f)
-        val entering = segment(fraction, 0.5f, 1f)
+        val entering = segment(fraction, 0.5f, if (spatial) 0.90f else 1f)
         return Pose(
             mix(start.position, position, fraction),
             mix(start.resultsAlpha, resultsAlpha, if (previewSelected) exiting else entering),

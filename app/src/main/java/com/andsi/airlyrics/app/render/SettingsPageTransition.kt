@@ -31,6 +31,7 @@ import androidx.core.view.allViews
 import androidx.core.view.doOnPreDraw
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.design.tokens.AirUiTokens.Motion
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.navigation.SettingsNavigation
 import com.andsi.airlyrics.ui.navigation.SettingsNavigationDirection
@@ -45,7 +46,7 @@ import kotlin.math.roundToLong
 // Motion Prompt #137 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#137
 // Motion Prompt #005 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#005
 internal class SettingsPageTransition {
-    private val enterEase = PathInterpolator(0.2f, 0f, 0f, 1f)
+    private val enterEase = EntranceMotion.ease
     private val exitEase = DecelerateInterpolator(1.15f)
     private var animator: ValueAnimator? = null
     private var outgoing: View? = null
@@ -63,10 +64,10 @@ internal class SettingsPageTransition {
         dp: (Int) -> Int
     ) {
         val firstLevel = route.depth == 1
-        val durationMs = if (firstLevel) 210L else 190L
-        val exitMs = if (firstLevel) 155L else 140L
-        val retreat = dp(if (firstLevel) 10 else 8).toFloat()
-        val entrance = dp(if (firstLevel) 24 else 20).toFloat()
+        val durationMs = 240L
+        val exitMs = 120L
+        val retreat = dp(8).toFloat()
+        val entrance = retreat
         val recessedScale = if (firstLevel) 0.985f else 0.99f
         val forward = if (container.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1f else 1f
         val pushing = route.direction == SettingsNavigationDirection.PUSH
@@ -84,6 +85,7 @@ internal class SettingsPageTransition {
             }
         }
 
+        val outgoingStartAlpha = outgoing.alpha
         val outgoingStartX = outgoing.translationX
         val outgoingStartScale = outgoing.scaleX
         val outgoingEndX = if (pushing) -forward * retreat else forward * entrance
@@ -124,6 +126,7 @@ internal class SettingsPageTransition {
                 val enter = enterEase.getInterpolation((elapsed / durationMs).coerceIn(0f, 1f))
                 reveal(exit)
                 if (elapsed < exitMs) {
+                    outgoing.alpha = outgoingStartAlpha * (1f - exit)
                     outgoing.translationX = outgoingStartX + (outgoingEndX - outgoingStartX) * exit
                     val scale = outgoingStartScale + (outgoingEndScale - outgoingStartScale) * exit
                     outgoing.scaleX = scale

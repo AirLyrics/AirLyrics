@@ -19,6 +19,22 @@ import org.robolectric.shadows.ShadowChoreographer
 class SavedLyricsSelectionMotionTest {
     @After fun cleanup() { ShadowChoreographer.setPaused(false) }
 
+    @Test fun disablingMotionSettlesAnInFlightRevealImmediately() {
+        Robolectric.buildActivity(Activity::class.java).setup().visible().use { controller ->
+            val owner = controller.get().window.decorView
+            ShadowChoreographer.setPaused(true)
+            assertTrue(owner.isAttachedToWindow)
+            var rendered = 0f
+            val motion = SavedLyricsSelectionMotion(owner, 0f) { rendered = it }
+            motion.moveTo(1f)
+            motion.moveTo(1f, animate = false)
+            assertEquals(1f, rendered, 0f)
+            motion.moveTo(0f, animate = false)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(0f, rendered, 0f)
+        }
+    }
+
     @Test fun reversalStartsAtCurrentProgressAndDetachSettlesAtTarget() {
         ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))

@@ -10,7 +10,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.animation.LinearInterpolator
-import android.view.animation.PathInterpolator
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.graphics.ColorUtils
@@ -83,7 +83,7 @@ internal class LyricsPreviewCopyButton(
             interpolator = LinearInterpolator()
             addUpdateListener {
                 val time = it.animatedFraction
-                checkProgress = start + (target - start) * EASE_OUT.getInterpolation(time)
+                checkProgress = start + (target - start) * EntranceMotion.ease.getInterpolation(time)
                 if (burst) burstProgress = time
                 invalidate()
             }
@@ -98,7 +98,7 @@ internal class LyricsPreviewCopyButton(
         canvas.save()
         canvas.translate(centerX, centerY)
         drawIcon(canvas, copyIcon, 1f - checkProgress, 1f - 0.06f * checkProgress)
-        drawIcon(canvas, checkIcon, checkProgress, 0.90f + 0.10f * checkProgress)
+        drawIcon(canvas, checkIcon, checkProgress, 0.94f + 0.06f * checkProgress)
         if (burstProgress > 0f && burstProgress < 1f) drawBurst(canvas, burstProgress)
         canvas.restore()
     }
@@ -113,7 +113,7 @@ internal class LyricsPreviewCopyButton(
     }
 
     private fun drawBurst(canvas: Canvas, time: Float) {
-        val travel = 0.48f + 0.52f * EASE_OUT.getInterpolation(time)
+        val travel = 0.48f + 0.52f * EntranceMotion.ease.getInterpolation(time)
         val opacity = (time / 0.12f).coerceAtMost(1f) * ((1f - time) / 0.68f).coerceAtMost(1f)
         sparkPaint.alpha = (opacity * 230f).roundToInt()
         for (spark in SPARKS) {
@@ -152,7 +152,6 @@ internal class LyricsPreviewCopyButton(
     private companion object {
         const val BURST_MS = 260L
         const val RESTORE_MS = 150L
-        val EASE_OUT = PathInterpolator(0.23f, 1f, 0.32f, 1f)
         val SPARKS = listOf(
             Spark(-17f, -11f, ray = true), Spark(-5f, -20f),
             Spark(12f, -16f, ray = true), Spark(20f, -4f),

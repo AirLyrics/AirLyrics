@@ -16,7 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.LinearInterpolator
-import android.view.animation.PathInterpolator
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -258,7 +258,7 @@ internal class LyricsSourcePages(
                 val offset = if (spatial) oldX[source]?.minus(x) ?: 0f else 0f
                 label to offset
             }
-            val ease = AccelerateDecelerateInterpolator()
+            val ease = EntranceMotion.ease
             fun draw(fraction: Float) {
                 val travel = ease.getInterpolation(fraction)
                 var added = 0
@@ -266,12 +266,12 @@ internal class LyricsSourcePages(
                     label.translationX = offset * (1f - travel)
                     val alpha = oldAlpha[sources[index]]
                     if (alpha == null && spatial) {
-                        val delay = added++ * Motion.SearchStaggerMs
+                        val delay = EntranceMotion.stagger(added++).coerceAtMost(90L)
                         val elapsed = (fraction - 0.5f) * Motion.SearchReorderMs
                         val fade = (Motion.SearchReorderMs / 2f - delay).coerceAtLeast(1f)
                         val enter = if (fraction == 1f) 1f else ((elapsed - delay) / fade).coerceIn(0f, 1f)
                         label.alpha = enter
-                        label.scaleX = 0.8f + (0.2f * enter)
+                        label.scaleX = 0.92f + (0.08f * enter)
                     } else {
                         val start = alpha ?: 0f
                         label.alpha = start + ((1f - start) * fraction)
@@ -483,7 +483,7 @@ internal class LyricsSourcePages(
             })
         }
         private val rows = Rows()
-        private val reorder = ResultRowAnimator()
+        private val reorder = ResultRowAnimator(dp(8).toFloat())
         private var fadeFrame: Runnable? = null
 
         fun previewAnchor(key: SearchPreviewRowKey): SearchPreviewAnchor? {
@@ -876,13 +876,16 @@ internal class LyricsSourcePages(
                 if (shownResult !== result || !frame.isShown || blocksInteraction) return@doOnPreDraw
                 val first = (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
                 if (first == RecyclerView.NO_POSITION) return@doOnPreDraw
-                for (index in 0 until 4) {
+                for (index in 0 until list.childCount) {
                     val row = list.findViewHolderForAdapterPosition(first + index)?.itemView ?: continue
                     row.animate().cancel()
                     row.alpha = 0f
                     row.translationY = dp(8).toFloat()
-                    row.animate().alpha(1f).translationY(0f).setStartDelay(index * 34L)
-                        .setDuration(190).setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f)).start()
+                    row.scaleX = 0.98f
+                    row.scaleY = 0.98f
+                    row.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                        .setStartDelay(EntranceMotion.stagger(index))
+                        .setDuration(190).setInterpolator(EntranceMotion.ease).start()
                 }
             }
         }
@@ -929,27 +932,32 @@ internal class LyricsSourcePages(
             val nextView = if (next == SourceVisual.LOADING) loading else message
             val previousView = if (previous == SourceVisual.LOADING) loading else message
             if (animate && previous != SourceVisual.RESULTS && previous != SourceVisual.IDLE && previousView !== nextView) {
+                if (!nextView.isVisible) {
+                    nextView.alpha = 0f
+                    nextView.scaleX = 0.98f
+                    nextView.scaleY = 0.98f
+                    nextView.translationY = dp(8).toFloat()
+                }
                 nextView.visibility = VISIBLE
-                nextView.alpha = 0f
-                nextView.translationY = dp(8).toFloat()
                 previousView.visibility = VISIBLE
-                previousView.alpha = 1f
-                previousView.animate().alpha(0f).setDuration(90).withEndAction {
+                previousView.animate().setStartDelay(0).alpha(0f).setDuration(90).withEndAction {
                     if (visual == next) previousView.visibility = GONE
                 }.start()
-                nextView.animate().alpha(1f).translationY(0f).setStartDelay(25)
-                    .setDuration(175).setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f)).start()
+                nextView.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setStartDelay(25)
+                    .setDuration(175).setInterpolator(EntranceMotion.ease).start()
             } else {
                 loading.visibility = if (next == SourceVisual.LOADING) VISIBLE else GONE
                 message.visibility = if (next == SourceVisual.LOADING) GONE else VISIBLE
                 nextView.alpha = 1f
+                nextView.scaleX = 1f
+                nextView.scaleY = 1f
                 nextView.translationY = 0f
             }
             if (previous == SourceVisual.RESULTS && animate) {
                 status.alpha = 0f
                 status.translationY = dp(8).toFloat()
                 status.animate().alpha(1f).translationY(0f).setDuration(180)
-                    .setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f)).start()
+                    .setInterpolator(EntranceMotion.ease).start()
             } else {
                 status.alpha = 1f
                 status.translationY = 0f
@@ -964,6 +972,8 @@ internal class LyricsSourcePages(
             for (index in 0 until list.childCount) {
                 list.getChildAt(index).apply {
                     animate().cancel()
+                    scaleX = 1f
+                    scaleY = 1f
                     alpha = 1f
                     translationY = 0f
                 }
@@ -976,6 +986,10 @@ internal class LyricsSourcePages(
             list.visibility=if(visual==SourceVisual.LOADING) INVISIBLE else VISIBLE
             status.alpha = 1f
             status.translationY = 0f
+            loading.scaleX = 1f
+            loading.scaleY = 1f
+            message.scaleX = 1f
+            message.scaleY = 1f
             loading.alpha = 1f
             loading.translationY = 0f
             message.alpha = 1f
@@ -1160,6 +1174,8 @@ internal class LyricsSourcePages(
         override fun onViewRecycled(holder: Row) {
             holder.box.animate().cancel()
             holder.box.alpha = 1f
+            holder.box.scaleX = 1f
+            holder.box.scaleY = 1f
             holder.box.translationY = 0f
         }
     }
@@ -1179,9 +1195,9 @@ internal class LyricsSourcePages(
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }
 
-private class ResultRowAnimator : SimpleItemAnimator() {
+private class ResultRowAnimator(private val rise: Float) : SimpleItemAnimator() {
     private val running = mutableMapOf<RecyclerView.ViewHolder, ValueAnimator>()
-    private val ease = AccelerateDecelerateInterpolator()
+    private val ease = EntranceMotion.ease
     private var additions = 0
 
     init {
@@ -1204,9 +1220,12 @@ private class ResultRowAnimator : SimpleItemAnimator() {
 
     override fun animateAdd(holder: RecyclerView.ViewHolder): Boolean {
         endAnimation(holder)
-        val delay = (Motion.SearchReorderMs / 2) + (additions++ * Motion.SearchStaggerMs)
+        val delay = Motion.SearchReorderMs / 2 + EntranceMotion.stagger(additions++)
         return animate(holder, Motion.SearchReorderMs / 2, delay) { view, fraction ->
-            view.alpha = fraction
+            view.alpha = (fraction * 1.5f).coerceAtMost(1f)
+            view.translationY = rise * (1f - fraction)
+            view.scaleX = 0.98f + 0.02f * fraction
+            view.scaleY = view.scaleX
         }
     }
 
@@ -1237,14 +1256,21 @@ private class ResultRowAnimator : SimpleItemAnimator() {
     ): Boolean {
         val view = holder.itemView
         view.animate().cancel()
+        val startScale = view.scaleX
         applyFrame(view, 0f)
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
             interpolator = ease
             duration = durationMs
             startDelay = delayMs
-            addUpdateListener { applyFrame(view, it.animatedFraction) }
+            addUpdateListener {
+                view.scaleX = startScale + (1f - startScale) * it.animatedFraction
+                view.scaleY = view.scaleX
+                applyFrame(view, it.animatedFraction)
+            }
             doOnEnd {
                 running.remove(holder)
+                view.scaleX = 1f
+                view.scaleY = 1f
                 view.alpha = 1f
                 view.translationY = 0f
                 if (view.translationZ > 0f) {

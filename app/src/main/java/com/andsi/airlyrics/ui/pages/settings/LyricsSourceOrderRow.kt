@@ -12,12 +12,12 @@ import android.graphics.PointF
 import android.widget.HorizontalScrollView
 import android.view.Gravity
 import android.view.ViewTreeObserver
-import android.view.animation.PathInterpolator
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.design.tokens.AirUiTokens
@@ -312,7 +312,7 @@ internal class LyricsSourceOrderRow(
 
         reorderAnimator = AnimatorSet().apply {
             duration = AirUiTokens.Motion.LyricsSourceReorderMs
-            interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+            interpolator = EntranceMotion.ease
             playTogether(animators)
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {

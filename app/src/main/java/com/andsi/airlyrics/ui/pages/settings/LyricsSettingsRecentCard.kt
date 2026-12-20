@@ -206,8 +206,7 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
         }
         renderedState = state
         if (contentChanged && primaryChanged && ValueAnimator.areAnimatorsEnabled()) {
-            nextCurrentView.translationY = dp(6).toFloat()
-            nextCurrentView.animate().translationY(0f).setDuration(180L).start()
+            nextCurrentView.enterLyricsCard()
         }
     }
 

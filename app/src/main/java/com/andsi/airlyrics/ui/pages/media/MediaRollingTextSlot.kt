@@ -380,6 +380,8 @@ internal class MediaRollingTextSlot(
     private fun drawFrame(canvas: Canvas, frame: TextFrame, incomingFrame: Boolean) {
         frame.strips.forEach { strip ->
             val dy = stripOffset(strip, incomingFrame)
+            val distance = kotlin.math.abs(dy) / strip.windowHeight.coerceAtLeast(1)
+            bitmapPaint.alpha = (255f * (1f - 0.28f * distance)).roundToInt()
             sourceRect.set(strip.left, strip.top, strip.right, strip.bottom)
             destinationRect.set(
                 (frame.left + strip.left).toFloat(), strip.top + dy,
@@ -391,6 +393,7 @@ internal class MediaRollingTextSlot(
                 drawBitmap(frame.bitmap, sourceRect, destinationRect, bitmapPaint)
             }
         }
+        bitmapPaint.alpha = 255
     }
 
     private fun TextFrame.visibleBottom(incomingFrame: Boolean): Int = strips.maxOfOrNull { strip ->

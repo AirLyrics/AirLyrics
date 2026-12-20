@@ -3,6 +3,7 @@ package com.andsi.airlyrics.ui.pages.media
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import android.view.View
 import android.view.animation.LinearInterpolator
 import com.andsi.airlyrics.design.tokens.AirUiTokens
@@ -13,6 +14,7 @@ internal class MediaPlayerEntranceMotion {
     private val settleEnd = 1.0 - exp(-5.5) * cos(6.0)
 
     private data class Entrance(
+        val delay: Long,
         var progress: Float = 0f,
         var view: View? = null,
         var animator: ValueAnimator? = null
@@ -27,25 +29,27 @@ internal class MediaPlayerEntranceMotion {
         val appeared = packages - previous
 
         (active.keys - packages).forEach { packageName ->
-            active.remove(packageName)?.let(::cancel)
+            active[packageName]?.let { finish(packageName, it) }
         }
         if (!ValueAnimator.areAnimatorsEnabled()) {
             finishActive()
             return appeared
         }
-        appeared.forEach { packageName ->
-            active[packageName] = Entrance()
+        appeared.forEachIndexed { index, packageName ->
+            active[packageName] = Entrance(EntranceMotion.stagger(index))
         }
         return appeared
     }
 
     fun bind(packageName: String, view: View, risePx: Float) {
         val entrance = active[packageName] ?: return
+        if (entrance.view === view && entrance.animator != null) return
         cancel(entrance)
+        entrance.view?.let { applyProgress(it, 1f, risePx) }
         entrance.view = view
         applyProgress(view, entrance.progress, risePx)
         view.post {
-            if (entrance.view !== view || !view.isAttachedToWindow) return@post
+            if (entrance.view !== view || entrance.animator != null || !view.isAttachedToWindow) return@post
             if (!ValueAnimator.areAnimatorsEnabled()) {
                 finish(packageName, entrance)
                 return@post
@@ -53,6 +57,7 @@ internal class MediaPlayerEntranceMotion {
             val remaining = 1f - entrance.progress
             val animator = ValueAnimator.ofFloat(entrance.progress, 1f).apply {
                 duration = (AirUiTokens.Motion.MediaPlayerEnterMs * remaining).toLong().coerceAtLeast(1L)
+                startDelay = if (entrance.progress == 0f) entrance.delay else 0L
                 interpolator = LinearInterpolator()
                 addUpdateListener { animation ->
                     if (entrance.view === view) {
@@ -100,7 +105,7 @@ internal class MediaPlayerEntranceMotion {
         val spring = ((1.0 - exp(-5.5 * progress) * cos(6.0 * progress)) / settleEnd).toFloat()
         val scale = AirUiTokens.Motion.MediaPlayerEnterScale +
             (1f - AirUiTokens.Motion.MediaPlayerEnterScale) * spring
-        val fade = (progress / 0.65f).coerceIn(0f, 1f)
+        val fade = (progress / 0.5f).coerceIn(0f, 1f)
         view.alpha = 1f - (1f - fade) * (1f - fade) * (1f - fade)
         view.scaleX = scale
         view.scaleY = scale

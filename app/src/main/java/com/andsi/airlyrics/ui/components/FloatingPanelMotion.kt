@@ -31,6 +31,7 @@ import androidx.core.view.doOnPreDraw
 import java.util.WeakHashMap
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 
 internal const val FLOATING_PANEL_MOTION_ROOT = "floating.panel"
 internal val floatingPanelEaseOut = PathInterpolator(0.23f, 1f, 0.32f, 1f)
@@ -75,8 +76,8 @@ private fun ViewGroup.beginPanelTransition(transition: Transition) {
     // and restart its canceled Fade. Keep this guard until the old listener has been drained.
     if (pendingPanelTransitions.containsKey(scene)) return
     pendingPanelTransitions[scene] = Unit
-    transition.duration = AirUiTokens.Motion.LayoutChangeMs
-    transition.interpolator = floatingPanelEaseOut
+    transition.duration = if (transition is TransitionSet) 280L else AirUiTokens.Motion.LayoutChangeMs
+    transition.interpolator = EntranceMotion.ease
     TransitionManager.beginDelayedTransition(scene, transition)
     val detach = object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(v: View) = Unit
@@ -359,7 +360,8 @@ internal class FloatingPanelContainerMotion(
             if (arriving > 0f) {
                 val scale = panelContentScale(end)
                 val layer = saveLayerAlpha(frame, (arriving * 255).toInt())
-                translate(contentLeft(end.width() * scale), layout.panelContentTop(scale))
+                val inset = 6f * panel.resources.displayMetrics.density * (1f - arriving)
+                translate(contentLeft(end.width() * scale), layout.panelContentTop(scale) + inset)
                 scale(scale, scale)
                 drawPanelContents(this)
                 restoreToCount(layer)

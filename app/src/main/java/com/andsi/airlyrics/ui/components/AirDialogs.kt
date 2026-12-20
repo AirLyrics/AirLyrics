@@ -23,7 +23,8 @@ import android.view.Window
 import android.view.WindowManager
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
+import android.view.animation.LinearInterpolator
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -44,11 +45,11 @@ import com.andsi.airlyrics.design.tokens.AirUiTokens
 
 private const val DEFAULT_POSITIVE_TEXT = "__airlyrics_default_positive__"
 private const val DIALOG_ENTER_MS = 180L
-private const val DIALOG_ENTER_START_SCALE = 0.98f
-private const val DIALOG_ENTER_TRANSLATION_Y_DP = 10
+private const val DIALOG_ENTER_START_SCALE = 0.94f
+private const val DIALOG_ENTER_TRANSLATION_Y_DP = 8
 private const val DIALOG_POP_ENTER_MS = 220L
 private const val DIALOG_POP_SCALE = 0.94f
-private const val DIALOG_EXIT_MS = 120L
+private const val DIALOG_EXIT_MS = 150L
 private const val DIALOG_EXIT_END_SCALE = 0.98f
 private const val DIALOG_EXIT_TRANSLATION_Y_DP = 8
 
@@ -59,6 +60,7 @@ private class AirAnimatedDialog(
     private val exitScale: Float,
 ) : Dialog(context, themeResId) {
     val targetDimAmount = maxOf(AirUiTokens.Layout.DialogDimAmount, backgroundDimAmount)
+    var entrance: ValueAnimator? = null
     var animatedContent: View? = null
     var anchoredMotion: AnchoredDialogMotion? = null
     var coordinatedDim = false
@@ -93,6 +95,7 @@ private class AirAnimatedDialog(
     }
 
     fun dismissImmediately() {
+        entrance?.cancel()
         anchoredMotion?.stop()
         dimAnimator?.cancel()
         animatedContent?.animate()?.cancel()
@@ -118,13 +121,14 @@ private class AirAnimatedDialog(
         }
 
         dismissing = true
+        entrance?.cancel()
         val reveal = anchoredMotion
         if (reveal != null) {
             window?.let { WindowCompat.getInsetsController(it, content).hide(WindowInsetsCompat.Type.ime()) }
             reveal.exit { super.dismiss() }
             return
         }
-        if (coordinatedDim && !ValueAnimator.areAnimatorsEnabled()) {
+        if (!ValueAnimator.areAnimatorsEnabled()) {
             dimAnimator?.cancel()
             content.animate().cancel()
             super.dismiss()
@@ -403,7 +407,7 @@ private fun Context.presentAirDialog(
     }
     bindScrollState?.invoke(animatedContent)
     if (revealFrom == null) animatedContent.apply {
-        val animateEntry = !coordinatedDim || ValueAnimator.areAnimatorsEnabled()
+        val animateEntry = ValueAnimator.areAnimatorsEnabled()
         alpha = if (animateEntry) 0f else 1f
         scaleX = if (animateEntry) startScale else 1f
         scaleY = if (animateEntry) startScale else 1f
@@ -488,25 +492,40 @@ private fun Context.presentAirDialog(
             if (!dialog.isShowing || dialog.isLeaving) return@post
             ViewCompat.requestApplyInsets(root)
             if (anchoredMotion != null) return@post
-            if (coordinatedDim) {
-                dialog.animateDimTo(dialog.targetDimAmount, enterMs)
-                if (!ValueAnimator.areAnimatorsEnabled()) {
-                    animatedContent.alpha = 1f
-                    animatedContent.scaleX = 1f
-                    animatedContent.scaleY = 1f
-                    animatedContent.translationY = 0f
-                    return@post
+            if (coordinatedDim) dialog.animateDimTo(dialog.targetDimAmount, enterMs)
+            if (!ValueAnimator.areAnimatorsEnabled()) {
+                animatedContent.alpha = 1f
+                animatedContent.scaleX = 1f
+                animatedContent.scaleY = 1f
+                animatedContent.translationY = 0f
+                return@post
+            }
+            val travel = dp(DIALOG_ENTER_TRANSLATION_Y_DP).toFloat()
+            val layers = List(panel.childCount) { panel.getChildAt(it) }
+            val opacity = layers.map { it.alpha }
+            val positions = layers.map { it.translationY }
+            val curve = if (maxWidthDp > WindowLayoutSpec.DIALOG_MAX) EntranceMotion.ease else EntranceMotion.panel
+            dialog.entrance = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = enterMs
+                interpolator = LinearInterpolator()
+                addUpdateListener {
+                    val fraction = it.animatedFraction
+                    val time = fraction * enterMs
+                    val remaining = 1f - curve.getInterpolation(fraction)
+                    animatedContent.alpha = EntranceMotion.ease.getInterpolation(
+                        (time / AirUiTokens.Motion.InputDialogFadeInMs).coerceAtMost(1f)
+                    )
+                    animatedContent.scaleX = 1f - (1f - startScale) * remaining
+                    animatedContent.scaleY = animatedContent.scaleX
+                    animatedContent.translationY = travel * remaining
+                    val content = EntranceMotion.ease.getInterpolation(((time - 25f) / 110f).coerceIn(0f, 1f))
+                    layers.forEachIndexed { index, child ->
+                        child.alpha = opacity[index] * content
+                        child.translationY = positions[index] + travel * (1f - content)
+                    }
                 }
             }
-            animatedContent.animate()
-                .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .translationY(0f)
-                .setDuration(enterMs)
-                .setInterpolator(if (popIn) OvershootInterpolator() else DecelerateInterpolator())
-                .withLayer()
-                .start()
+            dialog.entrance?.start()
         }
     }
     dialog.afterUserDismiss = afterUserDismiss
@@ -521,6 +540,7 @@ private fun Context.presentAirDialog(
         dialog.notifyDismissed()
     }
     dialog.show()
+    if (anchoredMotion == null) interactionUi.recede(activity.findViewById(android.R.id.content))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         unregisterBack = anchoredMotion?.registerBack(dialog)
     }

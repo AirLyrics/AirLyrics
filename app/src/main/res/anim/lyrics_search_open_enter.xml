@@ -6,6 +6,14 @@
         android:duration="@integer/lyrics_search_enter_duration"
         android:fromXDelta="@fraction/lyrics_search_advance_offset"
         android:toXDelta="0" />
+    <scale
+        android:duration="@integer/lyrics_search_enter_duration"
+        android:fromXScale="0.994"
+        android:fromYScale="0.994"
+        android:toXScale="1"
+        android:toYScale="1"
+        android:pivotX="50%"
+        android:pivotY="50%" />
     <alpha
         android:duration="@integer/lyrics_search_enter_duration"
         android:fromAlpha="0"

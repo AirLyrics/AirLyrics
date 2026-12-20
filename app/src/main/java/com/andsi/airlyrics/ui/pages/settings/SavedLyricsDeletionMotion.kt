@@ -9,10 +9,10 @@ import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
-import android.view.animation.PathInterpolator
 import android.widget.ImageView
 import android.widget.ListView
 import androidx.core.graphics.createBitmap
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.ui.model.LocalLyricsUiItem
 import com.andsi.airlyrics.ui.model.MainUiHost
 import kotlin.math.abs
@@ -119,11 +119,12 @@ internal class SavedLyricsDeletionMotion(
     private fun start() {
         val animation = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 245L
-            interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+            interpolator = EntranceMotion.ease
             addUpdateListener {
                 val progress = it.animatedValue as Float
-                moving.forEach { row -> row.view.translationY = row.offset * (1f - progress) }
-                val exit = (progress / 0.78f).coerceIn(0f, 1f)
+                val shift = ((progress - 0.25f) / 0.75f).coerceIn(0f, 1f)
+                moving.forEach { row -> row.view.translationY = row.offset * (1f - shift) }
+                val exit = (progress / 0.6f).coerceIn(0f, 1f)
                 ghosts.forEach { ghost ->
                     ghost.view.alpha = 1f - exit
                     ghost.view.translationX = -host.dp(9) * exit

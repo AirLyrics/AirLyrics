@@ -97,6 +97,7 @@ class SpotifyIdSearchDialog : DialogFragment() {
             registry?.maxShowingDimAmount() ?: 0f, animateEntry = savedInstanceState == null)
         window.setTitle(R.string.search_spotify_id)
         registry?.register(window, window::dismissImmediately)
+        if (savedInstanceState == null) registry?.recede(requireActivity().findViewById(android.R.id.content))
         cancel.setOnClickListener { window.cancel() }
         val submit = {
             if (!submitted && !window.isLeaving) {

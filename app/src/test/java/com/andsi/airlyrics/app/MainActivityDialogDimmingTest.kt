@@ -67,6 +67,40 @@ class MainActivityDialogDimmingTest {
         }
     }
 
+    @Test fun overlappingDialogsRestoreThePageOnlyAfterTheLastDismissal() {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+            val activity = controller.get()
+            val page = activity.findViewById<android.view.View>(android.R.id.content)
+            val host = activity.graph.uiHost
+            val first = host.showAirDialog(title = "Info")
+            ShadowLooper.idleMainLooper(450, TimeUnit.MILLISECONDS)
+            assertEquals(0.95f, page.scaleX, 0.001f)
+            assertEquals(page.scaleX, page.scaleY, 0.001f)
+            val second = host.showAirDialog(title = "Confirm")
+            first.dismissAirDialogImmediately()
+            ShadowLooper.idleMainLooper(450, TimeUnit.MILLISECONDS)
+            assertEquals(0.95f, page.scaleX, 0.001f)
+            second.cancel()
+            ShadowLooper.idleMainLooper(550, TimeUnit.MILLISECONDS)
+            assertEquals(1f, page.scaleX, 0.001f)
+            assertEquals(1f, page.scaleY, 0.001f)
+        }
+    }
+
+    @Test fun editorSheetRecedesAndRestoresThePage() {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
+            val activity = controller.get()
+            val page = activity.findViewById<android.view.View>(android.R.id.content)
+            val editor = activity.graph.uiHost.showLocalLyricsEditorSheet(editorSession()).dialog
+            ShadowLooper.idleMainLooper(550, TimeUnit.MILLISECONDS)
+            assertEquals(0.95f, page.scaleX, 0.001f)
+            editor.dismissAirDialogImmediately()
+            ShadowLooper.idleMainLooper(550, TimeUnit.MILLISECONDS)
+            assertEquals(1f, page.scaleX, 0.001f)
+            assertEquals(1f, page.scaleY, 0.001f)
+        }
+    }
+
     private fun editorSession() = EditorSession(
         id = "dimming-preview",
         item = LocalLyricsUiItem(

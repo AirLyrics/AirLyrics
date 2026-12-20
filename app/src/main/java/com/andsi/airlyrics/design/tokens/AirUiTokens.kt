@@ -70,12 +70,12 @@ object AirUiTokens {
     }
 
     object Motion {
-        const val InputDialogFadeInMs = 160L
-        const val InputDialogExitMs = 200L
+        const val InputDialogFadeInMs = 80L
+        const val InputDialogExitMs = 150L
         const val InputDialogClosedScale = 0.94f
-        const val InputDialogTravelDp = 12
+        const val InputDialogTravelDp = 8
         const val InputDialogStiffness = 1500f
-        const val InputDialogOpenDamping = 0.5f
+        const val InputDialogOpenDamping = 0.68f
         const val TextCursorSlideMs = 110L
         const val TextScrollDelayMs = 700L
         const val TextScrollEndHoldMs = 1000L
@@ -92,10 +92,10 @@ object AirUiTokens {
         const val UndoArrowMs = 320L
         const val SearchReorderMs = 260L
         const val SearchFadeMs = 150L
-        const val SearchStaggerMs = 25L
-        const val MenuEnterMs = 380L
-        const val MenuExitMs = 350L
-        const val MenuFadeMs = 150L
+        const val SearchStaggerMs = 30L
+        const val MenuEnterMs = 360L
+        const val MenuExitMs = 150L
+        const val MenuFadeMs = 170L
         const val MenuStaggerMs = 25
         const val SettingsCardTouchMs = 480L
         const val SettingsCardPointerMs = 320L
@@ -118,15 +118,15 @@ object AirUiTokens {
         const val FeedbackOutMs = 240L
         const val FeedbackHoldMs = 900L
         const val SnackbarEnterMs = 360L
-        const val SnackbarExitMs = 240L
-        const val ThemePickerExpandMs = 310L
-        const val ThemePickerCollapseMs = 240L
+        const val SnackbarExitMs = 150L
+        const val ThemePickerExpandMs = 280L
+        const val ThemePickerCollapseMs = 200L
         const val ThemePickerContentSwapMs = 150L
         const val ThemeColorChangeMs = 450L
         const val LyricsSourceReorderMs = 250L
-        const val MediaPlayerEnterMs = 400L
-        const val MediaPlayerEnterScale = 0.94f
-        const val MediaPlayerEnterRiseDp = 14
+        const val MediaPlayerEnterMs = 300L
+        const val MediaPlayerEnterScale = 0.98f
+        const val MediaPlayerEnterRiseDp = 8
         const val MediaTextSwapMs = 420L
         const val MediaSecondaryTextSwapMs = 330L
         const val MediaStatusSwapMs = 180L
@@ -151,7 +151,7 @@ object AirUiTokens {
         const val IconTouchSize = 48
         const val OptionColumns = 2
         const val ChildEnterMaxIndex = 8
-        const val PageEnterDistance = 16
+        const val PageEnterDistance = 8
         const val ChildEnterDistance = 12
         const val StatusIconSize = 22
         const val DialogCloseSize = 36

@@ -18,9 +18,8 @@ import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.AccelerateInterpolator
 import android.view.animation.OvershootInterpolator
-import android.view.animation.PathInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -35,6 +34,7 @@ import androidx.core.widget.doOnTextChanged
 import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.app.interaction.EditableLrcDocument
 import com.andsi.airlyrics.app.interaction.EditorSession
@@ -528,6 +528,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     }
     interactionUi.register(dialog, dialog::dismiss)
     dialog.show()
+    interactionUi.recede(activity.findViewById(android.R.id.content))
     return EditorDialogBinding(
         session.id,
         dialog,
@@ -576,7 +577,7 @@ private fun MainActivityUiHost.revealEditorPane(pane: View, towardText: Boolean)
     pane.alpha = 0.84f
     pane.animate().translationX(0f).alpha(1f)
         .setDuration(AirUiTokens.Layout.LyricsFadeMs)
-        .setInterpolator(PathInterpolator(0.23f, 1f, 0.32f, 1f)).start()
+        .setInterpolator(EntranceMotion.ease).start()
 }
 
 private fun roundedFill(color: Int, radiusPx: Int) = GradientDrawable().apply {
@@ -834,7 +835,7 @@ private class LrcRowsAdapter(
             }
             val motion = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 250L
-                interpolator = OvershootInterpolator(0.32f)
+                interpolator = EntranceMotion.ease
                 addUpdateListener { insertion.showProgress(it.animatedValue as Float) }
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
@@ -860,7 +861,7 @@ private class LrcRowsAdapter(
                 content.alpha = 0.55f
                 content.translationY = -content.resources.displayMetrics.density * 6f
                 content.animate().alpha(1f).translationY(0f).setDuration(AirUiTokens.Layout.LyricsFadeMs)
-                    .setInterpolator(PathInterpolator(0.23f, 1f, 0.32f, 1f)).start()
+                    .setInterpolator(EntranceMotion.ease).start()
             }
         }
 
@@ -905,7 +906,7 @@ private class InsertReveal(context: Context, private val content: LinearLayout) 
     fun showProgress(value: Float) {
         if (progress == value) return
         progress = value
-        content.alpha = (0.4f + value.coerceIn(0f, 1f) * 0.6f).coerceAtMost(1f)
+        content.alpha = ((value - 0.4f) / 0.6f).coerceIn(0f, 1f)
         content.translationY = (1f - value) * resources.displayMetrics.density * 8f
         content.pivotY = 0f
         content.scaleY = 1f + (value - 1f) * 0.015f
@@ -1328,14 +1329,14 @@ private class FloatingLineEditor(
         editorCard.alpha = 0f
         editorCard.scaleX = 0.94f
         editorCard.scaleY = 0.94f
-        editorCard.translationX = host.dp(56).toFloat()
+        editorCard.translationX = host.dp(8).toFloat()
         editorCard.post {
             if (card !== editorCard) return@post
             reposition()
             if (ValueAnimator.areAnimatorsEnabled()) {
                 overlay.animate().alpha(1f).setDuration(160).start()
                 editorCard.animate().translationX(0f).alpha(1f).scaleX(1f).scaleY(1f)
-                    .setDuration(330).setInterpolator(OvershootInterpolator(0.72f)).start()
+                    .setDuration(180).setInterpolator(OvershootInterpolator(0.72f)).start()
             } else {
                 overlay.alpha = 1f
                 editorCard.translationX = 0f
@@ -1400,8 +1401,8 @@ private class FloatingLineEditor(
             elevation = host.dp(24).toFloat()
             isClickable = true
             alpha = 0f
-            scaleX = 0.94f
-            scaleY = 0.94f
+            scaleX = 0.97f
+            scaleY = 0.97f
             setOnClickListener { hideErrorBubble() }
         }
         overlay.addView(bubble, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
@@ -1410,11 +1411,10 @@ private class FloatingLineEditor(
         bubble.post {
             if (errorBubble !== bubble) return@post
             positionErrorBubble(bubble, icon)
-            bubble.pivotX = bubble.width * 0.85f
-            bubble.pivotY = bubble.height.toFloat()
             if (ValueAnimator.areAnimatorsEnabled()) {
-                bubble.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180)
-                    .setInterpolator(OvershootInterpolator(0.35f)).start()
+                bubble.translationY = host.dp(4) * if (bubble.pivotY == 0f) -1f else 1f
+                bubble.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(140)
+                    .setInterpolator(EntranceMotion.ease).start()
             } else { bubble.alpha = 1f; bubble.scaleX = 1f; bubble.scaleY = 1f }
         }
     }
@@ -1432,6 +1432,8 @@ private class FloatingLineEditor(
         val below = iconPosition[1] - screen[1] + icon.height + host.dp(8)
         val top = (if (above >= margin) above else below)
             .coerceIn(margin, (sheet.height - bubble.height - margin).coerceAtLeast(margin))
+        bubble.pivotX = (iconPosition[0] - screen[0] + icon.width / 2f - left).coerceIn(0f, bubble.width.toFloat())
+        bubble.pivotY = if (above >= margin) bubble.height.toFloat() else 0f
         val params = bubble.layoutParams as FrameLayout.LayoutParams
         if ((params.leftMargin != left) || (params.topMargin != top)) {
             params.leftMargin = left
@@ -1475,9 +1477,9 @@ private class FloatingLineEditor(
         }
         if (ValueAnimator.areAnimatorsEnabled() && editorCard.isAttachedToWindow) {
             overlay.animate().alpha(0f).setDuration(170).start()
-            editorCard.animate().translationX(host.dp(42).toFloat()).alpha(0f)
+            editorCard.animate().translationX(host.dp(8).toFloat()).alpha(0f)
                 .scaleX(0.97f).scaleY(0.97f)
-                .setDuration(170).setInterpolator(DecelerateInterpolator())
+                .setDuration(150).setInterpolator(AccelerateInterpolator())
                 .withEndAction(::finish).start()
         } else finish()
         return true

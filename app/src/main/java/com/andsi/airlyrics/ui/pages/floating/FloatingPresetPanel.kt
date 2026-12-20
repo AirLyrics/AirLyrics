@@ -74,8 +74,11 @@ internal fun FloatingPageScope.presetGrid(): LiveOptionGrid {
             if (!it.isSelected) return@doOnLayout
             if (create.canAnimateFloatingControl()) {
                 create.animate().cancel()
-                create.alpha = 0f
-                create.animate().alpha(1f)
+                if (create.alpha == 1f) {
+                    create.alpha = 0f
+                    create.translationY = host.dp(6).toFloat()
+                }
+                create.animate().alpha(1f).translationY(0f)
                     .setDuration(AirUiTokens.Motion.LayoutChangeMs)
                     .setInterpolator(floatingPanelEaseOut)
                     .start()

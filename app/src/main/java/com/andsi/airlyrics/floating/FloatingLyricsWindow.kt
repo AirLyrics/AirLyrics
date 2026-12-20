@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.floating
 
+import android.animation.ValueAnimator
 import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
@@ -27,6 +28,7 @@ import com.andsi.airlyrics.core.model.FloatingLyricsLayout
 import com.andsi.airlyrics.core.model.FloatingLyricsStyle
 import com.andsi.airlyrics.core.model.FloatingPosition
 import com.andsi.airlyrics.design.RotatingContentLayout
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.settings.store.FloatingLyricsFontStore
 import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
 import kotlin.math.abs
@@ -218,6 +220,14 @@ internal class FloatingLyricsWindow(
                 applyGeometry(frame, layoutParams, measureGeometry(frame, availableWindowArea(frame)), remap = true)
                 windowManager.addView(frame, layoutParams)
             }
+            if (ValueAnimator.areAnimatorsEnabled()) {
+                frame.alpha = 0f
+                frame.scaleX = 0.98f
+                frame.scaleY = 0.98f
+                frame.translationY = 4f * frame.resources.displayMetrics.density
+                frame.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f)
+                    .setDuration(160L).setInterpolator(EntranceMotion.ease).start()
+            }
             view.onWindowConfigurationChanged = ::onConfigurationChanged
             val root = view.rootView
             root.viewTreeObserver.addOnPreDrawListener(commitMeasuredSize)
@@ -239,6 +249,7 @@ internal class FloatingLyricsWindow(
         val view = frame?.lyrics
         view?.removeCallbacks(refreshLayout)
         view?.removeCallbacks(refreshDragInsets)
+        frame?.animate()?.cancel()
         frame?.removeCallbacks(refreshPreviewStyle)
         stylePreview = null
         stylePreviewPosted = false

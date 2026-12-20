@@ -398,6 +398,8 @@ class FloatingPreviewCardTest {
                     val openingFraction = preview.expansionFraction()
                     assertTrue("Opening fraction $openingFraction", openingFraction in 0.01f..0.99f)
                     assertTrue(contentTop() > collapsedTop)
+                    assertTrue(preview.bodyView.alpha < openingFraction)
+                    val openingAlpha = preview.bodyView.alpha
                     assertEquals(scrollY, settings.scrollY)
 
                     val openingTop = contentTop()
@@ -406,6 +408,7 @@ class FloatingPreviewCardTest {
                     assertEquals(openingFraction, preview.expansionFraction(), 0.001f)
                     assertEquals(openingTop, contentTop(), 0.01f)
                     assertEquals(openingAngle, toggle.rotation, 0.01f)
+                    assertEquals(openingAlpha, preview.bodyView.alpha, 0.001f)
                     advanceFrames(2)
                     val closingFraction = preview.expansionFraction()
                     assertTrue(closingFraction < openingFraction)

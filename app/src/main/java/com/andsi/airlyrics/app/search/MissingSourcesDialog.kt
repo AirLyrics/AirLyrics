@@ -4,6 +4,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
@@ -139,7 +140,7 @@ internal class MissingSourcesDialog(
             root.post {
                 if (!isShowing || leaving) return@post
                 ViewCompat.requestApplyInsets(root)
-                if (ValueAnimator.areAnimatorsEnabled()) animateTo(1f, 320L, OPEN_EASE)
+                if (ValueAnimator.areAnimatorsEnabled()) animateTo(1f, 180L, EntranceMotion.panel)
                 else render(1f)
             }
         }
@@ -153,7 +154,7 @@ internal class MissingSourcesDialog(
             return
         }
         leaving = true
-        animateTo(0f, (280L * amount).toLong().coerceAtLeast(1L), CLOSE_EASE) {
+        animateTo(0f, (150L * amount.coerceAtMost(1f)).toLong().coerceAtLeast(1L), CLOSE_EASE) {
             super.dismiss()
         }
     }
@@ -189,10 +190,12 @@ internal class MissingSourcesDialog(
 
     private fun render(value: Float) {
         amount = value
-        card.alpha = value
-        card.scaleX = 0.9f + 0.1f * value
-        card.scaleY = 0.9f + 0.1f * value
-        val dimAmount = backgroundDimAmount + (targetDimAmount - backgroundDimAmount) * value
+        val opacity = (value * 1.6f).coerceIn(0f, 1f)
+        card.alpha = opacity
+        card.scaleX = 0.94f + 0.06f * value
+        card.scaleY = card.scaleX
+        card.translationY = dp(8) * (1f - value)
+        val dimAmount = backgroundDimAmount + (targetDimAmount - backgroundDimAmount) * opacity
         window?.setDimAmount(dimAmount)
         val systemBarColor = ColorUtils.blendARGB(systemBarBase, Color.BLACK, dimAmount)
         window?.statusBarColor = systemBarColor
@@ -203,10 +206,7 @@ internal class MissingSourcesDialog(
 
     // Motion Prompt #049-072 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#049
     private companion object {
-        val OPEN_EASE = TimeInterpolator { t ->
-            val remaining = 1f - t
-            1f - remaining * remaining * remaining
-        }
+
         val CLOSE_EASE = TimeInterpolator { t ->
             if (t < 0.5f) 4f * t * t * t else {
                 val remaining = -2f * t + 2f

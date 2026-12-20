@@ -8,14 +8,17 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.view.animation.AccelerateInterpolator
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatActivity
 import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.core.animation.doOnEnd
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.Lifecycle
 import com.andsi.airlyrics.design.tokens.AirUiTokens
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.feedback.AirFeedback
 import com.andsi.airlyrics.ui.theme.AirLyricsPalette
 import com.google.android.material.behavior.SwipeDismissBehavior
@@ -37,6 +40,7 @@ internal class SnackbarAirFeedback(
         val snackbar: Snackbar,
         val requestedDuration: Int,
         val manualMotion: Boolean,
+        var entrance: ValueAnimator? = null,
         var timeoutTask: Runnable? = null,
         var dismissing: Boolean = false,
         var timeoutPaused: Boolean = false
@@ -168,7 +172,7 @@ internal class SnackbarAirFeedback(
             showLongMessage.invoke(message)
             return
         }
-        if (manualMotion) prepareManualEnter(snackbar.view)
+        if (manualMotion) prepareEnter(snackbar.view, true)
 
         val activeSnackbar = ActiveSnackbar(
             snackbar = snackbar,
@@ -179,10 +183,11 @@ internal class SnackbarAirFeedback(
         snackbar.addCallback(object : Snackbar.Callback() {
             override fun onShown(transientBottomBar: Snackbar) {
                 if (active !== activeSnackbar || !activeSnackbar.manualMotion) return
-                playManualEnter(activeSnackbar)
+                playEnter(activeSnackbar)
             }
 
             override fun onDismissed(transientBottomBar: Snackbar, event: Int) {
+                activeSnackbar.entrance?.cancel()
                 if (active === activeSnackbar) {
                     cancelTimeout(activeSnackbar)
                     active = null
@@ -190,35 +195,50 @@ internal class SnackbarAirFeedback(
             }
         })
         active = activeSnackbar
+        if (!manualMotion && ValueAnimator.areAnimatorsEnabled() &&
+            activity.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled != true
+        ) {
+            snackbar.view.doOnPreDraw {
+                if (active === activeSnackbar) {
+                    prepareEnter(it, false)
+                    playEnter(activeSnackbar)
+                }
+            }
+        }
         snackbar.show()
     }
 
-    private fun prepareManualEnter(view: View) {
+    private fun prepareEnter(view: View, manual: Boolean) {
         view.alpha = 0f
-        view.translationY = manualMotionOffsetPx()
-        view.scaleX = MANUAL_MOTION_START_SCALE
-        view.scaleY = MANUAL_MOTION_START_SCALE
+        if (manual) view.translationY = manualMotionOffsetPx()
+        view.scaleX = START_SCALE
+        view.scaleY = START_SCALE
     }
 
-    private fun playManualEnter(activeSnackbar: ActiveSnackbar) {
-        val view = activeSnackbar.snackbar.view
-        view.animate().cancel()
-        view.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .scaleX(1f)
-            .scaleY(1f)
-            .setDuration(AirUiTokens.Motion.SnackbarEnterMs)
-            .setInterpolator(DecelerateInterpolator())
-            .withLayer()
-            .withEndAction {
-                if (active === activeSnackbar &&
-                    !activeSnackbar.dismissing &&
-                    !activeSnackbar.timeoutPaused) {
-                    scheduleManualDismiss(activeSnackbar)
-                }
+    private fun playEnter(state: ActiveSnackbar) {
+        val view = state.snackbar.view
+        val offset = manualMotionOffsetPx()
+        val motion = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = AirUiTokens.Motion.SnackbarEnterMs
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                val t = it.animatedFraction
+                val remaining = 1f - EntranceMotion.toast.getInterpolation(t)
+                view.alpha = EntranceMotion.ease.getInterpolation((t * 2f).coerceAtMost(1f))
+                view.scaleX = 1f - (1f - START_SCALE) * remaining
+                view.scaleY = view.scaleX
+                // Material owns the slide except when spoken feedback disables it.
+                if (state.manualMotion) view.translationY = offset * remaining
             }
-            .start()
+        }
+        state.entrance = motion
+        motion.doOnEnd {
+            state.entrance = null
+            if (active === state && state.manualMotion && !state.timeoutPaused && !state.dismissing) {
+                scheduleManualDismiss(state)
+            }
+        }
+        motion.start()
     }
 
     private fun scheduleManualDismiss(activeSnackbar: ActiveSnackbar) {
@@ -254,12 +274,13 @@ internal class SnackbarAirFeedback(
             activeSnackbar.snackbar.dismiss()
             return
         }
+        activeSnackbar.entrance?.cancel()
         view.animate().cancel()
         view.animate()
             .alpha(0f)
             .translationY(manualMotionOffsetPx())
-            .scaleX(MANUAL_MOTION_START_SCALE)
-            .scaleY(MANUAL_MOTION_START_SCALE)
+            .scaleX(START_SCALE)
+            .scaleY(START_SCALE)
             .setDuration(AirUiTokens.Motion.SnackbarExitMs)
             .setInterpolator(AccelerateInterpolator())
             .withLayer()
@@ -273,6 +294,7 @@ internal class SnackbarAirFeedback(
         val activeSnackbar = active ?: return
         active = null
         cancelTimeout(activeSnackbar)
+        activeSnackbar.entrance?.cancel()
         activeSnackbar.snackbar.view.animate().cancel()
         activeSnackbar.snackbar.dismiss()
     }
@@ -300,7 +322,7 @@ internal class SnackbarAirFeedback(
     }
 
     private fun manualMotionOffsetPx(): Float {
-        return AirUiTokens.Space.CardH * activity.resources.displayMetrics.density
+        return 12f * activity.resources.displayMetrics.density
     }
 
     private fun runOnMainThread(action: () -> Unit) {
@@ -312,7 +334,7 @@ internal class SnackbarAirFeedback(
     }
 
     private companion object {
-        const val MANUAL_MOTION_START_SCALE = 0.96f
+        const val START_SCALE = 0.96f
         const val SNACKBAR_SHORT_TIMEOUT_MS = 1_500L
         const val SNACKBAR_LONG_TIMEOUT_MS = 2_750L
     }

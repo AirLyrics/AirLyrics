@@ -5,7 +5,6 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -25,10 +24,10 @@ import android.widget.ListView
 import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatTextView
-import androidx.core.animation.doOnEnd
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.isVisible
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.airIconView
@@ -43,11 +42,8 @@ import com.andsi.airlyrics.ui.theme.colorText
 import com.andsi.airlyrics.ui.theme.colorTextStrong
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlin.math.roundToInt
 
 private const val MENU_MAX_HEIGHT_DP = 264
-private const val MENU_ENTER_MS = 210L
-private const val MENU_EXIT_MS = 135L
 // Easing from the sliding layers and character motion on https://yui540.com/.
 internal val aboutVersionMotionEase = PathInterpolator(0f, 0.15f, 0.25f, 0.99f)
 
@@ -179,10 +175,10 @@ internal class AboutVersionPicker(
 
     private fun menuReveal(open: Boolean) = object : Visibility() {
         override fun onAppear(root: ViewGroup, view: View, start: TransitionValues?, end: TransitionValues?): Animator =
-            view.versionClipReveal(popup.isAboveAnchor, true, MENU_ENTER_MS)
+            view.versionReveal(popup.isAboveAnchor, true)
 
         override fun onDisappear(root: ViewGroup, view: View, start: TransitionValues?, end: TransitionValues?): Animator =
-            view.versionClipReveal(popup.isAboveAnchor, false, MENU_EXIT_MS)
+            view.versionReveal(popup.isAboveAnchor, false)
     }.apply { mode = if (open) Visibility.MODE_IN else Visibility.MODE_OUT }
 
     private fun surface(fill: Int, stroke: Int? = null): GradientDrawable = GradientDrawable().apply {
@@ -230,19 +226,25 @@ internal class AboutVersionPicker(
     }
 }
 
-private fun View.versionClipReveal(fromBottom: Boolean, open: Boolean, durationMs: Long): ValueAnimator {
-    val shown = clipBounds?.height()
-    val start = if (shown != null && height > 0) (shown.toFloat() / height).coerceIn(0f, 1f) else if (open) 0f else 1f
-    val clip = Rect()
-    return ValueAnimator.ofFloat(start, if (open) 1f else 0f).apply {
-        duration = durationMs
-        interpolator = aboutVersionMotionEase
+private fun View.versionReveal(fromBottom: Boolean, open: Boolean): ValueAnimator {
+    pivotX = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) width.toFloat() else 0f
+    pivotY = if (fromBottom) height.toFloat() else 0f
+    val offset = resources.displayMetrics.density * if (fromBottom) 6f else -6f
+    val startY = if (open) offset else translationY
+    val startWidth = if (open) 0.96f else scaleX
+    val startHeight = if (open) 0.86f else scaleY
+    val startAlpha = if (open) 0f else alpha
+    return ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = if (open) AirUiTokens.Motion.MenuEnterMs else AirUiTokens.Motion.MenuExitMs
+        interpolator = android.view.animation.LinearInterpolator()
         addUpdateListener { step ->
-            val visibleHeight = (height * (step.animatedValue as Float)).roundToInt()
-            val top = if (fromBottom) height - visibleHeight else 0
-            clip.set(0, top, width, top + visibleHeight)
-            clipBounds = clip
+            val t = step.animatedFraction
+            val motion = if (open) EntranceMotion.menu.getInterpolation(t) else t * t
+            val fade = if (open) (t * duration / AirUiTokens.Motion.MenuFadeMs).coerceAtMost(1f) else motion
+            alpha = startAlpha + ((if (open) 1f else 0f) - startAlpha) * fade
+            scaleX = startWidth + ((if (open) 1f else 0.98f) - startWidth) * motion
+            scaleY = startHeight + ((if (open) 1f else 0.94f) - startHeight) * motion
+            translationY = startY + ((if (open) 0f else offset) - startY) * motion
         }
-        doOnEnd { clipBounds = null }
     }
 }

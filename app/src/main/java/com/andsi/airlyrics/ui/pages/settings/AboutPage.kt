@@ -9,11 +9,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.core.view.doOnPreDraw
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.components.bigText
@@ -80,9 +80,9 @@ private fun MainUiHost.revealAboutContent(page: View, title: View, details: View
             return@doOnPreDraw
         }
         titleAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = 95L
+            startDelay = 30L
             duration = 180L
-            interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+            interpolator = EntranceMotion.ease
             addUpdateListener { animation ->
                 val progress = animation.animatedValue as Float
                 title.clipBounds = Rect(0, 0, title.width, (title.height * progress).toInt())
@@ -100,7 +100,7 @@ private fun MainUiHost.revealAboutContent(page: View, title: View, details: View
         details.animate()
             .alpha(1f)
             .translationY(0f)
-            .setStartDelay(135L)
+            .setStartDelay(60L)
             .setDuration(165L)
             .setInterpolator(DecelerateInterpolator(1.2f))
             .withEndAction { details.animate().setStartDelay(0L) }

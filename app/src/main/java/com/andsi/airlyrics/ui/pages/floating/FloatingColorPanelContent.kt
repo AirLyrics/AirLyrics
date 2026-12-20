@@ -308,6 +308,11 @@ internal class FloatingColorPanelContent(
             val swatch = savedSwatches.getOrPut(color) {
                 FloatingColorSwatch(host, color, compactColorSummary(color)).apply {
                     setOnClickListener { onSavedSwatchClick(color, this) }
+                    if (savedGrid.canAnimateFloatingControl()) {
+                        translationY = host.dp(6).toFloat()
+                        animate().translationY(0f).setDuration(240L)
+                            .setInterpolator(floatingPanelEaseOut).start()
+                    }
                 }
             }
             if (savedGrid.indexOfChild(swatch) != index) {
@@ -479,6 +484,22 @@ internal class FloatingColorPanelContent(
         }
         editingRgb = editing
         applyPage()
+        val incoming = if (editing) editor else overview
+        incoming.animate().cancel()
+        if (canAnimateFloatingControl()) {
+            if (incoming.translationX == 0f) {
+                val fromEnd = editing != (layoutDirection == LAYOUT_DIRECTION_RTL)
+                incoming.translationX = host.dp(if (fromEnd) 8 else -8).toFloat()
+                incoming.scaleY = 0.99f
+                incoming.scaleX = 0.99f
+            }
+            incoming.animate().translationX(0f).scaleX(1f).scaleY(1f)
+                .setDuration(240L).setInterpolator(floatingPanelEaseOut).start()
+        } else {
+            incoming.translationX = 0f
+            incoming.scaleX = 1f
+            incoming.scaleY = 1f
+        }
         renderSwatchState()
         val enteringKey = if (editing) "rgbScroll" else "overviewScroll"
         val y = host.interactions.read(pageStateKey)?.getInt(enteringKey) ?: 0

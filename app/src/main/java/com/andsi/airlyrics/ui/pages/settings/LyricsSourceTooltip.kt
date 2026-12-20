@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.PopupWindow
 import android.widget.TextView
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.colorCard
@@ -52,7 +53,9 @@ internal class LyricsSourceTooltip(
         val gap = host.dp(8)
         val fitsAbove = location[1] - label.measuredHeight - gap >= frame.top
         val window = PopupWindow(label, label.measuredWidth, label.measuredHeight, false).apply {
-            setBackgroundDrawable(label.background)
+            animationStyle = 0
+            enterTransition = null
+            exitTransition = null
             elevation = host.dp(6).toFloat()
             isOutsideTouchable = true
             inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
@@ -76,6 +79,16 @@ internal class LyricsSourceTooltip(
             if (fitsAbove) -anchor.height - label.measuredHeight - gap else gap,
             android.view.Gravity.START
         )
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            label.pivotX = (location[0] + anchor.width / 2f - left).coerceIn(0f, label.measuredWidth.toFloat())
+            label.pivotY = if (fitsAbove) label.measuredHeight.toFloat() else 0f
+            label.translationY = host.dp(4) * if (fitsAbove) 1f else -1f
+            label.scaleX = 0.97f
+            label.scaleY = 0.97f
+            label.alpha = 0f
+            label.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f)
+                .setDuration(140L).setInterpolator(EntranceMotion.ease).start()
+        }
         anchor.addOnAttachStateChangeListener(attachListener)
         observer.addOnScrollChangedListener(scrollListener)
         anchor.postDelayed(dismiss, 2500L)

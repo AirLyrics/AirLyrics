@@ -16,9 +16,9 @@ import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.text.method.LinkMovementMethod
-import android.view.animation.AnticipateInterpolator
+import android.view.animation.AccelerateInterpolator
 import android.view.animation.OvershootInterpolator
-import android.view.animation.PathInterpolator
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -434,7 +434,7 @@ class LyricsSearchActivity : AppCompatActivity() {
             addView(albumField,FrameLayout.LayoutParams(-1,-2))
         }
         form.addView(albumSlot,LinearLayout.LayoutParams(-1,0))
-        albumReveal=LyricsSearchReveal(albumSlot,albumField,dp(8),240,dp(8).toFloat(),0.25f)
+        albumReveal=LyricsSearchReveal(albumSlot,albumField,dp(8),280,dp(6).toFloat(),0.52f)
         searchButton=button(R.string.search_regular_search) {
             if(session.state.value.sources.isEmpty()) {
                 showMissingSourcesDialog()
@@ -717,7 +717,7 @@ class LyricsSearchActivity : AppCompatActivity() {
                     preview.alpha=0f
                     preview.translationY=dp(7).toFloat()
                     preview.animate().alpha(1f).translationY(0f).setDuration(185)
-                        .setInterpolator(PathInterpolator(0.2f,0f,0f,1f)).start()
+                        .setInterpolator(EntranceMotion.ease).start()
                 }
             }
         }
@@ -730,7 +730,7 @@ class LyricsSearchActivity : AppCompatActivity() {
             results.alpha=0f
             results.translationY=dp(8).toFloat()
             results.animate().alpha(1f).translationY(0f).setDuration(180)
-                .setInterpolator(PathInterpolator(0.2f,0f,0f,1f)).start()
+                .setInterpolator(EntranceMotion.ease).start()
         }
         val revision = state.confirmationRevision
         if (revision != confirmationRevision) {
@@ -791,6 +791,7 @@ class LyricsSearchActivity : AppCompatActivity() {
             }
             interactionUi.register(this, ::dismissImmediately)
             show()
+            interactionUi.recede(this@LyricsSearchActivity.findViewById(android.R.id.content))
         }
     }
 
@@ -928,16 +929,16 @@ class LyricsSearchActivity : AppCompatActivity() {
                 } else if(changed) {
                     if(!field.isEndIconVisible) {
                         icon.alpha=0f
-                        icon.scaleX=0.55f
-                        icon.scaleY=0.55f
-                        icon.rotation=-30f
+                        icon.scaleX=0.86f
+                        icon.scaleY=0.86f
+                        icon.rotation=-12f
                     }
                     field.isEndIconVisible=true
                     icon.animate().alpha(1f).scaleX(1f).scaleY(1f).rotation(0f)
-                        .setInterpolator(OvershootInterpolator(1.5f)).setDuration(320).start()
+                        .setInterpolator(OvershootInterpolator(1.1f)).setDuration(220).start()
                 } else {
-                    icon.animate().alpha(0f).scaleX(0.45f).scaleY(0.45f).rotation(25f)
-                        .setInterpolator(AnticipateInterpolator(1.2f)).setDuration(240)
+                    icon.animate().alpha(0f).scaleX(0.92f).scaleY(0.92f).rotation(8f)
+                        .setInterpolator(AccelerateInterpolator()).setDuration(150)
                         .withEndAction {
                             if(resetVisible[key]==false) {
                                 field.isEndIconVisible=false

@@ -93,6 +93,9 @@ class SnackbarAirFeedbackTest {
         assertEquals(Snackbar.LENGTH_INDEFINITE, snackbar.duration)
         assertEquals(0f, snackbar.view.alpha)
         assertTrue(snackbar.view.translationY > 0f)
+        assertEquals(12f * activity.resources.displayMetrics.density, snackbar.view.translationY, 0.01f)
+        assertEquals(0.96f, snackbar.view.scaleX, 0.001f)
+        assertEquals(snackbar.view.scaleX, snackbar.view.scaleY, 0.001f)
 
         feedback.dismiss()
         assertNull(feedback.activeSnackbar)

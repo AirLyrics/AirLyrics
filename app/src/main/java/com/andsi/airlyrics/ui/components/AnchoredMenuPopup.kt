@@ -3,6 +3,7 @@ package com.andsi.airlyrics.ui.components
 import android.animation.Animator
 import android.animation.ValueAnimator
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.SystemClock
 import android.transition.TransitionValues
 import android.transition.Visibility
@@ -10,7 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.animation.LinearInterpolator
-import android.view.animation.PathInterpolator
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import android.widget.PopupWindow
 import androidx.core.animation.doOnEnd
 import androidx.core.graphics.drawable.toDrawable
@@ -18,8 +19,6 @@ import com.andsi.airlyrics.design.tokens.AirUiTokens.Motion
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
-
-private val menuEase = PathInterpolator(0.32f, 0.72f, 0f, 1f)
 
 internal class AnchoredMenuPopup(
     private val menu: ChoiceMenu,
@@ -132,16 +131,22 @@ internal class AnchoredMenuPopup(
 
     private fun revealAnimator(view: View, from: Float, start: Float, target: Float): Animator {
         val opening = target == 1f
+        val bounds = Rect()
         fun draw(fraction: Float) {
-            val travel = if (opening) (fraction / 0.75f).coerceAtMost(1f) else fraction
-            val content = if (opening) fraction else (fraction / 0.30f).coerceAtMost(1f)
-            val amount = from + ((target - from) * menuEase.getInterpolation(travel))
-            applyProgress(amount, start + ((target - start) * content))
-            view.clipBounds = if (amount == 1f) null else menu.surfaceBounds
+            val travel = if (opening) EntranceMotion.menu.getInterpolation(fraction) else fraction * fraction
+            val amount = if (opening && fraction > 0.9f) 1f else from + (target - from) * travel
+            val hidden = (1f - amount).coerceIn(0f, 1f)
+            val dx = (view.width * 0.14f * hidden).roundToInt()
+            val dy = (view.height * 0.32f * hidden).roundToInt()
+            val left = if (menu.layoutDirection == View.LAYOUT_DIRECTION_RTL) 0 else dx
+            val top = if (isAboveAnchor) dy else 0
+            bounds.set(left, top, left + view.width - dx, top + view.height - dy)
+            view.clipBounds = if (dx == 0 && dy == 0) null else bounds
+            applyProgress(amount, start + (target - start) * fraction)
         }
         draw(0f)
         val full = if (opening) Motion.MenuEnterMs else Motion.MenuExitMs
-        val remaining = maxOf(abs(target - start), abs(target - from))
+        val remaining = maxOf(abs(target - start), abs(target - from)).coerceAtMost(1f)
         return ValueAnimator.ofFloat(0f, 1f).apply {
             duration = (full * menu.activation.speedFactor() * remaining).roundToLong()
             interpolator = LinearInterpolator()
@@ -154,7 +159,7 @@ internal class AnchoredMenuPopup(
         progress = time
         extent = amount
         menu.reveal(amount, time, isAboveAnchor, (Motion.MenuEnterMs * menu.activation.speedFactor()).roundToInt())
-        onRevealChanged(amount)
+        onRevealChanged(amount.coerceIn(0f, 1f))
     }
 
     private fun PanelActivation.speedFactor() = when (this) {

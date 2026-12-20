@@ -15,6 +15,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatCheckedTextView
+import androidx.core.graphics.withScale
 import androidx.core.graphics.withTranslation
 import androidx.core.view.ViewCompat
 import com.andsi.airlyrics.R
@@ -159,8 +160,8 @@ internal class ChoiceMenu(host: MainUiHost, private var selected: Int) : LinearL
     var activation = PanelActivation.TOUCH
     private val surface = GradientDrawable()
     private val highlight = GradientDrawable()
-    val surfaceBounds get() = surface.bounds
-    private var revealAmount = 0f
+    private val travel = host.dp(6)
+    private var squash = 0f
     private var fromBottom = false
     private var position = selected.toFloat()
     private var destination = selected
@@ -184,17 +185,22 @@ internal class ChoiceMenu(host: MainUiHost, private var selected: Int) : LinearL
     }
 
     fun reveal(amount: Float, time: Float, above: Boolean, durationMs: Int) {
-        revealAmount = amount
         fromBottom = above
         updateSurface()
-        // The opening curve crosses half the travel at 12% of the full menu timeline.
-        val elapsed = (time - 0.12f) * durationMs
-        val remaining = durationMs * 0.88f
-        val fade = (remaining - ((childCount - 1) * AirUiTokens.Motion.MenuStaggerMs)).coerceAtLeast(1f)
+        val speed = durationMs.toFloat() / AirUiTokens.Motion.MenuEnterMs
+        val remaining = 1f - amount
+        squash = remaining * speed
+        val offset = travel * speed * if (above) 1f else -1f
+        val elapsed = time * AirUiTokens.Motion.MenuEnterMs
+        alpha = (elapsed / AirUiTokens.Motion.MenuFadeMs).coerceIn(0f, 1f)
         for (index in 0 until childCount) {
-            val delay = index * AirUiTokens.Motion.MenuStaggerMs
-            getChildAt(index).alpha = if (time == 1f) 1f else
-                ((elapsed - delay) / fade).coerceIn(0f, 1f)
+            val order = if (above) childCount - index - 1 else index
+            val delay = 25 + order.coerceAtMost(7) * AirUiTokens.Motion.MenuStaggerMs
+            val progress = ((elapsed - delay) / 130f).coerceIn(0f, 1f)
+            getChildAt(index).apply {
+                alpha = progress
+                translationY = offset * (1f - progress)
+            }
         }
         invalidate()
     }
@@ -205,11 +211,18 @@ internal class ChoiceMenu(host: MainUiHost, private var selected: Int) : LinearL
     }
 
     private fun updateSurface() {
-        val w = (width * revealAmount).roundToInt()
-        val h = (height * revealAmount).roundToInt()
-        val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) 0 else width - w
-        val y = if (fromBottom) height - h else 0
-        surface.setBounds(x, y, x + w, y + h)
+        pivotX = if (layoutDirection == LAYOUT_DIRECTION_RTL) 0f else width.toFloat()
+        pivotY = if (fromBottom) height.toFloat() else 0f
+        surface.setBounds(0, 0, width, height)
+    }
+
+    override fun draw(canvas: Canvas) {
+        val shift = travel * squash * (if (fromBottom) 1f else -1f)
+        canvas.withTranslation(0f, shift) {
+            withScale(1f - (0.04f * squash), 1f - (0.14f * squash), pivotX, pivotY) {
+                super.draw(canvas)
+            }
+        }
     }
 
     override fun onDraw(canvas: Canvas) {

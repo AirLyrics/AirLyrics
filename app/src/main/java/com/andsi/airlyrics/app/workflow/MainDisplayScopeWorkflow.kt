@@ -164,9 +164,13 @@ internal class MainDisplayScopeWorkflow(
                 shortcut.visibility = View.VISIBLE
                 shortcut.alpha = 0f
                 shortcut.translationY = hiddenTranslation(shortcut)
+                shortcut.scaleX = 0.96f
+                shortcut.scaleY = 0.96f
             }
             shortcut.animate()
                 .alpha(APP_SCROLL_SHORTCUT_ALPHA)
+                .scaleX(1f)
+                .scaleY(1f)
                 .translationY(0f)
                 .setDuration(APP_SCROLL_SHORTCUT_ENTER_MS)
                 .setInterpolator(DecelerateInterpolator())
@@ -193,6 +197,8 @@ internal class MainDisplayScopeWorkflow(
             shortcut.animate().cancel()
             shortcut.animate()
                 .alpha(0f)
+                .scaleX(0.96f)
+                .scaleY(0.96f)
                 .translationY(hiddenTranslation(shortcut))
                 .setDuration(APP_SCROLL_SHORTCUT_EXIT_MS)
                 .setInterpolator(AccelerateInterpolator())
@@ -597,11 +603,11 @@ internal class MainDisplayScopeWorkflow(
         const val APP_LIST_MAX_HEIGHT_DP = 320
         const val APP_PICKER_DISABLED_ALPHA = 0.45f
         const val APP_SCROLL_SHORTCUT_ALPHA = 0.62f
-        const val APP_SCROLL_SHORTCUT_OFFSET_DP = 18
+        const val APP_SCROLL_SHORTCUT_OFFSET_DP = 6
         const val APP_SCROLL_SHORTCUT_SIZE_DP = 42
         const val APP_SCROLL_SHORTCUT_ICON_PADDING_DP = 7
         const val APP_SCROLL_SHORTCUT_ELEVATION_DP = 4
-        const val APP_SCROLL_SHORTCUT_ENTER_MS = 260L
+        const val APP_SCROLL_SHORTCUT_ENTER_MS = 160L
         const val APP_SCROLL_SHORTCUT_EXIT_MS = 150L
         const val APP_SCROLL_SHORTCUT_HOLD_MS = 1_400L
     }

@@ -46,7 +46,7 @@ internal class SavedLyricsSelectionCountView(
         direction = if (value >= previousCount) 1f else -1f
         fraction = 0f
         val next = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 460L
+            duration = 240L
             interpolator = PathInterpolator(0.25f, 0f, 0.2f, 1f)
             addUpdateListener {
                 fraction = it.animatedValue as Float

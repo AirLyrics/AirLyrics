@@ -12,6 +12,7 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.design.tokens.AirUiTokens
@@ -177,7 +178,7 @@ private class VerticalMessageSegment(
                 .translationY(0f)
                 .setStartDelay(index * AboutTokens.SEGMENT_REVEAL_DELAY_MS)
                 .setDuration(AboutTokens.SEGMENT_REVEAL_MS)
-                .setInterpolator(DecelerateInterpolator())
+                .setInterpolator(EntranceMotion.ease)
                 .setListener(
                     object : AnimatorListenerAdapter() {
                         override fun onAnimationEnd(animation: Animator) {

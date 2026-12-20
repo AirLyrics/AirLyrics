@@ -32,7 +32,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToLong
 
-private const val DOWNLOAD_TRANSITION_MS = 260L
+private const val DOWNLOAD_TRANSITION_MS = 240L
 private const val UPDATE_COLLAPSE_END = 0.62f
 private const val UPDATE_FADE_START = 0.37f
 private const val PROGRESS_REVEAL_START = 0.52f
@@ -230,6 +230,8 @@ internal class AboutVersionDownloadFooter(
 
         progressRow.alpha = reveal
         progressRow.translationY = host.dp(AirUiTokens.Space.Sm) * (1f - reveal)
+        progressRow.scaleX = 0.98f + 0.02f * reveal
+        progressRow.scaleY = progressRow.scaleX
         progressRow.visibility = if (reveal > 0f) VISIBLE else INVISIBLE
     }
 }

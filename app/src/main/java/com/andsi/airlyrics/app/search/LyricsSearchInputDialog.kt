@@ -13,7 +13,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
-import android.view.animation.PathInterpolator
+import android.view.animation.AccelerateInterpolator
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import android.widget.FrameLayout
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
@@ -75,7 +76,7 @@ internal class LyricsSearchInputDialog(
         setMinimumVisibleChange(0.001f)
         addUpdateListener { _, value, _ -> renderTransform(value) }
     }
-    private val easeOut = PathInterpolator(0.23f, 1f, 0.32f, 1f)
+    private val easeOut = EntranceMotion.ease
     private val root = object : FrameLayout(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             positioner.layoutParams.width =
@@ -206,7 +207,7 @@ internal class LyricsSearchInputDialog(
         }
         fade = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = (AirUiTokens.Motion.InputDialogExitMs * startOpacity).toLong().coerceAtLeast(1L)
-            interpolator = easeOut
+            interpolator = AccelerateInterpolator()
             addUpdateListener {
                 val progress = it.animatedValue as Float
                 val scale = startScale + (AirUiTokens.Motion.InputDialogClosedScale - startScale) * progress

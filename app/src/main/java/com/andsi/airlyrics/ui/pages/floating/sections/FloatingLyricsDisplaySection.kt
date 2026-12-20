@@ -401,7 +401,8 @@ private fun FloatingPageScope.addOffsetControls(content: LinearLayout) = with(ho
             statusText.setTextColor(timingColor(offsetMs ?: 0L))
             unit.isVisible = offsetMs != null
             val increasing = offsetMs != null && previous != null && offsetMs > previous
-            val travel = if (increasing) -statusText.textSize else statusText.textSize
+            val distance = minOf(statusText.textSize, host.dp(8).toFloat())
+            val travel = if (increasing) -distance else distance
             outgoing.translationY = statusText.translationY
             outgoing.alpha = if (roll) statusText.alpha else 0f
             statusText.translationY = if (roll) travel * (if (wasPreviewing) 0.25f else 1f) else 0f

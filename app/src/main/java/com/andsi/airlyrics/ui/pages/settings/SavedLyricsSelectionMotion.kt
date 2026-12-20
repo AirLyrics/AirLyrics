@@ -13,12 +13,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.annotation.ColorInt
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withTranslation
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.colorStroke
@@ -50,7 +50,7 @@ internal class SavedLyricsSelectionMotion(
     }
 
     fun moveTo(value: Float, animate: Boolean = true) {
-        if (target == value && animator != null) return
+        if (animate && target == value && animator != null && ValueAnimator.areAnimatorsEnabled()) return
         cancel()
         target = value
         val distance = abs(value - progress)
@@ -61,7 +61,7 @@ internal class SavedLyricsSelectionMotion(
         }
         val next = ValueAnimator.ofFloat(progress, value).apply {
             duration = (durationMs * distance).roundToInt().toLong().coerceAtLeast(60L)
-            interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+            interpolator = EntranceMotion.ease
             addUpdateListener {
                 progress = it.animatedValue as Float
                 render(progress)
@@ -148,7 +148,7 @@ internal class SavedLyricsSelectionPanel(
     private val handleFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ColorUtils.blendARGB(host.colorSurfaceLight, Color.BLACK, if (host.isDarkTheme()) 0.18f else 0.08f)
     }
-    private val expansion = SavedLyricsSelectionMotion(toggle, 1f, 210L, ::renderExpansion)
+    private val expansion = SavedLyricsSelectionMotion(toggle, 1f, 240L, ::renderExpansion)
     private var shellTouchActive = false
 
     init {
@@ -306,10 +306,13 @@ internal class SavedLyricsSelectionPanel(
 
     private fun renderExpansion(value: Float) {
         content.visibility = if (value > 0f) VISIBLE else INVISIBLE
-        content.alpha = progress * value
-        content.translationX = host.dp(36) * (1f - value) + host.dp(12) * (1f - progress)
+        val actions = ((progress * value - 0.38f) / 0.62f).coerceIn(0f, 1f)
+        content.alpha = actions
+        content.translationX = -host.dp(10) * (1f - actions)
+        content.scaleX = 0.96f + 0.04f * actions
+        content.scaleY = content.scaleX
         toggle.alpha = progress
-        toggle.translationX = host.dp(12) * (1f - progress)
+        toggle.translationX = host.dp(6) * (1f - progress)
         toggle.rotation = 180f * (1f - value)
         invalidate()
         invalidateOutline()

@@ -9,7 +9,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.PathInterpolator
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -21,6 +20,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.apple.AppleMusicAccount
 import com.andsi.airlyrics.apple.AppleMusicSessionStore
@@ -163,8 +163,8 @@ private fun createAppleAccountCard(activity: MainUiHost): View = with(activity) 
         val startAlpha = if (startHeight == 0) 0f else loginContainer.alpha
         val startCaptureAlpha = panel?.captureButton?.alpha ?: 0f
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = AirUiTokens.Motion.ThemePickerExpandMs
-            interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+            duration = if (open) AirUiTokens.Motion.ThemePickerExpandMs else AirUiTokens.Motion.ThemePickerCollapseMs
+            interpolator = EntranceMotion.ease
             addUpdateListener {
                 val progress = it.animatedValue as Float
                 val heightProgress = if (open) {

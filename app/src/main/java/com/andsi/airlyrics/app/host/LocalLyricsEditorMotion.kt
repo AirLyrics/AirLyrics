@@ -57,7 +57,7 @@ internal class LocalLyricsEditorMotion(
             } else {
                 reduced = !ValueAnimator.areAnimatorsEnabled()
                 apply(0f)
-                panel.alpha = 1f
+                if (reduced) panel.alpha = 1f
                 animateTo(1f, activation)
             }
         }
@@ -128,6 +128,8 @@ internal class LocalLyricsEditorMotion(
             val hiddenTop = coordinator.height
             val top = hiddenTop + (expandedTop() - hiddenTop) * position
             panel.translationY = top - panel.top
+            panel.alpha = (position / 0.5f).coerceIn(0f, 1f)
+            contents.alpha = ((position - 0.1f) / 0.55f).coerceIn(0f, 1f)
         }
     }
 
@@ -139,8 +141,8 @@ internal class LocalLyricsEditorMotion(
             return
         }
         val base = when (activation) {
-            PanelActivation.TOUCH -> 480
-            PanelActivation.POINTER -> 320
+            PanelActivation.TOUCH -> 360
+            PanelActivation.POINTER -> 280
             PanelActivation.KEYBOARD -> 240
         }
         val duration = if (reduced) 150 else (base * abs(target - start)).roundToInt().coerceAtLeast(48)

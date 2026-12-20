@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.design.tokens.AirUiTokens
@@ -46,7 +47,7 @@ internal fun showCompletedRefreshFeedback(feedback: TextView?, message: String) 
         dismiss = Runnable {
             if (getTag(R.id.interaction_refresh_feedback_dismiss) !== dismiss || !isAttachedToWindow) return@Runnable
             if (ValueAnimator.areAnimatorsEnabled()) {
-                animate().alpha(0f).setDuration(AirUiTokens.Motion.FeedbackOutMs).withEndAction {
+                animate().alpha(0f).setInterpolator(android.view.animation.AccelerateInterpolator()).setDuration(AirUiTokens.Motion.FeedbackOutMs).withEndAction {
                     if (getTag(R.id.interaction_refresh_feedback_dismiss) === dismiss) {
                         setTag(R.id.interaction_refresh_feedback_dismiss, null)
                         text = ""
@@ -62,14 +63,23 @@ internal fun showCompletedRefreshFeedback(feedback: TextView?, message: String) 
         setTag(R.id.interaction_refresh_feedback_dismiss, dismiss)
         val animateFeedback = ValueAnimator.areAnimatorsEnabled()
         if (animateFeedback) {
-            alpha = if (wasVisible) minOf(alpha, 0.72f) else 0f
-            animate().alpha(1f).setDuration(AirUiTokens.Motion.FeedbackInMs).withEndAction {
+            if (!wasVisible) {
+                alpha = 0f
+                translationY = resources.displayMetrics.density * 4f
+                scaleX = 0.98f
+                scaleY = 0.98f
+            }
+            animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                .setInterpolator(EntranceMotion.ease).setDuration(AirUiTokens.Motion.FeedbackInMs).withEndAction {
                 if (getTag(R.id.interaction_refresh_feedback_dismiss) === dismiss) {
                     postDelayed(dismiss, AirUiTokens.Motion.FeedbackHoldMs)
                 }
             }.start()
         } else {
             alpha = 1f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
             postDelayed(dismiss, AirUiTokens.Motion.FeedbackHoldMs)
         }
     }
@@ -93,6 +103,14 @@ internal fun playLocalRefreshFeedback(
             .setDuration(AirUiTokens.Motion.ChildEnterMs)
             .start()
     }
+}
+
+internal fun View.enterLyricsCard() {
+    translationY = resources.displayMetrics.density * 8f
+    scaleX = 0.98f
+    scaleY = 0.98f
+    animate().translationY(0f).scaleX(1f).scaleY(1f)
+        .setDuration(180L).setInterpolator(EntranceMotion.ease).start()
 }
 
 internal fun beginLyricsCardContentTransition(card: ViewGroup?) {

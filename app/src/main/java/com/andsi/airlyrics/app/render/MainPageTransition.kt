@@ -60,6 +60,9 @@ internal class MainPageTransition {
                 (progress / AirUiTokens.Motion.MainTabExitEnd).coerceIn(0f, 1f)
             val fadeStart = if (reducedMotion) 0f else AirUiTokens.Motion.MainTabEnterStart
             incoming.alpha = ((progress - fadeStart) / (1f - fadeStart)).coerceIn(0f, 1f)
+            val scale = if (reducedMotion) 1f else 0.985f + 0.015f * progress
+            incoming.scaleX = scale
+            incoming.scaleY = scale
             incoming.translationX = x * (1f - progress)
             incoming.translationY = y * (1f - progress)
             if (exit >= 1f) {
@@ -135,6 +138,8 @@ internal class MainPageTransition {
         if (settleIncoming) {
             incoming?.apply {
                 alpha = 1f
+                scaleX = 1f
+                scaleY = 1f
                 translationX = 0f
                 translationY = 0f
             }

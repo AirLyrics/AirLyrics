@@ -24,7 +24,7 @@ import com.andsi.airlyrics.design.RotatingContentLayout
 import com.andsi.airlyrics.ui.components.applyAirScrollbar
 import com.andsi.airlyrics.ui.components.canAnimateFloatingControl
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
-import com.andsi.airlyrics.ui.components.floatingPanelEaseOut
+import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.ui.model.FloatingPreviewPlayback
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.bindAppearance
@@ -72,14 +72,16 @@ internal fun MainUiHost.createFloatingPreviewCard(
     val rise = dp(FloatingPageTokens.PREVIEW_SLIDE_Y_DP)
     var compactExpanded = interactions.read("floating.preview.compact")?.getBoolean("expanded") ?: false
     var renderedExpanded: Boolean? = null
+    val contentStart = EntranceMotion.ease.getInterpolation(40f / FloatingPageTokens.PREVIEW_EXPAND_MS)
     var expansionFraction = 0f
     var expansionAnimator: ValueAnimator? = null
 
     fun expanded() = if (windowLayout.compact) compactExpanded else isExpanded()
 
     fun renderExpansion() {
-        lyricBody.alpha = expansionFraction
-        lyricBody.translationY = -rise * (1f - expansionFraction)
+        val content = ((expansionFraction - contentStart) / (1f - contentStart)).coerceIn(0f, 1f)
+        lyricBody.alpha = content
+        lyricBody.translationY = -rise * (1f - content)
         val revealedHeight = (lyricBody.height * expansionFraction).roundToInt()
         revealClip.set(0, 0, lyricBody.width, revealedHeight)
         lyricBody.clipBounds = if (expansionFraction == 1f) null else revealClip
@@ -113,7 +115,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
         val fullDuration = if (next) FloatingPageTokens.PREVIEW_EXPAND_MS else FloatingPageTokens.PREVIEW_COLLAPSE_MS
         val animator = ValueAnimator.ofFloat(expansionFraction, target).apply {
             duration = (fullDuration * abs(target - expansionFraction)).roundToLong().coerceAtLeast(1L)
-            interpolator = floatingPanelEaseOut
+            interpolator = EntranceMotion.ease
             addUpdateListener { animator ->
                 expansionFraction = animator.animatedValue as Float
                 renderExpansion()

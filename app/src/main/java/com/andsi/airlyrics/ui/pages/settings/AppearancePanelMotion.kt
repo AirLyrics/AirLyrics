@@ -20,7 +20,7 @@ internal object AppearancePanelMotion {
         return 1f - remaining * remaining * remaining
     }
 
-    fun contentAlpha(progress: Float) = smooth((progress - 0.48f) / 0.37f)
+    fun contentAlpha(progress: Float) = smooth((progress - 0.64f) / 0.23f)
 
     fun duration(from: Float, target: Float, expandMs: Long, collapseMs: Long): Long =
         ((if (target > from) expandMs else collapseMs) * max(0.3f, abs(target - from))).toLong()
