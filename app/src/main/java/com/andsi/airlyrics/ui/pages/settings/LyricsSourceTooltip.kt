@@ -13,22 +13,22 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import androidx.core.view.ViewCompat
-import androidx.core.view.isVisible
+import androidx.core.view.children
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsSearchOptions
 import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.MusixmatchTranslation
-import com.andsi.airlyrics.core.model.WordLyricsSource
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.i18n.localizedLyricsSourceTitle
+import com.andsi.airlyrics.ui.components.ExpandableSection
 import com.andsi.airlyrics.ui.components.bigText
 import com.andsi.airlyrics.ui.components.panelChoiceRow
 import com.andsi.airlyrics.ui.components.panelSwitch
-import com.andsi.airlyrics.ui.components.smallHint
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.theme.colorCard
 import com.andsi.airlyrics.ui.theme.colorStroke
@@ -82,13 +82,14 @@ internal class LyricsSourcePopup(private val host: MainUiHost) {
 
         val words = source in options.words
         val priority = if (source == LyricsSearchSource.NETEASE) {
-            wordSourceOrder(options.wordSources) { save(options.copy(wordSources = it)) }.apply {
-                isVisible = words
-            }
+            ExpandableSection(
+                WordSourceOrder(host, options.wordSources) { save(options.copy(wordSources = it)) },
+                initiallyExpanded = words,
+            )
         } else null
         addView(panelSwitch(host, getString(R.string.ui_fetch_word_lyrics), words) { enabled ->
             save(options.copy(words = if (enabled) options.words + source else options.words - source))
-            priority?.isVisible = enabled
+            priority?.setExpanded(enabled)
         })
         when (source) {
             LyricsSearchSource.NETEASE -> addView(priority)
@@ -109,35 +110,6 @@ internal class LyricsSourcePopup(private val host: MainUiHost) {
         }
     }
 
-    private fun MainUiHost.wordSourceOrder(
-        initial: List<WordLyricsSource>,
-        save: (List<WordLyricsSource>) -> Unit,
-    ) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        addView(smallHint(host, getString(R.string.ui_word_sources)))
-        var selected = initial
-        val controls = WordLyricsSource.entries.associateWith { source ->
-            panelSwitch(host, getString(source.title()), source in selected) { }
-        }
-        fun refresh() {
-            controls.forEach { (source, button) ->
-                val priority = selected.indexOf(source) + 1
-                val title = getString(source.title())
-                button.text = if (priority == 0) title else "$priority  $title"
-                button.isEnabled = (priority == 0) || (selected.size > 1)
-            }
-        }
-        controls.forEach { (source, button) ->
-            addView(button)
-            button.setOnCheckedChangeListener { _, enabled ->
-                selected = if (enabled) selected + source else selected - source
-                save(selected)
-                refresh()
-            }
-        }
-        refresh()
-    }
-
     private fun showAt(anchor: View, scroll: ScrollView, content: LinearLayout) = with(host) {
         val frame = Rect().also(anchor::getWindowVisibleDisplayFrame)
         val margin = dp(AirUiTokens.SettingsPanel.ControlGap)
@@ -154,11 +126,22 @@ internal class LyricsSourcePopup(private val host: MainUiHost) {
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(heightLimit, View.MeasureSpec.AT_MOST),
         )
-        fun offset(height: Int) = if (above >= height) -anchor.height - height - gap else gap
+        val placeAbove = if (content.children.any { it is ExpandableSection }) {
+            above >= below
+        } else above >= scroll.measuredHeight
+        fun offset(height: Int) = if (placeAbove) -anchor.height - height - gap else gap
+        val layers = content.children.mapNotNull { child ->
+            when (child) {
+                is ExpandableSection -> child.getChildAt(0)
+                is TextView -> child
+                else -> null
+            }
+        }.toList()
         val window = object : PopupWindow(scroll, width, scroll.measuredHeight, true) {
             override fun dismiss() {
                 if (!isShowing) return
                 scroll.animate().cancel()
+                layers.forEach { it.animate().cancel() }
                 if (!ValueAnimator.areAnimatorsEnabled() || !anchor.isShown || (scroll.alpha == 0f)) {
                     exitTransition = null
                 }
@@ -198,12 +181,21 @@ internal class LyricsSourcePopup(private val host: MainUiHost) {
         if (!anchor.isInTouchMode) content.getChildAt(1).requestFocus()
         if (ValueAnimator.areAnimatorsEnabled()) {
             scroll.pivotX = (position[0] + anchor.width / 2f - left).coerceIn(0f, width.toFloat())
-            scroll.pivotY = if (above >= window.height) window.height.toFloat() else 0f
-            scroll.scaleX = CLOSED_SCALE
-            scroll.scaleY = CLOSED_SCALE
+            scroll.pivotY = if (placeAbove) window.height.toFloat() else 0f
+            scroll.scaleX = 0.94f
+            scroll.scaleY = 0.84f
             scroll.alpha = 0f
             scroll.animate().scaleX(1f).scaleY(1f).alpha(1f)
-                .setDuration(140L).setInterpolator(EntranceMotion.ease).start()
+                .setDuration(AirUiTokens.Motion.LyricsSourceReorderMs).setInterpolator(EntranceMotion.ease).start()
+            layers.forEachIndexed { index, layer ->
+                val distance = if (placeAbove) layers.lastIndex - index else index
+                layer.alpha = 0f
+                layer.translationY = dp(if (placeAbove) 8 else -8).toFloat()
+                layer.animate().alpha(1f).translationY(0f)
+                    .setStartDelay((distance + 1L) * AirUiTokens.Motion.MenuStaggerMs)
+                    .setDuration(AirUiTokens.Motion.MenuFadeMs)
+                    .setInterpolator(EntranceMotion.ease).start()
+            }
         }
         anchor.addOnAttachStateChangeListener(attachListener)
         observer.addOnScrollChangedListener(scrollListener)
@@ -232,12 +224,6 @@ internal class LyricsSourcePopup(private val host: MainUiHost) {
     private companion object {
         const val CLOSED_SCALE = 0.97f
     }
-}
-
-private fun WordLyricsSource.title() = when (this) {
-    WordLyricsSource.NETEASE -> R.string.ui_netease_cloud_music
-    WordLyricsSource.QQ -> R.string.provider_qq_music
-    WordLyricsSource.KUGOU -> R.string.provider_kugou
 }
 
 private fun MusixmatchTranslation.title() = when (this) {

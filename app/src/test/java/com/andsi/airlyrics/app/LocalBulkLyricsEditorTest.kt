@@ -797,6 +797,88 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         assertTrue("Motion must continue past release", scroll.scrollY > (onRelease + 30))
     }
 
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun timelineActionsCollapseAndReverseFromTheirCurrentHeight() {
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, "[00:01.00]first\n[00:02.00]last"))
+        openEditor()
+        val list = views().filterIsInstance<RecyclerView>().single()
+        await { list.findViewHolderForAdapterPosition(0) != null }
+        val item = requireNotNull(list.findViewHolderForAdapterPosition(0)).itemView
+        val row = descendants(item).first { it.isClickable && !it.contentDescription.isNullOrEmpty() }
+        withCaretFrameClock {
+            val closed = item.height
+            row.performClick()
+            val opening = List(20) {
+                ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+                item.height
+            }
+            val opened = item.height
+            assertTrue("opening $opening", opening.any { it in (closed + 1) until opened })
+            row.performClick()
+            repeat(5) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            assertTrue("height $opened -> ${item.height} -> $closed", item.height in (closed + 1) until opened)
+            val partial = item.height
+            row.performClick()
+            assertEquals(partial, item.height)
+            repeat(20) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            assertEquals(opened, item.height)
+            val edit = requireNotNull(textLabel(activity.getString(R.string.ui_edit_line)))
+            assertTrue(edit.isEnabled)
+            row.performClick()
+            repeat(20) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            assertFalse(edit.isShown)
+            assertEquals(closed, item.height)
+        }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun timelineDeletionMovesFollowingRowsAfterUpdatingDraft() {
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, "[00:01.00]first\n[00:02.00]last"))
+        openEditor()
+        val list = views().filterIsInstance<RecyclerView>().single()
+        await { list.findViewHolderForAdapterPosition(1) != null }
+        fun item(index: Int) = requireNotNull(list.findViewHolderForAdapterPosition(index)).itemView
+        descendants(item(0)).first { it.isClickable && !it.contentDescription.isNullOrEmpty() }.performClick()
+        ShadowLooper.idleMainLooper(400, TimeUnit.MILLISECONDS)
+        withCaretFrameClock {
+            val end = item(0).y
+            val start = item(1).y
+            descendants(item(0)).single { it.contentDescription == activity.getString(R.string.ui_delete_lyric_line) }.performClick()
+            assertEquals("[00:02.00]last", activity.graph.uiHost.editorSession.state.value?.text)
+            val frames = List(28) {
+                ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+                item(0).y
+            }
+            assertTrue("positions $frames", frames.any { it > end && it < start })
+            assertEquals(end, item(0).y, 0.01f)
+        }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "zh-rCN-w360dp-h800dp-night-mdpi")
+    fun timelineWithoutAnimationsSettlesDeletionInOneLayout() {
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, "[00:01.00]first\n[00:02.00]last"))
+        openEditor()
+        val list = views().filterIsInstance<RecyclerView>().single()
+        await { list.findViewHolderForAdapterPosition(1) != null }
+        val first = requireNotNull(list.findViewHolderForAdapterPosition(0)).itemView
+        val target = first.y
+        val scale = ValueAnimator.getDurationScale()
+        try {
+            setCaretAnimatorScale(0f)
+            descendants(first).first { it.isClickable && !it.contentDescription.isNullOrEmpty() }.performClick()
+            ShadowLooper.idleMainLooper(32, TimeUnit.MILLISECONDS)
+            descendants(first).single { it.contentDescription == activity.getString(R.string.ui_delete_lyric_line) }.performClick()
+            ShadowLooper.idleMainLooper(32, TimeUnit.MILLISECONDS)
+            assertEquals(1, list.adapter?.itemCount)
+            assertEquals(target, requireNotNull(list.findViewHolderForAdapterPosition(0)).itemView.y, 0.01f)
+        } finally {
+            setCaretAnimatorScale(scale)
+        }
+    }
+
     private fun layoutWindow(decor: View, width: Int, height: Int) {
         val exact = View.MeasureSpec.EXACTLY
         decor.measure(View.MeasureSpec.makeMeasureSpec(width, exact), View.MeasureSpec.makeMeasureSpec(height, exact))

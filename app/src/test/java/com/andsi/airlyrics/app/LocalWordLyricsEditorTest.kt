@@ -29,7 +29,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowDialog
+import java.time.Duration
 import org.robolectric.shadows.ShadowLooper
 import java.util.concurrent.TimeUnit
 import java.io.File
@@ -219,6 +221,50 @@ class LocalWordLyricsEditorTest : LyricsStorageTestBase() {
         button(R.string.ui_confirm_line).performClick()
         await { draft().lines.single().text == "Hello there" }
         assertEquals(2500L, draft().lines.single().segments.last().startMs)
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun wordEditsAnimateWhileFieldsUpdateImmediately() {
+        row()!!.performClick()
+        settle()
+        button(R.string.ui_edit_line).performClick()
+        settle()
+        val paused = ShadowChoreographer.isPaused()
+        val delay = ShadowChoreographer.getFrameDelay()
+        try {
+            ShadowChoreographer.setPaused(true)
+            ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+            fun opacity(field: View) = generateSequence(field) { it.parent as? View }
+                .fold(1f) { alpha, view -> alpha * view.alpha }
+            button(R.string.ui_add_word).performClick()
+            val added = wordInputs().last()
+            assertEquals(3, wordInputs().size)
+            assertTrue(added.hasFocus())
+            repeat(5) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            assertTrue("added opacity ${opacity(added)}", opacity(added) in 0.01f..0.99f)
+            settle()
+            assertEquals(1f, opacity(added), 0.001f)
+            val second = wordInputs()[1]
+            fun offset() = generateSequence<View>(second) { it.parent as? View }.sumOf { it.y.toDouble() }
+            val start = offset()
+            button(R.string.ui_delete_word).performClick()
+            assertEquals("world", wordInputs().first().text.toString())
+            repeat(5) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            val partial = offset()
+            settle()
+            assertTrue("offset $start -> $partial -> ${offset()}", partial < start && partial > offset())
+            field(R.string.ui_lyrics_line_text).setText(originalRaw)
+            button(R.string.ui_lyrics_update_words).performClick()
+            assertEquals(listOf("Hello ", "world"), wordInputs().map { it.text.toString() })
+            repeat(5) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
+            assertTrue("updated opacity ${opacity(wordInputs().first())}", opacity(wordInputs().first()) in 0.01f..0.99f)
+            settle()
+            assertEquals(1f, opacity(wordInputs().first()), 0.001f)
+        } finally {
+            ShadowChoreographer.setFrameDelay(delay)
+            ShadowChoreographer.setPaused(paused)
+        }
     }
 
     private fun assertFullyVisible(view: View) {

@@ -4,19 +4,21 @@ import android.annotation.SuppressLint
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
-import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.PointF
 import android.widget.HorizontalScrollView
 import android.view.Gravity
+import android.view.animation.LinearInterpolator
+import android.view.animation.OvershootInterpolator
 import android.view.ViewTreeObserver
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import com.andsi.airlyrics.design.tokens.EntranceMotion
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsSearchSource
@@ -44,6 +46,18 @@ internal class LyricsSourceOptionButton(
     private val spicyConfigured: () -> Boolean = { com.andsi.airlyrics.core.model.LyricsSourceCapability.spicyConfigured(com.andsi.airlyrics.BuildConfig.SPICY_CLIENT_KEY) }
 ) : FrameLayout(host) {
     private var selectedPriority: Int? = null
+    private var rankMotion: RankMotion? = null
+    private val unfold = OvershootInterpolator(2.6f)
+
+    private class RankMotion(
+        val target: String,
+        val startScale: Float,
+        val replacing: Boolean,
+        val titleX: Float,
+        val digitX: Float,
+    )
+
+    internal val hasRankMotion get() = rankMotion != null
 
     private val titleView = TextView(host).apply {
         text = compactTitle
@@ -64,6 +78,8 @@ internal class LyricsSourceOptionButton(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val contentRow = LinearLayout(host).apply {
+        clipChildren = false
+        clipToPadding = false
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -108,17 +124,38 @@ internal class LyricsSourceOptionButton(
         fullTitle: String,
         deferHighlight: Boolean = false
     ) {
+        val target = selectedPriority?.let {
+            String.format(resources.configuration.locales[0], "%d", it)
+        }.orEmpty()
+        if (!deferHighlight || !isLaidOut || !ValueAnimator.areAnimatorsEnabled()) {
+            rankMotion = null
+        } else if ((this.selectedPriority != selectedPriority) || (rankMotion != null)) {
+            rankMotion = RankMotion(
+                target,
+                if (priorityLabel.isVisible) priorityLabel.scaleX else 0f,
+                priorityLabel.text.toString() != target,
+                contentRow.left + titleView.x,
+                contentRow.left + priorityLabel.x,
+            )
+        }
         this.selectedPriority = selectedPriority
-        val configured = source != LyricsSearchSource.SPICY || spicyConfigured()
+        val configured = (source != LyricsSearchSource.SPICY) || spicyConfigured()
         isEnabled = configured || selectedPriority != null
         alpha = if (configured) 1f else AirUiTokens.Button.DisabledAlpha
         val selected = selectedPriority != null
         contentDescription = fullTitle
-        priorityLabel.apply {
-            text = selectedPriority?.let {
-                String.format(resources.configuration.locales[0], "%d", it)
-            }.orEmpty()
-            visibility = if (selected) VISIBLE else GONE
+        val motion = rankMotion
+        if (motion == null) {
+            finishRank(target)
+        } else {
+            if (motion.startScale == 0f) {
+                priorityLabel.text = target
+                priorityLabel.scaleX = 0f
+            }
+            priorityLabel.layoutParams = (priorityLabel.layoutParams as LinearLayout.LayoutParams).apply {
+                // Reserve the final title width while the departing digit folds away.
+                marginEnd = if (selected) 0 else -priorityLabel.width
+            }
         }
         titleView.layoutParams = (titleView.layoutParams as LinearLayout.LayoutParams).apply {
             marginStart = host.dp(if (selected) AirUiTokens.Space.Sm else 0)
@@ -134,7 +171,55 @@ internal class LyricsSourceOptionButton(
         applySelectionHighlight(selected && (!deferHighlight || isSelected))
     }
 
+    internal fun animateRank(time: Float, remaining: Float) {
+        val motion = rankMotion ?: return
+        val removing = motion.target.isEmpty()
+        val handoff = 0.36f
+        val folding = removing || (motion.replacing && (time < handoff))
+        val scale = if (folding) {
+            val fold = (time / handoff).coerceAtMost(1f)
+            motion.startScale * (1f - (fold * fold))
+        } else {
+            if (!android.text.TextUtils.equals(priorityLabel.text, motion.target)) {
+                priorityLabel.text = motion.target
+            }
+            val start = if (motion.replacing) 0f else motion.startScale
+            val enter = ((time - handoff) / (1f - handoff)).coerceAtLeast(0f)
+            start + ((1f - start) * unfold.getInterpolation(enter))
+        }
+        titleView.translationX = (motion.titleX - contentRow.left - titleView.left) * remaining
+        priorityLabel.apply {
+            val offset = motion.digitX - contentRow.left - left
+            translationX = when {
+                removing -> offset
+                motion.startScale == 0f -> 0f
+                else -> offset * remaining
+            }
+            scaleX = scale
+            scaleY = 1f + ((1f - scale) * 0.22f)
+            rotation = (1f - scale) * (if (folding) 12f else -12f)
+        }
+    }
+
+    private fun finishRank(target: String) {
+        rankMotion = null
+        titleView.translationX = 0f
+        priorityLabel.apply {
+            if (text.toString() != target) text = target
+            translationX = 0f
+            scaleX = 1f
+            scaleY = 1f
+            rotation = 0f
+            val params = layoutParams as LinearLayout.LayoutParams
+            if (params.marginEnd != 0) {
+                params.marginEnd = 0
+                layoutParams = params
+            }
+        }
+    }
+
     internal fun settleSelectionHighlight() {
+        rankMotion?.let { finishRank(it.target) }
         applySelectionHighlight(selectedPriority != null)
     }
 
@@ -145,6 +230,7 @@ internal class LyricsSourceOptionButton(
         titleView.setTextColor(style.textColor)
         priorityLabel.setTextColor(style.textColor)
         priorityLabel.visibility = when {
+            rankMotion != null -> VISIBLE
             selectedPriority == null -> GONE
             selected -> VISIBLE
             else -> INVISIBLE
@@ -199,7 +285,7 @@ internal class LyricsSourceOrderRow(
         }
 
         val currentOrder = (0 until sourceStrip.childCount).map { index -> sourceStrip.getChildAt(index) }
-        if (currentOrder == orderedButtons) {
+        if ((currentOrder == orderedButtons) && orderedButtons.none { it.hasRankMotion }) {
             prepareButtonLayout(orderedButtons)
             if (!animate || !ValueAnimator.areAnimatorsEnabled()) {
                 cancelPendingReorder(settle = true)
@@ -283,26 +369,26 @@ internal class LyricsSourceOrderRow(
         oldVisualPositions: Map<LyricsSourceOptionButton, PointF>,
         generation: Long
     ) {
-        val animators = buttons.flatMap { button ->
+        val offsets = buttons.map { button ->
             val old = oldVisualPositions.getValue(button)
-            val dx = old.x - button.left
-            val dy = old.y - button.top
-            button.translationX = dx
-            button.translationY = dy
-            listOfNotNull(
-                ObjectAnimator.ofFloat(button, TRANSLATION_X, dx, 0f).takeIf { kotlin.math.abs(dx) >= 0.5f },
-                ObjectAnimator.ofFloat(button, TRANSLATION_Y, dy, 0f).takeIf { kotlin.math.abs(dy) >= 0.5f }
-            )
+            PointF(old.x - button.left, old.y - button.top)
         }
-        if (animators.isEmpty()) {
-            settleButtons()
-            return
+        fun frame(time: Float) {
+            val remaining = 1f - EntranceMotion.ease.getInterpolation(time)
+            buttons.forEachIndexed { index, button ->
+                button.translationX = offsets[index].x * remaining
+                button.translationY = offsets[index].y * remaining
+                button.animateRank(time, remaining)
+            }
         }
-
+        frame(0f)
+        val clock = ValueAnimator.ofFloat(0f, 1f).apply {
+            interpolator = LinearInterpolator()
+            addUpdateListener { frame(it.animatedFraction) }
+        }
         reorderAnimator = AnimatorSet().apply {
             duration = AirUiTokens.Motion.LyricsSourceReorderMs
-            interpolator = EntranceMotion.ease
-            playTogether(animators)
+            playTogether(clock)
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     if (reorderAnimator !== animation || generation != reorderGeneration) return

@@ -376,6 +376,54 @@ class LyricsSourceOrderCardTest {
     }
 
     @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-w320dp-h620dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun sourceRanksFoldAndReopenEvenWhenTilesKeepTheirOrder() = withFrames {
+        val activity = launchActivity()
+        val host = activity.graph.uiHost
+        val card = createLyricsSourceOrderCard(
+            host,
+            host.lyricsSettingsState().copy(
+                selectedLyricsSources = listOf(LyricsSearchSource.NETEASE, LyricsSearchSource.LRCLIB),
+            ),
+        )
+        activity.setContentView(card)
+        advance(320)
+        val first = card.requireSourceButton(LyricsSearchSource.NETEASE)
+        val second = card.requireSourceButton(LyricsSearchSource.LRCLIB)
+        val row = card.requireSourceOrderRow()
+        row.savePreview("source-before")
+        first.performClick()
+        advance(80)
+        row.savePreview("source-fold")
+        assertTrue(second.requireTextView("2").scaleX in 0f..0.99f)
+        advance(64)
+        val rank = second.requireTextView("1")
+        row.savePreview("source-flip")
+        assertTrue("rank width scale during handoff = ${rank.scaleX}", rank.scaleX in 0f..0.99f)
+        advance(48)
+        row.savePreview("source-open")
+        assertTrue(rank.scaleX > 1f)
+        advance(192)
+        assertPriorityButton(second, host, 1)
+        assertEquals(1f, rank.scaleX, 0f)
+        assertUnselectedButton(first, host)
+        row.savePreview("source-after")
+
+        val order = row.displayedSources()
+        first.performClick()
+        advance(144)
+        assertEquals(order, row.displayedSources())
+        val added = first.requireTextView("2")
+        assertTrue(added.scaleX in 0f..0.99f)
+        first.performClick()
+        advance(320)
+        assertUnselectedButton(first, host)
+        assertPriorityButton(second, host, 1)
+        assertEquals(1f, added.scaleX, 0f)
+    }
+
+    @Test
     fun sourceCard_reversingSelectionDuringMotionDoesNotApplyStaleHighlight() {
         val activity = launchActivity()
         val host = activity.graph.uiHost
@@ -745,6 +793,181 @@ class LyricsSourceOrderCardTest {
     @Config(sdk = [34], qualifiers = "zh-rCN-w412dp-h820dp-night-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun sourceCard_chinesePopupControlsFitDarkWindow() = checkSourcePopups("zh")
+
+    @Test
+    @Config(sdk = [34], qualifiers = "zh-rCN-w412dp-h820dp-night-mdpi")
+    fun wordSourcePanelReversesAndRespectsDisabledMotion() = withFrames {
+        val activity = launchActivity()
+        val host = activity.graph.uiHost
+        val card = createLyricsSourceOrderCard(host, host.lyricsSettingsState())
+        activity.setContentView(card)
+        advance(320)
+        card.requireSourceButton(LyricsSearchSource.NETEASE).performLongClick()
+        val popup = requireNotNull(shadowOf(activity.application).latestPopupWindow)
+        val content = popup.contentView
+        val toggle = content.requireTextView(host.getString(R.string.ui_fetch_word_lyrics)) as CompoundButton
+        val heading = content.requireTextView(host.getString(R.string.ui_word_sources))
+        if (toggle.isChecked) toggle.performClick()
+        advance(320)
+        val closed = content.height
+        toggle.performClick()
+        advance(64)
+        val partial = content.height
+        toggle.performClick()
+        assertEquals(partial, content.height)
+        advance(320)
+        assertFalse(heading.isShown)
+        assertEquals(closed, content.height)
+        toggle.performClick()
+        advance(320)
+        assertTrue("height $closed -> $partial -> ${content.height}", partial in (closed + 1) until content.height)
+        assertTrue(heading.isShown)
+        val kugou = content.requireTextView(host.getString(R.string.provider_kugou))
+        kugou.performClick()
+        assertTrue(kugou.text.startsWith("2  "))
+        advance(48)
+        assertTrue(kugou.alpha in 0.01f..0.99f)
+        advance(240)
+        assertEquals(1f, kugou.alpha, 0f)
+        setAnimationScale(0f)
+        toggle.performClick()
+        assertFalse(heading.isShown)
+        popup.dismiss()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-w320dp-h620dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun wordSourcesMoveWithPriorityAndRetargetDuringReorder() = withFrames {
+        val activity = launchActivity()
+        val host = activity.graph.uiHost
+        val card = createLyricsSourceOrderCard(host, host.lyricsSettingsState())
+        activity.setContentView(card)
+        advance(320)
+        val anchor = card.requireSourceButton(LyricsSearchSource.NETEASE)
+        assertTrue(anchor.performLongClick())
+        val popup = requireNotNull(shadowOf(activity.application).latestPopupWindow)
+        val content = popup.contentView
+        advance(320)
+        val master = content.requireTextView(host.getString(R.string.ui_fetch_word_lyrics)) as CompoundButton
+        if (!master.isChecked) master.performClick()
+        advance(320)
+        fun source(name: Int) = content.descendantsAndSelf().filterIsInstance<CompoundButton>()
+            .single { it.text.endsWith(host.getString(name)) }
+        val netease = source(R.string.ui_netease_cloud_music)
+        val qq = source(R.string.provider_qq_music)
+        val kugou = source(R.string.provider_kugou)
+        fun top(view: View) = IntArray(2).also(view::getLocationInWindow)[1]
+        fun order() = listOf(netease, kugou, qq).sortedBy(::top)
+        val start = top(qq)
+        val destination = top(kugou)
+        content.savePreview("word-before")
+        qq.performClick()
+        advance(80)
+        val partial = top(qq)
+        content.savePreview("word-moving")
+        assertTrue("QQ $start -> $partial -> $destination", partial in (destination + 1) until start)
+        qq.performClick()
+        assertEquals(partial, top(qq))
+        advance(320)
+        assertEquals(listOf(netease, kugou, qq), order())
+        assertFalse(netease.isEnabled)
+        qq.performClick()
+        advance(112)
+        content.savePreview("word-promote")
+        advance(208)
+        assertEquals(listOf(netease, qq, kugou), order())
+        kugou.performClick()
+        advance(320)
+        fun digitTop(): Int {
+            val preview = Bitmap.createBitmap(content.width, content.height, Bitmap.Config.ARGB_8888)
+            content.draw(Canvas(preview))
+            val location = IntArray(2).also(qq::getLocationInWindow)
+            val left = location[0] - IntArray(2).also(content::getLocationInWindow)[0]
+            val y = location[1] - top(content)
+            val width = qq.paint.measureText("2 ").toInt()
+            val ink = (0 until qq.height).first { dy ->
+                (left until left + width).any { x ->
+                    android.graphics.Color.red(preview.getPixel(x, y + dy)) < 210
+                }
+            }
+            preview.recycle()
+            return ink
+        }
+        val restingDigit = digitTop()
+        val first = top(netease)
+        netease.performClick()
+        advance(80)
+        content.savePreview("word-deselect")
+        content.savePreview("word-demote")
+        assertTrue(top(netease) in (first + 1) until start)
+        advance(16)
+        content.savePreview("word-handoff")
+        advance(64)
+        content.savePreview("word-number-rise")
+        val raisedDigit = digitTop()
+        assertTrue(qq.text.startsWith("1  "))
+        advance(240)
+        assertTrue("rank top $restingDigit -> $raisedDigit -> ${digitTop()}", raisedDigit < minOf(restingDigit, digitTop()))
+        assertEquals(listOf(qq, kugou, netease), order())
+        assertTrue(qq.text.startsWith("1  "))
+        assertTrue(kugou.text.startsWith("2  "))
+        assertEquals(listOf(WordLyricsSource.QQ, WordLyricsSource.KUGOU), host.lyricsSettingsState().searchOptions.wordSources)
+        content.savePreview("word-after")
+        popup.dismiss()
+        advance(320)
+        setAnimationScale(0f)
+        anchor.performLongClick()
+        advance(32)
+        val restored = requireNotNull(shadowOf(activity.application).latestPopupWindow)
+        val options = restored.contentView.descendantsAndSelf().filterIsInstance<CompoundButton>()
+            .filter { it !== restored.contentView.requireTextView(host.getString(R.string.ui_fetch_word_lyrics)) }.toList()
+        assertTrue(options.first().text.endsWith(host.getString(R.string.provider_qq_music)))
+        options.first().performClick()
+        advance(32)
+        assertTrue(top(options[1]) < top(options[2]))
+        assertTrue(top(options[2]) < top(options[0]))
+        assertFalse(options[1].isEnabled)
+        setAnimationScale(1f)
+        options[0].performClick()
+        advance(64)
+        options[2].performClick()
+        advance(320)
+        assertEquals(
+            listOf(WordLyricsSource.KUGOU, WordLyricsSource.QQ, WordLyricsSource.NETEASE),
+            host.lyricsSettingsState().searchOptions.wordSources,
+        )
+        assertTrue(top(options[1]) < top(options[0]))
+        assertTrue(top(options[0]) < top(options[2]))
+        assertTrue(options.all { it.isChecked && it.isEnabled && it.alpha == 1f })
+        restored.dismiss()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "zh-rCN-w412dp-h820dp-night-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun longPressRevealsSettingsFromTheSourceBeforeContentSettles() = withFrames {
+        val activity = launchActivity()
+        val host = activity.graph.uiHost
+        val card = createLyricsSourceOrderCard(host, host.lyricsSettingsState())
+        activity.setContentView(card)
+        advance(320)
+        card.requireSourceButton(LyricsSearchSource.NETEASE).performLongClick()
+        val popup = requireNotNull(shadowOf(activity.application).latestPopupWindow)
+        val panel = popup.contentView
+        val toggle = panel.requireTextView(host.getString(R.string.ui_fetch_word_lyrics))
+        advance(64)
+        panel.rootView.savePreview("word-panel-enter")
+        assertTrue(panel.alpha in 0.01f..0.99f)
+        assertTrue(abs(toggle.translationY) > 0f)
+        assertTrue(toggle.alpha < panel.alpha)
+        panel.rootView.savePreview("word-panel-layered")
+        advance(320)
+        assertEquals(0f, toggle.translationY, 0f)
+        assertEquals(1f, toggle.alpha, 0f)
+        assertTrue(toggle.isEnabled)
+        popup.dismiss()
+    }
 
     private fun checkSourcePopups(locale: String) {
         setAnimationScale(0f)

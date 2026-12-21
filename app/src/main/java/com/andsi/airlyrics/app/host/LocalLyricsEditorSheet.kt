@@ -15,6 +15,10 @@ import android.text.Editable
 import android.text.InputType
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.transition.ChangeBounds
+import android.transition.Fade
+import android.transition.TransitionManager
+import android.transition.TransitionSet
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -27,11 +31,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.core.widget.doOnTextChanged
 import androidx.core.widget.NestedScrollView
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.andsi.airlyrics.design.tokens.EntranceMotion
@@ -51,6 +57,7 @@ import com.andsi.airlyrics.lyrics.WordByWordTextEditor
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.CaretEditText
+import com.andsi.airlyrics.ui.components.ExpandableSection
 import com.andsi.airlyrics.ui.components.airTonalButtonStyle
 import com.andsi.airlyrics.ui.components.airIconView
 import com.andsi.airlyrics.ui.components.applyAirScrollbar
@@ -617,6 +624,7 @@ private class LrcRowsAdapter(
 
     @SuppressLint("NotifyDataSetChanged")
     fun replaceDocument(replacement: EditableLrcDocument) {
+        list?.itemAnimator = null
         document = replacement
         visibleRows.clear()
         replacement.rows.filterTo(visibleRows, EditableLrcDocument.Row::isVisible)
@@ -660,7 +668,7 @@ private class LrcRowsAdapter(
                 setTextColor(host.colorTextMuted)
             }
             container.addView(raw, LinearLayout.LayoutParams(-1, -2))
-            return RowHolder(rowView(container), raw, null, null, null)
+            return RowHolder(rowView(container), raw, null, null)
         }
         val line = LinearLayout(host).apply {
             gravity = Gravity.TOP
@@ -684,7 +692,6 @@ private class LrcRowsAdapter(
         lyric.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         container.addView(line, LinearLayout.LayoutParams(-1, -2))
 
-        val reveal = FrameLayout(host).apply { visibility = View.GONE }
         val actions = LinearLayout(host).apply { gravity = Gravity.CENTER_VERTICAL }
         val edit = actionButton(host, R.string.ui_edit_line) {
             if (enabled) visibleRows.getOrNull(holderPosition(container))?.let { onAction(it, container, false) }
@@ -700,10 +707,11 @@ private class LrcRowsAdapter(
         actions.addView(edit, LinearLayout.LayoutParams(0, actionHeight, 1f))
         actions.addView(delete, LinearLayout.LayoutParams(0, actionHeight, 1.2f).apply { marginStart = host.dp(8) })
         actions.addView(add, LinearLayout.LayoutParams(0, actionHeight, 1.3f).apply { marginStart = host.dp(8) })
-        reveal.addView(actions, FrameLayout.LayoutParams(-1, actionHeight).apply {
+        actions.layoutParams = FrameLayout.LayoutParams(-1, actionHeight).apply {
             topMargin = host.dp(8)
             bottomMargin = host.dp(8)
-        })
+        }
+        val reveal = ExpandableSection(actions)
         container.addView(reveal, LinearLayout.LayoutParams(-1, -2))
         container.isClickable = true
         container.isFocusable = true
@@ -716,7 +724,7 @@ private class LrcRowsAdapter(
             old?.let(::refreshExpansion)
             if (expanded !== old) expanded?.let(::refreshExpansion)
         }
-        return RowHolder(rowView(container), lyric, time, reveal, actions)
+        return RowHolder(rowView(container), lyric, time, reveal)
     }
 
     private fun rowView(content: LinearLayout): InsertReveal = InsertReveal(host, content).apply {
@@ -732,10 +740,9 @@ private class LrcRowsAdapter(
         if (index < 0) return
         val holder = recycler.findViewHolderForAdapterPosition(index) as? RowHolder ?: return
         val open = expanded === row
-        holder.showActions(open, animate = true)
-        if (open) {
-            recycler.doOnNextLayout {
-                if (expanded !== row) return@doOnNextLayout
+        holder.reveal?.setExpanded(open) {
+            recycler.doOnLayout {
+                if (expanded !== row) return@doOnLayout
                 val current = recycler.findViewHolderForAdapterPosition(visibleRows.indexOf(row)) as? RowHolder
                 current?.scrollActionsIntoView(recycler)
             }
@@ -762,6 +769,17 @@ private class LrcRowsAdapter(
         if (visibleIndex < 0 || documentIndex < 0) return
         expanded = null
         pendingInserted.remove(row)
+        list?.let { recycler ->
+            if (!ValueAnimator.areAnimatorsEnabled()) {
+                recycler.itemAnimator = null
+            } else if (recycler.itemAnimator == null) {
+                recycler.itemAnimator = DefaultItemAnimator().apply {
+                    supportsChangeAnimations = false
+                    removeDuration = AirUiTokens.Motion.LayoutChangeMs
+                    moveDuration = AirUiTokens.Motion.LayoutChangeMs
+                }
+            }
+        }
         document.removeAt(documentIndex)
         visibleRows.removeAt(visibleIndex)
         if (visibleRows.isEmpty()) notifyItemChanged(0) else notifyItemRemoved(visibleIndex)
@@ -783,6 +801,7 @@ private class LrcRowsAdapter(
             added = document.insertAfter(documentIndex, timestamp, lyric)
             insertIndex = visibleIndex + 1
         }
+        list?.itemAnimator = null
         added.wordLine = wordLine
         visibleRows.add(insertIndex, added)
         val manager = list?.layoutManager as? LinearLayoutManager
@@ -805,8 +824,7 @@ private class LrcRowsAdapter(
         private val insertion: InsertReveal,
         private val lyricView: TextView,
         private val timeView: TextView?,
-        private val reveal: FrameLayout?,
-        private val actions: View?
+        val reveal: ExpandableSection?
     ) : RecyclerView.ViewHolder(insertion) {
         private var insertionAnimator: ValueAnimator? = null
         private var startInsertion: Runnable? = null
@@ -816,7 +834,7 @@ private class LrcRowsAdapter(
             timeView?.text = listOfNotNull(row.timestamp,
                 lyricView.context.getString(R.string.ui_lyrics_background).takeIf { row.wordLine?.isBackground == true }).joinToString("\n")
             insertion.setRowDescription(if (row.isTimed) "${row.timestamp}, ${row.lyric}" else row.raw)
-            showActions(expanded)
+            reveal?.setExpanded(expanded, animate = false)
             if (inserted) {
                 insertion.showProgress(0f)
                 val start = Runnable {
@@ -850,21 +868,6 @@ private class LrcRowsAdapter(
             motion.start()
         }
 
-        fun showActions(open: Boolean, animate: Boolean = false) {
-            val panel = reveal ?: return
-            val content = actions ?: return
-            content.animate().cancel()
-            panel.isVisible = open
-            content.alpha = 1f
-            content.translationY = 0f
-            if (open && animate && ValueAnimator.areAnimatorsEnabled() && itemView.isAttachedToWindow) {
-                content.alpha = 0.55f
-                content.translationY = -content.resources.displayMetrics.density * 6f
-                content.animate().alpha(1f).translationY(0f).setDuration(AirUiTokens.Layout.LyricsFadeMs)
-                    .setInterpolator(EntranceMotion.ease).start()
-            }
-        }
-
         fun scrollActionsIntoView(recycler: RecyclerView) {
             val panel = reveal?.takeIf { it.isVisible } ?: return
             val bounds = Rect()
@@ -884,9 +887,6 @@ private class LrcRowsAdapter(
             insertionAnimator?.cancel()
             insertionAnimator = null
             insertion.showProgress(1f)
-            actions?.animate()?.cancel()
-            actions?.alpha = 1f
-            actions?.translationY = 0f
         }
     }
 }
@@ -1155,15 +1155,20 @@ private class FloatingLineEditor(
                 }
             }
         }
-        fun renumber() {
-            tokens.forEachIndexed { index, fields ->
-                val label = host.getString(R.string.ui_lyrics_word_text, index + 1)
-                fields.heading.text = label
-                fields.text.input.hint = label
-                fields.text.input.contentDescription = label
-                fields.start.input.contentDescription = "$label, ${host.getString(R.string.ui_lyrics_word_start)}"
-                fields.end.input.contentDescription = "$label, ${host.getString(R.string.ui_lyrics_word_end)}"
-            }
+        fun numberToken(index: Int, fields: TokenFields) {
+            val label = host.getString(R.string.ui_lyrics_word_text, index + 1)
+            fields.heading.text = label
+            fields.text.input.hint = label
+            fields.text.input.contentDescription = label
+            fields.start.input.contentDescription = "$label, ${host.getString(R.string.ui_lyrics_word_start)}"
+            fields.end.input.contentDescription = "$label, ${host.getString(R.string.ui_lyrics_word_end)}"
+        }
+        fun revealWords(view: View) {
+            if (!tokenList.isLaidOut || !ValueAnimator.areAnimatorsEnabled()) return
+            view.alpha = 0f
+            view.translationY = host.dp(6).toFloat()
+            view.animate().alpha(1f).translationY(0f)
+                .setDuration(AirUiTokens.Motion.LayoutChangeMs).setInterpolator(EntranceMotion.ease).start()
         }
         fun addToken(segment: WordByWordSegment) {
             val text = field(R.string.ui_text, segment.text)
@@ -1181,8 +1186,16 @@ private class FloatingLineEditor(
             container.addView(host.sheetButton(host.getString(R.string.ui_delete_word), AirTonalButtonTone.DEFAULT) {
                 hideErrorBubble(animate = false)
                 tokens.remove(fields)
+                if (form.isLaidOut && ValueAnimator.areAnimatorsEnabled()) {
+                    TransitionManager.beginDelayedTransition(form, TransitionSet().apply {
+                        addTransition(Fade(Fade.OUT).addTarget(container))
+                        addTransition(ChangeBounds())
+                        duration = AirUiTokens.Motion.LayoutChangeMs
+                        interpolator = EntranceMotion.ease
+                    })
+                }
                 tokenList.removeView(container)
-                renumber()
+                tokens.forEachIndexed(::numberToken)
                 syncWholeText()
                 validate()
             }.apply { minHeight = host.dp(48) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = host.dp(4) })
@@ -1191,7 +1204,7 @@ private class FloatingLineEditor(
             watch(text)
             watch(a)
             watch(b)
-            renumber()
+            numberToken(tokens.lastIndex, fields)
         }
         baseline.segments.forEach(::addToken)
         val addWord = host.sheetButton(host.getString(R.string.ui_add_word), AirTonalButtonTone.DEFAULT) {
@@ -1201,6 +1214,7 @@ private class FloatingLineEditor(
             addToken(WordByWordSegment("", a, b))
             syncWholeText()
             validate()
+            revealWords(tokens.last().view)
             tokens.last().text.input.requestFocus()
         }.apply { minHeight = host.dp(48) }
         form.addView(addWord, LinearLayout.LayoutParams(-1, -2).apply { topMargin = host.dp(10) })
@@ -1230,6 +1244,7 @@ private class FloatingLineEditor(
             syncingText = false
             restoreLineFields()
             validate()
+            revealWords(tokenList)
         }.apply { minHeight = host.dp(48) }
         lineActions.addView(resetLine, LinearLayout.LayoutParams(0, -2, 1f))
         lineActions.addView(updateWords, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = host.dp(8) })
@@ -1276,9 +1291,14 @@ private class FloatingLineEditor(
                 view.isEnabled = !pending
                 if (view is ViewGroup) for (i in 0 until view.childCount) enableWordEditing(view.getChildAt(i))
             }
-            enableWordEditing(tokenList)
-            tokenList.alpha = if (pending) 0.5f else 1f
-            addWord.isEnabled = !pending
+            val canEditWords = !pending
+            if (tokenList.isEnabled != canEditWords) {
+                enableWordEditing(tokenList)
+                tokenList.animate().cancel()
+                tokenList.translationY = 0f
+                tokenList.alpha = if (pending) 0.5f else 1f
+            }
+            addWord.isEnabled = canEditWords
             addWord.alpha = if (pending) 0.5f else 1f
             var previousStart = -1L
             tokens.forEach { fields ->
