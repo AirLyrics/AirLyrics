@@ -128,7 +128,7 @@ object FloatingLyricsStyleStore {
     }
 
     fun isPreviewExpanded(context: Context): Boolean {
-        return prefs(context).getBoolean(KEY_PREVIEW_EXPANDED, true)
+        return prefs(context).getBoolean(KEY_PREVIEW_EXPANDED, defaultValue = false)
     }
 
     fun setPreviewExpanded(context: Context, expanded: Boolean) {
@@ -143,9 +143,11 @@ object FloatingLyricsStyleStore {
         getInt(prefix + KEY_GLOW_SPREAD, bubble.glow.spreadPercent),
     ).normalized()
 
-    private fun PreferenceStore.readStyle(prefix: String = "") =
-        FloatingLyricsStyle(
-            presetName = resolvePreset(getString(prefix + KEY_PRESET)).key,
+    private fun PreferenceStore.readStyle(prefix: String = ""): FloatingLyricsStyle {
+        val preset = resolvePreset(getString(prefix + KEY_PRESET, PRESET_SUBTITLE))
+        val backgroundEnabled = (builtIns[preset] ?: bubble).backgroundEnabled
+        return FloatingLyricsStyle(
+            presetName = preset.key,
             textSizeSp = FloatingLyricsTextSize.normalize(
                 getFloat(prefix + KEY_TEXT_SIZE, bubble.textSizeSp),
             ),
@@ -156,7 +158,7 @@ object FloatingLyricsStyleStore {
             ),
             shadowColor = getInt(prefix + KEY_SHADOW_COLOR, bubble.shadowColor),
             shadowRadius = getFloat(prefix + KEY_SHADOW_RADIUS, bubble.shadowRadius),
-            backgroundEnabled = getBoolean(prefix + KEY_BACKGROUND_ENABLED, bubble.backgroundEnabled),
+            backgroundEnabled = getBoolean(prefix + KEY_BACKGROUND_ENABLED, backgroundEnabled),
             backgroundColor = getInt(prefix + KEY_BACKGROUND_COLOR, bubble.backgroundColor),
             backgroundAlpha = getInt(prefix + KEY_BACKGROUND_ALPHA, bubble.backgroundAlpha),
             backgroundBlurPercent = getInt(prefix + KEY_BACKGROUND_BLUR, bubble.backgroundBlurPercent).coerceIn(0, 100),
@@ -177,6 +179,7 @@ object FloatingLyricsStyleStore {
                 getInt(prefix + KEY_ROTATION_DEGREES, bubble.rotationDegrees),
             ),
         )
+    }
 
     fun getStyle(context: Context): FloatingLyricsStyle = synchronized(FloatingLyricsFontStore.mutationLock) {
         val prefs = prefs(context)

@@ -97,7 +97,7 @@ object LyricsSettingsStore {
 
 
     fun getContentDisplayMode(context: Context): LyricsContentDisplayMode {
-        val value = store(context).getString(KEY_CONTENT_DISPLAY_MODE, LyricsContentDisplayMode.default.key)
+        val value = store(context).getString(KEY_CONTENT_DISPLAY_MODE, LyricsContentDisplayMode.ORIGINAL_ONLY.key)
         return LyricsContentDisplayMode.fromKey(value)
     }
 
@@ -137,7 +137,7 @@ object LyricsSettingsStore {
     internal fun getInterludeSettings(context: Context): LyricsInterludeSettings {
         val preferences = store(context)
         return LyricsInterludeSettings(
-            enabled = preferences.getBoolean(KEY_INTERLUDE_ANIMATION_ENABLED, false),
+            enabled = preferences.getBoolean(KEY_INTERLUDE_ANIMATION_ENABLED, defaultValue = true),
             minimumIntervalSeconds = preferences.getInt(
                 KEY_INTERLUDE_MINIMUM_INTERVAL_SECONDS,
                 LyricsInterludeSettings.DEFAULT_INTERVAL_SECONDS
@@ -157,7 +157,7 @@ object LyricsSettingsStore {
     }
 
     fun isWordByWordLyricsEnabled(context: Context): Boolean {
-        return store(context).getBoolean(KEY_WORD_BY_WORD_LYRICS_ENABLED, false)
+        return store(context).getBoolean(KEY_WORD_BY_WORD_LYRICS_ENABLED, defaultValue = true)
     }
 
     fun setWordByWordLyricsEnabled(context: Context, enabled: Boolean) {
@@ -173,7 +173,7 @@ object LyricsSettingsStore {
         store(context).setString(KEY_WORD_BY_WORD_ANIMATION_MODE, mode.key)
     }
 
-    fun hideUnsungWords(context: Context): Boolean = store(context).getBoolean(KEY_HIDE_UNSUNG_WORDS, false)
+    fun hideUnsungWords(context: Context): Boolean = store(context).getBoolean(KEY_HIDE_UNSUNG_WORDS, defaultValue = true)
 
     fun setHideUnsungWords(context: Context, enabled: Boolean) {
         store(context).setBoolean(KEY_HIDE_UNSUNG_WORDS, enabled)
@@ -202,7 +202,7 @@ object LyricsSettingsStore {
     fun getSearchOptions(context: Context): LyricsSearchOptions {
         val preferences = store(context)
         val language = preferences.getString(KEY_MUSIXMATCH_TRANSLATION)
-        val order = preferences.getString(KEY_NETEASE_WORD_ORDER)
+        val order = preferences.getString(KEY_NETEASE_WORD_ORDER, WordLyricsSource.KUGOU.key)
             .orEmpty()
             .splitToSequence(LYRICS_SOURCE_SEPARATOR)
             .mapNotNull { key -> WordLyricsSource.entries.firstOrNull { it.key == key } }

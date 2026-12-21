@@ -17,6 +17,20 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class FloatingLyricsStyleStoreTest : SettingsStoreTestBase() {
     @Test
+    fun previewStartsCollapsedAndRemembersExpansion() = with(FloatingLyricsStyleStore) {
+        assertFalse(isPreviewExpanded(context))
+        setPreviewExpanded(context, expanded = true)
+        assertTrue(isPreviewExpanded(context))
+    }
+
+    @Test
+    fun initialStyleMatchesCleanAndPreservesSavedVinyl() = with(FloatingLyricsStyleStore) {
+        assertEquals(getPresetDefaults(PRESET_SUBTITLE), getStyle(context))
+        applyPreset(context, PRESET_BUBBLE)
+        assertEquals(getPresetDefaults(PRESET_BUBBLE), getStyle(context))
+    }
+
+    @Test
     fun relativePositionTakesPrecedenceAndPreservesLegacyKeys() {
         val position = com.andsi.airlyrics.core.model.FloatingPosition(0.5f, 0.8f)
         seedLegacyFloatingPosition(context, 123, 456)

@@ -35,21 +35,40 @@ class LyricsSettingsStoreTest {
         assertEquals(emptyList<LyricsSearchSource>(), settings.lyricsSearchSources)
         assertTrue(settings.autoSearchOnline)
         assertTrue(settings.autoSaveLocal)
-        assertEquals(LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION, settings.contentDisplayMode)
+        assertEquals(LyricsContentDisplayMode.ORIGINAL_ONLY, settings.contentDisplayMode)
         assertEquals(LyricsScriptPreference.NONE, settings.scriptPreference)
         assertEquals(LyricsLineDisplayMode.CURRENT_ONLY, settings.lineDisplayMode)
         assertEquals(LyricsSwitchAnimationMode.FADE, settings.switchAnimationMode)
-        assertFalse(settings.wordByWordLyricsEnabled)
+        assertTrue(settings.wordByWordLyricsEnabled)
+        assertTrue(settings.hideUnsungWords)
+        assertEquals(listOf(WordLyricsSource.KUGOU), settings.effectiveSearchOptions.wordSources)
     }
 
     @Test
-    fun freshInstallFetchesWordsEvenWithDisplayOffAndOnlyUsesNeteaseForExtraWords() {
+    fun savedLyricsChoicesOverrideInitialValues() = with(LyricsSettingsStore) {
+        setContentDisplayMode(context, LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION)
+        setWordByWordLyricsEnabled(context, false)
+        setHideUnsungWords(context, false)
+        setInterludeAnimationEnabled(context, false)
+        setSearchOptions(context, LyricsSearchOptions(wordSources = listOf(WordLyricsSource.NETEASE)))
+
+        val settings = getSettings(context)
+        assertEquals(LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION, settings.contentDisplayMode)
+        assertFalse(settings.wordByWordLyricsEnabled)
+        assertFalse(settings.hideUnsungWords)
+        assertFalse(getInterludeSettings(context).enabled)
+        assertEquals(listOf(WordLyricsSource.NETEASE), settings.effectiveSearchOptions.wordSources)
+    }
+
+    @Test
+    fun freshInstallFetchesWordsEvenWithDisplayOffAndOnlyUsesKugouForExtraWords() {
+        LyricsSettingsStore.setWordByWordLyricsEnabled(context, false)
         LyricsSettingsStore.setLyricsSearchSources(context, listOf(LyricsSearchSource.NETEASE))
         val settings = LyricsSettingsStore.getSettings(context)
 
         assertFalse(settings.wordByWordLyricsEnabled)
         assertEquals(LyricsSearchSource.onlineSources.toSet(), settings.effectiveSearchOptions.words)
-        assertEquals(listOf(WordLyricsSource.NETEASE), settings.effectiveSearchOptions.wordSources)
+        assertEquals(listOf(WordLyricsSource.KUGOU), settings.effectiveSearchOptions.wordSources)
         assertEquals(MusixmatchTranslation.APP, settings.effectiveSearchOptions.translation)
         assertTrue(settings.effectiveSearchOptions.useSpotifyId)
     }
@@ -409,7 +428,7 @@ class LyricsSettingsStoreTest {
 
     @Test
     fun interludeSettings_persistTheSwitchAndKeepTheIntervalAtLeastFiveSeconds() {
-        assertFalse(LyricsSettingsStore.getInterludeSettings(context).enabled)
+        assertTrue(LyricsSettingsStore.getInterludeSettings(context).enabled)
         assertEquals(9, LyricsSettingsStore.getInterludeSettings(context).minimumIntervalSeconds)
 
         LyricsSettingsStore.setInterludeMinimumIntervalSeconds(context, 7)
