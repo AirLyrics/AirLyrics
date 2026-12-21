@@ -24,6 +24,7 @@ import android.graphics.Color
 import androidx.activity.BackEventCompat
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.widget.NestedScrollView
+import com.andsi.airlyrics.ui.components.SettingTileLayout
 import com.andsi.airlyrics.ui.components.SettingsPanelHeader
 import com.andsi.airlyrics.ui.components.SettingsSliderRow
 import com.andsi.airlyrics.app.MainActivity
@@ -36,6 +37,7 @@ import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.airTonalButtonStyle
 import com.andsi.airlyrics.ui.state.FloatingPanelId
+import com.andsi.airlyrics.ui.theme.colorAccent
 import com.andsi.airlyrics.ui.theme.colorAccentText
 import com.andsi.airlyrics.ui.theme.colorBackground
 import com.andsi.airlyrics.ui.theme.colorCard
@@ -588,6 +590,299 @@ class FloatingPanelMotionTest {
             }
         }
         return bounds
+    }
+
+    private fun binGesture(tile: View, end: Int, target: View, throwFraction: Float = 1f, during: () -> Unit = {}) {
+        fun center(view: View) = Rect(0, 0, view.width, view.height).also {
+            (page as ViewGroup).offsetDescendantRectToMyCoords(view, it)
+        }
+        val start = SystemClock.uptimeMillis()
+        fun send(action: Int, at: Rect) {
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action,
+                at.exactCenterX(), at.exactCenterY(), 0)
+            try { page.dispatchTouchEvent(event) } finally { event.recycle() }
+        }
+        send(MotionEvent.ACTION_DOWN, center(tile))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(
+            (android.view.ViewConfiguration.getLongPressTimeout() + android.view.ViewConfiguration.getTapTimeout()).toLong() + 16
+        ))
+        val from = center(tile)
+        val to = center(target)
+        fun point(fraction: Float) = Rect(from).apply {
+            offset(((to.centerX() - from.centerX()) * fraction).toInt(),
+                ((to.centerY() - from.centerY()) * fraction).toInt())
+        }
+        for (i in 1..3) {
+            advanceFrames(1)
+            send(MotionEvent.ACTION_MOVE, point(throwFraction * i / 3))
+        }
+        frame()
+        during()
+        send(end, point(throwFraction))
+        settle()
+        settle()
+    }
+
+    @Test fun binThrowRequiresDirectionAndCommitsFromADistance() {
+        val tile = visiblePresetTile()
+        binGesture(tile, MotionEvent.ACTION_UP, binButton(), -.35f)
+        assertTrue(tile.isShown)
+        binGesture(tile, MotionEvent.ACTION_UP, binButton(), .35f)
+        assertFalse(tile.isShown)
+    }
+
+    private fun binButton() = all(page).single { it.contentDescription == "Trash" }
+
+    private fun binBubble() = all(page).single {
+        androidx.core.view.ViewCompat.getAccessibilityPaneTitle(it) == "Trash"
+    }
+
+    @Test fun binRestsHalfVisibleThenExpandsWithAnOpenLid() {
+        visiblePresetTile()
+        val bin = binButton()
+        val resting = pixels(bin)
+        assertTrue(bin.performClick())
+        settle()
+        val opened = pixels(bin)
+        val full = opened.count { Color.alpha(it) > 0 }
+        val partial = resting.count { Color.alpha(it) > 0 }
+        assertTrue("Visible area was $partial of $full", partial in (full / 5)..(full / 2))
+        assertTrue(binBubble().isShown)
+        assertTrue(host.floatingPanelBackHandler!!.invoke())
+        settle()
+        assertArrayEquals(resting, pixels(bin))
+        assertFalse(binBubble().isShown)
+    }
+
+    @Test fun binGlyphFitsTheVisibleTabAndStaysInsideTheDiscAsTheLidOpens() {
+        visiblePresetTile()
+        val bin = binButton()
+        val accent = host.colorAccent
+        fun checkGlyph(snapshot: String? = null) {
+            val colors = pixels(bin, snapshot)
+            val ink = colors.indices.filter { ColorUtils.calculateContrast(colors[it], accent) > 1.65 }
+            assertTrue("The trash symbol must remain legible", ink.isNotEmpty())
+            assertTrue("The trash symbol must not touch the screen edge",
+                ink.none { it % bin.width == bin.width - 1 })
+            assertTrue("Keep the lid inside the backplate", ink.all { i ->
+                i >= bin.width * 2 && Color.alpha(colors[i - bin.width * 2]) > 0
+            })
+        }
+        pixels(page, "bin-en-idle")
+        checkGlyph("trash-tab-idle")
+        bin.performClick()
+        frame()
+        repeat(17) {
+            advanceFrames(1)
+            checkGlyph(if (it == 3) "trash-unfold" else null)
+        }
+        checkGlyph("trash-open")
+        pixels(page, "bin-en-open")
+    }
+
+    @Test fun binRespondsToPressAndReleasesOnCancelWithoutOpening() {
+        visiblePresetTile()
+        val bin = binButton()
+        val idle = pixels(bin)
+        touch(bin, MotionEvent.ACTION_DOWN, .83f)
+        advanceFrames(5)
+        assertFalse(idle.contentEquals(pixels(bin, "trash-pressed")))
+        touch(bin, MotionEvent.ACTION_CANCEL, .83f)
+        settle()
+        assertArrayEquals(idle, pixels(bin))
+        assertFalse(host.floatingPanelBackHandler!!.invoke())
+    }
+
+    @Config(qualifiers = "zh-rCN-w320dp-h640dp-night-mdpi")
+    @Test fun binSlidesToTheEdgeWhileScrollingAndReturnsToItsRestingShape() {
+        visiblePresetTile()
+        settle()
+        settle()
+        val bin = all(page).single { it.contentDescription == host.getString(R.string.ui_tile_trash) }
+        val idle = pixels(bin)
+        val bottom = all(page).filterIsInstance<SettingTileLayout>().last()
+        assertTrue(bottom.requestRectangleOnScreen(Rect(0, 0, bottom.width, bottom.height), true))
+        frame()
+        advanceFrames(5)
+        assertFalse(bin.isClickable)
+        assertTrue(bin.alpha in 0f..<.68f)
+        assertEquals(0f, bin.translationY, 0f)
+        settle()
+        settle()
+        assertArrayEquals(idle, pixels(bin))
+        pixels(page, "bin-zh-rest")
+        assertTrue(bin.isClickable)
+        assertTrue(bin.performClick())
+        settle()
+        pixels(page, "bin-zh-open")
+        assertTrue(host.floatingPanelBackHandler!!.invoke())
+    }
+
+    @Test fun binCanReverseClosingAndCloseWithoutMotion() {
+        visiblePresetTile()
+        val bin = binButton()
+        assertTrue(bin.performClick())
+        settle()
+        val bubble = binBubble()
+        val open = pixels(page)
+        assertTrue(host.floatingPanelBackHandler!!.invoke())
+        advanceFrames(5)
+        assertTrue(bubble.isShown)
+        assertTrue(bubble.scaleX in .01f..<1f)
+        val intermediate = pixels(page, "bin-closing")
+        assertFalse(intermediate.contentEquals(open))
+        val scale = bubble.scaleX
+        assertTrue(bin.performClick())
+        assertEquals(scale, bubble.scaleX, .001f)
+        settle()
+        assertTrue(bubble.isShown)
+        assertEquals(1f, bubble.scaleX, .001f)
+        withoutAnimations {
+            assertTrue(host.floatingPanelBackHandler!!.invoke())
+            assertFalse(bubble.isShown)
+            assertTrue(bin.performClick())
+            frame()
+            assertTrue(bubble.isShown)
+            assertEquals(1f, bubble.scaleX, .001f)
+        }
+    }
+
+    @Test fun binRemovingARowShrinksThePanelWithoutJumping() {
+        val first = visiblePresetTile()
+        repeat(3) {
+            val tile = if (it == 0) first else all(page).first { view ->
+                view.isShown && view.getTag(R.id.interaction_anchor)?.toString()?.startsWith("panel:") == true
+            }
+            binGesture(tile, MotionEvent.ACTION_UP, binButton())
+        }
+        binButton().performClick()
+        settle()
+        val sheet = binBubble()
+        fun height() = Rect().also { sheet.getGlobalVisibleRect(it) }.height()
+        val tall = height()
+        val restore = all(page).first { it.isShown && it.contentDescription?.startsWith("Put back ") == true }
+        assertTrue(restore.performClick())
+        frame()
+        advanceFrames(5)
+        val shrinking = height()
+        pixels(page, "bin-shrinking")
+        val remaining = all(sheet).filterIsInstance<SettingTileLayout>()
+        val bounds = remaining.map { view -> Rect().also { view.getGlobalVisibleRect(it) } }
+        assertEquals(2, bounds.size)
+        assertFalse("Tiles crossed during reflow: $bounds", Rect.intersects(bounds.first(), bounds.last()))
+        settle()
+        assertTrue("Expected $tall > $shrinking > ${height()}", shrinking in (height() + 1) until tall)
+    }
+
+    @Test fun binRestoreMovesRemainingTileAndAnimatesLastReturn() {
+        val first = visiblePresetTile()
+        val second = all(page).single { it.getTag(R.id.interaction_anchor) == "panel:TEXT_COLOR" }
+        binGesture(first, MotionEvent.ACTION_UP, binButton())
+        binGesture(second, MotionEvent.ACTION_UP, binButton())
+        binButton().performClick()
+        settle()
+        fun x() = IntArray(2).also { second.getLocationOnScreen(it) }[0]
+        fun restoreFirst() {
+            val button = all(page).first { it.isShown && it.contentDescription?.startsWith("Put back ") == true }
+            assertTrue(button.performClick())
+            frame()
+            advanceFrames(5)
+        }
+        val before = x()
+        restoreFirst()
+        val moving = x()
+        pixels(page, "bin-return")
+        settle()
+        assertTrue("Expected $before > $moving > ${x()}", moving in (x() + 1) until before)
+        restoreFirst()
+        assertTrue(binBubble().isShown)
+        assertTrue(second.isShown)
+        settle()
+        assertFalse(binBubble().isShown)
+        assertTrue(first.isShown && second.isShown)
+    }
+
+    @Test fun binDragExposesHintAndCancellationKeepsTheTile() {
+        val tile = visiblePresetTile()
+        val labels = displayedTileLabels(tile)
+        val hints = host.resources.getStringArray(R.array.ui_floating_tile_hints)
+        binGesture(tile, MotionEvent.ACTION_CANCEL, binButton()) {
+            assertTrue(displayedTileLabels(tile).single().text.toString() in hints)
+            advanceFrames(16)
+            val bin = binButton()
+            val hovering = pixels(page, "bin-hover")
+            bin.alpha = 0f
+            val withoutBin = pixels(page, "bin-hover-hidden")
+            bin.alpha = 1f
+            assertTrue("The dragged tile must leave the bin visible",
+                hovering.indices.count { hovering[it] != withoutBin[it] } > bin.width * bin.height / 4)
+        }
+        assertTrue(tile.isShown)
+        assertEquals(labels, displayedTileLabels(tile))
+        assertNull(scope.activeBubble)
+        assertTrue(tile.performClick())
+        assertNotNull(scope.activeBubble)
+    }
+
+    @Test fun binKeepsInsertionOrderAndReturnsTilesToTheirOriginalSlots() {
+        val first = visiblePresetTile()
+        val second = all(page).single { it.getTag(R.id.interaction_anchor) == "panel:TEXT_COLOR" }
+        val third = all(page).single { it.getTag(R.id.interaction_anchor) == "panel:BACKGROUND" }
+        val left = first.left
+        val right = second.left
+        binGesture(second, MotionEvent.ACTION_UP, binButton())
+        assertEquals(right, third.left)
+        binGesture(first, MotionEvent.ACTION_UP, binButton())
+        assertEquals(left, third.left)
+        binButton().performClick()
+        settle()
+        val stored = all(page).filter { it.isShown && (it === first || it === second) }
+        assertEquals(listOf(second, first), stored)
+        assertTrue((second.parent as View).left < (first.parent as View).left)
+        pixels(page, "bin-grid")
+        repeat(2) {
+            all(page).first { it.isShown && it.contentDescription?.startsWith("Put back ") == true }.performClick()
+            settle()
+        }
+        assertEquals(left, first.left)
+        assertEquals(right, second.left)
+        assertTrue(first.isShown && second.isShown)
+    }
+
+    @Test fun binHoldWithoutMovementKeepsTileAndDoesNotOpenSettings() {
+        val tile = visiblePresetTile()
+        val labels = displayedTileLabels(tile)
+        binGesture(tile, MotionEvent.ACTION_UP, tile, 0f)
+        assertTrue(tile.isShown)
+        assertEquals(labels, displayedTileLabels(tile))
+        assertNull(scope.activeBubble)
+    }
+
+    @Test fun binDropPersistsAndStoredTileStillOpensAndRestores() {
+        val tile = visiblePresetTile()
+        val original = Rect(tile.left, tile.top, tile.right, tile.bottom)
+        withoutAnimations { binGesture(tile, MotionEvent.ACTION_UP, binButton()) }
+        assertFalse(tile.isShown)
+        scope = FloatingPageScope(host)
+        page = scope.createView()
+        activity.setContentView(page)
+        settle()
+        fun preset() = all(page).single { it.getTag(R.id.interaction_anchor) == "panel:PRESET" }
+        assertFalse(preset().isShown)
+        assertTrue(binButton().performClick())
+        settle()
+        assertTrue(preset().isShown)
+        assertTrue(preset().performClick())
+        settle()
+        assertNotNull(scope.activeBubble)
+        assertTrue(host.floatingPanelBackHandler!!.invoke())
+        settle()
+        settle()
+        val restore = all(page).single { it.isShown && it.contentDescription?.startsWith("Put back ") == true }
+        assertTrue(restore.performClick())
+        settle()
+        assertTrue(preset().isShown)
+        assertEquals(original, Rect(preset().left, preset().top, preset().right, preset().bottom))
     }
 
     private fun visiblePresetTile(): View {

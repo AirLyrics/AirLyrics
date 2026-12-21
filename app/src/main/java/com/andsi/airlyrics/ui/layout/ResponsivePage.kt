@@ -29,6 +29,7 @@ internal class ResponsivePage(
     private val source: LinearLayout,
     private val key: String,
     pinnedHeader: Header? = null,
+    onHeaderScroll: (() -> Unit)? = null,
 ) : ViewGroup(host) {
     internal data class Header(
         val view: View,
@@ -37,7 +38,7 @@ internal class ResponsivePage(
     )
 
     private val header = pinnedHeader?.let { PinnedPageHeader(host, it) }
-    private val scroll = if (header == null) ScrollView(host) else HeaderScrollView(host)
+    private val scroll = if (header == null) ScrollView(host) else HeaderScrollView(host, onHeaderScroll)
     private var releaseScroll: (() -> Unit)? = null
     private var lastLayout: WindowLayoutSpec? = null
     private var preferredAnchor: String? = null
@@ -182,7 +183,7 @@ private class PinnedPageHeader(
     }
 }
 
-private class HeaderScrollView(context: Context) : ScrollView(context) {
+private class HeaderScrollView(context: Context, private val onScroll: (() -> Unit)?) : ScrollView(context) {
     private var expansionFraction = 1f
 
     init {
@@ -196,6 +197,7 @@ private class HeaderScrollView(context: Context) : ScrollView(context) {
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
         super.onScrollChanged(l, t, oldl, oldt)
+        if (t != oldt) onScroll?.invoke()
         alignContentToHeader()
     }
 

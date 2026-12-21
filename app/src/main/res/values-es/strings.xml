@@ -631,4 +631,8 @@ TTML de tiempo por palabra:
     <string name="media_rule_help">Si ambos datos son correctos, cierra esta ventana.</string>
     <string name="media_rule_alternatives">¿Datos incorrectos? Elige la opción correcta</string>
     <string name="media_rule_confirm">¿Usar este formato para las próximas canciones de %1$s?</string>
+    <string name="ui_tile_trash">Papelera</string>
+    <string name="ui_tile_hide">Mover a la papelera</string>
+    <string name="ui_tile_restore">Restaurar %1$s</string>
+    <string name="ui_tile_trash_empty">Arrastra un ajuste aquí para ocultarlo de la página.</string>
 </resources>

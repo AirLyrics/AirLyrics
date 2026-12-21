@@ -202,7 +202,7 @@ private fun FloatingPageScope.activatePanel(presentation: FloatingPanelPresentat
 internal fun FloatingPageScope.installBackHandler(overlay: FloatingPanelOverlay) {
     val backAction: () -> Boolean = back@{
         if (activePanelNavigation?.navigateBack() == true) return@back true
-        if (panelPresentation == null) return@back false
+        if (panelPresentation == null) return@back tileBin.back()
         closePanel(PanelActivation.TOUCH)
         true
     }
@@ -284,7 +284,7 @@ private fun FloatingPageScope.releasePanel() {
         removeAllViews()
         closing = false
     }
-    panelBackCallback?.isEnabled = false
+    panelBackCallback?.isEnabled = tileBin.isOpen
     activeBubble = null
     activePanelNavigation = null
     activeStylePanel = null

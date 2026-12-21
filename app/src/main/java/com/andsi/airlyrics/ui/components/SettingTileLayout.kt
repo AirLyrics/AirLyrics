@@ -118,6 +118,27 @@ internal class SettingTileLayout(host: MainUiHost, item: FloatingSettingTile) : 
     var panelActivation = PanelActivation.TOUCH
         private set
 
+    var tileDrag: TileDrag? = null
+    private var touching = false
+
+    interface TileDrag {
+        fun hold(tile: SettingTileLayout): Boolean
+        fun touch(tile: SettingTileLayout, event: MotionEvent)
+    }
+
+    override fun performLongClick(): Boolean {
+        if (touching && (tileDrag?.hold(this) == true)) {
+            textScroll.stop()
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            return true
+        }
+        return super.performLongClick()
+    }
+
+    fun readAfterHold() {
+        super.performLongClick()
+    }
+
     init {
         item.onViewCreated?.invoke(this)
         background = GradientDrawable().apply {
@@ -227,7 +248,14 @@ internal class SettingTileLayout(host: MainUiHost, item: FloatingSettingTile) : 
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) panelActivation = event.panelActivation()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            touching = true
+            panelActivation = event.panelActivation()
+        }
+        tileDrag?.touch(this, event)
+        if (event.actionMasked == MotionEvent.ACTION_CANCEL || event.actionMasked == MotionEvent.ACTION_UP) {
+            touching = false
+        }
         if (event.actionMasked == MotionEvent.ACTION_CANCEL) panelActivation = PanelActivation.TOUCH
         return super.dispatchTouchEvent(event)
     }

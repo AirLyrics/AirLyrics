@@ -625,4 +625,8 @@
     <string name="media_rule_help">歌名和歌手都正确？直接关闭即可。</string>
     <string name="media_rule_alternatives">识别有误？选择正确的歌名和歌手</string>
     <string name="media_rule_confirm">今后也按这个格式识别 %1$s 的歌曲吗？</string>
+    <string name="ui_tile_trash">垃圾桶</string>
+    <string name="ui_tile_hide">移入垃圾桶</string>
+    <string name="ui_tile_restore">放回%1$s</string>
+    <string name="ui_tile_trash_empty">把设置磁贴拖到这里，即可在主页隐藏它。</string>
 </resources>

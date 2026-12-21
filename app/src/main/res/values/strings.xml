@@ -636,4 +636,8 @@ Word-timed TTML:
     <string name="media_rule_help">If both are correct, just close this window.</string>
     <string name="media_rule_alternatives">Wrong song? Choose the correct match</string>
     <string name="media_rule_confirm">Use this format for future tracks in %1$s?</string>
+    <string name="ui_tile_trash">Trash</string>
+    <string name="ui_tile_hide">Move to trash</string>
+    <string name="ui_tile_restore">Put back %1$s</string>
+    <string name="ui_tile_trash_empty">Drag a setting here to hide it from the page.</string>
 </resources>

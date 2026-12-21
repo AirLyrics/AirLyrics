@@ -27,6 +27,7 @@ import com.andsi.airlyrics.i18n.localizedOffsetDescription
 import com.andsi.airlyrics.i18n.localizedScriptPreferenceTitle
 import com.andsi.airlyrics.i18n.localizedWordByWordAnimationTitle
 import com.andsi.airlyrics.ui.components.FloatingPanelOverlay
+import com.andsi.airlyrics.ui.components.SettingTileLayout
 import com.andsi.airlyrics.ui.components.pageContainer
 import com.andsi.airlyrics.ui.layout.ResponsivePage
 import com.andsi.airlyrics.ui.model.FloatingSettingTile
@@ -41,7 +42,8 @@ import com.andsi.airlyrics.ui.state.FloatingPanelId
 internal class FloatingPageScope(
     internal val host: MainUiHost
 ) {
-    private val rootFrame = FrameLayout(host)
+    private val rootFrame = FrameLayout(host).apply { isMotionEventSplittingEnabled = false }
+    internal val tileBin = FloatingTileBin(this, rootFrame)
     private var backgroundPage: ResponsivePage? = null
     private var backgroundInteractionState: Pair<Int, Int>? = null
     private val root = pageContainer(host, animateChanges = false)
@@ -128,8 +130,8 @@ internal class FloatingPageScope(
             isVisible = isLyricPreviewVisible
         )
         createdPreviewHandle.cardView.setTag(R.id.interaction_anchor, "floating.preview")
-        val list = pageContainer(host).apply {
-            setPadding(0, dp(FloatingPageTokens.LIST_PADDING_TOP_DP), 0, 0)
+        val list = pageContainer(host, animateChanges = false).apply {
+            setPadding(0, dp(FloatingPageTokens.LIST_PADDING_TOP_DP), 0, dp(56))
             addAppearanceSection(this)
             addLyricsDisplaySection(this)
             addAnimationSection(this)
@@ -142,6 +144,7 @@ internal class FloatingPageScope(
             host,
             root,
             key = "scroll.FLOATING.root",
+            onHeaderScroll = tileBin::onScroll,
             pinnedHeader = ResponsivePage.Header(
                 view = createdPreviewHandle.cardView,
                 isExpanded = createdPreviewHandle.isExpanded,
@@ -152,6 +155,7 @@ internal class FloatingPageScope(
         rootFrame.addView(page,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
+        tileBin.install(page, list)
         val overlay = FloatingPanelOverlay(host).apply {
             visibility = View.GONE
             isClickable = true
@@ -173,6 +177,7 @@ internal class FloatingPageScope(
             }
         }
 
+        tileBin.restorePanel()
         rootFrame.doOnLayout {
             val id = interactions.panel ?: return@doOnLayout
             restoringPanel = true
@@ -183,7 +188,8 @@ internal class FloatingPageScope(
 
     internal fun setBackgroundBlockedByPanel(blocked: Boolean) {
         val page = backgroundPage ?: return
-        if (blocked) {
+        tileBin.blockByPanel(blocked)
+        if (blocked || tileBin.isOpen) {
             if (backgroundInteractionState != null) return
             backgroundInteractionState = page.descendantFocusability to page.importantForAccessibility
             page.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
@@ -381,6 +387,7 @@ internal class FloatingPageScope(
                 onClick(view)
             },
             onViewCreated = { view ->
+                tileBin.register(id, view as SettingTileLayout)
                 view.setTag(R.id.interaction_anchor, "panel:${id.name}")
                 panelOpeners[id] = {
                     if (enabled) {
