@@ -424,7 +424,6 @@ Word-timed TTML:
     <string name="ui_unknown_status">Unknown status</string>
     <string name="ui_unknown_time">Unknown time</string>
     <string name="ui_unknown_type">Unknown type</string>
-    <string name="ui_updated">Updated</string>
     <string name="ui_app_update_available">Version %1$s, update available</string>
     <string name="ui_app_update_available_label">Update available</string>
     <string name="ui_app_version_changelog">Version %1$s, changelog</string>

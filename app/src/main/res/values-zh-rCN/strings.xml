@@ -419,7 +419,6 @@
     <string name="ui_unknown_status">状态未知</string>
     <string name="ui_unknown_time">未知时间</string>
     <string name="ui_unknown_type">未知类型</string>
-    <string name="ui_updated">已更新</string>
     <string name="ui_app_update_available">版本 %1$s，有可用更新</string>
     <string name="ui_app_update_available_label">有可用更新</string>
     <string name="ui_app_version_changelog">版本 %1$s，更新日志</string>

@@ -421,7 +421,6 @@ TTML de tiempo por palabra:
     <string name="ui_unknown_status">Estado desconocido</string>
     <string name="ui_unknown_time">Tiempo desconocido</string>
     <string name="ui_unknown_type">Tipo desconocido</string>
-    <string name="ui_updated">Actualizado</string>
     <string name="ui_app_update_available">Versión %1$s, actualización disponible</string>
     <string name="ui_app_update_available_label">Actualización disponible</string>
     <string name="ui_app_version_changelog">Versión %1$s, registro de cambios</string>

@@ -97,16 +97,14 @@ if len(resources) == len(resource_paths):
     default_strings = resources[default_path]
     default_names = set(default_strings)
 
-    if any(
-        CJK_RE.search(value)
+    bad = sorted(
+        name
         for name, value in default_strings.items()
         if name not in DEFAULT_RESOURCE_CJK_ALLOWLIST
-    ):
-        bad = sorted(
-            name
-            for name, value in default_strings.items()
-            if name not in DEFAULT_RESOURCE_CJK_ALLOWLIST and CJK_RE.search(value)
-        )
+        and (name, value) != ('ui_translation_chinese', '中文')
+        and CJK_RE.search(value)
+    )
+    if bad:
         fail(f'{resource_paths[0]}: default English resources contain CJK text: {bad}')
 
     for path in resource_paths[1:]:

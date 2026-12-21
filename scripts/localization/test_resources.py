@@ -35,6 +35,17 @@ class ResourceChecksTest(unittest.TestCase):
         )
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
+    def test_chinese_translation_option_accepts_only_its_native_name_in_cjk(self):
+        option = '<string name="ui_translation_chinese">中文</string>'
+        result = self.check_resources(option, option)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+        for invalid in (option.replace('中文', '设置'), option.replace('ui_translation_chinese', 'label')):
+            with self.subTest(resource=invalid):
+                result = self.check_resources(invalid, invalid)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn('default English resources contain CJK text', result.stdout)
+
     def test_missing_translations_are_still_rejected(self):
         for attribute in ('', ' translatable="true"'):
             with self.subTest(attribute=attribute):
