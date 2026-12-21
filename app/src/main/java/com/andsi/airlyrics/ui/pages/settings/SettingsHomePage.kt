@@ -31,7 +31,15 @@ internal fun createSettingsHomePage(activity: MainUiHost, animateChildren: Boole
         settingsCategoryCard(
             title = getString(R.string.ui_lyrics),
             subtitle = getString(R.string.ui_lyrics_settings_summary),
-            status = "${localizedLyricsSourceList(lyricsSettings.selectedLyricsSources)} · ${getString(if (lyricsSettings.autoSaveLocal) R.string.ui_auto_save else R.string.ui_no_auto_save)}",
+            status = when {
+                !lyricsSettings.autoSearchOnline -> getString(R.string.ui_online_fallback_off)
+                lyricsSettings.selectedLyricsSources.isEmpty() -> getString(R.string.search_no_sources_selected)
+                else -> {
+                    val sources = localizedLyricsSourceList(lyricsSettings.selectedLyricsSources)
+                    val save = getString(if (lyricsSettings.autoSaveLocal) R.string.ui_auto_save else R.string.ui_no_auto_save)
+                    "$sources · $save"
+                }
+            },
             iconRes = R.drawable.ic_air_music_note
         ) {
             uiActions.openSettingsSubPage(SettingsSubPage.LYRICS)

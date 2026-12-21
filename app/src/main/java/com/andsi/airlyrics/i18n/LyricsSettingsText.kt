@@ -23,11 +23,7 @@ internal fun Context.localizedLyricsSourceList(
     lyricsSearchSources: List<LyricsSearchSource>
 ): String {
     val sourceTitles = lyricsSearchSources.distinct().map(::localizedLyricsSourceTitle)
-    return if (sourceTitles.isEmpty()) {
-        getString(R.string.ui_off)
-    } else {
-        ListFormatter.getInstance(resources.configuration.locales[0]).format(sourceTitles)
-    }
+    return ListFormatter.getInstance(resources.configuration.locales[0]).format(sourceTitles)
 }
 
 @StringRes

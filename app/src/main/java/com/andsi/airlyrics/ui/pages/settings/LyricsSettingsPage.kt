@@ -4,6 +4,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import com.andsi.airlyrics.ui.state.confirmOperation
 import com.andsi.airlyrics.ui.model.ConfirmationAction
 import com.andsi.airlyrics.apple.AppleMusicSessionStore
@@ -31,28 +33,6 @@ internal fun createLyricsSettingsPage(activity: MainUiHost): View  = with(activi
 
     val currentLyricsCard = createCurrentLyricsCard(activity)
     cards.addLeading(currentLyricsCard.view)
-
-    cards.addView(
-        card(activity) {
-            addView(bigText(activity, getString(R.string.ui_search_strategy)))
-
-            val autoSearchButton = actionButton(activity, getString(if (settings.autoSearchOnline) R.string.ui_online_fallback_on else R.string.ui_online_fallback_off)) { }
-            autoSearchButton.setOnClickListener {
-                val enabled = uiActions.toggleLyricsAutoSearch()
-                autoSearchButton.setText(if (enabled) R.string.ui_online_fallback_on else R.string.ui_online_fallback_off)
-                playLocalRefreshFeedback(activity, autoSearchButton, null, getString(R.string.ui_updated))
-            }
-            addView(autoSearchButton)
-
-            val autoSaveButton = actionButton(activity, getString(if (settings.autoSaveLocal) R.string.ui_auto_save_on else R.string.ui_auto_save_off)) { }
-            autoSaveButton.setOnClickListener {
-                val enabled = uiActions.toggleLyricsAutoSave()
-                autoSaveButton.setText(if (enabled) R.string.ui_auto_save_on else R.string.ui_auto_save_off)
-                playLocalRefreshFeedback(activity, autoSaveButton, null, getString(R.string.ui_updated))
-            }
-            addView(autoSaveButton)
-        }
-    )
 
     cards.addView(createLyricsSourceOrderCard(activity, settings))
 
@@ -131,7 +111,7 @@ internal fun createLyricsSettingsPage(activity: MainUiHost): View  = with(activi
         recentLyricsCard.refreshContent()
     }
 
-    listOf("current", "search", "sources", "apple_account", "directory", "recent", "delete").forEachIndexed { index, name ->
+    listOf("current", "search", "apple_account", "directory", "recent", "delete").forEachIndexed { index, name ->
         cards.getChildAt(index).setTag(R.id.interaction_anchor, "lyrics.settings.$name")
     }
     container.addView(cards)
@@ -145,7 +125,19 @@ internal fun createLyricsSourceOrderCard(
     card(activity) {
         var selectedSources = settings.selectedLyricsSources.distinct()
 
-        addView(bigText(activity, getString(R.string.ui_plain_lyrics_source)))
+        val popup = LyricsSourcePopup(activity)
+        val configure = airIconView(R.drawable.ic_air_settings, colorAccent, getString(R.string.ui_search_strategy)).apply {
+            minimumWidth = dp(AirUiTokens.Layout.IconTouchSize)
+            minimumHeight = dp(AirUiTokens.Layout.IconTouchSize)
+            isFocusable = true
+            enableSoftPressFeedback()
+        }
+        val header = LyricsSettingsHeader(activity, R.string.ui_plain_lyrics_source, R.string.ui_source_settings_hint, configure)
+        addView(header)
+        configure.setOnClickListener {
+            header.closeHint()
+            popup.show(it)
+        }
         lateinit var refreshSourceOptions: (Boolean) -> Unit
         val sourceButtons = settings.lyricsSourceOptions.associateWith { source ->
             LyricsSourceOptionButton(
@@ -153,11 +145,23 @@ internal fun createLyricsSourceOrderCard(
                 source = source,
                 compactTitle = localizedLyricsSourceCompactTitle(source)
             ).apply {
+                setOnLongClickListener {
+                    header.closeHint()
+                    popup.show(it, source)
+                    true
+                }
+                ViewCompat.replaceAccessibilityAction(
+                    this, AccessibilityActionCompat.ACTION_LONG_CLICK, getString(R.string.ui_source_settings),
+                ) { view, _ -> view.performLongClick() }
                 setOnClickListener {
                     val updatedSources = toggleOrderedLyricsSource(
                         selectedSources = selectedSources,
                         source = source
                     )
+                    val enablingApple = (source == LyricsSearchSource.APPLE) && (source in updatedSources)
+                    if (enablingApple && (AppleMusicSessionStore.load(activity) == null)) {
+                        showMessage(R.string.ui_lyrics_source_apple_hint)
+                    }
                     selectedSources = updatedSources
                     uiActions.setLyricsSources(selectedSources)
                     refreshSourceOptions(true)
@@ -185,6 +189,7 @@ internal fun createLyricsSourceOrderCard(
             )
         }
 
+        sourceGrid.setTag(R.id.interaction_anchor, "lyrics.settings.sources")
         addView(sourceGrid)
         refreshSourceOptions(false)
     }

@@ -47,8 +47,6 @@
     <string name="ui_auto_hide_when_paused">暂停播放时</string>
     <string name="ui_auto_hide_when_lyrics_unavailable">未找到可用歌词时</string>
     <string name="ui_auto_save">自动保存</string>
-    <string name="ui_auto_save_off">自动保存：关闭</string>
-    <string name="ui_auto_save_on">自动保存：开启</string>
     <string name="ui_available">可选择</string>
     <string name="ui_available_local_word_by_word_lyrics">可用 · 本地逐字歌词</string>
     <string name="ui_back_to_edit">返回修改</string>
@@ -251,7 +249,6 @@
     <string name="ui_ok">知道了</string>
     <string name="ui_on">开启</string>
     <string name="ui_online_fallback_off">自动联网搜索：关闭</string>
-    <string name="ui_online_fallback_on">自动联网搜索：开启</string>
     <string name="ui_opacity">不透明度</string>
     <string name="ui_grant_usage_access">授予使用情况访问权限</string>
     <string name="ui_orange">橙</string>
@@ -353,6 +350,15 @@
     <string name="ui_search">搜索</string>
     <string name="ui_search_saved_lyrics_hint">搜索歌曲、歌手或来源</string>
     <string name="ui_search_strategy">搜索与保存</string>
+    <string name="ui_auto_search">自动联网搜索</string>
+    <string name="ui_source_settings_hint">长按歌词源进行设置</string>
+    <string name="ui_source_settings">歌词源设置</string>
+    <string name="ui_fetch_word_lyrics">获取逐字歌词</string>
+    <string name="ui_word_sources">逐字歌词来源</string>
+    <string name="ui_use_spotify_id">使用 Spotify ID 搜索</string>
+    <string name="ui_translation_language">翻译语言</string>
+    <string name="ui_follow_app">跟随应用</string>
+    <string name="ui_translation_chinese">中文</string>
     <string name="ui_searching_online_again">正在搜索歌词…</string>
     <string name="ui_settings">设置</string>
     <string name="ui_shadow_radius">阴影半径</string>
@@ -452,7 +458,7 @@
     <string name="ui_yay">我会非常非常非常开心的！</string>
     <string name="ui_overlay_update_failed">悬浮窗更新失败</string>
     <string name="ui_scroll_text">滚动查看</string>
-    <string name="ui_lyrics_source_apple_hint">Apple Music · 需登录+订阅</string>
+    <string name="ui_lyrics_source_apple_hint">Apple Music 需要登录并订阅</string>
     <string name="provider_spicy">Spicy Lyrics</string>
     <string name="provider_spicy_unavailable">Spicy Lyrics · 不可用</string>
     <string name="ui_spicy_expiry">%1$s 到期</string>

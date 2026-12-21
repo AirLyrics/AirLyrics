@@ -56,6 +56,7 @@ internal fun MainGraph.createMainUiActions(): MainUiActions {
             LyricsSettingsStore.setAutoSaveLocalEnabled(activity, enabled)
             enabled
         },
+        setSearchOptions = { LyricsSettingsStore.setSearchOptions(activity, it) },
         setLyricsSources = { lyricsSearchSources ->
             LyricsSettingsStore.setLyricsSearchSources(activity, lyricsSearchSources)
             floatingController.reloadLyrics()

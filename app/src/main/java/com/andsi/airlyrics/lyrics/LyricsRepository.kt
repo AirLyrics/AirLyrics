@@ -105,7 +105,7 @@ object LyricsRepository {
     }
 }
 
-private val wordLookupStartBudget = 4.seconds
+internal val wordLookupStartBudget = 4.seconds
 
 internal class LyricsRepositoryEngine(
     private val localLyricsProvider: LyricsProvider,
@@ -131,6 +131,7 @@ internal class LyricsRepositoryEngine(
         return runCatching {
             cancellationToken?.throwIfCancellationRequested()
             val settings = settingsReader(context)
+            val options = settings.effectiveSearchOptions
             val request = LyricsLookupRequest(
                 context = appContext,
                 title = title,
@@ -138,8 +139,9 @@ internal class LyricsRepositoryEngine(
                 album = album,
                 durationMs = durationMs,
                 cancellationToken = cancellationToken,
-                spotifyTrackId = spotifyTrackId,
-                wantWords = settings.wordByWordLyricsEnabled,
+                spotifyTrackId = spotifyTrackId.takeIf { options.useSpotifyId },
+                wordSources = options.wordSources,
+                translationLanguageCode = options.translation.languageCode,
             )
             fun commit(result: LyricsProviderResult): LyricsProviderResult {
                 cancellationToken?.throwIfCancellationRequested()
@@ -148,142 +150,121 @@ internal class LyricsRepositoryEngine(
 
             localLyricsProvider.fetch(request).getOrThrow()?.let { local ->
                 return@runCatching attachLocalWordByWordLyricsIfAvailable(
-                    appContext, local, title, artist, durationMs, request.wantWords,
+                    appContext, local, title, artist, durationMs, settings.wordByWordLyricsEnabled,
                 )
             }
 
-            val wordSources = if (request.wantWords) settings.lyricsSearchSources.distinct().filter {
-                onlineLyricsProviders[it]?.supportsWordTiming == true
-            } else emptyList()
-            for (source in wordSources) {
-                val cached = cachedOnlineLyricsReader(onlineLyricsProviders.getValue(source), request)
-                cancellationToken?.throwIfCancellationRequested()
-                if (cached?.precision == LyricsPrecision.WORD) return@runCatching cached
+            val sources = settings.lyricsSearchSources.distinct()
+            if (sources.isEmpty()) return@runCatching null
+            val wordSources = sources.asSequence().withIndex().filter { (_, source) ->
+                source in options.words && onlineLyricsProviders[source]?.supportsWordTiming == true
             }
-            if (!settings.autoSearchOnline) return@runCatching null
+            val wordRequest = request.copy(wantWords = true)
+
+            val cached = bestWordLyrics(wordSources) { (_, source) ->
+                cancellationToken?.throwIfCancellationRequested()
+                cachedOnlineLyricsReader(onlineLyricsProviders.getValue(source), wordRequest)
+                    .also { cancellationToken?.throwIfCancellationRequested() }
+            }
+            if (!settings.autoSearchOnline) return@runCatching cached
+            cached?.let { result ->
+                if (!settings.autoSaveLocal || (result.access != null)) return@runCatching result
+                return@runCatching commit(result)
+            }
+
             cancellationToken?.throwIfCancellationRequested()
             onOnlineLookup?.invoke()
+            val prefetched = mutableMapOf<LyricsSearchSource, Result<LyricsProviderResult?>>()
+            val words = bestWordLyrics(wordSources, limitUpgradeTime = true) { (index, source) ->
+                val attempt = fetchProvider(source, index, sources.size, wordRequest)
+                prefetched[source] = attempt
+                attempt.getOrNull()
+            }
+            words?.let { return@runCatching commit(it) }
 
-            val prefetched = mutableMapOf<LyricsSearchSource, PrefetchedLyrics>()
-            val searchStart = timeSource.markNow()
-            var mixed: LyricsProviderResult? = null
-            var lineFallback: LyricsProviderResult? = null
-            for (source in wordSources) {
-                cancellationToken?.throwIfCancellationRequested()
-                if ((lineFallback != null) && (searchStart.elapsedNow() >= wordLookupStartBudget)) break
-                val started = timeSource.markNow()
-                val result = try {
-                    onlineLyricsProviders.getValue(source).fetch(request).getOrThrow()
-                } catch (e: Exception) {
-                    cancellationToken?.throwIfCancellationRequested()
-                    if (e is CancellationException) throw e
-                    prefetched[source] = PrefetchedLyrics(Result.failure(e), started.elapsedNow().inWholeMilliseconds)
-                    continue
-                }
-                cancellationToken?.throwIfCancellationRequested()
-                prefetched[source] = PrefetchedLyrics(Result.success(result), started.elapsedNow().inWholeMilliseconds)
-                if (result == null || !result.hasUsableLyrics() || result.isUntimed) continue
-                if (lineFallback == null) lineFallback = result
-                if (result.precision != LyricsPrecision.WORD) continue
-                if (result.wordByWordLines.none { it.isLineOnly && !it.isBackground }) {
-                    return@runCatching commit(result)
-                }
-                if (mixed == null) mixed = result
-            }
-            mixed?.let { return@runCatching commit(it) }
-            val onlineLyricsResult = try {
-                lookupOnlineLyrics(settings.lyricsSearchSources, request, prefetched)
-            } catch (error: Exception) {
-                cancellationToken?.throwIfCancellationRequested()
-                if (error is CancellationException) throw error
-                lineFallback ?: prefetched.values.firstNotNullOfOrNull { attempt ->
-                    attempt.result.getOrNull()?.takeIf { it.isUntimed }
-                } ?: throw error
-            }
+            val selected = lookupFallback(sources, request, prefetched)
             cancellationToken?.throwIfCancellationRequested()
-            onlineLyricsResult?.let { result ->
-                val committed = commit(result)
-                attachLocalWordByWordLyricsIfAvailable(appContext, committed, title, artist, durationMs, request.wantWords)
+            selected?.let {
+                attachLocalWordByWordLyricsIfAvailable(
+                    appContext, commit(it), title, artist, durationMs, settings.wordByWordLyricsEnabled,
+                )
             }
         }
     }
 
-    private data class PrefetchedLyrics(
-        val result: Result<LyricsProviderResult?>,
-        val elapsedMs: Long
-    )
-
-    private fun lookupOnlineLyrics(
+    private fun lookupFallback(
         sources: List<LyricsSearchSource>,
         request: LyricsLookupRequest,
-        preloaded: Map<LyricsSearchSource, PrefetchedLyrics> = emptyMap()
+        prefetched: Map<LyricsSearchSource, Result<LyricsProviderResult?>>,
     ): LyricsProviderResult? {
-        val orderedSources = sources.distinct()
         var lookupError: Throwable? = null
         var textFallback: LyricsProviderResult? = null
-        for ((index, source) in orderedSources.withIndex()) {
+        for ((index, source) in sources.withIndex()) {
             request.cancellationToken?.throwIfCancellationRequested()
-            val provider = checkNotNull(onlineLyricsProviders[source]) {
-                "No online lyrics provider registered for source: ${source.key}"
-            }
-            lookupLogger.logProviderProgress(
-                provider = provider,
-                priority = index + 1,
-                total = orderedSources.size,
-                stage = LyricsLookupProviderStage.ATTEMPT,
-                debug = BuildConfig.DEBUG
-            )
-
-            val prefetch = preloaded[source]
-            val started = timeSource.markNow()
-            val result = try {
-                (prefetch?.result ?: provider.fetch(request)).getOrThrow()
-            } catch (error: Exception) {
-                request.cancellationToken?.throwIfCancellationRequested()
-                if (error is CancellationException) {
-                    throw error
-                }
-                lookupLogger.logProviderFailure(
-                    provider = provider,
-                    title = request.title,
-                    artist = request.artist,
-                    durationMs = request.durationMs,
-                    error = error,
-                    elapsedMs = prefetch?.elapsedMs ?: started.elapsedNow().inWholeMilliseconds,
-                    debug = BuildConfig.DEBUG
-                )
+            val attempt = prefetched[source] ?: fetchProvider(source, index, sources.size, request)
+            attempt.exceptionOrNull()?.let { error ->
                 if (lookupError?.isLyricsNetworkFailure() != true) lookupError = error
-                continue
             }
-
-            request.cancellationToken?.throwIfCancellationRequested()
-            if (result == null || !result.hasUsableLyrics()) {
-                lookupLogger.logProviderProgress(
-                    provider = provider,
-                    priority = index + 1,
-                    total = orderedSources.size,
-                    stage = LyricsLookupProviderStage.MISS,
-                    debug = BuildConfig.DEBUG
-                )
-                continue
-            }
-
-            lookupLogger.logProviderProgress(
-                provider = provider,
-                priority = index + 1,
-                total = orderedSources.size,
-                stage = LyricsLookupProviderStage.MATCH,
-                debug = BuildConfig.DEBUG
-            )
-            if (result.isUntimed) {
-                if (textFallback == null) textFallback = result
-                continue
-            }
-            return result
+            val result = attempt.getOrNull() ?: continue
+            if (!result.isUntimed) return result
+            if (textFallback == null) textFallback = result
         }
         textFallback?.let { return it }
         lookupError?.let { throw it }
         return null
+    }
+
+    private inline fun bestWordLyrics(
+        sources: Sequence<IndexedValue<LyricsSearchSource>>,
+        limitUpgradeTime: Boolean = false,
+        lookup: (IndexedValue<LyricsSearchSource>) -> LyricsProviderResult?,
+    ): LyricsProviderResult? {
+        val start = if (limitUpgradeTime) timeSource.markNow() else null
+        var hasTimedLyrics = false
+        var mixed: LyricsProviderResult? = null
+        for (source in sources) {
+            if (hasTimedLyrics && start != null && start.elapsedNow() >= wordLookupStartBudget) break
+            val result = lookup(source) ?: continue
+            if (result.isUntimed || !result.hasUsableLyrics()) continue
+            hasTimedLyrics = true
+            if (result.precision != LyricsPrecision.WORD) continue
+            if (result.wordByWordLines.none { it.isLineOnly && !it.isBackground }) return result
+            if (mixed == null) mixed = result
+        }
+        return mixed
+    }
+
+    private fun fetchProvider(
+        source: LyricsSearchSource,
+        index: Int,
+        total: Int,
+        request: LyricsLookupRequest,
+    ): Result<LyricsProviderResult?> {
+        request.cancellationToken?.throwIfCancellationRequested()
+        val provider = checkNotNull(onlineLyricsProviders[source]) {
+            "No online lyrics provider registered for source: ${source.key}"
+        }
+        fun progress(stage: LyricsLookupProviderStage) {
+            lookupLogger.logProviderProgress(provider, index + 1, total, stage, BuildConfig.DEBUG)
+        }
+
+        progress(LyricsLookupProviderStage.ATTEMPT)
+        val started = timeSource.markNow()
+        val result = try {
+            provider.fetch(request).getOrThrow()
+        } catch (error: Exception) {
+            request.cancellationToken?.throwIfCancellationRequested()
+            if (error is CancellationException) throw error
+            lookupLogger.logProviderFailure(
+                provider, request.title, request.artist, request.durationMs, error,
+                started.elapsedNow().inWholeMilliseconds, BuildConfig.DEBUG,
+            )
+            return Result.failure(error)
+        }
+        request.cancellationToken?.throwIfCancellationRequested()
+        val usable = result?.takeIf { it.hasUsableLyrics() }
+        progress(if (usable == null) LyricsLookupProviderStage.MISS else LyricsLookupProviderStage.MATCH)
+        return Result.success(usable)
     }
 
     private fun attachLocalWordByWordLyricsIfAvailable(

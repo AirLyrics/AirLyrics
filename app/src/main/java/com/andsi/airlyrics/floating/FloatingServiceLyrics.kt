@@ -161,7 +161,7 @@ internal fun FloatingLyricsService.loadLyricsForSong(
     val suppressAutomaticOnlineLookup = isAutomaticOnlineLookupSuppressed(media)
     val lookupSettings = LyricsSettingsStore.getSettings(this).let { settings ->
         if (suppressAutomaticOnlineLookup) {
-            settings.copy(autoSearchOnline = false)
+            settings.copy(autoSearchOnline = false, lyricsSearchSources = emptyList())
         } else {
             settings
         }

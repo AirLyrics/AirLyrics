@@ -3,6 +3,7 @@ package com.andsi.airlyrics.ui.model
 import android.graphics.Bitmap
 import android.media.session.MediaController
 import android.net.Uri
+import com.andsi.airlyrics.core.model.LyricsSearchOptions
 import com.andsi.airlyrics.core.model.LyricsSearchSource
 
 internal data class MediaPageState(
@@ -74,7 +75,8 @@ internal data class LyricsSettingsUiState(
     val lyricsSourceOptions: List<LyricsSearchSource>,
     val autoSearchOnline: Boolean,
     val autoSaveLocal: Boolean,
-    val lyricsDirectoryPath: String
+    val lyricsDirectoryPath: String,
+    val searchOptions: LyricsSearchOptions,
 )
 
 internal data class LanguageOptionUiItem(

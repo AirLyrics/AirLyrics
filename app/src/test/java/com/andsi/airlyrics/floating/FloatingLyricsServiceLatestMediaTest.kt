@@ -21,6 +21,7 @@ import org.robolectric.Shadows.shadowOf
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.LyricsSettings
+import com.andsi.airlyrics.core.model.LyricsSearchOptions
 import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.BroadcastLyricsChangedPublisher
@@ -600,6 +601,37 @@ class FloatingLyricsServiceLatestMediaTest {
     }
 
     @Test
+    fun deletedLyricsDoNotReappearFromProviderCache() {
+        LyricsSettingsStore.setLyricsSearchSources(context, listOf(LyricsSearchSource.NETEASE))
+        LyricsSettingsStore.setWordByWordLyricsEnabled(context, true)
+        LyricsSettingsStore.setAutoSaveLocalEnabled(context, false)
+        val service = Robolectric.buildService(QueuedLookupFloatingLyricsService::class.java)
+            .create()
+            .also { serviceController = it }
+            .get()
+        service.onlineProvider = object : LyricsProvider {
+            override val id = "cached"
+            override val name = "Cached"
+            override val supportsWordTiming = true
+            override fun cached(request: LyricsLookupRequest) = LyricsProviderResult(
+                id, name, "[00:01.00]cached",
+                wordByWordLines = listOf(WordByWordLine(1000, 2000, "cached", listOf(WordByWordSegment("cached", 1000, 2000)))),
+            )
+            override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> = error("Unexpected fetch")
+        }
+
+        assertTrue(service.showLyrics(manual = true))
+        assertTrue(service.applyCurrentMediaInfo(media(OLD_TITLE, sequence = 1L, isPlaying = true)))
+        service.callbackDispatcher.takeDelivery().invoke()
+        val lyricsView = requireNotNull(service.lyricsView)
+        assertEquals("cached", lyricsView.text.toString())
+
+        publishAllLyricsDeleted()
+        service.callbackDispatcher.takeDelivery().invoke()
+        assertTrue(lyricsView.text.toString().contains(context.getString(R.string.ui_lyrics_removed_auto_search_paused)))
+    }
+
+    @Test
     fun deletedLyrics_pauseAutomaticLookupUntilManualUpdateOrTrackChange() {
         LyricsSettingsStore.setAutoSearchOnlineEnabled(context, true)
         val controller = Robolectric.buildService(RecordingLookupFloatingLyricsService::class.java)
@@ -669,6 +701,24 @@ class FloatingLyricsServiceLatestMediaTest {
 
         assertNull(service.automaticOnlineLookupSuppressedSong)
         assertEquals("next song lyrics", lyricsView.text.toString())
+    }
+
+    @Test
+    fun lateSpotifyIdDoesNotRetryWhenSpicyIdSearchIsOff() {
+        LyricsSettingsStore.setLyricsSearchSources(context, listOf(LyricsSearchSource.SPICY))
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, enabled = true)
+        LyricsSettingsStore.setSearchOptions(context, LyricsSearchOptions(useSpotifyId = false))
+        val service = Robolectric.buildService(RecordingLookupFloatingLyricsService::class.java)
+            .create().also { serviceController = it }.get()
+        service.showLyrics(manual = true)
+        service.applyCurrentMediaInfo(media(OLD_TITLE, sequence = 1))
+        service.takeLookupSettings()
+        service.callbackDispatcher.takeDelivery().invoke()
+
+        val update = media(OLD_TITLE, sequence = 2).copy(spotifyTrackId = "5l94Up12BJSjhH7Mhr2ji4")
+        service.applyCurrentMediaInfo(update)
+        assertNull(service.activeLyricsLookupRequestKey)
+        assertNull(service.lastLookupMedia?.spotifyTrackId)
     }
 
     @Test

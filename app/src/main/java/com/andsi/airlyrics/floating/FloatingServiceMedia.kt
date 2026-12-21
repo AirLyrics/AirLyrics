@@ -10,6 +10,7 @@ import com.andsi.airlyrics.media.MediaSourceStore
 import com.andsi.airlyrics.media.model.CurrentMediaInfo
 import com.andsi.airlyrics.media.toSongIdentity
 import com.andsi.airlyrics.settings.store.LyricsOffsetStore
+import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import com.andsi.airlyrics.settings.store.QuickFloatingStore
 
 // VLC may send a stream name, then a station name, before the first song. Both share one deadline.
@@ -100,7 +101,8 @@ internal fun FloatingLyricsService.applyCurrentMediaInfo(media: CurrentMediaInfo
     val retryWithId = samePlayback && idArrived &&
         autoHideState.lyricsAvailability != LyricsAvailability.AVAILABLE &&
         !isAutomaticOnlineLookupSuppressed(media) &&
-        com.andsi.airlyrics.settings.store.LyricsSettingsStore.isAutoSearchOnlineEnabled(this)
+        LyricsSettingsStore.isAutoSearchOnlineEnabled(this) &&
+        LyricsSettingsStore.getSearchOptions(this).useSpotifyId
     if (samePlayback && !retryWithId) {
         renderer.tick()
         scheduleNextLyricsSync()

@@ -7,6 +7,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
+import com.andsi.airlyrics.core.model.LyricsSearchOptions
 import com.andsi.airlyrics.core.model.LyricsSearchSource
 import com.andsi.airlyrics.core.model.LyricsSettings
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
@@ -394,6 +395,66 @@ class LyricsRepositoryPersistenceTest {
                 ManualLyricsSelectionStore.beforeCommitStep = null
             }
         }
+    }
+
+    @Test
+    fun wordsDownloadedWithHighlightingOffAreSavedForLaterOfflinePlayback() {
+        val provider = object : LyricsProvider {
+            override val id = "lrclib"
+            override val name = "LRCLIB"
+            override val supportsWordTiming = true
+            override fun fetch(request: LyricsLookupRequest) = Result.success(
+                appleResult().copy(providerId = id, wordByWordLines = if (request.wantWords) appleWords else emptyList())
+            )
+        }
+        val settings = onlineAutoSaveSettings().copy(
+            lyricsSearchSources = listOf(LyricsSearchSource.LRCLIB),
+            searchOptions = LyricsSearchOptions(words = setOf(LyricsSearchSource.LRCLIB)),
+            wordByWordLyricsEnabled = false,
+        )
+        val displayed = LyricsRepository.lookupLyricsWithProviders(
+            context, mapOf(LyricsSearchSource.LRCLIB to provider), settings,
+            STORED_TITLE, ARTIST, ALBUM, STORED_DURATION_MS,
+        ).getOrThrow()
+        assertTrue(requireNotNull(displayed).wordByWordLines.isEmpty())
+        assertEquals(appleWords, LyricsStorage.readWordByWordLyrics(context, STORED_TITLE, ARTIST, STORED_DURATION_MS))
+
+        val offline = LyricsRepository.lookupLyricsWithProviders(
+            context, emptyMap(), settings.copy(autoSearchOnline = false, wordByWordLyricsEnabled = true),
+            STORED_TITLE, ARTIST, ALBUM, STORED_DURATION_MS,
+        ).getOrThrow()
+        assertEquals(appleWords, offline?.wordByWordLines)
+    }
+
+    @Test
+    fun cachedWordsFollowCurrentAutoSavePreferenceWithoutFetchingAgain() {
+        val cached = appleResult()
+        val provider = object : LyricsProvider {
+            override val id = "apple"
+            override val name = "Apple"
+            override val supportsWordTiming = true
+            override fun cached(request: LyricsLookupRequest) = cached
+            override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> = error("Unexpected fetch")
+        }
+        fun playback(online: Boolean, save: Boolean) = LyricsRepository.lookupLyricsWithProviders(
+            context, mapOf(LyricsSearchSource.APPLE to provider),
+            onlineAutoSaveSettings().copy(
+                lyricsSearchSources = listOf(LyricsSearchSource.APPLE),
+                autoSearchOnline = online,
+                autoSaveLocal = save,
+                wordByWordLyricsEnabled = true,
+            ),
+            STORED_TITLE, ARTIST, ALBUM, STORED_DURATION_MS,
+        ) { error("Unexpected online lookup") }.getOrThrow()
+
+        val before = durableState()
+        assertEquals(appleWords, playback(online = true, save = false)?.wordByWordLines)
+        assertEquals(appleWords, playback(online = false, save = true)?.wordByWordLines)
+        assertEquals(before, durableState())
+        assertEquals(appleWords, playback(online = true, save = true)?.wordByWordLines)
+        assertNotNull(LyricsStorage.readLyricsText(context, STORED_TITLE, ARTIST, STORED_DURATION_MS))
+        assertEquals(appleWords, LyricsStorage.readWordByWordLyrics(context, STORED_TITLE, ARTIST, STORED_DURATION_MS))
+        assertNotNull(LyricsIndexStore.find(context, STORED_TITLE, ARTIST, STORED_DURATION_MS))
     }
 
     @Test

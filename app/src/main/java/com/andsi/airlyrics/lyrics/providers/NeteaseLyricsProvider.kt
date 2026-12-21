@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.lyrics.providers
 
+import android.content.Context
 import android.util.Log
 import com.andsi.airlyrics.BuildConfig
 import com.andsi.airlyrics.lyrics.LyricsLookupCancellationToken
@@ -7,6 +8,10 @@ import com.andsi.airlyrics.lyrics.LyricsLookupErrorType
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.LyricsProvider
 import com.andsi.airlyrics.lyrics.LyricsLookupRequest
+import com.andsi.airlyrics.lyrics.search.ManualLyricsSearch
+import com.andsi.airlyrics.lyrics.search.automaticWords
+import java.util.concurrent.CancellationException
+import kotlin.time.TimeSource
 
 data class NeteaseLyricsResult(
     val providerId: String,
@@ -19,21 +24,39 @@ data class NeteaseLyricsResult(
     val translatedLrc: String?
 )
 
-object NeteaseLyricsProvider : LyricsProvider {
-    override val id: String = "netease"
-    override val name: String = "NetEase Lyrics"
-
-    override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> {
-        return fetchBestLyrics(
+internal class NeteasePlaybackProvider(
+    private val lineLookup: (LyricsLookupRequest) -> Result<NeteaseLyricsResult?> = { request ->
+        NeteaseLyricsProvider.fetchBestLyrics(
             title = request.title,
             artist = request.artist,
             album = request.album,
             durationMs = request.durationMs,
-            cancellationToken = request.cancellationToken
-        ).map { result ->
-            toProviderResult(result)
+            cancellationToken = request.cancellationToken,
+        )
+    },
+    private val wordSearch: (Context) -> ManualLyricsSearch = { ManualLyricsSearch(it) },
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+) : LyricsProvider {
+    override val id: String = "netease"
+    override val name: String = "NetEase Lyrics"
+
+    override val supportsWordTiming: Boolean = true
+
+    override fun fetch(request: LyricsLookupRequest): Result<LyricsProviderResult?> = runCatching {
+        val started = timeSource.markNow()
+        val line = lineLookup(request)
+        request.cancellationToken?.throwIfCancellationRequested()
+        val failure = line.exceptionOrNull()
+        if (failure != null && (failure !is Exception || failure is CancellationException)) throw failure
+        if (request.wantWords && request.wordSources.isNotEmpty()) {
+            wordSearch(request.context).automaticWords(request, line.getOrNull(), started, failure)
+                ?.let { return@runCatching it }
         }
+        NeteaseLyricsProvider.toProviderResult(line.getOrThrow())
     }
+}
+
+object NeteaseLyricsProvider : LyricsProvider by NeteasePlaybackProvider() {
 
     fun fetchBestLyrics(
         title: String,

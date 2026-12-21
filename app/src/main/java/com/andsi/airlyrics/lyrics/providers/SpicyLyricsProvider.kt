@@ -41,7 +41,10 @@ object SpicyLyricsProvider : LyricsProvider {
                 if (spotifyId != null) {
                     SpicyLyricsNative.fetchLyricsBySpotifyIdJson(spotifyId, song.title, song.artist, song.album, song.durationMs, BuildConfig.SPICY_CLIENT_KEY, lookup)
                 } else {
-                    SpicyLyricsNative.fetchLyricsForSearchJson(request.title, request.artist, request.album, request.durationMs, BuildConfig.SPICY_CLIENT_KEY, lookup, request.searchMode == LyricsSearchMode.International)
+                    SpicyLyricsNative.fetchLyricsForSearchJson(
+                        request.title, request.artist, request.album, request.durationMs, BuildConfig.SPICY_CLIENT_KEY,
+                        lookup, request.searchMode == LyricsSearchMode.International, request.wantWords,
+                    )
                 }
             }
             request.cancellationToken?.throwIfCancellationRequested()

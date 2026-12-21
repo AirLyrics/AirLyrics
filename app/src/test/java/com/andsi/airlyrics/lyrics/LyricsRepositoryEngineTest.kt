@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
+import com.andsi.airlyrics.core.model.LyricsSearchOptions
 import com.andsi.airlyrics.core.model.LyricsSearchSource
+import com.andsi.airlyrics.core.model.MusixmatchTranslation
+import com.andsi.airlyrics.core.model.WordLyricsSource
 import com.andsi.airlyrics.core.model.LyricsSettings
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import java.util.concurrent.CancellationException
@@ -28,6 +31,77 @@ class LyricsRepositoryEngineTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+    }
+
+    @Test
+    fun wordRequestsUseSourceOptionsEvenWhenDisplayIsOff() {
+        val requests = mutableMapOf<LyricsSearchSource, LyricsLookupRequest>()
+        val sources = listOf(LyricsSearchSource.LRCLIB, LyricsSearchSource.MUSIXMATCH, LyricsSearchSource.NETEASE)
+        val providers = sources.associateWith { source ->
+            FakePlainLyricsProvider(source.key) {
+                requests[source] = it
+                Result.success(null)
+            }.apply { supportsWordTiming = true }
+        }
+        val order = listOf(WordLyricsSource.QQ, WordLyricsSource.KUGOU)
+        val options = LyricsSearchOptions(
+            words = setOf(LyricsSearchSource.NETEASE, LyricsSearchSource.MUSIXMATCH),
+            wordSources = order,
+            translation = MusixmatchTranslation.CHINESE,
+        )
+        val engine = engine(
+            onlineProviders = providers,
+            settings = settings(lyricsSearchSources = sources).copy(searchOptions = options),
+        )
+
+        engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180_000L).getOrThrow()
+
+        assertTrue(requests.getValue(LyricsSearchSource.NETEASE).wantWords)
+        assertEquals(order, requests.getValue(LyricsSearchSource.NETEASE).wordSources)
+        assertEquals("zh", requests.getValue(LyricsSearchSource.MUSIXMATCH).translationLanguageCode)
+        assertTrue(requests.getValue(LyricsSearchSource.MUSIXMATCH).wantWords)
+        assertTrue(!requests.getValue(LyricsSearchSource.LRCLIB).wantWords)
+        assertTrue(providers.values.all { it.calls == 1 })
+    }
+
+    @Test
+    fun disablingSpicyIdUsesMetadataForCacheAndNetwork() {
+        val ids = mutableListOf<String?>()
+        val spicy = FakePlainLyricsProvider("spicy") { request ->
+            ids += request.spotifyTrackId
+            Result.success(null)
+        }
+        val engine = engine(
+            onlineProviders = mapOf(LyricsSearchSource.SPICY to spicy),
+            settings = settings(lyricsSearchSources = listOf(LyricsSearchSource.SPICY), wordByWordLyricsEnabled = true)
+                .copy(searchOptions = LyricsSearchOptions(useSpotifyId = false)),
+            cachedOnlineLyricsReader = { _, request ->
+                ids += request.spotifyTrackId
+                null
+            },
+        )
+        engine.lookupLyricsForPlayback(
+            context, "Song", "Artist", durationMs = 180_000L, spotifyTrackId = "5l94Up12BJSjhH7Mhr2ji4",
+        ).getOrThrow()
+
+        assertEquals(listOf(null, null), ids)
+    }
+
+    @Test
+    fun disabledWordSourceDoesNotPreemptHigherPriorityLineEvenWhenHighlightingIsOn() {
+        val preferred = result("netease", "[00:01.00]line")
+        val providers = mapOf(
+            LyricsSearchSource.NETEASE to FakePlainLyricsProvider("netease", Result.success(preferred)),
+            LyricsSearchSource.SPICY to FakePlainLyricsProvider("spicy", Result.success(spicyResult())),
+        )
+        val engine = engine(
+            onlineProviders = providers,
+            settings = settings(lyricsSearchSources = providers.keys.toList(), wordByWordLyricsEnabled = true)
+                .copy(searchOptions = LyricsSearchOptions(words = emptySet())),
+            cachedOnlineLyricsReader = { _, _ -> spicyResult() },
+        )
+        assertSame(preferred, engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180_000L).getOrThrow())
+        assertEquals(0, providers.getValue(LyricsSearchSource.SPICY).calls)
     }
 
     @Test
@@ -88,10 +162,14 @@ class LyricsRepositoryEngineTest {
             settings = settings(lyricsSearchSources = emptyList())
         )
 
-        val found = engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180_000L).getOrThrow()
+        var onlineLookups = 0
+        val found = engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180_000L) {
+            onlineLookups++
+        }.getOrThrow()
 
         assertNull(found)
         assertEquals(0, online.calls)
+        assertEquals(0, onlineLookups)
     }
 
     @Test
@@ -604,6 +682,57 @@ class LyricsRepositoryEngineTest {
     }
 
     @Test
+    fun cachedCompleteWordsWinOverMixedWithoutStartingNetwork() {
+        val full = spicyResult()
+        val mixed = full.copy(
+            providerId = "apple",
+            access = null,
+            lineLrc = full.lineLrc + "\n[00:03.00]Wait",
+            wordByWordLines = full.wordByWordLines + WordByWordLine(3000, 4000, "Wait", isLineOnly = true),
+        )
+        val providers = mapOf(
+            LyricsSearchSource.APPLE to FakePlainLyricsProvider("apple", Result.success(null)),
+            LyricsSearchSource.SPICY to FakePlainLyricsProvider("spicy", Result.success(null)),
+        )
+        val engine = engine(
+            onlineProviders = providers,
+            settings = settings(lyricsSearchSources = providers.keys.toList(), wordByWordLyricsEnabled = true),
+            cachedOnlineLyricsReader = { provider, _ -> if (provider.id == "apple") mixed else full },
+        )
+        val found = engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180_000L) {
+            error("Unexpected lookup")
+        }.getOrThrow()
+
+        assertSame(full, found)
+        assertTrue(providers.values.all { it.calls == 0 })
+    }
+
+    @Test
+    fun wordHitReportsEarlierProviderFailureAndWinningSource() {
+        val words = spicyResult()
+        val logger = RecordingLogger()
+        val providers = mapOf(
+            LyricsSearchSource.APPLE to FakePlainLyricsProvider("apple", Result.failure(IllegalStateException())),
+            LyricsSearchSource.SPICY to FakePlainLyricsProvider("spicy", Result.success(words)),
+        )
+        val engine = engine(
+            onlineProviders = providers,
+            settings = settings(lyricsSearchSources = providers.keys.toList(), wordByWordLyricsEnabled = true),
+            lookupLogger = logger,
+        )
+        assertSame(words, engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180_000L).getOrThrow())
+        assertEquals(1, logger.failures)
+        assertEquals(
+            listOf(
+                ProviderProgress("apple", 1, 2, LyricsLookupProviderStage.ATTEMPT),
+                ProviderProgress("spicy", 2, 2, LyricsLookupProviderStage.ATTEMPT),
+                ProviderProgress("spicy", 2, 2, LyricsLookupProviderStage.MATCH),
+            ),
+            logger.progress,
+        )
+    }
+
+    @Test
     fun spicyLineSurvivesAnotherProviderFailure() {
         val line = spicyResult().copy(wordByWordLines = emptyList())
         val engine = engine(onlineProviders = mapOf(
@@ -661,6 +790,27 @@ class LyricsRepositoryEngineTest {
             assertSame(line, engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180000).getOrThrow())
             assertEquals(listOf(enabled), requests)
         }
+    }
+
+    @Test
+    fun wordSearchFallsBackToHigherPriorityLineSourceBeforeSaving() {
+        val preferred = result("netease", "[00:01.00]preferred")
+        val line = FakePlainLyricsProvider("netease", Result.success(preferred))
+        val wordSource = FakePlainLyricsProvider("apple", Result.success(result("apple", "[00:01.00]other")))
+        val providers = mapOf(LyricsSearchSource.NETEASE to line, LyricsSearchSource.APPLE to wordSource)
+        val committer = RecordingCommitter()
+        val engine = engine(
+            onlineProviders = providers,
+            settings = settings(lyricsSearchSources = providers.keys.toList(), wordByWordLyricsEnabled = true),
+            committer = committer,
+        )
+
+        val found = engine.lookupLyricsForPlayback(context, "Song", "Artist", durationMs = 180_000L).getOrThrow()
+
+        assertSame(preferred, found)
+        assertSame(preferred, committer.committed.single().plainLyricsResult)
+        assertEquals(1, line.calls)
+        assertEquals(1, wordSource.calls)
     }
 
     @Test

@@ -37,6 +37,7 @@ pub(crate) struct LookupRequest<'a> {
     pub(crate) album: &'a str,
     pub(crate) duration_ms: u64,
     pub(crate) spotify_id: Option<&'a str>,
+    pub(crate) want_words: bool,
 }
 
 pub(crate) fn fetch(
@@ -356,6 +357,7 @@ async fn resolve(
         album,
         duration_ms: duration,
         spotify_id,
+        want_words,
     } = request;
     let deadline = tokio::time::Instant::now() + Duration::from_secs(24);
     if *COOLDOWN
@@ -425,7 +427,7 @@ async fn resolve(
     if tracks.is_empty() {
         return Ok(json!({"ok":false,"error_type":"NotFound","stage":"spotify_match"}));
     }
-    fetch_tracks(&tracks, deadline, |id| {
+    fetch_tracks(&tracks, deadline, want_words, |id| {
         let client = &client;
         async move { fetch_lyrics_by_id(client, &id, key).await }
     })
@@ -435,6 +437,7 @@ async fn resolve(
 async fn fetch_tracks<F, Fut>(
     tracks: &[Value],
     deadline: tokio::time::Instant,
+    want_words: bool,
     mut fetch: F,
 ) -> Result<Value, String>
 where
@@ -465,7 +468,7 @@ where
         }
         let syllable = response["Body"]["Type"] == "Syllable";
         let result = json!({"ok":true,"track":track,"response":response,"lookup":{"candidates":tracks.len(),"attempted":index+1}});
-        if syllable {
+        if syllable || !want_words {
             return Ok(result);
         }
         if line_fallback.is_none() {
@@ -499,6 +502,7 @@ mod tests {
                 album: "",
                 duration_ms: 0,
                 spotify_id: Some("invalid"),
+                want_words: true,
             },
             "sl_pk_test",
             false,
@@ -597,6 +601,28 @@ mod tests {
         ));
     }
     #[tokio::test]
+    async fn line_preference_stops_before_searching_more_recordings_for_words() {
+        let tracks = [json!({"id":"line"}), json!({"id":"word"})];
+        let mut calls = Vec::new();
+        let result = fetch_tracks(
+            &tracks,
+            tokio::time::Instant::now() + Duration::from_secs(1),
+            false,
+            |id| {
+                let kind = if id == "line" { "Line" } else { "Syllable" };
+                calls.push(id);
+                std::future::ready(Ok(
+                    json!({"Status":200,"Body":{"Type":kind,"Content":[{}]}}),
+                ))
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(calls, ["line"]);
+        assert_eq!(result["track"]["id"], "line");
+    }
+
+    #[tokio::test]
     async fn tries_next_id_after_miss_and_stops_at_words() {
         let tracks = vec![
             json!({"id":"first"}),
@@ -607,6 +633,7 @@ mod tests {
         let result = fetch_tracks(
             &tracks,
             tokio::time::Instant::now() + Duration::from_secs(1),
+            true,
             |id| {
                 calls.push(id.clone());
                 std::future::ready(if id == "first" {
@@ -628,6 +655,7 @@ mod tests {
         let result = fetch_tracks(
             &tracks,
             tokio::time::Instant::now() + Duration::from_secs(1),
+            true,
             |id| async move {
                 Ok(if id == "text" {
                     json!({"Status":200,"Body":{"Type":"Static","Lines":[{"Text":"Lyrics"}]}})
@@ -642,6 +670,7 @@ mod tests {
         let text_only = fetch_tracks(
             &tracks[..1],
             tokio::time::Instant::now() + Duration::from_secs(1),
+            true,
             |_| async {
                 Ok(json!({"Status":200,"Body":{"Type":"Static","Lines":[{"Text":"Lyrics"}]}}))
             },
@@ -657,6 +686,7 @@ mod tests {
         let result = fetch_tracks(
             &tracks,
             tokio::time::Instant::now() + Duration::from_millis(10),
+            true,
             |id| async move {
                 if id == "slow" {
                     std::future::pending::<()>().await;
@@ -675,6 +705,7 @@ mod tests {
         let result = fetch_tracks(
             &tracks,
             tokio::time::Instant::now() + Duration::from_secs(1),
+            true,
             |_| {
                 calls += 1;
                 std::future::ready(Err(err("NotFound")))
@@ -692,6 +723,7 @@ mod tests {
         let result = fetch_tracks(
             &tracks,
             tokio::time::Instant::now() + Duration::from_secs(1),
+            true,
             |_| {
                 calls += 1;
                 std::future::ready(Err(err("RateLimited")))

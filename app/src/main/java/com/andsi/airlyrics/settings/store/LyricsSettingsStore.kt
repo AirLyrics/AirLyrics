@@ -1,14 +1,19 @@
 package com.andsi.airlyrics.settings.store
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
+import com.andsi.airlyrics.core.model.LyricsSearchOptions
 import com.andsi.airlyrics.core.model.LyricsSearchSource
+import com.andsi.airlyrics.core.model.MusixmatchTranslation
+import com.andsi.airlyrics.core.model.WordLyricsSource
 import com.andsi.airlyrics.core.model.LyricsSettings
 import com.andsi.airlyrics.core.model.LyricsInterludeSettings
+import com.andsi.airlyrics.core.prefs.PreferenceStore
 import com.andsi.airlyrics.core.prefs.prefs
 
 object LyricsSettingsStore {
@@ -19,6 +24,10 @@ object LyricsSettingsStore {
     private const val LYRICS_SOURCE_SEPARATOR = ","
     private const val KEY_AUTO_SEARCH_ONLINE = "auto_search_online"
     private const val KEY_AUTO_SAVE_LOCAL = "auto_save_local"
+    private const val KEY_WORD_FETCH_SOURCES = "word_fetch_sources"
+    private const val KEY_SPICY_USE_SPOTIFY_ID = "spicy_use_spotify_id"
+    private const val KEY_MUSIXMATCH_TRANSLATION = "musixmatch_translation"
+    private const val KEY_NETEASE_WORD_ORDER = "netease_word_order"
     private const val KEY_CONTENT_DISPLAY_MODE = "content_display_mode"
     private const val KEY_SCRIPT_PREFERENCE = "script_preference"
     private const val KEY_LINE_DISPLAY_MODE = "line_display_mode"
@@ -32,75 +41,49 @@ object LyricsSettingsStore {
 
     private fun store(context: Context) = prefs(context, PREFS_NAME)
 
-    fun getLyricsSearchSources(context: Context): List<LyricsSearchSource> {
-        val preferences = store(context)
-        val persistedOrder = preferences.getString(KEY_LYRICS_SOURCE_ORDER)
-        val persistedSources = deserializeLyricsSearchSources(persistedOrder)
-        if (isRecognizedPersistedSourceOrder(persistedOrder, persistedSources)) {
-            return persistedSources
-        }
+    private data class SearchSettings(
+        val sources: List<LyricsSearchSource>,
+        val autoSearchOnline: Boolean,
+    )
 
-        val legacySource = LyricsSearchSource.fromKeyOrNull(
-            preferences.getString(KEY_LYRICS_SOURCE)
-        )
-        return legacySource
+    private fun searchSettings(context: Context): SearchSettings {
+        val preferences = store(context)
+        val enabled = preferences.getBoolean(KEY_AUTO_SEARCH_ONLINE, defaultValue = true)
+        val order = preferences.getString(KEY_LYRICS_SOURCE_ORDER)
+        val sources = deserializeLyricsSearchSources(order)
+        if ((order == "") || sources.isNotEmpty()) return SearchSettings(sources, enabled)
+
+        val legacyKey = preferences.getString(KEY_LYRICS_SOURCE) ?: return SearchSettings(emptyList(), enabled)
+        val legacySource = LyricsSearchSource.fromKeyOrNull(legacyKey)
             ?.takeIf { it in LyricsSearchSource.onlineSources }
-            ?.let(::listOf)
-            ?: emptyList()
+        return SearchSettings(listOfNotNull(legacySource), enabled && legacySource != null)
     }
 
-    fun setLyricsSearchSources(
-        context: Context,
-        lyricsSearchSources: List<LyricsSearchSource>
-    ) {
-        val normalizedSources = lyricsSearchSources
+    private fun saveSearchSettings(context: Context, settings: SearchSettings) {
+        store(context).editPreservingWordFetch {
+            putBoolean(KEY_AUTO_SEARCH_ONLINE, settings.autoSearchOnline)
+            putString(KEY_LYRICS_SOURCE_ORDER, settings.sources.joinToString(LYRICS_SOURCE_SEPARATOR) { it.key })
+            putString(KEY_LYRICS_SOURCE, settings.sources.firstOrNull()?.key ?: LyricsSearchSource.LOCAL_ONLY.key)
+        }
+    }
+
+    fun getLyricsSearchSources(context: Context): List<LyricsSearchSource> = searchSettings(context).sources
+
+    fun setLyricsSearchSources(context: Context, lyricsSearchSources: List<LyricsSearchSource>) {
+        val sources = lyricsSearchSources.asSequence()
             .filter { it in LyricsSearchSource.onlineSources }
             .distinct()
-
-        store(context).edit {
-            putString(
-                KEY_LYRICS_SOURCE_ORDER,
-                normalizedSources.joinToString(LYRICS_SOURCE_SEPARATOR) { it.key }
-            )
-            putString(
-                KEY_LYRICS_SOURCE,
-                normalizedSources.firstOrNull()?.key ?: LyricsSearchSource.LOCAL_ONLY.key
-            )
-        }
+            .toList()
+        saveSearchSettings(context, searchSettings(context).copy(sources = sources))
     }
 
-    fun isAutoSearchOnlineEnabled(context: Context): Boolean {
-        val preferences = store(context)
-        val persistedOrder = preferences.getString(KEY_LYRICS_SOURCE_ORDER)
-        val persistedSources = deserializeLyricsSearchSources(persistedOrder)
-        if (isRecognizedPersistedSourceOrder(persistedOrder, persistedSources)) {
-            return preferences.getBoolean(KEY_AUTO_SEARCH_ONLINE, defaultValue = true)
-        }
-
-        val persistedSourceKey = preferences.getString(KEY_LYRICS_SOURCE)
-        val persistedSource = LyricsSearchSource.fromKeyOrNull(persistedSourceKey)
-        val legacySourceAllowsOnlineSearch =
-            persistedSourceKey == null || (persistedSource in LyricsSearchSource.onlineSources)
-        return legacySourceAllowsOnlineSearch && preferences.getBoolean(KEY_AUTO_SEARCH_ONLINE, defaultValue = true)
-    }
+    fun isAutoSearchOnlineEnabled(context: Context): Boolean = searchSettings(context).autoSearchOnline
 
     fun setAutoSearchOnlineEnabled(context: Context, enabled: Boolean) {
-        val preferences = store(context)
-        val persistedOrder = preferences.getString(KEY_LYRICS_SOURCE_ORDER)
-        val persistedSources = deserializeLyricsSearchSources(persistedOrder)
-        val legacySource = LyricsSearchSource.fromKeyOrNull(
-            preferences.getString(KEY_LYRICS_SOURCE)
-        )
-        val hasPersistedSourceSelection =
-            isRecognizedPersistedSourceOrder(persistedOrder, persistedSources) ||
-            legacySource in LyricsSearchSource.onlineSources
-
-        preferences.edit {
-            putBoolean(KEY_AUTO_SEARCH_ONLINE, enabled)
-            if (enabled && !hasPersistedSourceSelection) {
-                putString(KEY_LYRICS_SOURCE_ORDER, "")
-                putString(KEY_LYRICS_SOURCE, LyricsSearchSource.LOCAL_ONLY.key)
-            }
+        if (enabled && searchSettings(context).sources.isEmpty()) {
+            saveSearchSettings(context, SearchSettings(emptyList(), autoSearchOnline = true))
+        } else {
+            store(context).setBoolean(KEY_AUTO_SEARCH_ONLINE, enabled)
         }
     }
 
@@ -178,7 +161,9 @@ object LyricsSettingsStore {
     }
 
     fun setWordByWordLyricsEnabled(context: Context, enabled: Boolean) {
-        store(context).setBoolean(KEY_WORD_BY_WORD_LYRICS_ENABLED, enabled)
+        store(context).editPreservingWordFetch {
+            putBoolean(KEY_WORD_BY_WORD_LYRICS_ENABLED, enabled)
+        }
     }
 
     fun getWordByWordAnimationMode(context: Context): WordByWordAnimationMode =
@@ -194,10 +179,59 @@ object LyricsSettingsStore {
         store(context).setBoolean(KEY_HIDE_UNSUNG_WORDS, enabled)
     }
 
+    private fun PreferenceStore.wordFetchSources(): Set<LyricsSearchSource> {
+        if (contains(KEY_WORD_FETCH_SOURCES)) {
+            val keys = getStringSet(KEY_WORD_FETCH_SOURCES)
+            return LyricsSearchSource.onlineSources.filterTo(mutableSetOf()) { it.key in keys }
+        }
+        val fresh = !contains(KEY_LYRICS_SOURCE_ORDER) && !contains(KEY_LYRICS_SOURCE)
+        return if (getBoolean(KEY_WORD_BY_WORD_LYRICS_ENABLED, defaultValue = fresh)) {
+            LyricsSearchSource.onlineSources.toSet()
+        } else emptySet()
+    }
+
+    private fun PreferenceStore.editPreservingWordFetch(update: SharedPreferences.Editor.() -> Unit) {
+        edit {
+            if (!contains(KEY_WORD_FETCH_SOURCES)) {
+                putStringSet(KEY_WORD_FETCH_SOURCES, wordFetchSources().mapTo(mutableSetOf()) { it.key })
+            }
+            update()
+        }
+    }
+
+    fun getSearchOptions(context: Context): LyricsSearchOptions {
+        val preferences = store(context)
+        val language = preferences.getString(KEY_MUSIXMATCH_TRANSLATION)
+        val order = preferences.getString(KEY_NETEASE_WORD_ORDER)
+            .orEmpty()
+            .splitToSequence(LYRICS_SOURCE_SEPARATOR)
+            .mapNotNull { key -> WordLyricsSource.entries.firstOrNull { it.key == key } }
+            .distinct()
+            .toList()
+        return LyricsSearchOptions(
+            words = preferences.wordFetchSources(),
+            useSpotifyId = preferences.getBoolean(KEY_SPICY_USE_SPOTIFY_ID, defaultValue = true),
+            translation = MusixmatchTranslation.entries.firstOrNull { it.languageCode == language }
+                ?: MusixmatchTranslation.APP,
+            wordSources = order.ifEmpty { listOf(WordLyricsSource.NETEASE) },
+        )
+    }
+
+    fun setSearchOptions(context: Context, options: LyricsSearchOptions) {
+        store(context).edit {
+            putStringSet(KEY_WORD_FETCH_SOURCES, options.words.mapTo(mutableSetOf()) { it.key })
+            putBoolean(KEY_SPICY_USE_SPOTIFY_ID, options.useSpotifyId)
+            putString(KEY_MUSIXMATCH_TRANSLATION, options.translation.languageCode)
+            val order = options.wordSources.asSequence().distinct().joinToString(LYRICS_SOURCE_SEPARATOR) { it.key }
+            putString(KEY_NETEASE_WORD_ORDER, order)
+        }
+    }
+
     fun getSettings(context: Context): LyricsSettings {
+        val (sources, autoSearchOnline) = searchSettings(context)
         return LyricsSettings(
-            lyricsSearchSources = getLyricsSearchSources(context),
-            autoSearchOnline = isAutoSearchOnlineEnabled(context),
+            lyricsSearchSources = sources,
+            autoSearchOnline = autoSearchOnline,
             autoSaveLocal = isAutoSaveLocalEnabled(context),
             contentDisplayMode = getContentDisplayMode(context),
             scriptPreference = getScriptPreference(context),
@@ -205,7 +239,8 @@ object LyricsSettingsStore {
             switchAnimationMode = getSwitchAnimationMode(context),
             wordByWordLyricsEnabled = isWordByWordLyricsEnabled(context),
             wordByWordAnimationMode = getWordByWordAnimationMode(context),
-            hideUnsungWords = hideUnsungWords(context)
+            hideUnsungWords = hideUnsungWords(context),
+            searchOptions = getSearchOptions(context),
         )
     }
 
@@ -218,9 +253,4 @@ object LyricsSettingsStore {
             .filter { it in LyricsSearchSource.onlineSources }
             .distinct()
     }
-
-    private fun isRecognizedPersistedSourceOrder(
-        value: String?,
-        sources: List<LyricsSearchSource>
-    ): Boolean = sources.isNotEmpty() || value?.isEmpty() == true
 }

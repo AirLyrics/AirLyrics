@@ -186,6 +186,7 @@ pub extern "system" fn Java_com_andsi_airlyrics_lyrics_providers_SpicyLyricsNati
         key,
         lookup_id,
         0,
+        1,
     )
 }
 
@@ -200,6 +201,7 @@ pub extern "system" fn Java_com_andsi_airlyrics_lyrics_providers_SpicyLyricsNati
     key: JString,
     lookup_id: jni::sys::jlong,
     international: jni::sys::jboolean,
+    want_words: jni::sys::jboolean,
 ) -> jstring {
     let title = jstring_to_string(&mut env, title);
     let artist = jstring_to_string(&mut env, artist);
@@ -213,6 +215,7 @@ pub extern "system" fn Java_com_andsi_airlyrics_lyrics_providers_SpicyLyricsNati
                 album: &album,
                 duration_ms: duration_ms.max(0) as u64,
                 spotify_id: None,
+                want_words: want_words != 0,
             },
             &key,
             lookup_id,
@@ -250,6 +253,7 @@ pub extern "system" fn Java_com_andsi_airlyrics_lyrics_providers_SpicyLyricsNati
                 album: &album,
                 duration_ms: duration_ms.max(0) as u64,
                 spotify_id: Some(&spotify_id),
+                want_words: true,
             },
             &key,
             lookup_id,

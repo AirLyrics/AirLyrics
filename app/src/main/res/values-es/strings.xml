@@ -47,8 +47,6 @@
     <string name="ui_auto_hide">Ocultar automáticamente</string>
     <string name="ui_auto_hide_when_paused">Cuando la reproducción está pausada</string>
     <string name="ui_auto_hide_when_lyrics_unavailable">Cuando no se encuentran letras utilizables</string>
-    <string name="ui_auto_save_off">Guardado automático: desactivado</string>
-    <string name="ui_auto_save_on">Guardado automático: activado</string>
     <string name="ui_available">Disponible</string>
     <string name="ui_available_local_word_by_word_lyrics">Disponible · letras locales palabra por palabra</string>
     <string name="ui_back_to_edit">Volver a editar</string>
@@ -251,7 +249,6 @@
     <string name="ui_ok">OK</string>
     <string name="ui_on">Activado</string>
     <string name="ui_online_fallback_off">Búsqueda automática: desactivada</string>
-    <string name="ui_online_fallback_on">Búsqueda automática: activada</string>
     <string name="ui_opacity">Opacidad</string>
     <string name="ui_grant_usage_access">Otorgar acceso de uso</string>
     <string name="ui_orange">Naranja</string>
@@ -353,6 +350,15 @@ TTML de tiempo por palabra:
     <string name="ui_search">Buscar</string>
     <string name="ui_search_saved_lyrics_hint">Buscar canciones, artistas o fuentes</string>
     <string name="ui_search_strategy">Búsqueda y guardado</string>
+    <string name="ui_auto_search">Búsqueda automática</string>
+    <string name="ui_source_settings_hint">Mantén pulsada una fuente para configurarla</string>
+    <string name="ui_source_settings">Ajustes de la fuente</string>
+    <string name="ui_fetch_word_lyrics">Obtener letras palabra por palabra</string>
+    <string name="ui_word_sources">Fuentes de letras por palabra</string>
+    <string name="ui_use_spotify_id">Buscar con el ID de Spotify</string>
+    <string name="ui_translation_language">Idioma de traducción</string>
+    <string name="ui_follow_app">Idioma de la aplicación</string>
+    <string name="ui_translation_chinese">中文</string>
     <string name="ui_searching_online_again">Buscando letras…</string>
     <string name="ui_settings">Ajustes</string>
     <string name="ui_shadow_radius">Radio de sombra</string>
@@ -454,7 +460,7 @@ TTML de tiempo por palabra:
     <string name="ui_yay">¡Genial!</string>
     <string name="ui_overlay_update_failed">Falló la actualización de la superposición</string>
     <string name="ui_scroll_text">Desplazar texto</string>
-    <string name="ui_lyrics_source_apple_hint">Apple Music · Requiere sesión + suscr.</string>
+    <string name="ui_lyrics_source_apple_hint">Apple Music requiere iniciar sesión y una suscripción</string>
     <string name="provider_spicy">Spicy Lyrics</string>
     <string name="provider_spicy_unavailable">Spicy Lyrics · No disponible en esta versión</string>
     <string name="ui_apple_account">Cuenta de Apple Music</string>

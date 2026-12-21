@@ -5,7 +5,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.LyricsContentDisplayMode
 import com.andsi.airlyrics.core.model.LyricsScriptPreference
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
+import com.andsi.airlyrics.core.model.LyricsSearchOptions
 import com.andsi.airlyrics.core.model.LyricsSearchSource
+import com.andsi.airlyrics.core.model.MusixmatchTranslation
+import com.andsi.airlyrics.core.model.WordLyricsSource
 import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,6 +40,86 @@ class LyricsSettingsStoreTest {
         assertEquals(LyricsLineDisplayMode.CURRENT_ONLY, settings.lineDisplayMode)
         assertEquals(LyricsSwitchAnimationMode.FADE, settings.switchAnimationMode)
         assertFalse(settings.wordByWordLyricsEnabled)
+    }
+
+    @Test
+    fun freshInstallFetchesWordsEvenWithDisplayOffAndOnlyUsesNeteaseForExtraWords() {
+        LyricsSettingsStore.setLyricsSearchSources(context, listOf(LyricsSearchSource.NETEASE))
+        val settings = LyricsSettingsStore.getSettings(context)
+
+        assertFalse(settings.wordByWordLyricsEnabled)
+        assertEquals(LyricsSearchSource.onlineSources.toSet(), settings.effectiveSearchOptions.words)
+        assertEquals(listOf(WordLyricsSource.NETEASE), settings.effectiveSearchOptions.wordSources)
+        assertEquals(MusixmatchTranslation.APP, settings.effectiveSearchOptions.translation)
+        assertTrue(settings.effectiveSearchOptions.useSpotifyId)
+    }
+
+    @Test
+    fun firstDisplayChangePreservesLegacyWordSearchChoice() {
+        val prefs = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
+        for (enabled in listOf(true, false)) {
+            prefs.edit().clear().putBoolean("karaoke_lyrics_enabled", enabled).commit()
+            LyricsSettingsStore.setWordByWordLyricsEnabled(context, !enabled)
+
+            val settings = LyricsSettingsStore.getSettings(context)
+            assertEquals(!enabled, settings.wordByWordLyricsEnabled)
+            val expected = if (enabled) LyricsSearchSource.onlineSources.toSet() else emptySet()
+            assertEquals(expected, settings.effectiveSearchOptions.words)
+        }
+    }
+
+    @Test
+    fun existingSourceSelectionWithDefaultDisplayKeepsWordsOffAfterUpgrade() {
+        context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE).edit()
+            .putString("lyrics_source_order", "spicy,lrclib")
+            .commit()
+        assertTrue(LyricsSettingsStore.getSearchOptions(context).words.isEmpty())
+        LyricsSettingsStore.setWordByWordLyricsEnabled(context, enabled = true)
+        assertTrue(LyricsSettingsStore.getSettings(context).effectiveSearchOptions.words.isEmpty())
+    }
+
+    @Test
+    fun sourceOptionsAreIndependentOfSelectionAndOrder() {
+        val options = LyricsSearchOptions(
+            words = setOf(LyricsSearchSource.APPLE, LyricsSearchSource.NETEASE),
+            useSpotifyId = false,
+            translation = MusixmatchTranslation.CHINESE,
+            wordSources = listOf(WordLyricsSource.KUGOU, WordLyricsSource.QQ, WordLyricsSource.NETEASE),
+        )
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, enabled = false)
+        LyricsSettingsStore.setSearchOptions(context, options)
+        assertEquals(options, LyricsSettingsStore.getSearchOptions(context))
+        assertTrue(LyricsSettingsStore.getLyricsSearchSources(context).isEmpty())
+        assertFalse(LyricsSettingsStore.isAutoSearchOnlineEnabled(context))
+
+        LyricsSettingsStore.setLyricsSearchSources(context, listOf(LyricsSearchSource.NETEASE))
+        LyricsSettingsStore.setLyricsSearchSources(context, emptyList())
+        LyricsSettingsStore.setLyricsSearchSources(context, listOf(LyricsSearchSource.SPICY, LyricsSearchSource.NETEASE))
+        assertEquals(options, LyricsSettingsStore.getSettings(context).effectiveSearchOptions)
+    }
+
+    @Test
+    fun explicitlyDisabledWordFetchingSurvivesDisplayChangesAndTranslationRoundTrips() {
+        for (language in MusixmatchTranslation.entries) {
+            val options = LyricsSearchOptions(words = emptySet(), translation = language)
+            LyricsSettingsStore.setSearchOptions(context, options)
+            LyricsSettingsStore.setWordByWordLyricsEnabled(context, enabled = true)
+            assertEquals(options, LyricsSettingsStore.getSettings(context).effectiveSearchOptions)
+        }
+    }
+
+    @Test
+    fun wordSourceOrderSkipsDuplicatesAndEmptySelectionDefaultsToNetease() {
+        val options = LyricsSearchOptions(
+            wordSources = listOf(WordLyricsSource.QQ, WordLyricsSource.KUGOU, WordLyricsSource.QQ),
+        )
+        LyricsSettingsStore.setSearchOptions(context, options)
+        assertEquals(
+            listOf(WordLyricsSource.QQ, WordLyricsSource.KUGOU),
+            LyricsSettingsStore.getSearchOptions(context).wordSources,
+        )
+        LyricsSettingsStore.setSearchOptions(context, options.copy(wordSources = emptyList()))
+        assertEquals(listOf(WordLyricsSource.NETEASE), LyricsSettingsStore.getSearchOptions(context).wordSources)
     }
 
     @Test
@@ -144,6 +227,8 @@ class LyricsSettingsStoreTest {
 
         assertEquals(emptyList<LyricsSearchSource>(), settings.lyricsSearchSources)
         assertFalse(settings.autoSearchOnline)
+
+        assertSelectingSourcesKeepsSearchOffUntilEnabled()
     }
 
     @Test
@@ -157,6 +242,17 @@ class LyricsSettingsStoreTest {
 
         assertEquals(emptyList<LyricsSearchSource>(), settings.lyricsSearchSources)
         assertFalse(settings.autoSearchOnline)
+
+        assertSelectingSourcesKeepsSearchOffUntilEnabled()
+    }
+
+    private fun assertSelectingSourcesKeepsSearchOffUntilEnabled() {
+        val sources = listOf(LyricsSearchSource.LRCLIB)
+        LyricsSettingsStore.setLyricsSearchSources(context, sources)
+        assertFalse(LyricsSettingsStore.getSettings(context).autoSearchOnline)
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, enabled = true)
+        assertTrue(LyricsSettingsStore.isAutoSearchOnlineEnabled(context))
+        assertEquals(sources, LyricsSettingsStore.getLyricsSearchSources(context))
     }
 
     @Test

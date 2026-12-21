@@ -5,9 +5,7 @@ import com.andsi.airlyrics.lyrics.*
 import com.andsi.airlyrics.lyrics.storage.WordByWordLyricsJsonCodec
 import org.json.JSONObject
 
-internal enum class ManualWordSource(val key: String) {
-    NETEASE("netease"), KUGOU("kugou"), QQ("qq")
-}
+internal typealias ManualWordSource = com.andsi.airlyrics.core.model.WordLyricsSource
 
 internal data class ManualWordVersion(
     val id: String,

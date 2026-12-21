@@ -10,8 +10,29 @@ data class LyricsSettings(
     val switchAnimationMode: LyricsSwitchAnimationMode = LyricsSwitchAnimationMode.default,
     val wordByWordLyricsEnabled: Boolean = false,
     val wordByWordAnimationMode: WordByWordAnimationMode = WordByWordAnimationMode.CLASSIC,
-    val hideUnsungWords: Boolean = false
+    val hideUnsungWords: Boolean = false,
+    val searchOptions: LyricsSearchOptions? = null,
+) {
+    val effectiveSearchOptions: LyricsSearchOptions
+        get() = searchOptions ?: LyricsSearchOptions(
+            words = if (wordByWordLyricsEnabled) LyricsSearchSource.onlineSources.toSet() else emptySet(),
+        )
+}
+
+data class LyricsSearchOptions(
+    val words: Set<LyricsSearchSource> = LyricsSearchSource.onlineSources.toSet(),
+    val useSpotifyId: Boolean = true,
+    val translation: MusixmatchTranslation = MusixmatchTranslation.APP,
+    val wordSources: List<WordLyricsSource> = listOf(WordLyricsSource.NETEASE),
 )
+
+enum class WordLyricsSource(val key: String) {
+    NETEASE("netease"), KUGOU("kugou"), QQ("qq")
+}
+
+enum class MusixmatchTranslation(val languageCode: String?) {
+    APP(null), OFF(""), CHINESE("zh"), ENGLISH("en"), SPANISH("es")
+}
 
 internal data class LyricsInterludeSettings(
     val enabled: Boolean = false,

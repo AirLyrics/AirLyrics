@@ -8,12 +8,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.view.isVisible
-import com.andsi.airlyrics.ui.components.adaptiveHeader
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.airIconView
-import com.andsi.airlyrics.ui.components.bigText
 import com.andsi.airlyrics.ui.components.card
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
 import com.andsi.airlyrics.ui.components.normalText
@@ -43,9 +40,11 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
         gravity = Gravity.CENTER_VERTICAL
         clearRefreshFeedbackOnDetach()
     }
-    var closeHeaderHint: () -> Unit = {}
+    val refresh = lyricsSettingsRefreshIcon()
+    val header = LyricsSettingsHeader(
+        activity, R.string.ui_recent_local_lyrics, R.string.ui_tap_to_preview_or_edit, refresh.view, feedback,
+    )
     var cardView: LinearLayout? = null
-    var refreshFeedback: LyricsSettingsRefreshIcon? = null
     var renderedState: RecentLyricsUiState? = null
     var currentKey: String? = null
     var currentView: View? = null
@@ -57,7 +56,7 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
 
     fun createRow(item: LocalLyricsUiItem, badgeText: String? = null): LocalLyricsRowView =
         localLyricsRow(item, onLyricsChanged = { change ->
-            closeHeaderHint()
+            header.closeHint()
             if (change == LocalLyricsUiChange.SAVED) {
                 playLocalRefreshFeedback(activity, listBody, feedback, getString(R.string.ui_applied), animateTarget = false)
             }
@@ -108,7 +107,7 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
         isFocusable = true
         enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
         setOnClickListener {
-            closeHeaderHint()
+            header.closeHint()
             uiActions.openSettingsSubPage(SettingsSubPage.SAVED_LYRICS)
         }
         addView(TextView(activity).apply {
@@ -211,64 +210,25 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
     }
 
     fun populateRecentLyrics(showRefreshFeedback: Boolean = false) {
-        if (!showRefreshFeedback) refreshFeedback?.cancel()
+        if (!showRefreshFeedback) refresh.cancel()
 
         listBody.setTag(R.id.interaction_loading, true)
         loadRecentLyrics(force = showRefreshFeedback) { state, readSucceeded ->
             listBody.setTag(R.id.interaction_loading, false)
             renderLyricsList(state)
-            if (showRefreshFeedback) refreshFeedback?.complete(readSucceeded)
+            if (showRefreshFeedback) refresh.complete(readSucceeded)
         }
     }
 
     populateRecentLyrics()
 
     val createdCard = card(activity) {
-        val hintText = TextView(activity).apply {
-            setText(R.string.ui_tap_to_preview_or_edit)
-            textSize = AirUiTokens.TextSize.Caption
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(colorTextMuted)
-            alpha = 0f
-            isVisible = false
-            setPadding(0, dp(AirUiTokens.Space.Sm), 0, 0)
-        }
-        closeHeaderHint = {
-            if (hintText.isVisible || hintText.alpha > 0f) {
-                hintText.animate().cancel()
-                hintText.alpha = 0f
-                hintText.isVisible = false
-            }
-        }
-
-        val help = airIconView(R.drawable.ic_air_info, colorTextMuted, getString(R.string.ui_recent_local_lyrics)).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(AirUiTokens.Layout.CompactIconButtonSize), dp(AirUiTokens.Layout.CompactIconButtonSize))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(colorSurfaceLight)
-                setStroke(dp(AirUiTokens.Stroke.Hairline), colorStroke)
-            }
-            enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
-            setOnClickListener {
-                if (hintText.isVisible) closeHeaderHint() else {
-                    hintText.isVisible = true
-                    hintText.animate().alpha(1f).setDuration(AirUiTokens.Motion.FeedbackInMs).start()
-                }
-            }
-        }
-        val refresh = lyricsSettingsRefreshIcon().also { refreshFeedback = it }
         refresh.view.setOnClickListener {
-            closeHeaderHint()
+            header.closeHint()
             refresh.start()
             populateRecentLyrics(showRefreshFeedback = true)
         }
-        val icons = LinearLayout(activity).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(help)
-            addView(refresh.view)
-        }
-        addView(adaptiveHeader(bigText(activity, getString(R.string.ui_recent_local_lyrics)), feedback, icons))
-        addView(hintText)
+        addView(header)
         addView(listBody)
     }
     cardView = createdCard

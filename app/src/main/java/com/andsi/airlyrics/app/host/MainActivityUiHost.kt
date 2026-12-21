@@ -613,7 +613,8 @@ internal class MainActivityUiHost(
             lyricsSourceOptions = LyricsSearchSource.onlineSources,
             autoSearchOnline = LyricsSettingsStore.isAutoSearchOnlineEnabled(this),
             autoSaveLocal = LyricsSettingsStore.isAutoSaveLocalEnabled(this),
-            lyricsDirectoryPath = LyricsStorage.getLyricsDirRawPath(this)
+            lyricsDirectoryPath = LyricsStorage.getLyricsDirRawPath(this),
+            searchOptions = LyricsSettingsStore.getSearchOptions(this),
         )
     }
 
