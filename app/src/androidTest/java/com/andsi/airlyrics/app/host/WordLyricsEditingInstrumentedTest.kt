@@ -21,6 +21,7 @@ import com.andsi.airlyrics.lyrics.WordByWordSegment
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,12 +41,16 @@ class WordLyricsEditingInstrumentedTest {
         )
         val token = LyricsLookupCancellationToken(song.storageKey(), 1L)
         assertTrue(LyricsResultCommitter(context).applySelection(song, initial, token, approvedRevision = null))
+        val originalLanguage = LanguageSettingsStore.getMode(context)
         try {
+            val locale = InstrumentationRegistry.getArguments().getString("editorLocale")
+            if (locale != null) instrumentation.runOnMainSync { LanguageSettingsStore.setMode(context, locale) }
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 val word = R.string.ui_word_by_word
                 val line = R.string.ui_plain
                 val text = R.string.ui_untimed_lyrics
                 lateinit var editAll: String
+                lateinit var hideTimes: String
                 lateinit var showTimes: String
                 lateinit var save: String
                 fun reopen(label: Int, expected: String) {
@@ -53,6 +58,7 @@ class WordLyricsEditingInstrumentedTest {
                         val host = activity.graph.uiHost
                         editAll = activity.getString(R.string.ui_lyrics_mode_text)
                         showTimes = activity.getString(R.string.ui_lyrics_show_times)
+                        hideTimes = activity.getString(R.string.ui_lyrics_hide_times)
                         save = activity.getString(R.string.ui_save_changes)
                         val item = host.savedLyricsState().lyrics.single { it.title == song.title }
                         assertEquals(expected, activity.getString(label), item.typeText)
@@ -66,6 +72,27 @@ class WordLyricsEditingInstrumentedTest {
                     }
                     val field = awaitNode { it.isEditable }
                     assertEquals(expected, field.text.toString())
+                    if (label == text) {
+                        capture("plain-clock")
+                        val root = awaitNode { it.parent == null && it.packageName == context.packageName }
+                        val clock = root.findAccessibilityNodeInfosByText(showTimes).single { it.contentDescription == showTimes }
+                        assertFalse(clock.isEnabled)
+                        val selected = root.findAccessibilityNodeInfosByText(editAll).single { it.isEnabled }
+                        val tabBounds = android.graphics.Rect().also(selected::getBoundsInScreen)
+                        val clockBounds = android.graphics.Rect().also(clock::getBoundsInScreen)
+                        assertTrue(clockBounds.left >= tabBounds.right)
+                        assertTrue("Clock $clockBounds, tab $tabBounds",
+                            kotlin.math.abs(clockBounds.centerY() - tabBounds.centerY()) <= 1)
+                    } else if (label == line) {
+                        val hide = awaitNode { it.contentDescription == hideTimes }
+                        assertTrue(hide.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                        val lyrics = expected.replace(Regex("""\[[0-9:.]+]"""), "")
+                        awaitNode { it.isEditable && (it.text?.toString() == lyrics) }
+                        capture("lrc-clock")
+                        val show = awaitNode { it.contentDescription == showTimes }
+                        assertTrue(show.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                        awaitNode { it.isEditable && (it.text?.toString() == expected) }
+                    }
                     val stored = LyricsStorage.readWordByWordLyrics(context, song.title, song.artist, song.durationMs)
                     if (label == word) {
                         assertEquals(words, stored.single().segments)
@@ -101,6 +128,7 @@ class WordLyricsEditingInstrumentedTest {
                 convert(synced, word, "清风")
             }
         } finally {
+            instrumentation.runOnMainSync { LanguageSettingsStore.setMode(context, originalLanguage) }
             LyricsStorage.deleteLocalLyrics(context, song)
         }
     }

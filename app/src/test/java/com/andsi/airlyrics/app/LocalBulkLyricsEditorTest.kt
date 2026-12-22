@@ -514,6 +514,48 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
 
     @Test
     @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun timeToggleKeepsOrdinaryLineTimesAcrossBothModes() {
+        val original = "[00:01.00]First\n[00:02.125]Second"
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, original))
+        openEditor()
+        val clock = views().single { it.contentDescription == activity.getString(R.string.ui_lyrics_hide_times) }
+        assertTrue(clock.isShown && clock.isEnabled)
+        clock.performClick()
+        assertFalse(clock.isSelected)
+        mode(R.string.ui_lyrics_mode_text).performClick()
+        assertEquals(original, editor().text.toString())
+        editor().setSelection(original.indexOf("Second"))
+        clock.performClick()
+        assertEquals("First\nSecond", editor().text.toString())
+        assertEquals(6, editor().selectionStart)
+        editor().text.replace(6, 12, "Changed")
+        clock.performClick()
+        assertEquals("[00:01.00]First\n[00:02.125]Changed", editor().text.toString())
+        clock.performClick()
+        editor().text.delete(0, 6)
+        assertEquals("Changed", editor().text.toString())
+        assertEquals("[00:02.125]Changed", activity.graph.uiHost.editorSession.state.value?.text)
+        save()
+        assertEquals("[00:02.12]Changed", LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun timeToggleAcceptsNewTimestampsPastedOverHiddenLyrics() {
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, "[00:01.00]First\n[00:03.00]Last"))
+        openEditor()
+        mode(R.string.ui_lyrics_mode_text).performClick()
+        val clock = views().single { it.contentDescription == activity.getString(R.string.ui_lyrics_hide_times) }
+        clock.performClick()
+        editor().text.replace(0, 5, "[00:02.00]New")
+        assertEquals("[00:02.00]New\n[00:03.00]Last", editor().text.toString())
+        assertTrue(clock.isSelected)
+        save()
+        assertEquals("[00:02.00]New\n[00:03.00]Last", LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
     fun timedLrcSharesTheDraftAndKeepsInvalidTextOpen() {
         val original = "[00:01.00]Original\n[00:02.00]Second line"
         assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, original))

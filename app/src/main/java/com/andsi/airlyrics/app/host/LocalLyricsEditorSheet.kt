@@ -120,7 +120,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
     val content = object : LinearLayout(this) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            header.isVisible = !wordLyrics || !showingText || (MeasureSpec.getSize(heightMeasureSpec) >= dp(400))
+            header.isVisible = !showingText || (MeasureSpec.getSize(heightMeasureSpec) >= dp(400))
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
     }.apply {
@@ -168,11 +168,12 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     }
     content.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
-    val modeSwitch = if (session.item.isUntimed) null else LyricsEditorModeSwitch(this, mode)
-    val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-    if (modeSwitch != null) {
-        toolbar.addView(modeSwitch.view, LinearLayout.LayoutParams(0, -2, 1f))
-        content.addView(toolbar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+    val timelineAvailable = !session.item.isUntimed
+    val modeSwitch = LyricsEditorModeSwitch(this, mode, timelineAvailable)
+    val toolbar = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(modeSwitch.view, LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 
     val list = RecyclerView(this).apply {
@@ -235,7 +236,6 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         textSize = AirUiTokens.TextSize.Body
         gravity = Gravity.TOP or Gravity.START
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        if (!session.item.isUntimed && !wordLyrics) typeface = Typeface.MONOSPACE
         setHorizontallyScrolling(false)
         setTextColor(colorTextStrong)
         setHintTextColor(colorTextMuted)
@@ -272,25 +272,28 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         }
     }
     val textMotion = TimecodeTextMotion(textPane, rawInput, dp(AirUiTokens.Motion.InputDialogTravelDp))
-    val timecodes = if (wordLyrics) TimecodeToggle(this, sheet) { progress ->
+    val timecodes = TimecodeToggle(this, sheet) { progress ->
         if (showingText) textMotion.render(progress) else rows.renderTimes(progress)
     }.also {
         rows.setTimesVisible(session.timelineTimes)
         it.showTimes(if (showingText) mode == EditorMode.CODES else session.timelineTimes, animate = false)
         val size = dp(AirUiTokens.Layout.IconTouchSize)
         toolbar.addView(it, LinearLayout.LayoutParams(size, size).apply { marginStart = dp(8) })
-        buttons += it
-    } else null
+        if (!timelineAvailable) {
+            it.isEnabled = false
+            it.alpha = 0.5f
+        } else buttons += it
+    }
     if (showingText) {
         list.visibility = View.GONE
         editorBody.addView(textPane, FrameLayout.LayoutParams(-1, -1))
     }
     var animatedPane: View? = null
     val initialRows = if (showingText) session.text.lineSequence().take(9).count() else rows.itemCount
-    val preferredEditorHeight = if (modeSwitch == null) dp(280) else dp((initialRows.coerceAtMost(9) * 64).coerceAtLeast(280))
+    val preferredEditorHeight = if (!timelineAvailable) dp(280) else dp((initialRows.coerceAtMost(9) * 64).coerceAtLeast(280))
     content.addView(editorBody, LinearLayout.LayoutParams(-1, preferredEditorHeight, 1f))
     val bulkError = TextView(this).apply {
-        visibility = if (modeSwitch != null && !wordLyrics) View.INVISIBLE else View.GONE
+        visibility = if (timelineAvailable && !wordLyrics) View.INVISIBLE else View.GONE
         setText(R.string.ui_lyrics_bulk_empty)
         textSize = AirUiTokens.TextSize.Caption
         setTextColor(colorDanger)
@@ -449,16 +452,6 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         changedStart = start
         changedEnd = start + count
     }
-    rawInput.doAfterTextChanged {
-        if (it != null && !session.item.isUntimed && (!wordLyrics || mode == EditorMode.CODES)) {
-            tintEditorTags(it, changedStart, changedEnd, colorTextMuted)
-        }
-        if (!restoringText) {
-            clearBulkError()
-            if (rawInput.isFocused) rawInput.post { if (rawInput.isFocused) revealTextCursor() }
-        }
-        captureRaw(changedStart, removedCount)
-    }
     textPane.setOnScrollChangeListener { _, _, _, _, _ -> queueTextPosition() }
     rawInput.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(v: View) { interactionUi.snapshot(v) { captureRaw() } }
@@ -470,15 +463,16 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
 
     fun showText(next: EditorSession, switchingTimes: Boolean = false) {
         restoringText = true
-        if (wordLyrics) rawInput.typeface = if (mode == EditorMode.CODES) Typeface.MONOSPACE else Typeface.DEFAULT
-        if (rawInput.text.toString() != next.text) rawInput.setText(next.text)
+        rawInput.typeface = if (mode == EditorMode.CODES) Typeface.MONOSPACE else Typeface.DEFAULT
+        val displayed = next.displayText
+        if (rawInput.text.toString() != displayed) rawInput.setText(displayed)
         val start = next.selectionStart.coerceIn(0, rawInput.length())
         val end = next.selectionEnd.coerceIn(0, rawInput.length())
         rawInput.setSelection(start, end)
         restoringText = false
         textPane.doOnNextLayout {
             if (showingText && (rawInput.selectionStart == start) && (rawInput.selectionEnd == end) &&
-                (rawInput.text?.toString() == next.text)
+                (rawInput.text?.toString() == displayed)
             ) {
                 restoringText = true
                 textPane.scrollTo(0, next.scrollY)
@@ -499,28 +493,22 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     }
     interactionUi.snapshot(list, ::captureTimelinePosition)
 
-    fun changeMode(requested: EditorMode) {
-        if (mode == requested) return
-        if (showingText) captureRaw() else captureTimelinePosition()
-        val next = editorSession.switchMode(requested, ::showBulkError)
-        if (next == null) {
-            modeSwitch?.select(mode)
-            return
-        }
-        val switchingTimes = showingText && next.bulkEditing
+    fun renderDraft(next: EditorSession) {
+        val paneChanged = showingText != next.showsTextEditor
+        val switchingTimes = showingText && next.showsTextEditor && mode != next.mode
         mode = next.mode
-        showingText = next.bulkEditing
+        showingText = next.showsTextEditor
         clearBulkError()
-        modeSwitch?.select(mode)
+        modeSwitch.select(mode)
         if (switchingTimes) {
             textMotion.begin(mode == EditorMode.CODES)
             showText(next, switchingTimes = true)
             updateSaveAvailability(next.busy)
-            timecodes?.showTimes(mode == EditorMode.CODES)
+            timecodes.showTimes(mode == EditorMode.CODES)
             return
         }
         textMotion.finish()
-        timecodes?.showTimes(if (showingText) mode == EditorMode.CODES else next.timelineTimes, animate = false)
+        timecodes.showTimes(if (showingText) mode == EditorMode.CODES else next.timelineTimes, animate = false)
         animatedPane?.let { pane ->
             pane.animate().cancel()
             pane.alpha = 1f
@@ -543,17 +531,44 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
             }
         }
         updateSaveAvailability(next.busy)
-        animatedPane = (if (showingText) textPane else list).also { revealEditorPane(it, showingText) }
+        if (paneChanged) {
+            animatedPane = (if (showingText) textPane else list).also { revealEditorPane(it, showingText) }
+        }
     }
 
-    modeSwitch?.setOnModeClick { requested ->
+    rawInput.doAfterTextChanged {
+        if (it != null && mode == EditorMode.CODES) {
+            tintEditorTags(it, changedStart, changedEnd, colorTextMuted)
+        }
+        if (!restoringText) {
+            clearBulkError()
+            if (rawInput.isFocused) rawInput.post { if (rawInput.isFocused) revealTextCursor() }
+            captureRaw(changedStart, removedCount)
+            val draft = editorSession.state.value
+            if (draft?.id == session.id && draft.mode != mode) renderDraft(draft)
+        }
+    }
+
+    fun changeMode(requested: EditorMode) {
+        if (mode == requested) return
+        if (showingText) captureRaw() else captureTimelinePosition()
+        val next = editorSession.switchMode(requested, ::showBulkError)
+        if (next == null) {
+            modeSwitch.select(mode)
+            return
+        }
+        renderDraft(next)
+    }
+    }
+
+    modeSwitch.setOnModeClick { requested ->
         if (requested == EditorMode.TIMELINE) changeMode(requested)
         else if (!showingText) {
-            val showCodes = wordLyrics && editorSession.state.value?.bulkTimes == true
+            val showCodes = editorSession.state.value?.bulkTimes == true
             changeMode(if (showCodes) EditorMode.CODES else EditorMode.TEXT)
         }
     }
-    timecodes?.setOnClickListener {
+    if (timelineAvailable) timecodes.setOnClickListener {
         if (showingText) {
             changeMode(if (mode == EditorMode.CODES) EditorMode.TEXT else EditorMode.CODES)
         } else {
@@ -612,7 +627,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         setBusy = { busy ->
             rows.enabled = !busy
             rawInput.isEnabled = !busy
-            modeSwitch?.setInteractive(!busy)
+            modeSwitch.setInteractive(!busy)
             buttons.forEach { it.isEnabled = !busy; it.alpha = if (busy) 0.55f else 1f }
             updateSaveAvailability(busy)
             dialog.setCancelable(!busy)

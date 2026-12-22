@@ -28,6 +28,7 @@ import com.andsi.airlyrics.ui.theme.colorTextStrong
 internal class LyricsEditorModeSwitch(
     host: MainActivityUiHost,
     mode: EditorMode,
+    private val timelineAvailable: Boolean,
 ) {
     val view = FrameLayout(host)
     private val inset = host.dp(3)
@@ -44,7 +45,7 @@ internal class LyricsEditorModeSwitch(
         put(EditorMode.TEXT, modeButton(host, R.string.ui_lyrics_mode_text))
     }
     private fun buttonFor(mode: EditorMode) =
-        buttons.getValue(if (mode == EditorMode.CODES) EditorMode.TEXT else mode)
+        buttons.getValue(if (timelineAvailable && mode == EditorMode.TIMELINE) EditorMode.TIMELINE else EditorMode.TEXT)
 
     private var selected = buttonFor(mode)
 
@@ -66,6 +67,7 @@ internal class LyricsEditorModeSwitch(
             }
         }
         modes.check(selected.id)
+        setInteractive(enabled = true)
     }
 
     fun setOnModeClick(onModeClick: (EditorMode) -> Unit) {
@@ -81,7 +83,11 @@ internal class LyricsEditorModeSwitch(
     }
 
     fun setInteractive(enabled: Boolean) {
-        buttons.values.forEach { it.isEnabled = enabled }
+        buttons.forEach { (mode, button) ->
+            val available = timelineAvailable || mode != EditorMode.TIMELINE
+            button.isEnabled = enabled && available
+            button.alpha = if (available) 1f else 0.5f
+        }
         view.alpha = if (enabled) 1f else 0.55f
     }
 

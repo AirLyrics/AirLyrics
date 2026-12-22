@@ -4,6 +4,61 @@ import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
 
+internal object LrcTextWithoutTimes {
+    private val prefix = Regex("""(?m)^(?:[ \t]*\[\d+:\d{2}(?:[.:]\d{1,3})?])+""")
+
+    fun hide(source: String): String = prefix.replace(source, "")
+
+    fun mapOffset(source: String, offset: Int, toCodes: Boolean): Int {
+        var result = offset
+        for (tag in prefix.findAll(source)) {
+            val start = tag.range.first
+            if (toCodes) {
+                if (start > result) break
+                result += tag.value.length
+            } else {
+                if (start >= offset) break
+                result -= minOf(tag.value.length, offset - start)
+            }
+        }
+        return result
+    }
+
+    fun edit(source: String, edited: String, start: Int, removed: Int): String {
+        if (edited.isEmpty()) return edited
+        val visible = hide(source)
+        if (edited == visible) return source
+        val end = start + removed
+        val insertedEnd = edited.length - (visible.length - end)
+        val replacement = edited.substring(start, insertedEnd)
+        val from = mapOffset(source, start, toCodes = true)
+        val to = mapOffset(source, end, toCodes = true)
+        // Deleting entire lines keeps the next surviving line's own timestamp.
+        if (replacement.isEmpty() && visible.getOrNull(end - 1) == '\n' &&
+            (start == 0 || visible[start - 1] == '\n')
+        ) {
+            return source.removeRange(source.lastIndexOf('\n', from - 1) + 1, source.lastIndexOf('\n', to - 1) + 1)
+        }
+        val lineStart = source.lastIndexOf('\n', from - 1) + 1
+        val replacesPrefix = (start == 0 || visible[start - 1] == '\n') && prefix.matchesAt(edited, start)
+        val begin = if (replacesPrefix) lineStart else from
+        if ('\n' !in replacement) return source.replaceRange(begin, to, replacement)
+        val lines = source.substring(from, to).split('\n')
+        val timed = buildString {
+            replacement.split('\n').forEachIndexed { index, line ->
+                if (index > 0) {
+                    append('\n')
+                    if (index < lines.size && !prefix.matchesAt(line, 0)) {
+                        prefix.find(lines[index])?.let { append(it.value) }
+                    }
+                }
+                append(line)
+            }
+        }
+        return source.replaceRange(begin, to, timed)
+    }
+}
+
 internal class EditableLrcDocument private constructor(
     val rows: MutableList<Row>,
     private val lineBreak: String,

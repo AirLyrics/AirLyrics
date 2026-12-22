@@ -2,6 +2,7 @@ package com.andsi.airlyrics.app
 
 import com.andsi.airlyrics.testutil.seedPlainLyrics
 import android.widget.EditText
+import android.widget.RadioButton
 import android.widget.TextView
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
@@ -49,6 +50,23 @@ class LocalUntimedLyricsEditorTest : LyricsStorageTestBase() {
         val item = LyricsStorage.listAllLyrics(context).single()
         assertTrue(item.isUntimed)
         assertEquals(edited, LyricsStorage.readLocalLyricsItemText(context, item, LyricsStorage.LocalLyricsEditTarget.PLAIN))
+    }
+
+    @Test fun timeToggleStaysVisibleButInactiveWithoutTiming() {
+        val clock = descendants(ShadowDialog.getLatestDialog().window!!.decorView).single {
+            it.contentDescription == activity.getString(R.string.ui_lyrics_show_times)
+        }
+        assertTrue(clock.isShown)
+        assertFalse(clock.isEnabled)
+        val timeline = button(R.string.ui_lyrics_mode_timeline) as RadioButton
+        val editAll = button(R.string.ui_lyrics_mode_text) as RadioButton
+        assertTrue(timeline.isShown && !timeline.isEnabled && !timeline.isChecked)
+        assertTrue(editAll.isShown && editAll.isEnabled && editAll.isChecked)
+        input().setText("Still plain")
+        assertFalse(clock.isEnabled)
+        assertEquals("Still plain", input().text.toString())
+        assertTrue(editAll.isChecked)
+        assertFalse(timeline.isEnabled)
     }
 
     @Test fun cancelDoesNotChangeTheSavedText() {
