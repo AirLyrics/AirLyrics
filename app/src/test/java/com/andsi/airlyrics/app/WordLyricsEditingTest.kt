@@ -232,6 +232,69 @@ class WordLyricsEditingTest : LyricsStorageTestBase() {
         }
     }
 
+    private fun undoButton(): View = views().single {
+        it.isShown && it.isClickable && it.contentDescription in setOf(
+            activity.getString(R.string.ui_undo), activity.getString(R.string.ui_undo_last_change),
+        )
+    }
+
+    @Test fun undoRestoresHiddenWordTimesSelectionAndEarlierEdits() {
+        assertFalse(undoButton().isEnabled)
+        button(R.string.ui_lyrics_mode_text).performClick()
+        val input = inputs().single()
+        input.requestFocus()
+        input.setSelection(0, 6)
+        assertFalse(undoButton().isEnabled)
+        input.text.delete(0, 6)
+        input.text.clear()
+        assertTrue(undoButton().isEnabled)
+        undoButton().performClick()
+        assertEquals("world", input.text.toString())
+        button(R.string.ui_lyrics_show_times).performClick()
+        assertTrue(input.text.contains("<00:02.444-00:03.789>world"))
+        undoButton().performClick()
+        assertEquals(line.text, input.text.toString())
+        assertEquals(0, input.selectionStart)
+        assertEquals(6, input.selectionEnd)
+        assertFalse(undoButton().isEnabled)
+        button(R.string.ui_save_changes).performClick()
+        await { activity.graph.uiHost.editorSession.state.value == null }
+        assertEquals(line, WordByWordLyricsStorageOps.readWordByWordLyrics(context, "Song", "Artist", 10000).single())
+    }
+
+    @Test fun undoFromTimelineRestoresThePreviousWordCodes() {
+        button(R.string.ui_lyrics_mode_text).performClick()
+        button(R.string.ui_lyrics_show_times).performClick()
+        val original = inputs().single().text.toString()
+        inputs().single().setText(original.replace("00:02.444", "00:02.500"))
+        button(R.string.ui_lyrics_mode_timeline).performClick()
+        await { row()?.isShown == true }
+        undoButton().performClick()
+        assertEquals(original, inputs().single().text.toString())
+        assertFalse(undoButton().isEnabled)
+        button(R.string.ui_save_changes).performClick()
+        await { activity.graph.uiHost.editorSession.state.value == null }
+        assertEquals(line, WordByWordLyricsStorageOps.readWordByWordLyrics(context, "Song", "Artist", 10000).single())
+    }
+
+    @Test fun undoRestoresDeletedTimelineRowAfterRecreation() {
+        row()!!.performClick()
+        val delete = activity.getString(R.string.ui_delete_lyric_line)
+        await { views().any { it.isShown && it.contentDescription == delete } }
+        button(R.string.ui_delete).performClick()
+        await { views().any { it is TextView && it.isShown && it.text == activity.getString(R.string.ui_add_next_line) } }
+        controller.recreate()
+        await { ShadowDialog.getLatestDialog()?.isShowing == true && views().any {
+            it.isShown && it.contentDescription == activity.getString(R.string.ui_undo_last_change)
+        } }
+        undoButton().performClick()
+        await { row()?.contentDescription?.contains(line.text) == true }
+        assertFalse(undoButton().isEnabled)
+        button(R.string.ui_save_changes).performClick()
+        await { activity.graph.uiHost.editorSession.state.value == null }
+        assertEquals(line, WordByWordLyricsStorageOps.readWordByWordLyrics(context, "Song", "Artist", 10000).single())
+    }
+
     @Test fun ordinaryLrcPastedOverHiddenWordsUsesTheNewLineTime() {
         button(R.string.ui_lyrics_mode_text).performClick()
         inputs().single().setText("[00:05.00]Different")

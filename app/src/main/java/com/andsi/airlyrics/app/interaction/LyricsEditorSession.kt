@@ -29,6 +29,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val MAX_UNDO_STEPS = 20
+private const val MAX_UNDO_CHARS = 1_000_000
+
 internal enum class EditorNotice { READ_FAILED, SAVE_FAILED, DELETE_FAILED, VALID, INVALID }
 internal enum class EditorMode { TIMELINE, TEXT, CODES }
 
@@ -75,6 +78,8 @@ internal class LyricsEditorSession(
     private var restored = false
     private var expiryJob: Job? = null
     private var bulkValidation: CachedBulkValidation? = null
+    private val history = ArrayDeque<EditorSession>()
+    val canUndo: Boolean get() = history.isNotEmpty()
 
     init { drafts.prune(interactions.read("editor")?.getString("id")) }
 
@@ -198,6 +203,14 @@ internal class LyricsEditorSession(
             old.copy(text = text, timelineScrollY = scroll.coerceAtLeast(0))
         }
         if (next == old) return
+        if (next.text != old.text) {
+            history.addLast(old)
+            while ((history.size > MAX_UNDO_STEPS) ||
+                ((history.size > 1) && (history.sumOf { entry -> entry.text.length } > MAX_UNDO_CHARS))
+            ) {
+                history.removeFirst()
+            }
+        }
         current.value = next
         saveMetadata(next)
         if (next.text != old.text) {
@@ -205,6 +218,17 @@ internal class LyricsEditorSession(
             pendingWrite?.cancel()
             pendingWrite = scope.launch { delay(300.milliseconds); flush() }
         }
+    }
+
+    fun undo(): EditorSession? {
+        val active = current.value ?: return null
+        if (active.busy || active.finished != null) return null
+        val previous = history.removeLastOrNull() ?: return null
+        val restored = previous.copy(timelineTimes = active.timelineTimes, notice = null, invalidLines = emptyList())
+        bulkValidation = null
+        current.value = restored
+        flush()
+        return restored
     }
 
     fun toggleTimelineTimes(): Boolean? {
@@ -349,6 +373,7 @@ internal class LyricsEditorSession(
     fun cancel() {
         if (current.value?.busy == true) return
         loading?.cancel(); pendingWrite?.cancel(); expiryJob?.cancel()
+        history.clear()
         bulkValidation = null
         interactions.read("editor")?.getString("id")?.let(drafts::delete)
         interactions.remove("editor")
@@ -373,6 +398,7 @@ internal class LyricsEditorSession(
 
     fun consumeNotice() { current.value = current.value?.copy(notice = null, invalidLines = emptyList()) }
     fun acknowledgeCompletion() {
+        history.clear()
         expiryJob?.cancel()
         expiryJob = null
         bulkValidation = null

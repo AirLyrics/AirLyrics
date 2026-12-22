@@ -164,9 +164,16 @@ class WordLyricsEditingInstrumentedTest {
                 scenario.recreate()
                 val restored = awaitNode { it.isEditable }
                 assertTrue("Unexpected restored text: ${restored.text}", restored.isShowingHintText || restored.text.isNullOrEmpty())
+                lateinit var undo: String
                 scenario.onActivity { activity ->
                     assertEquals("", activity.graph.uiHost.editorSession.state.value?.text)
+                    undo = activity.getString(R.string.ui_undo_last_change)
                 }
+                val undoButton = awaitNode { (it.contentDescription == undo) && it.isEnabled }
+                assertTrue(undoButton.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitNode { it.isEditable && (it.text?.toString() == "原文") }
+                capture("undo-restored")
+                replaceText("")
                 val clear = awaitNode { (it.text?.toString() == save) && it.isEnabled }
                 capture("empty-draft")
                 assertEquals(lines, LyricsStorage.readWordByWordLyrics(context, song.title, song.artist, song.durationMs))

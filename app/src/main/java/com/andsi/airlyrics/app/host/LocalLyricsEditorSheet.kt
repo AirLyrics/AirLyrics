@@ -39,6 +39,7 @@ import androidx.core.view.doOnLayout
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
+import androidx.core.widget.doBeforeTextChanged
 import androidx.core.widget.doOnTextChanged
 import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.DefaultItemAnimator
@@ -64,6 +65,8 @@ import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.ui.components.AirTonalButtonTone
 import com.andsi.airlyrics.ui.components.CaretEditText
 import com.andsi.airlyrics.ui.components.ExpandableSection
+import com.andsi.airlyrics.ui.components.SettingsPanelUndoButton
+import com.andsi.airlyrics.ui.components.SettingsUndoAction
 import com.andsi.airlyrics.ui.components.airTonalButtonStyle
 import com.andsi.airlyrics.ui.components.airIconView
 import com.andsi.airlyrics.ui.components.applyAirScrollbar
@@ -199,6 +202,14 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         clipToPadding = false
     }
     val save = sheetButton(getString(R.string.ui_save_changes), AirTonalButtonTone.SELECTED)
+    lateinit var undoEdit: () -> Unit
+    val undo = SettingsPanelUndoButton(this) { undoEdit() }.apply {
+        setTag(R.id.interaction_anchor, "lyrics.editor.undo")
+    }
+    val undoAction = SettingsUndoAction(getString(R.string.ui_undo_last_change))
+    fun updateUndo(busy: Boolean) {
+        undo.updateAction(if (!busy && editorSession.canUndo) undoAction else null)
+    }
     fun enableSave(enabled: Boolean) {
         save.isEnabled = enabled
         save.alpha = if (enabled) 1f else 0.5f
@@ -211,6 +222,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         val text = document.serialize()
         timelineText = text
         editorSession.edit(text, 0, 0, list.computeVerticalScrollOffset())
+        updateUndo(busy = false)
     }
 
     val rows = LrcRowsAdapter(
@@ -329,12 +341,21 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     }
     buttons += cancel
     buttons += save
+    val undoSlot = object : FrameLayout(this) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            undo.setPresentation(showLabel = MeasureSpec.getSize(widthMeasureSpec) >= undo.labelWidth, targetBudget = 0)
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+    undoSlot.addView(undo, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))
+    footer.addView(undoSlot, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
     footer.addView(cancel)
     footer.addView(save, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
     content.addView(footer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
     var restoringText = false
     fun updateSaveAvailability(busy: Boolean) {
+        updateUndo(busy)
         val canSave = if (showingText) {
             val text = rawInput.text ?: ""
             WordByWordBulkText.isCleared(text) || WordByWordBulkText.hasLyrics(text)
@@ -447,6 +468,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     var changedStart = 0
     var changedEnd = 0
     var removedCount = 0
+    rawInput.doBeforeTextChanged { _, _, _, _ -> saveTextPosition.run() }
     rawInput.doOnTextChanged { _, start, before, count ->
         removedCount = before
         changedStart = start
@@ -559,6 +581,15 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         }
         renderDraft(next)
     }
+
+    undoEdit = {
+        if (!lineEditor.isOpen && editorSession.state.value?.id == session.id) {
+            textPane.removeCallbacks(saveTextPosition)
+            editorSession.undo()?.let { next ->
+                renderDraft(next)
+                undo.animateUndo()
+            }
+        }
     }
 
     modeSwitch.setOnModeClick { requested ->
@@ -605,6 +636,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         }
     }
     dialog.setOnDismissListener {
+        undo.finishAnimation()
         animatedPane?.animate()?.cancel()
         textMotion.finish()
         bulkError.animate().cancel()

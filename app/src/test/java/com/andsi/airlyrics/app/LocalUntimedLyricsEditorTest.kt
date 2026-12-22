@@ -52,6 +52,20 @@ class LocalUntimedLyricsEditorTest : LyricsStorageTestBase() {
         assertEquals(edited, LyricsStorage.readLocalLyricsItemText(context, item, LyricsStorage.LocalLyricsEditTarget.PLAIN))
     }
 
+    @Test fun undoAfterPastingTimedLyricsRestoresPlainParagraphs() {
+        input().setText("[00:01.00]<00:01.00>Hello <00:02.00>world<00:03.00>")
+        val undo = descendants(ShadowDialog.getLatestDialog().window!!.decorView).single {
+            it.contentDescription == activity.getString(R.string.ui_undo_last_change)
+        }
+        assertTrue(undo.performClick())
+        assertEquals(original, input().text.toString())
+        assertFalse(undo.isEnabled)
+        button(R.string.ui_save_changes).performClick()
+        await { activity.graph.uiHost.editorSession.state.value == null }
+        assertTrue(LyricsStorage.listAllLyrics(context).single().isUntimed)
+        assertEquals(original, LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
+    }
+
     @Test fun timeToggleStaysVisibleButInactiveWithoutTiming() {
         val clock = descendants(ShadowDialog.getLatestDialog().window!!.decorView).single {
             it.contentDescription == activity.getString(R.string.ui_lyrics_show_times)

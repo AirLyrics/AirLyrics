@@ -535,6 +535,9 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         editor().text.delete(0, 6)
         assertEquals("Changed", editor().text.toString())
         assertEquals("[00:02.125]Changed", activity.graph.uiHost.editorSession.state.value?.text)
+        views().single { it.contentDescription == activity.getString(R.string.ui_undo_last_change) }.performClick()
+        assertEquals("First\nChanged", editor().text.toString())
+        editor().text.delete(0, 6)
         save()
         assertEquals("[00:02.12]Changed", LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
     }
