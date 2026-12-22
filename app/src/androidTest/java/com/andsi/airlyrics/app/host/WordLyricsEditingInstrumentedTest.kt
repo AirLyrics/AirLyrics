@@ -31,6 +31,157 @@ class WordLyricsEditingInstrumentedTest {
     private val context = instrumentation.targetContext
     private val automation get() = instrumentation.uiAutomation
 
+    @Test fun editAllRoundTripsAllSixFormatChanges() {
+        val song = SongIdentity("格式转换 ${SystemClock.elapsedRealtime()}", "Demo", durationMs = 120000L)
+        val words = listOf(WordByWordSegment("清", 1000, 1500), WordByWordSegment("风", 1500, 2000))
+        val initial = LyricsProviderResult(
+            "local", "Local", "",
+            wordByWordLines = listOf(WordByWordLine(1000, 2000, "清风", words)),
+        )
+        val token = LyricsLookupCancellationToken(song.storageKey(), 1L)
+        assertTrue(LyricsResultCommitter(context).applySelection(song, initial, token, approvedRevision = null))
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                val word = R.string.ui_word_by_word
+                val line = R.string.ui_plain
+                val text = R.string.ui_untimed_lyrics
+                lateinit var editAll: String
+                lateinit var showTimes: String
+                lateinit var save: String
+                fun reopen(label: Int, expected: String) {
+                    scenario.onActivity { activity ->
+                        val host = activity.graph.uiHost
+                        editAll = activity.getString(R.string.ui_lyrics_mode_text)
+                        showTimes = activity.getString(R.string.ui_lyrics_show_times)
+                        save = activity.getString(R.string.ui_save_changes)
+                        val item = host.savedLyricsState().lyrics.single { it.title == song.title }
+                        assertEquals(expected, activity.getString(label), item.typeText)
+                        assertEquals(label == word, item.hasWordByWordLyrics)
+                        assertEquals(label == text, item.isUntimed)
+                        host.localLyricsRow(item).performClick()
+                    }
+                    if (label != text) {
+                        val mode = awaitNode { it.text?.toString() == editAll }
+                        assertTrue(mode.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                    }
+                    val field = awaitNode { it.isEditable }
+                    assertEquals(expected, field.text.toString())
+                    val stored = LyricsStorage.readWordByWordLyrics(context, song.title, song.artist, song.durationMs)
+                    if (label == word) {
+                        assertEquals(words, stored.single().segments)
+                        val clock = awaitNode { it.contentDescription == showTimes }
+                        assertTrue(clock.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                        awaitNode { it.isEditable && it.text?.contains("<00:01.500-00:02.000>风") == true }
+                    } else {
+                        assertTrue(stored.isEmpty())
+                        assertEquals(expected, LyricsStorage.readLyricsText(context, song.title, song.artist, song.durationMs))
+                    }
+                }
+                fun convert(value: String, label: Int, expected: String = value) {
+                    val args = Bundle().apply {
+                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                    }
+                    assertTrue(awaitNode { it.isEditable }.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
+                    awaitNode { it.isEditable && (it.text?.toString() == value) }
+                    val button = awaitNode { (it.text?.toString() == save) && it.isEnabled }
+                    assertTrue(button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                    awaitNode {
+                        (it.parent == null) && (it.packageName == context.packageName) &&
+                            it.findAccessibilityNodeInfosByText(save).isEmpty()
+                    }
+                    reopen(label, expected)
+                }
+                val synced = "[00:01.00]<00:01.00>清<00:01.50>风<00:02.00>"
+                reopen(word, "清风")
+                convert("[00:01.000-00:02.000]清风", line, "[00:01.00]清风")
+                convert(synced, word, "清风")
+                convert("清风\n\n山谷", text)
+                convert("[00:03.25]山谷\n[00:04.50]回声", line)
+                convert("山谷\n回声", text)
+                convert(synced, word, "清风")
+            }
+        } finally {
+            LyricsStorage.deleteLocalLyrics(context, song)
+        }
+    }
+
+    @Test fun emptyDraftSurvivesRecreationWithoutReplacingSavedWords() {
+        val song = SongIdentity("临时清空 ${SystemClock.elapsedRealtime()}", "Demo", durationMs = 120000L)
+        val words = listOf(WordByWordSegment("原", 1000, 1500), WordByWordSegment("文", 1500, 2000))
+        val lines = listOf(WordByWordLine(1000, 2000, "原文", words))
+        val result = LyricsProviderResult("local", "Local", "", wordByWordLines = lines)
+        val token = LyricsLookupCancellationToken(song.storageKey(), 1L)
+        assertTrue(LyricsResultCommitter(context).applySelection(song, result, token, approvedRevision = null))
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                lateinit var editAll: String
+                lateinit var save: String
+                scenario.onActivity { activity ->
+                    val host = activity.graph.uiHost
+                    editAll = activity.getString(R.string.ui_lyrics_mode_text)
+                    save = activity.getString(R.string.ui_save_changes)
+                    val item = host.savedLyricsState().lyrics.single { it.title == song.title }
+                    host.localLyricsRow(item).performClick()
+                }
+                assertTrue(awaitNode { it.text?.toString() == editAll }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                fun replaceText(value: String) {
+                    val args = Bundle().apply {
+                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                    }
+                    assertTrue(awaitNode { it.isEditable }.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
+                }
+                awaitNode { it.isEditable && (it.text?.toString() == "原文") }
+                replaceText("")
+                awaitNode { (it.text?.toString() == save) && it.isEnabled }
+                scenario.recreate()
+                val restored = awaitNode { it.isEditable }
+                assertTrue("Unexpected restored text: ${restored.text}", restored.isShowingHintText || restored.text.isNullOrEmpty())
+                scenario.onActivity { activity ->
+                    assertEquals("", activity.graph.uiHost.editorSession.state.value?.text)
+                }
+                val clear = awaitNode { (it.text?.toString() == save) && it.isEnabled }
+                capture("empty-draft")
+                assertEquals(lines, LyricsStorage.readWordByWordLyrics(context, song.title, song.artist, song.durationMs))
+                assertTrue(clear.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitNode {
+                    it.parent == null && it.packageName == context.packageName &&
+                        it.findAccessibilityNodeInfosByText(save).isEmpty()
+                }
+                assertEquals("", LyricsStorage.readLyricsText(context, song.title, song.artist, song.durationMs))
+                assertTrue(LyricsStorage.readWordByWordLyrics(context, song.title, song.artist, song.durationMs).isEmpty())
+                scenario.onActivity { activity ->
+                    val host = activity.graph.uiHost
+                    val item = host.savedLyricsState().lyrics.single { it.title == song.title }
+                    assertEquals(activity.getString(R.string.ui_plain), item.typeText)
+                    host.localLyricsRow(item).performClick()
+                }
+                val mode = awaitNode { it.text?.toString() == editAll }
+                capture("cleared-timeline")
+                assertTrue(mode.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val empty = awaitNode { it.isEditable }
+                assertTrue(empty.isShowingHintText || empty.text.isNullOrEmpty())
+                val replacement = "新的一句\n再来一句"
+                replaceText(replacement)
+                val enabledSave = awaitNode { it.text?.toString() == save && it.isEnabled }
+                assertTrue(enabledSave.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitNode {
+                    it.parent == null && it.packageName == context.packageName &&
+                        it.findAccessibilityNodeInfosByText(save).isEmpty()
+                }
+                scenario.onActivity { activity ->
+                    val host = activity.graph.uiHost
+                    val item = host.savedLyricsState().lyrics.single { it.title == song.title }
+                    assertEquals(activity.getString(R.string.ui_untimed_lyrics), item.typeText)
+                    host.localLyricsRow(item).performClick()
+                }
+                awaitNode { it.isEditable && it.text?.toString() == replacement }
+                capture("reopened-plain-text")
+            }
+        } finally {
+            LyricsStorage.deleteLocalLyrics(context, song)
+        }
+    }
+
     @Test fun editAllShowsConsecutiveLyricsWithoutTimingCodes() {
         val song = SongIdentity("编辑练习 ${SystemClock.elapsedRealtime()}", "Demo", durationMs = 120000L)
         val lines = List(18) { index ->

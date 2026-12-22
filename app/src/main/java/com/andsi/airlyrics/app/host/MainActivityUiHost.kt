@@ -6,6 +6,7 @@ import com.andsi.airlyrics.floating.FloatingLyricsTextView
 import com.andsi.airlyrics.app.interaction.DraftReaderContent
 import com.andsi.airlyrics.app.interaction.LyricsDraftStore
 import com.andsi.airlyrics.app.interaction.MainOperationConfirmations
+import com.andsi.airlyrics.app.interaction.editorItem
 import com.andsi.airlyrics.app.interaction.toOperationTarget
 import com.andsi.airlyrics.ui.model.OperationConfirmations
 import com.andsi.airlyrics.ui.model.ReaderContent
@@ -594,9 +595,10 @@ internal class MainActivityUiHost(
 
     override fun recentLyricsState(limit: Int): RecentLyricsUiState {
         val media = graph.viewModel.currentMediaInfo()?.takeUnless { it.isEmpty }
+        val all = LyricsStorage.listAllLyrics(this)
         return RecentLyricsUiState(
-            currentItem = currentLocalLyricsItem(media),
-            recentLyrics = LyricsStorage.listRecentLyrics(this, limit).map { toUiItem(it) },
+            currentItem = currentLocalLyricsItem(media, all),
+            recentLyrics = all.take(limit).map(::toUiItem),
             media = media?.toUiInfo()
         )
     }
@@ -749,7 +751,10 @@ internal class MainActivityUiHost(
     }
 }
 
-private fun MainActivityUiHost.currentLocalLyricsItem(media: com.andsi.airlyrics.media.model.CurrentMediaInfo?): LocalLyricsUiItem? {
+private fun MainActivityUiHost.currentLocalLyricsItem(
+    media: com.andsi.airlyrics.media.model.CurrentMediaInfo?,
+    items: List<LyricsStorage.LocalLyricsItem>,
+): LocalLyricsUiItem? {
     media ?: return null
     val info = LyricsStorage.readLyricsTextInfo(
         context = this,
@@ -763,23 +768,7 @@ private fun MainActivityUiHost.currentLocalLyricsItem(media: com.andsi.airlyrics
         artist = media.artist,
         durationMs = media.durationMs
     )
-    return toUiItem(
-        LyricsStorage.LocalLyricsItem(
-            name = info.lyricsTextFileName,
-            modifiedTimeMillis = info.updatedAt,
-            sizeBytes = LyricsStorage.localLyricsFileSize(this, info.lyricsTextFileName),
-            title = info.title,
-            artist = info.artist,
-            album = info.album,
-            durationMs = info.durationMs,
-            indexKey = info.indexKey,
-            provenance = info.provenance,
-            providerId = info.providerId,
-            hasLyricsText = true,
-            hasWordByWordLyrics = hasWordByWordLyrics,
-            isUntimed = info.isUntimed,
-        ),
-    )
+    return toUiItem(info.editorItem(this, items, hasWordByWordLyrics))
 }
 
 private fun MainActivityUiHost.toUiItem(item: LyricsStorage.LocalLyricsItem): LocalLyricsUiItem {

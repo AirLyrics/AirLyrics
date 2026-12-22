@@ -58,11 +58,32 @@ class LocalUntimedLyricsEditorTest : LyricsStorageTestBase() {
         assertEquals(original, LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
     }
 
-    @Test fun emptyTextCannotBeSaved() {
-        input().setText(" \n ")
-        assertFalse(button(R.string.ui_save_changes).isEnabled)
+    @Test fun pastingTimedWordsPromotesPlainTextToWordLyrics() {
+        input().setText("[00:01.00]<00:01.00>Hello <00:02.00>world<00:03.00>")
+        button(R.string.ui_save_changes).performClick()
+        await { activity.graph.uiHost.editorSession.state.value == null }
+        val item = LyricsStorage.listAllLyrics(context).single()
+        assertFalse(item.isUntimed)
+        assertTrue(item.hasWordByWordLyrics)
+        val label = activity.graph.uiHost.savedLyricsState().lyrics.single().typeText
+        assertEquals(activity.getString(R.string.ui_word_by_word), label)
+    }
+
+    @Test fun emptyTextCanBeSavedAsAnOrdinarySongWithoutLyrics() {
+        val before = LyricsStorage.listAllLyrics(context).single()
+        input().text.clear()
+        assertTrue(button(R.string.ui_save_changes).isEnabled)
         input().setText("Restored")
         assertTrue(button(R.string.ui_save_changes).isEnabled)
+        input().setText(" \n ")
+        assertTrue(button(R.string.ui_save_changes).isEnabled)
+        button(R.string.ui_save_changes).performClick()
+        await { activity.graph.uiHost.editorSession.state.value == null }
+        val saved = LyricsStorage.listAllLyrics(context).single()
+        assertEquals(before.indexKey, saved.indexKey)
+        assertFalse(saved.isUntimed)
+        assertTrue(saved.name.endsWith(".lrc"))
+        assertEquals("", LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
     }
 
     private fun inputOrNull(): EditText? = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView

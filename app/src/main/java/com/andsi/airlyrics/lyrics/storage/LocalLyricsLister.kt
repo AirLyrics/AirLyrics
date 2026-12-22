@@ -69,33 +69,27 @@ internal object LocalLyricsLister {
     private fun documentItem(
         context: Context,
         file: DocumentFile,
-        entry: LyricsIndexEntry?
-    ): LyricsStorage.LocalLyricsItem {
-        return LyricsStorage.LocalLyricsItem(
-            name = file.name.orEmpty(),
-            modifiedTimeMillis = file.lastModified().takeIf { it > 0L } ?: entry?.updatedAt ?: 0L,
-            sizeBytes = LyricsFileStore.documentFileSize(context, file),
-            title = entry?.title.orEmpty(),
-            artist = entry?.artist.orEmpty(),
-            album = entry?.album.orEmpty(),
-            durationMs = entry?.durationMs ?: 0L,
-            indexKey = entry?.key.orEmpty(),
-            provenance = entry?.provenance ?: LyricsStorage.PROVENANCE_LEGACY,
-            providerId = entry?.providerId ?: "local",
-            hasLyricsText = true,
-            hasWordByWordLyrics = entry?.isUntimed != true && entry?.wordByWordFile?.isNotBlank() == true,
-            isUntimed = entry?.isUntimed ?: LyricsFileNaming.isUntimedFile(file.name)
-        )
-    }
+        entry: LyricsIndexEntry?,
+    ) = listedItem(
+        file.name.orEmpty(),
+        file.lastModified().takeIf { it > 0L } ?: entry?.updatedAt ?: 0L,
+        LyricsFileStore.documentFileSize(context, file),
+        entry,
+    )
 
-    private fun fileItem(
-        file: File,
-        entry: LyricsIndexEntry?
+    private fun fileItem(file: File, entry: LyricsIndexEntry?) =
+        listedItem(file.name, file.lastModified(), file.length(), entry)
+
+    private fun listedItem(
+        name: String,
+        modifiedTimeMillis: Long,
+        sizeBytes: Long,
+        entry: LyricsIndexEntry?,
     ): LyricsStorage.LocalLyricsItem {
         return LyricsStorage.LocalLyricsItem(
-            name = file.name,
-            modifiedTimeMillis = file.lastModified().takeIf { it > 0L } ?: entry?.updatedAt ?: 0L,
-            sizeBytes = file.length(),
+            name = name,
+            modifiedTimeMillis = modifiedTimeMillis,
+            sizeBytes = sizeBytes,
             title = entry?.title.orEmpty(),
             artist = entry?.artist.orEmpty(),
             album = entry?.album.orEmpty(),
@@ -105,7 +99,7 @@ internal object LocalLyricsLister {
             providerId = entry?.providerId ?: "local",
             hasLyricsText = true,
             hasWordByWordLyrics = entry?.isUntimed != true && entry?.wordByWordFile?.isNotBlank() == true,
-            isUntimed = entry?.isUntimed ?: LyricsFileNaming.isUntimedFile(file.name)
+            isUntimed = entry?.isUntimed ?: ((sizeBytes > 0L) && LyricsFileNaming.isUntimedFile(name)),
         )
     }
 }

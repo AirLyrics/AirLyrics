@@ -55,6 +55,7 @@ import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.i18n.lyrics.localizedUnisonAttributionTitle
 import com.andsi.airlyrics.lyrics.lyricsAttribution
 import com.andsi.airlyrics.lyrics.parser.LrcParser
+import com.andsi.airlyrics.lyrics.WordByWordBulkText
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
 import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
@@ -196,7 +197,16 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         clipChildren = false
         clipToPadding = false
     }
+    val save = sheetButton(getString(R.string.ui_save_changes), AirTonalButtonTone.SELECTED)
+    fun enableSave(enabled: Boolean) {
+        save.isEnabled = enabled
+        save.alpha = if (enabled) 1f else 0.5f
+    }
+    fun canSaveTimeline(document: EditableLrcDocument) =
+        document.rows.none { it.isTimed } || document.rows.any { it.isTimed && it.lyric.isNotBlank() }
+
     fun onDocumentChanged(document: EditableLrcDocument) {
+        enableSave(canSaveTimeline(document))
         val text = document.serialize()
         timelineText = text
         editorSession.edit(text, 0, 0, list.computeVerticalScrollOffset())
@@ -314,7 +324,6 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     val cancel = sheetButton(getString(R.string.ui_cancel), AirTonalButtonTone.DEFAULT) {
         dialog.dismissEditor()
     }
-    val save = sheetButton(getString(R.string.ui_save_changes), AirTonalButtonTone.SELECTED)
     buttons += cancel
     buttons += save
     footer.addView(cancel)
@@ -323,9 +332,11 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
 
     var restoringText = false
     fun updateSaveAvailability(busy: Boolean) {
-        save.isEnabled = !busy && (!session.item.isUntimed || !rawInput.text.isNullOrBlank() ||
-            !session.untimedTranslation.isNullOrBlank())
-        save.alpha = if (save.isEnabled) 1f else 0.5f
+        val canSave = if (showingText) {
+            val text = rawInput.text ?: ""
+            WordByWordBulkText.isCleared(text) || WordByWordBulkText.hasLyrics(text)
+        } else canSaveTimeline(rows.document)
+        enableSave(!busy && canSave)
     }
 
     val cursorBounds = Rect()
@@ -427,7 +438,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     }
     save.setOnClickListener {
         captureRaw()
-        editorSession.save(::showBulkError)
+        if (save.isEnabled) editorSession.save(::showBulkError)
     }
 
     var changedStart = 0
@@ -504,6 +515,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         if (switchingTimes) {
             textMotion.begin(mode == EditorMode.CODES)
             showText(next, switchingTimes = true)
+            updateSaveAvailability(next.busy)
             timecodes?.showTimes(mode == EditorMode.CODES)
             return
         }
@@ -530,6 +542,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
                 restoreTimelineScroll(next.timelineScrollY)
             }
         }
+        updateSaveAvailability(next.busy)
         animatedPane = (if (showingText) textPane else list).also { revealEditorPane(it, showingText) }
     }
 
@@ -611,11 +624,6 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
 
 private val sourceNewline = Regex("\\r\\n|\\n|\\r")
 
-private const val SOURCE_TIME_PATTERN = """\d+:\d{2}(?:[.:]\d{1,3})?"""
-private val sourceTag = Regex(
-    """(?<!\\)(?:\[(?:(?:bg )?$SOURCE_TIME_PATTERN(?:-$SOURCE_TIME_PATTERN)?|text|tr(?:-words|-lrc)?|meta)]|<$SOURCE_TIME_PATTERN(?:-$SOURCE_TIME_PATTERN)?>)""",
-)
-
 private class SourceTagSpan(color: Int) : ForegroundColorSpan(color)
 
 private fun tintEditorTags(text: Editable, editStart: Int, editEnd: Int, color: Int) {
@@ -624,7 +632,7 @@ private fun tintEditorTags(text: Editable, editStart: Int, editEnd: Int, color: 
     while ((start > 0) && (text[start - 1] != '\n') && (text[start - 1] != '\r')) start--
     while ((end < text.length) && (text[end] != '\n') && (text[end] != '\r')) end++
     text.getSpans(start, end, SourceTagSpan::class.java).forEach(text::removeSpan)
-    sourceTag.findAll(text.substring(start, end)).forEach { match ->
+    WordByWordBulkText.sourceTag.findAll(text.substring(start, end)).forEach { match ->
         text.setSpan(
             SourceTagSpan(color),
             start + match.range.first,

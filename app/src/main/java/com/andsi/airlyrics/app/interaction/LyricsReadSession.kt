@@ -76,6 +76,30 @@ internal class LyricsReadSession(
     }
 }
 
+internal fun LyricsStorage.StoredLyricsTextInfo.editorItem(
+    context: Context,
+    items: List<LyricsStorage.LocalLyricsItem>,
+    hasWords: Boolean,
+): LyricsStorage.LocalLyricsItem {
+    if (indexKey.isNotBlank()) {
+        items.singleOrNull { it.indexKey == indexKey }?.let { return it }
+    }
+    return LyricsStorage.LocalLyricsItem(
+        name = lyricsTextFileName,
+        modifiedTimeMillis = updatedAt,
+        sizeBytes = LyricsStorage.localLyricsFileSize(context, lyricsTextFileName),
+        title = title,
+        artist = artist,
+        album = album,
+        durationMs = durationMs,
+        indexKey = indexKey,
+        provenance = provenance,
+        providerId = providerId,
+        hasWordByWordLyrics = hasWords,
+        isUntimed = isUntimed,
+    )
+}
+
 private fun defaultReader(context: Context): suspend (LyricsReadRequest) -> LyricsReadSnapshot = { request ->
     val target = request.media
     val preferred = target?.takeIf { request.preferOnlineWords }?.let {
@@ -83,16 +107,9 @@ private fun defaultReader(context: Context): suspend (LyricsReadRequest) -> Lyri
     }
     val info = preferred?.let { LyricsStorage.StoredLyricsTextInfo(it.title, it.artist, it.durationMs, it.name, it.provenance, it.providerId, it.modifiedTimeMillis, it.indexKey, it.album) } ?: target?.let { LyricsStorage.readLyricsTextInfo(context, it.title, it.artist, it.durationMs) }
     val hasWord = preferred?.hasWordByWordLyrics ?: (target?.let { LyricsStorage.hasWordByWordLyrics(context, it.title, it.artist, it.durationMs) } == true)
-    val current = preferred ?: info?.let {
-        LyricsStorage.LocalLyricsItem(it.lyricsTextFileName, it.updatedAt,
-            LyricsStorage.localLyricsFileSize(context, it.lyricsTextFileName), it.title, it.artist, it.album,
-            it.durationMs, it.indexKey, it.provenance, it.providerId, true, hasWord, it.isUntimed)
-    }
-    val items = when (request.kind) {
-        LyricsReadKind.CURRENT -> emptyList()
-        LyricsReadKind.RECENT -> LyricsStorage.listRecentLyrics(context, request.limit)
-        LyricsReadKind.SAVED -> LyricsStorage.listAllLyrics(context)
-    }
+    val all = if (request.kind == LyricsReadKind.CURRENT) emptyList() else LyricsStorage.listAllLyrics(context)
+    val current = preferred ?: info?.editorItem(context, all, hasWord)
+    val items = if (request.kind == LyricsReadKind.RECENT) all.take(request.limit) else all
     val deletable = target?.takeIf { request.kind == LyricsReadKind.CURRENT }?.let {
         LyricsStorage.deletableLyrics(context, it.title, it.artist, it.durationMs)
     } ?: LyricsStorage.DeletableLyrics()

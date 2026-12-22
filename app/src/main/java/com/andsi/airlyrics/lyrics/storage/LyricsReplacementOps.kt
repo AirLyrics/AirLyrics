@@ -4,17 +4,41 @@ import android.content.Context
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.importer.BatchLyricsDocument
 
+internal val BatchLyricsDocument.isEmptyPlainEdit: Boolean
+    get() = lineLrc.isEmpty() && words.isEmpty() && !isUntimed && metadata.isEmpty()
+
 internal object LyricsReplacementOps {
     enum class Result { SAVED, STALE, FAILED, ROLLBACK_FAILED }
+
+    fun saveEdit(
+        context: Context,
+        item: LyricsStorage.LocalLyricsItem,
+        document: BatchLyricsDocument,
+    ): LyricsStorage.LocalLyricsUpdateResult {
+        if (item.indexKey.isBlank() && document.isEmptyPlainEdit) {
+            return LyricsStorage.withStorageLock {
+                val saved = LyricsFileStore.writeRootPlainLyricsFileByName(context, item.name, "")
+                if (saved) LyricsStorage.markContentChanged()
+                LyricsStorage.LocalLyricsUpdateResult(saved)
+            }
+        }
+        if (item.indexKey.startsWith(SpicyLyricsCache.PREFIX)) {
+            val key = item.indexKey.removePrefix(SpicyLyricsCache.PREFIX)
+            return SpicyLyricsCache.forContext(context).replaceEdit(key, document)
+        }
+        return LyricsStorage.LocalLyricsUpdateResult(replace(context, item, document, editing = true) == Result.SAVED)
+    }
 
     fun replace(
         context: Context,
         item: LyricsStorage.LocalLyricsItem,
         document: BatchLyricsDocument,
         io: ManagedLyricsIo = AndroidManagedLyricsIo,
-        indexIo: LyricsIndexIo = AndroidLyricsIndexIo
+        indexIo: LyricsIndexIo = AndroidLyricsIndexIo,
+        editing: Boolean = false,
     ): Result = LyricsStorage.withStorageLock {
-        if (item.indexKey.isBlank() || item.title.isBlank() || document.lineLrc.isBlank()) return@withStorageLock Result.FAILED
+        if (item.indexKey.isBlank() || item.title.isBlank()) return@withStorageLock Result.FAILED
+        if (document.lineLrc.isBlank() && !(editing && document.isEmptyPlainEdit)) return@withStorageLock Result.FAILED
         val current = LyricsStorage.listAllLyrics(context).singleOrNull { it.indexKey == item.indexKey }
         if (current != item) return@withStorageLock Result.STALE
         val song = SongIdentity(item.title, item.artist, item.album, item.durationMs)
@@ -50,16 +74,27 @@ internal object LyricsReplacementOps {
             return if (filesRestored && indexRestored) Result.FAILED else Result.ROLLBACK_FAILED
         }
         val now = System.currentTimeMillis()
+        val edited = existing.takeIf { editing }
+        val origin = if (item.hasWordByWordLyrics) edited?.wordByWordUnisonOrigin else edited?.unisonOrigin
         val replacement = LyricsIndexEntry(
             key, song.title, song.artist, song.album, song.durationMs,
             lyricsTextFile = plainPath,
             wordByWordFile = if (document.words.isEmpty()) "" else wordPath,
-            provenance = if (document.words.isEmpty()) LyricsStorage.PROVENANCE_MANUAL_IMPORT else LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK,
+            provenance = when {
+                document.words.isNotEmpty() -> LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK
+                editing -> LyricsStorage.PROVENANCE_MANUAL_EDIT
+                else -> LyricsStorage.PROVENANCE_MANUAL_IMPORT
+            },
             providerId = "local",
             wordByWordProviderId = if (document.words.isEmpty()) "" else "local",
             createdAt = existing?.createdAt ?: now,
             updatedAt = now,
-            isUntimed = document.isUntimed
+            isUntimed = document.isUntimed,
+            matchedTitle = edited?.matchedTitle.orEmpty(),
+            matchedArtist = edited?.matchedArtist.orEmpty(),
+            matchedDurationMs = edited?.matchedDurationMs ?: 0L,
+            unisonOrigin = origin,
+            wordByWordUnisonOrigin = origin.takeIf { document.words.isNotEmpty() },
         )
         val saved = runCatching {
             check(io.write(context, plainPath.substringAfterLast('/'), document.lineLrc))
@@ -72,11 +107,15 @@ internal object LyricsReplacementOps {
             if (obsolete != null && io.exists(context, obsolete)) check(io.delete(context, obsolete))
         }.isSuccess
         if (!saved) return@withStorageLock rollback()
-        // Imported lyrics are durable local content, independent of the online cache lifetime.
-        ManualLyricsSelectionStore.forget(context, song)
-        val cache = SpicyLyricsCache.forContext(context)
-        cache.delete(SpicyLyricsCache.key(song.title, song.artist, song.durationMs))
-        if (isCache) cache.delete(item.indexKey.removePrefix(SpicyLyricsCache.PREFIX))
+        if (editing) {
+            ManualLyricsSelectionStore.forget(context, song, item.indexKey)
+        } else {
+            // Imported lyrics are durable local content, independent of the online cache lifetime.
+            ManualLyricsSelectionStore.forget(context, song)
+            val cache = SpicyLyricsCache.forContext(context)
+            cache.delete(SpicyLyricsCache.key(song.title, song.artist, song.durationMs))
+            if (isCache) cache.delete(item.indexKey.removePrefix(SpicyLyricsCache.PREFIX))
+        }
         LyricsStorage.markContentChanged()
         Result.SAVED
     }

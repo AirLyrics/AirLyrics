@@ -62,6 +62,15 @@ class WordLyricsCorrectionTest {
         assertEquals(line, result.lines.first())
     }
 
+    @Test fun deletingWholeRowsWithHiddenTimesRetainsTheSelectedOccurrence() {
+        val plain = WordByWordLine(4000, 5000, line.text, isLineOnly = true)
+        val original = EditableWordByWordDocument(listOf(line, plain))
+        val before = WordByWordBulkText.lyrics(original)
+        val remove = line.text.length + 1
+        assertEquals(listOf(plain), WordByWordBulkText.applyEdit(original, before, line.text, 0, remove).lines)
+        assertEquals(listOf(line), WordByWordBulkText.applyEdit(original, before, line.text, line.text.length, remove).lines)
+    }
+
     @Test fun emptyTimelineCanBeOpenedAndClosedWithoutAddingRows() {
         val empty = EditableWordByWordDocument(emptyList())
         assertEquals(empty, WordByWordBulkText.editLyrics(empty, "").document)

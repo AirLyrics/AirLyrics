@@ -9,6 +9,10 @@ import android.graphics.Insets
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -31,10 +35,13 @@ import com.andsi.airlyrics.R
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
+import com.andsi.airlyrics.lyrics.storage.LyricsStoragePaths
 import com.andsi.airlyrics.lyrics.storage.LyricsStorageTestBase
 import com.andsi.airlyrics.lyrics.storage.WordByWordLyricsStorageOps
 import com.andsi.airlyrics.testutil.awaitUiCondition as await
 import com.andsi.airlyrics.testutil.descendants
+import com.andsi.airlyrics.media.MediaSourceStore
+import com.andsi.airlyrics.ui.model.LocalLyricsUiItem
 import com.andsi.airlyrics.ui.components.LocalLyricsRowView
 import com.andsi.airlyrics.ui.navigation.Page
 import com.andsi.airlyrics.ui.navigation.SettingsSubPage
@@ -384,6 +391,125 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         } finally {
             image.recycle()
         }
+    }
+
+    @Test
+    fun clearingNowPlayingUsesTheSavedFileEvenWhenTheIndexTimeDiffers() {
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, "[00:01.00]Original"))
+        val words = listOf(WordByWordSegment("Original", 1000, 2000))
+        val lines = listOf(WordByWordLine(1000, 2000, "Original", words))
+        assertTrue(seedLegacyWordLyrics(context, "Song", "Artist", 10000, lines))
+        val name = LyricsStorage.listAllLyrics(context).single().name
+        val file = File(LyricsStoragePaths.fallbackManagedLyricsDir(context), name)
+        assertTrue(file.setLastModified(1_600_000_000_000L))
+        assertTrue(seedPlainLyrics(context, "Newer", "Artist", 20000, "[00:01.00]Unrelated"))
+
+        val player = MediaSession(context, "now-playing-edit")
+        val manager = shadowOf(context.getSystemService(MediaSessionManager::class.java)!!)
+        val media = MediaController(context, player.sessionToken)
+        shadowOf(media).setPackageName("editor.player")
+        shadowOf(media).setMetadata(
+            MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, "Song")
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Artist")
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, 10000L)
+                .build(),
+        )
+        val previous = MediaSourceStore.getSelectedPackage(context)
+        manager.addController(media)
+        MediaSourceStore.saveSelectedPackage(context, "editor.player")
+        try {
+            controller = Robolectric.buildActivity(MainActivity::class.java).setup().visible()
+            val host = activity.graph.uiHost
+            val (nowPlaying, recent) = host.recentLyricsState(1)
+            assertEquals("Newer", recent.single().title)
+            val saved = host.savedLyricsState().lyrics.single { it.title == "Song" }
+            var current: LocalLyricsUiItem? = null
+            host.loadRecentLyrics(force = true) { state, _ -> current = state.currentItem }
+            await { current != null }
+            host.localLyricsRow(requireNotNull(current)).performClick()
+            await { dialogOrNull() is BottomSheetDialog }
+            mode(R.string.ui_lyrics_mode_text).performClick()
+            assertEquals("Original", editor().text.toString())
+            editor().text.clear()
+            requireNotNull(textLabel(activity.getString(R.string.ui_save_changes))).performClick()
+            await { host.editorSession.state.value == null || textLabel(activity.getString(R.string.ui_save_failed)) != null }
+            assertEquals("", LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
+            assertTrue(LyricsStorage.readWordByWordLyrics(context, "Song", "Artist", 10000).isEmpty())
+            assertEquals("[00:01.00]Unrelated", LyricsStorage.readLyricsText(context, "Newer", "Artist", 20000))
+            assertEquals(saved, current)
+            assertEquals(saved, nowPlaying)
+        } finally {
+            manager.clearControllers()
+            player.release()
+            MediaSourceStore.saveSelectedPackage(context, previous)
+        }
+    }
+
+    @Test
+    fun savingClearedOrdinaryLyricsLeavesAnEmptyEditableRecord() {
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, "[ar:Artist]\n[00:01.00]Original"))
+        openEditor()
+        mode(R.string.ui_lyrics_mode_text).performClick()
+        editor().text.clear()
+        save()
+        assertEquals("", LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
+        val saved = activity.graph.uiHost.savedLyricsState().lyrics.single()
+        assertEquals(activity.getString(R.string.ui_plain), saved.typeText)
+        activity.graph.uiHost.localLyricsRow(saved).performClick()
+        await { dialogOrNull() != null && textLabel(activity.getString(R.string.ui_add_next_line)) != null }
+    }
+
+    @Test
+    fun clearingStandaloneTextKeepsItsFilenameAndAllowsRefilling() {
+        val file = File(LyricsStoragePaths.fallbackLyricsDir(context), "Lyrics.txt")
+        file.parentFile!!.mkdirs()
+        file.writeText("First verse")
+        openEditor()
+        editor().text.clear()
+        save()
+        assertEquals("", file.readText())
+        val host = activity.graph.uiHost
+        val saved = host.savedLyricsState().lyrics.single()
+        assertEquals(activity.getString(R.string.ui_plain), saved.typeText)
+        host.localLyricsRow(saved).performClick()
+        await { dialogOrNull() != null && host.editorSession.state.value?.text == "" }
+        mode(R.string.ui_lyrics_mode_text).performClick()
+        editor().setText("New verse")
+        save()
+        assertEquals("New verse", file.readText())
+        assertTrue(host.savedLyricsState().lyrics.single().isUntimed)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun pastedWordLyricsKeepTheirTimingAfterSwitchingToTimeline() {
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, "[00:01.00]Original"))
+        openEditor()
+        mode(R.string.ui_lyrics_mode_text).performClick()
+        editor().setText("[00:01.00]<00:01.00>Hello <00:02.00>world<00:03.00>")
+        mode(R.string.ui_lyrics_mode_timeline).performClick()
+        assertTrue(mode(R.string.ui_lyrics_mode_timeline).isChecked)
+        save()
+        assertTrue(LyricsStorage.listAllLyrics(context).single().hasWordByWordLyrics)
+        assertEquals(2000L, WordByWordLyricsStorageOps.readWordByWordLyrics(context, "Song", "Artist", 10000)
+            .single().segments.last().startMs)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun removingAllTimeTagsSavesUntimedLyricsWithoutChangingParagraphs() {
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, "[00:01.00]Original"))
+        openEditor()
+        mode(R.string.ui_lyrics_mode_text).performClick()
+        editor().setText("[ar:Artist]\n[00:01.00]")
+        assertFalse(requireNotNull(textLabel(activity.getString(R.string.ui_save_changes))).isEnabled)
+        val text = "First verse\n\nSecond verse"
+        editor().setText(text)
+        save()
+        val item = LyricsStorage.listAllLyrics(context).single()
+        assertTrue(item.isUntimed)
+        assertEquals(text, LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
     }
 
     @Test

@@ -232,6 +232,100 @@ class WordLyricsEditingTest : LyricsStorageTestBase() {
         }
     }
 
+    @Test fun ordinaryLrcPastedOverHiddenWordsUsesTheNewLineTime() {
+        button(R.string.ui_lyrics_mode_text).performClick()
+        inputs().single().setText("[00:05.00]Different")
+        button(R.string.ui_save_changes).performClick()
+        val host = activity.graph.uiHost
+        await { host.editorSession.state.value == null }
+        val saved = host.savedLyricsState().lyrics.single()
+        assertEquals(activity.getString(R.string.ui_plain), saved.typeText)
+        host.localLyricsRow(saved).performClick()
+        await { host.editorSession.state.value?.text == "[00:05.00]Different" }
+    }
+
+    @Test fun timelineDeletionOfLastWordRowKeepsOnlyTheOrdinaryLyric() {
+        button(R.string.ui_lyrics_mode_text).performClick()
+        button(R.string.ui_lyrics_show_times).performClick()
+        inputs().single().append("\n[00:05.000-00:06.000][line]Remaining")
+        button(R.string.ui_lyrics_mode_timeline).performClick()
+        await { views().any { it is TextView && it.isShown && it.text.contains("Remaining") } }
+        row()!!.performClick()
+        await { views().any { it.isShown && it.contentDescription == activity.getString(R.string.ui_delete_lyric_line) } }
+        button(R.string.ui_delete).performClick()
+        button(R.string.ui_save_changes).performClick()
+        val host = activity.graph.uiHost
+        await { host.editorSession.state.value == null }
+        val saved = host.savedLyricsState().lyrics.single()
+        assertEquals(activity.getString(R.string.ui_plain), saved.typeText)
+        host.localLyricsRow(saved).performClick()
+        await { host.editorSession.state.value?.text == "[00:05.00]Remaining" }
+    }
+
+    @Test fun savingEmptyEditAllKeepsTheSongAsAnEditablePlainRecord() {
+        button(R.string.ui_lyrics_mode_text).performClick()
+        inputs().single().text.clear()
+        saveAndReopenClearedLyrics()
+    }
+
+    @Test fun deletingTheFinalTimelineRowCanBeSaved() {
+        row()!!.performClick()
+        await { views().any { it.isShown && it.contentDescription == activity.getString(R.string.ui_delete_lyric_line) } }
+        button(R.string.ui_delete).performClick()
+        saveAndReopenClearedLyrics()
+    }
+
+    private fun saveAndReopenClearedLyrics() {
+        val host = activity.graph.uiHost
+        val original = host.savedLyricsState().lyrics.single()
+        val save = button(R.string.ui_save_changes)
+        assertTrue(save.isEnabled)
+        save.performClick()
+        await { host.editorSession.state.value == null }
+        val saved = host.savedLyricsState().lyrics.single()
+        assertEquals(original.indexKey, saved.indexKey)
+        assertEquals(activity.getString(R.string.ui_plain), saved.typeText)
+        assertFalse(saved.hasWordByWordLyrics)
+        assertFalse(saved.isUntimed)
+        host.localLyricsRow(saved).performClick()
+        await { host.editorSession.state.value?.text == "" }
+    }
+
+    @Test fun clearingEditAllAllowsNewLyricsToReopenAsText() {
+        button(R.string.ui_lyrics_mode_text).performClick()
+        inputs().single().text.clear()
+        assertTrue(button(R.string.ui_save_changes).isEnabled)
+        inputs().single().setText("New verse\nSecond line")
+        assertTrue(button(R.string.ui_save_changes).isEnabled)
+        button(R.string.ui_save_changes).performClick()
+        val host = activity.graph.uiHost
+        await { host.editorSession.state.value == null }
+        val saved = host.savedLyricsState().lyrics.single()
+        assertEquals(activity.getString(R.string.ui_untimed_lyrics), saved.typeText)
+        assertTrue(saved.isUntimed)
+        assertFalse(saved.hasWordByWordLyrics)
+        host.localLyricsRow(saved).performClick()
+        await { host.editorSession.state.value?.text == "New verse\nSecond line" }
+    }
+
+    @Test fun removingWordTagsKeepsLineTimingAndChangesTheSavedLabel() {
+        button(R.string.ui_lyrics_mode_text).performClick()
+        button(R.string.ui_lyrics_show_times).performClick()
+        val input = inputs().single()
+        input.setText("[00:01.001-00:03.789]")
+        assertFalse(button(R.string.ui_save_changes).isEnabled)
+        input.setText("[00:01.001-00:03.789]New verse")
+        button(R.string.ui_save_changes).performClick()
+        val host = activity.graph.uiHost
+        await { host.editorSession.state.value == null }
+        val saved = host.savedLyricsState().lyrics.single()
+        assertEquals(activity.getString(R.string.ui_plain), saved.typeText)
+        assertFalse(saved.hasWordByWordLyrics)
+        host.localLyricsRow(saved).performClick()
+        await { host.editorSession.state.value?.text?.contains("New verse") == true }
+        assertTrue(host.editorSession.state.value!!.text.startsWith("[00:01."))
+    }
+
     @Test fun editAllTogglesAtSelectionAndSavesTheRemainingTimedWords() {
         button(R.string.ui_lyrics_mode_text).performClick()
         val input = inputs().single()

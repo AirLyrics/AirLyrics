@@ -42,7 +42,7 @@ internal object LocalLyricsEditor {
             return LyricsStorage.LocalLyricsUpdateResult(saved = false)
         }
 
-        val untimed = item.isUntimed
+        val untimed = item.isUntimed || (item.indexKey.isBlank() && LyricsFileNaming.isUntimedFile(item.name))
         val hasTranslation = untimed && !findEntry(context, item)?.untimedTranslation.isNullOrBlank()
         val validation = if (untimed) LrcParser.StorageValidationResult(lyricsText.isNotBlank() || hasTranslation)
             else LrcParser.validateForStorage(lyricsText)

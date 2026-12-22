@@ -1,6 +1,7 @@
 package com.andsi.airlyrics.lyrics
 
 import com.andsi.airlyrics.lyrics.display.mapDisplaySegments
+import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
 
 internal object WordByWordBulkText {
@@ -11,6 +12,22 @@ internal object WordByWordBulkText {
     private val rowTag = Regex("^\\[(bg )?($TIME_PATTERN)-($TIME_PATTERN)]")
     private val segment = Regex("<($TIME_PATTERN)-($TIME_PATTERN)>((?:\\\\[\\\\<>nr]|[^\\\\<>\\r\\n])*+)")
     private val metadataTag = Regex("^\\[[A-Za-z][A-Za-z0-9_-]*:.*]$")
+    private const val SOURCE_TIME_PATTERN = """\d+:\d{2}(?:[.:]\d{1,3})?"""
+    val sourceTag = Regex(
+        """(?<!\\)(?:\[(?:(?:bg )?$SOURCE_TIME_PATTERN(?:-$SOURCE_TIME_PATTERN)?|text|tr(?:-words|-lrc)?|meta)]|<$SOURCE_TIME_PATTERN(?:-$SOURCE_TIME_PATTERN)?>)""",
+    )
+
+    fun isCleared(text: CharSequence): Boolean = text.lineSequence().all {
+        it.isBlank() || metadataTag.matches(it.trim())
+    }
+
+    fun hasLyrics(text: CharSequence): Boolean = text.lineSequence().any { raw ->
+        val line = raw.trim()
+        line.isNotEmpty() && !metadataTag.matches(line) && !line.startsWith("[meta]") &&
+            !line.startsWith("[tr]") && !line.startsWith("[tr-") &&
+            sourceTag.replace(line, "").removePrefix("[line]").isNotBlank()
+    }
+
     private val nativeTags = listOf("[text]", "[tr]", "[tr-words]", "[tr-lrc]", "[meta]", "[bg ")
 
     fun lyrics(document: EditableWordByWordDocument): String = document.lines.joinToString("\n") { visibleLine(it) }
@@ -24,9 +41,27 @@ internal object WordByWordBulkText {
         start: Int,
         removed: Int,
     ): EditableWordByWordDocument {
+        if (text.isBlank()) return source.copy(lines = emptyList(), translatedLrc = null)
         val left = previous.lastIndexOf('\n', start - 1) + 1
         val right = previous.indexOf('\n', start).let { if (it == -1) previous.length else it }
-        if (start + removed > right) return editLyrics(source, text).document ?: source
+        val end = start + removed
+        if (end > right) {
+            if (previous.length - removed == text.length) {
+                val first = previous.subSequence(0, start).count { it == '\n' }
+                val count = previous.subSequence(start, end).count { it == '\n' }
+                val from = when {
+                    start == left && previous[end - 1] == '\n' -> first
+                    start == right && (end == previous.length || previous[end] == '\n') -> first + 1
+                    else -> null
+                }
+                if (from != null && from + count <= source.lines.size) {
+                    val kept = source.lines.filterIndexed { index, _ -> index !in from until from + count }
+                    val result = source.copy(lines = kept)
+                    if (lyrics(result) == text) return result
+                }
+            }
+            return editLyrics(source, text).document ?: source
+        }
         val value = text.substring(left, right + text.length - previous.length)
         if ('\n' in value || '\r' in value) return editLyrics(source, text).document ?: source
         val index = previous.subSequence(0, left).count { it == '\n' }
@@ -149,7 +184,30 @@ internal object WordByWordBulkText {
         document.translatedLrc?.let { add("[tr-lrc]" + escape(it)) }
     }.joinToString("\n")
 
-    fun parse(text: String): Result {
+    private val explicitTime = Regex("""(?m)^\s*\[(?:bg )?\d+:\d{2}""")
+    fun hasExplicitTime(text: String): Boolean = explicitTime.containsMatchIn(text)
+
+    private val timingSyntax = Regex("""\[(?:bg )?\d+:|<[^>]*>|\[(?:line|tr|tr-words|tr-lrc|text|meta)]""")
+
+    fun hasTimingSyntax(text: String): Boolean = timingSyntax.containsMatchIn(text)
+
+    fun parseEdit(text: String): Result {
+        if (!WordByWordLrcParser.hasWordTiming(text) && text.lineSequence().none { rowTag.containsMatchIn(it) }) {
+            val validation = LrcParser.validateForStorage(text)
+            if (validation.isValid) {
+                val lines = LrcParser.parse(text).filterNot { it.isMetadata || it.text.isBlank() }
+                val rows = lines.mapIndexed { index, line ->
+                    val end = lines.getOrNull(index + 1)?.timeMs ?: (line.timeMs + 1)
+                    WordByWordLine(line.timeMs, end.coerceAtLeast(line.timeMs + 1), line.text,
+                        isLineOnly = true, translatedText = line.translation.orEmpty())
+                }
+                return Result(EditableWordByWordDocument(rows, text.lines().filter { metadataTag.matches(it.trim()) }))
+            }
+        }
+        return parse(text, allowImplicitLineTiming = true)
+    }
+
+    fun parse(text: String, allowImplicitLineTiming: Boolean = false): Result {
         val source = text.lines()
         val native = source.any { line -> rowTag.containsMatchIn(line) || nativeTags.any(line::startsWith) }
         if (!native && source.any { it.isNotBlank() && !metadataTag.matches(it.trim()) }) {
@@ -180,6 +238,7 @@ internal object WordByWordBulkText {
                     val end = parseTime(tag.groupValues[3])
                     val body = line.substring(tag.range.last + 1)
                     val isLineOnly = body.startsWith(LINE_ONLY_TAG)
+                        || (allowImplicitLineTiming && '<' !in body && '>' !in body)
                     val words = if (isLineOnly) emptyList() else parseSegments(body)
                     val rowText = if (isLineOnly) unescape(body.removePrefix(LINE_ONLY_TAG))
                         else words?.joinToString("") { it.text }

@@ -119,6 +119,77 @@ class WordByWordEditorStorageTest : LyricsStorageTestBase() {
         assertEquals(empty, EditableWordByWordDocument.parse(empty.serialize()))
     }
 
+    @Test fun clearingCannotOverwriteAWordFileChangedAfterOpening() {
+        val item = localItem()
+        val changed = document.copy(lines = listOf(lead))
+        assertTrue(WordByWordEditorStorage.save(context, item, changed.serialize()).saved)
+        val empty = document.copy(lines = emptyList()).serialize()
+        assertFalse(WordByWordEditorStorage.save(context, item, empty).saved)
+        val current = LyricsStorage.listAllLyrics(context).single()
+        val text = requireNotNull(WordByWordEditorStorage.read(context, current))
+        assertEquals(changed, EditableWordByWordDocument.parse(text))
+    }
+
+    @Test fun emptyTimelineClearsWordsAndTranslationsWithoutDeletingTheIndexEntry() {
+        val item = localItem()
+        val oldPath = LyricsIndexStore.read(context).single().wordByWordFile
+        val empty = document.copy(lines = emptyList(), translatedLrc = "[00:01.00]Old translation")
+        assertTrue(WordByWordEditorStorage.save(context, item, empty.serialize()).saved)
+        val saved = LyricsStorage.listAllLyrics(context).single()
+        assertEquals(item.indexKey, saved.indexKey)
+        assertFalse(saved.hasWordByWordLyrics)
+        assertFalse(saved.isUntimed)
+        assertFalse(LyricsFileStore.managedLyricsExists(context, oldPath))
+        assertEquals("", LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
+        assertTrue(LyricsStorage.readWordByWordLyrics(context, "Song", "Artist", 10000).isEmpty())
+    }
+
+    @Test fun clearingCachedWordsKeepsTheRecordAndOriginalExpiry() {
+        val cache = SpicyLyricsCache.forContext(context)
+        val key = SpicyLyricsCache.key("Song", "Artist", 10000)
+        val original = cache.save(key, "Song", "Artist", "", 10000, spicyFixture())!!
+        val empty = document.copy(lines = emptyList()).serialize()
+        assertTrue(WordByWordEditorStorage.save(context, cache.item(key)!!, empty).saved)
+        val edited = requireNotNull(cache.read(key))
+        assertEquals(original.access, edited.access)
+        assertTrue(edited.wordByWordLines.isEmpty())
+        assertEquals("", edited.lineLrc)
+        assertNull(edited.translatedLrc)
+        assertFalse(edited.isUntimed)
+        assertTrue(LyricsIndexStore.read(context).isEmpty())
+    }
+
+    @Test fun lastTimedWordRemovedReplacesWordFileWithTranslatedLineLyrics() {
+        val item = localItem()
+        val path = LyricsIndexStore.read(context).single().wordByWordFile
+        val only = lead.copy(segments = emptyList(), translatedSegments = emptyList(), isLineOnly = true)
+        val edited = document.copy(lines = listOf(only))
+        assertTrue(WordByWordEditorStorage.save(context, item, edited.serialize()).saved)
+        val saved = LyricsStorage.listAllLyrics(context).single()
+        assertFalse(saved.hasWordByWordLyrics)
+        assertFalse(saved.isUntimed)
+        assertFalse(LyricsFileStore.managedLyricsExists(context, path))
+        assertNull(WordByWordEditorStorage.read(context, saved))
+        val plain = requireNotNull(LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
+        assertTrue(plain.contains("Hello world"))
+        assertTrue(plain.contains("你好"))
+        assertFalse(plain.contains("Backing"))
+    }
+
+    @Test fun lineOnlyCacheEditRetainsRestrictionWithoutRestoringWords() {
+        val cache = SpicyLyricsCache.forContext(context)
+        val key = SpicyLyricsCache.key("Song", "Artist", 10000)
+        val original = cache.save(key, "Song", "Artist", "", 10000, spicyFixture())!!
+        val only = lead.copy(segments = emptyList(), translatedSegments = emptyList(), isLineOnly = true)
+        assertTrue(WordByWordEditorStorage.save(context, cache.item(key)!!,
+            document.copy(lines = listOf(only)).serialize()).saved)
+        val edited = cache.read(key)!!
+        assertEquals(original.access, edited.access)
+        assertTrue(edited.wordByWordLines.isEmpty())
+        assertFalse(cache.item(key)!!.hasWordByWordLyrics)
+        assertTrue(edited.lineLrc.contains("Hello world"))
+    }
+
     @Test fun legacyLrcDraftsStillRestore() {
         val restored = EditableWordByWordDocument.parse("[ar:Artist]\n[00:01.00]<00:01.00>Hello <00:02.00>world<00:03.00>")
         assertEquals("Hello world", restored.lines.single().text)

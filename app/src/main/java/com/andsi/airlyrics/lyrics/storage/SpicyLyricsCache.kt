@@ -3,6 +3,8 @@ package com.andsi.airlyrics.lyrics.storage
 import android.content.Context
 import android.util.AtomicFile
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
+import com.andsi.airlyrics.lyrics.UntimedLyrics
+import com.andsi.airlyrics.lyrics.importer.BatchLyricsDocument
 import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
 import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
@@ -40,17 +42,21 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
     }
     private fun result(key: String, doc: JSONObject): LyricsProviderResult? {
         val original = SpicyLyricsParser.parse(doc.getString("raw"), key, doc.getLong("fetchedAt")) ?: return null
-        if (original.isUntimed) {
-            val text = if (doc.has("textEdit")) doc.getString("textEdit") else original.untimedLyrics!!.text
-            return original.copy(untimedLyrics = original.untimedLyrics!!.copy(text = text))
+        if (doc.has("textEdit")) {
+            val text = UntimedLyrics(doc.getString("textEdit"), original.untimedLyrics?.translatedText)
+            return original.copy(untimedLyrics = text, lineLrc = "", translatedLrc = null, wordByWordLines = emptyList())
+        }
+        if (doc.has("lineEdit")) {
+            return original.copy(lineLrc = doc.getString("lineEdit"), translatedLrc = null,
+                wordByWordLines = emptyList(), untimedLyrics = null)
         }
         val edit = doc.optString("edit")
         if (edit.isBlank() && !doc.has("wordEdit")) return original
-        return if (original.wordByWordLines.isNotEmpty()) {
+        return if (doc.has("wordEdit") || original.wordByWordLines.isNotEmpty()) {
             val words = doc.optString("wordEdit").takeIf { it.isNotEmpty() }
                 ?.let(WordByWordLyricsJsonCodec::parseWordByWordLinesJson)
                 ?: WordByWordLrcParser.parseImport(edit).wordByWordLines
-            original.copy(lineLrc = WordByWordLrcParser.wordByWordLinesToLineLrc(words.filterNot { it.isBackground }),
+            original.copy(untimedLyrics = null, lineLrc = WordByWordLrcParser.wordByWordLinesToLineLrc(words.filterNot { it.isBackground }),
                 translatedLrc = if (doc.has("translatedEdit")) doc.optString("translatedEdit").takeIf { it.isNotEmpty() } else original.translatedLrc,
                 wordByWordLines = words)
         } else original.copy(lineLrc = edit, translatedLrc = null)
@@ -114,6 +120,20 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
         LyricsStorage.markContentChanged()
     }
 
+    fun replaceEdit(key: String, edited: BatchLyricsDocument): LyricsStorage.LocalLyricsUpdateResult = synchronized(lock) {
+        val doc = document(key) ?: return@synchronized LyricsStorage.LocalLyricsUpdateResult(false)
+        if (edited.lineLrc.isBlank() && !edited.isEmptyPlainEdit) return@synchronized LyricsStorage.LocalLyricsUpdateResult(false)
+        listOf("textEdit", "lineEdit", "edit", "wordEdit", "translatedEdit").forEach(doc::remove)
+        when {
+            edited.isUntimed -> doc.put("textEdit", edited.lineLrc)
+            edited.words.isEmpty() -> doc.put("lineEdit", edited.lineLrc)
+            else -> doc.put("wordEdit", WordByWordLyricsJsonCodec.wordByWordLinesToJson(edited.words, edited.metadata))
+                .put("translatedEdit", "")
+        }
+        writeEdit(key, doc.put("updatedAt", clock()))
+        LyricsStorage.LocalLyricsUpdateResult(true)
+    }
+
     fun editPlain(key: String, text: String): LyricsStorage.LocalLyricsUpdateResult = synchronized(lock) {
         val doc = document(key) ?: return@synchronized LyricsStorage.LocalLyricsUpdateResult(saved = false)
         val payload = result(key, doc) ?: return@synchronized LyricsStorage.LocalLyricsUpdateResult(saved = false)
@@ -130,7 +150,7 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
         if (payload.wordByWordLines.isNotEmpty()) return@synchronized LyricsStorage.LocalLyricsUpdateResult(saved = false)
         val validation = LrcParser.validateForStorage(text)
         if (validation.isValid && text != payload.lineLrc) {
-            writeEdit(key, doc.put("edit", text).put("updatedAt", clock()))
+            writeEdit(key, doc.put("lineEdit", text).put("updatedAt", clock()))
         }
         LyricsStorage.LocalLyricsUpdateResult(saved = validation.isValid, invalidLineNumbers = validation.invalidLineNumbers)
     }

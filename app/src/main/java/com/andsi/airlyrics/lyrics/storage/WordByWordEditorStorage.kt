@@ -3,6 +3,7 @@ package com.andsi.airlyrics.lyrics.storage
 import android.content.Context
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
+import com.andsi.airlyrics.lyrics.importer.BatchLyricsDocument
 import com.andsi.airlyrics.lyrics.parser.LrcParser
 import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
 
@@ -16,6 +17,7 @@ internal object WordByWordEditorStorage {
         }
         val entry = LyricsIndexStore.read(context).singleOrNull { it.key == item.indexKey }
             ?: return@withStorageLock null
+        if (entry.wordByWordFile.isBlank()) return@withStorageLock null
         val text = LyricsFileStore.readManagedLyrics(context, entry.wordByWordFile)
             ?: return@withStorageLock null
         EditableWordByWordDocument.parse(text).takeIf { it.lines.isNotEmpty() }?.serialize()
@@ -24,8 +26,18 @@ internal object WordByWordEditorStorage {
     fun save(context: Context, item: LyricsStorage.LocalLyricsItem, text: String): LyricsStorage.LocalLyricsUpdateResult {
         val document = EditableWordByWordDocument.parse(text)
         val invalid = document.invalidLines()
-        if (document.lines.isEmpty() || invalid.isNotEmpty())
-            return LyricsStorage.LocalLyricsUpdateResult(false, invalid)
+        if (invalid.isNotEmpty()) return LyricsStorage.LocalLyricsUpdateResult(false, invalid)
+        if (document.lines.isEmpty()) {
+            if (!text.trimStart().startsWith("{")) return LyricsStorage.LocalLyricsUpdateResult(false)
+            return LyricsReplacementOps.saveEdit(context, item, BatchLyricsDocument(item.name, ""))
+        }
+        if (document.lines.none { it.segments.isNotEmpty() || it.translatedSegments.isNotEmpty() }) {
+            val translations = document.lines.filter { it.translatedText.isNotBlank() }
+                .associate { it.startMs to it.translatedText.lines() }
+            val generated = WordByWordLrcParser.wordByWordLinesToLineLrc(document.lines, document.metadata, translations)
+            val plain = LrcParser.mergeOriginalAndTranslationForStorage(generated, document.translatedLrc)
+            return LyricsReplacementOps.saveEdit(context, item, BatchLyricsDocument(item.name, plain))
+        }
         if (item.indexKey.startsWith(SpicyLyricsCache.PREFIX)) {
             return SpicyLyricsCache.forContext(context).editWords(item.indexKey.removePrefix(SpicyLyricsCache.PREFIX), document)
         }
