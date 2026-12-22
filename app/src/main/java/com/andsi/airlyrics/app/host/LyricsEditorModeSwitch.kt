@@ -16,6 +16,7 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import androidx.core.graphics.ColorUtils
 import com.andsi.airlyrics.R
+import com.andsi.airlyrics.app.interaction.EditorMode
 import com.andsi.airlyrics.design.tokens.AirUiTokens
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
 import com.andsi.airlyrics.ui.theme.colorAccent
@@ -26,7 +27,7 @@ import com.andsi.airlyrics.ui.theme.colorTextStrong
 
 internal class LyricsEditorModeSwitch(
     host: MainActivityUiHost,
-    bulkEditing: Boolean,
+    mode: EditorMode,
 ) {
     val view = FrameLayout(host)
     private val inset = host.dp(3)
@@ -38,9 +39,14 @@ internal class LyricsEditorModeSwitch(
         }
     }
     private val modes = RadioGroup(host).apply { orientation = LinearLayout.HORIZONTAL }
-    private val timeline = modeButton(host, R.string.ui_lyrics_mode_timeline)
-    private val text = modeButton(host, R.string.ui_lyrics_mode_text)
-    private var selected = if (bulkEditing) text else timeline
+    private val buttons = buildMap {
+        put(EditorMode.TIMELINE, modeButton(host, R.string.ui_lyrics_mode_timeline))
+        put(EditorMode.TEXT, modeButton(host, R.string.ui_lyrics_mode_text))
+    }
+    private fun buttonFor(mode: EditorMode) =
+        buttons.getValue(if (mode == EditorMode.CODES) EditorMode.TEXT else mode)
+
+    private var selected = buttonFor(mode)
 
     init {
         view.setPadding(inset, inset, inset, inset)
@@ -50,8 +56,7 @@ internal class LyricsEditorModeSwitch(
             setStroke(host.dp(AirUiTokens.Stroke.Hairline), host.colorStroke)
         }
         view.addView(selection, LayoutParams(0, 0, Gravity.START))
-        modes.addView(timeline, RadioGroup.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        modes.addView(text, RadioGroup.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        buttons.values.forEach { modes.addView(it, RadioGroup.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)) }
         view.addView(modes, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         modes.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             val boundsChanged = (left != oldLeft) || (top != oldTop) ||
@@ -63,13 +68,12 @@ internal class LyricsEditorModeSwitch(
         modes.check(selected.id)
     }
 
-    fun setOnModeClick(onModeClick: (Boolean) -> Unit) {
-        timeline.setOnClickListener { onModeClick(false) }
-        text.setOnClickListener { onModeClick(true) }
+    fun setOnModeClick(onModeClick: (EditorMode) -> Unit) {
+        buttons.forEach { (mode, button) -> button.setOnClickListener { onModeClick(mode) } }
     }
 
-    fun select(bulkEditing: Boolean) {
-        val next = if (bulkEditing) text else timeline
+    fun select(mode: EditorMode) {
+        val next = buttonFor(mode)
         modes.check(next.id)
         if (next === selected) return
         selected = next
@@ -77,8 +81,7 @@ internal class LyricsEditorModeSwitch(
     }
 
     fun setInteractive(enabled: Boolean) {
-        timeline.isEnabled = enabled
-        text.isEnabled = enabled
+        buttons.values.forEach { it.isEnabled = enabled }
         view.alpha = if (enabled) 1f else 0.55f
     }
 

@@ -1,6 +1,7 @@
 package com.andsi.airlyrics.app.interaction
 
 import android.util.AtomicFile
+import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -11,15 +12,20 @@ internal class LyricsDraftStore(
     private val directory: File,
     private val executor: java.util.concurrent.ExecutorService = io
 ) {
-    data class Draft(val text: String, val bulkEditing: Boolean)
+    data class Draft(val text: String, val bulkEditing: Boolean, val wordSource: String? = null)
 
-    fun write(id: String, text: String, bulkEditing: Boolean = false): Future<*> = executor.submit {
+    fun write(
+        id: String,
+        text: String,
+        bulkEditing: Boolean = false,
+        wordSource: EditableWordByWordDocument? = null,
+    ): Future<*> = executor.submit {
         directory.mkdirs()
         val file = atomic(id)
         val stream = file.startWrite()
         try {
             val json = JSONObject().put("version", 1).put("text", text)
-            if (bulkEditing) json.put("bulkEditing", true)
+            if (bulkEditing) json.put("bulkEditing", true).put("wordSource", wordSource?.serialize())
             stream.write(json.toString().toByteArray(Charsets.UTF_8))
             file.finishWrite(stream)
         } catch (error: Exception) {
@@ -31,7 +37,7 @@ internal class LyricsDraftStore(
     fun read(id: String): Future<String?> = readDraft(id) { it.getString("text") }
 
     fun readDraft(id: String): Future<Draft?> = readDraft(id) {
-        Draft(it.getString("text"), it.optBoolean("bulkEditing"))
+        Draft(it.getString("text"), it.optBoolean("bulkEditing"), it.opt("wordSource") as? String)
     }
 
     private fun <T> readDraft(id: String, decode: (JSONObject) -> T): Future<T?> = executor.submit<T?> {

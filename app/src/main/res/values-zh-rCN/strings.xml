@@ -63,7 +63,11 @@
     <string name="ui_center">居中</string>
     <string name="ui_edit_line">编辑</string>
     <string name="ui_lyrics_mode_timeline">时间轴</string>
-    <string name="ui_lyrics_mode_text">整段编辑</string>
+    <string name="ui_lyrics_mode_text">编辑全部</string>
+    <string name="ui_lyrics_word_structure">第 %1$d 行的歌词和时间对不上。请还原改动，再到时间轴编辑这行。</string>
+    <string name="ui_lyrics_show_times">显示时间码</string>
+    <string name="ui_lyrics_hide_times">隐藏时间码</string>
+    <string name="ui_lyrics_plain_line_error">请检查分词，或在下方逐词修改。</string>
     <string name="ui_lyrics_bulk_invalid_line">请检查第 %1$d 行的格式。</string>
     <string name="ui_lyrics_bulk_empty">请添加一行带时间戳的歌词。</string>
     <string name="ui_add_next_line">新增下一行</string>

@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.lyrics
 
+import com.andsi.airlyrics.lyrics.display.mapDisplaySegments
 import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
 
 internal object WordByWordBulkText {
@@ -11,6 +12,122 @@ internal object WordByWordBulkText {
     private val segment = Regex("<($TIME_PATTERN)-($TIME_PATTERN)>((?:\\\\[\\\\<>nr]|[^\\\\<>\\r\\n])*+)")
     private val metadataTag = Regex("^\\[[A-Za-z][A-Za-z0-9_-]*:.*]$")
     private val nativeTags = listOf("[text]", "[tr]", "[tr-words]", "[tr-lrc]", "[meta]", "[bg ")
+
+    fun lyrics(document: EditableWordByWordDocument): String = document.lines.joinToString("\n") { visibleLine(it) }
+
+    private fun visibleLine(line: WordByWordLine) = line.text.replace('\n', ' ').replace('\r', ' ')
+
+    fun applyEdit(
+        source: EditableWordByWordDocument,
+        previous: String,
+        text: String,
+        start: Int,
+        removed: Int,
+    ): EditableWordByWordDocument {
+        val left = previous.lastIndexOf('\n', start - 1) + 1
+        val right = previous.indexOf('\n', start).let { if (it == -1) previous.length else it }
+        if (start + removed > right) return editLyrics(source, text).document ?: source
+        val value = text.substring(left, right + text.length - previous.length)
+        if ('\n' in value || '\r' in value) return editLyrics(source, text).document ?: source
+        val index = previous.subSequence(0, left).count { it == '\n' }
+        val line = source.lines.getOrNull(index) ?: return source
+        if (visibleLine(line) != previous.substring(left, right)) return editLyrics(source, text).document ?: source
+        val updated = WordByWordTextEditor.editPlain(line, value, start - left, removed) ?: return source
+        return source.copy(lines = source.lines.toMutableList().apply { this[index] = updated })
+    }
+
+    private val codeRow = Regex(rowTag.pattern, RegexOption.MULTILINE)
+
+    fun mapOffset(plain: String, codes: String, offset: Int, toCodes: Boolean): Int {
+        val rows = codeRow.findAll(codes).map { it.range }.toList()
+        if (rows.isEmpty()) return offset.coerceIn(0, if (toCodes) codes.length else plain.length)
+        val index = if (toCodes) plain.take(offset).count { it == '\n' }.coerceAtMost(rows.lastIndex)
+            else rows.indexOfLast { it.first <= offset }.coerceAtLeast(0)
+        var plainStart = 0
+        repeat(index) { plainStart = plain.indexOf('\n', plainStart) + 1 }
+        val plainEnd = plain.indexOf('\n', plainStart).let { if (it == -1) plain.length else it }
+        val row = rows[index]
+        val end = codes.indexOf('\n', row.first).let { if (it == -1) codes.length else it }
+        val display = codes.startsWith("[text]", end + 1)
+        var raw = when {
+            display -> end + 1 + "[text]".length
+            codes.startsWith(LINE_ONLY_TAG, row.last + 1) -> row.last + 1 + LINE_ONLY_TAG.length
+            else -> row.last + 1
+        }
+        val limit = if (display) codes.indexOf('\n', raw).let { if (it == -1) codes.length else it } else end
+        var lyric = plainStart
+        while (raw < limit && lyric < plainEnd) {
+            if (!display && codes[raw] == '<') {
+                val close = codes.indexOf('>', raw)
+                if (close in raw until limit) {
+                    raw = close + 1
+                    continue
+                }
+            }
+            if (toCodes && lyric >= offset) return raw
+            if (!toCodes && raw >= offset) return lyric
+            raw += if (codes[raw] == '\\') 2 else 1
+            lyric++
+        }
+        return if (toCodes) raw.coerceAtMost(limit) else lyric
+    }
+
+    fun editLyrics(source: EditableWordByWordDocument, text: String): Result {
+        if (source.lines.isEmpty() && text.isEmpty()) return Result(source)
+        val lyrics = text.lines()
+        if (lyrics.size != source.lines.size) {
+            val firstChange = source.lines.indices.firstOrNull { visibleLine(source.lines[it]) != lyrics.getOrNull(it) }
+                ?: source.lines.size
+            return Result(null, listOf((firstChange + 1).coerceAtMost(lyrics.size)))
+        }
+        val invalid = mutableListOf<Int>()
+        val lines = source.lines.mapIndexed { index, line ->
+            val value = lyrics[index]
+            when {
+                value == visibleLine(line) -> line
+                value.isBlank() -> null
+                line.isLineOnly -> line.copy(text = value)
+                else -> replaceLyrics(line, value)
+            } ?: run {
+                invalid += index + 1
+                line
+            }
+        }
+        return if (invalid.isEmpty()) Result(source.copy(lines = lines)) else Result(null, invalid)
+    }
+
+    private fun replaceLyrics(line: WordByWordLine, value: String): WordByWordLine? {
+        val original = line.text
+        val joined = line.segments.joinToString("") { it.text }
+        val segments = if (joined == original) line.segments
+            else mapDisplaySegments(joined, original, line.segments) ?: return null
+        val words = if (original.codePointCount(0, original.length) == value.codePointCount(0, value.length)) {
+            var offset = 0
+            segments.map { word ->
+                val end = value.offsetByCodePoints(offset, word.text.codePointCount(0, word.text.length))
+                val replacement = value.substring(offset, end)
+                offset = end
+                word.copy(text = replacement)
+            }
+        } else {
+            val prefix = original.commonPrefixWith(value).length
+            val suffix = original.drop(prefix).commonSuffixWith(value.drop(prefix)).length
+            var offset = 0
+            segments.map { word ->
+                val start = offset
+                offset += word.text.length
+                when {
+                    (offset <= prefix) && (offset < original.length) -> word
+                    (start >= original.length - suffix) && (start > prefix) -> word
+                    (start <= prefix) && (offset >= original.length - suffix) ->
+                        word.copy(text = value.substring(start, value.length - (original.length - offset)))
+                    else -> return null
+                }
+            }
+        }
+        if (words.any { it.text.isBlank() }) return null
+        return line.copy(text = value, segments = words)
+    }
 
     fun format(document: EditableWordByWordDocument): String = buildList {
         document.metadata.forEach { tag ->

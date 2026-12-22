@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.lyrics
 
+import com.andsi.airlyrics.lyrics.display.mapDisplaySegments
 import com.andsi.airlyrics.lyrics.parser.WordByWordLrcParser
 
 internal object WordByWordTextEditor {
@@ -14,6 +15,59 @@ internal object WordByWordTextEditor {
             }
         }
     }
+
+    fun editPlain(line: WordByWordLine, text: String, start: Int, removed: Int): WordByWordLine? {
+        if (text.isBlank() || ('\n' in text) || ('\r' in text)) return null
+        if (line.isLineOnly) return line.copy(text = text)
+        if (line.text == text) return line
+        val joined = line.segments.joinToString("") { it.text }
+        val words = if (joined == line.text) line.segments
+            else mapDisplaySegments(joined, line.text, line.segments) ?: return null
+        val old = line.text.substring(start, start + removed)
+        val replacement = text.substring(start, text.length - (line.text.length - start - removed))
+        val prefix = old.commonPrefixWith(replacement).length
+        val suffix = old.drop(prefix).commonSuffixWith(replacement.drop(prefix)).length
+        val from = start + prefix
+        val to = start + removed - suffix
+        val added = replacement.substring(prefix, replacement.length - suffix)
+        var offset = 0
+        var consumed = 0
+        val updated = words.mapNotNull { word ->
+            val left = offset
+            offset += word.text.length
+            if (offset <= from && offset < line.text.length) return@mapNotNull word
+            if (left >= to && left > from) return@mapNotNull word
+            val before = word.text.take((from - left).coerceAtLeast(0))
+            val after = word.text.takeLast((offset - to).coerceAtLeast(0))
+            val end = if (offset >= to) added.length else {
+                val count = word.text.codePointCount(before.length, word.text.length)
+                added.offsetByCodePoints(consumed, minOf(count, added.codePointCount(consumed, added.length)))
+            }
+            val value = before + added.substring(consumed, end) + after
+            consumed = end
+            if (value.isBlank()) null else word.copy(text = value)
+        }
+        if (updated.isEmpty() || updated.joinToString("") { it.text } != text) return null
+        return line.copy(text = text, segments = updated)
+    }
+
+    fun plainOffset(raw: String, offset: Int): Int {
+        val end = offset.coerceIn(0, raw.length)
+        return end - timingMarkers.findAll(raw).sumOf { tag ->
+            (end - tag.range.first).coerceIn(0, tag.value.length)
+        }
+    }
+
+    fun rawOffset(raw: String, offset: Int): Int {
+        var position = offset.coerceAtLeast(0)
+        for (tag in timingMarkers.findAll(raw)) {
+            if (tag.range.first > position || tag.range.last == raw.lastIndex) break
+            position += tag.value.length
+        }
+        return position.coerceAtMost(raw.length)
+    }
+
+    private val timingMarkers = Regex("""^\[[0-9.:]+]|<[^<>]*>""")
 
     fun parseRawLine(source: WordByWordLine, raw: String): WordByWordLine? {
         if ('\n' in raw || '\r' in raw) return null

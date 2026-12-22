@@ -64,6 +64,10 @@
     <string name="ui_edit_line">Editar</string>
     <string name="ui_lyrics_mode_timeline">Cronología</string>
     <string name="ui_lyrics_mode_text">Editar todo</string>
+    <string name="ui_lyrics_word_structure">La línea %1$d no coincide con los tiempos. Deshaz el cambio y edita la línea en Cronología.</string>
+    <string name="ui_lyrics_show_times">Ver tiempos</string>
+    <string name="ui_lyrics_hide_times">Ocultar tiempos</string>
+    <string name="ui_lyrics_plain_line_error">Revisa la separación de palabras o edítalas abajo.</string>
     <string name="ui_lyrics_bulk_invalid_line">Revisa la letra en la línea %1$d.</string>
     <string name="ui_lyrics_bulk_empty">Añade una línea con una marca de tiempo.</string>
     <string name="ui_add_next_line">Añadir línea</string>

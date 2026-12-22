@@ -26,6 +26,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal enum class EditorNotice { READ_FAILED, SAVE_FAILED, DELETE_FAILED, VALID, INVALID }
+internal enum class EditorMode { TIMELINE, TEXT, CODES }
+
 internal data class EditorSession(
     val id: String,
     val item: LocalLyricsUiItem,
@@ -40,10 +42,14 @@ internal data class EditorSession(
     val finished: LocalLyricsUiChange? = null,
     val access: LyricsAccess? = null,
     val untimedTranslation: String? = null,
-    val bulkEditing: Boolean = false,
+    val mode: EditorMode = EditorMode.TIMELINE,
+    val wordSource: EditableWordByWordDocument? = null,
     val timelineScrollY: Int = 0,
+    val timelineTimes: Boolean = true,
+    val bulkTimes: Boolean = false,
     val unisonOrigin: UnisonLyricsOrigin? = null,
 ) {
+    val bulkEditing: Boolean get() = mode != EditorMode.TIMELINE
     val showsTextEditor: Boolean get() = item.isUntimed || bulkEditing
 }
 
@@ -88,7 +94,14 @@ internal class LyricsEditorSession(
                     notice = if ((draft == null) && (item.provenance != LyricsStorage.PROVENANCE_PROVIDER_CACHE)) {
                         EditorNotice.READ_FAILED
                     } else null,
-                    bulkEditing = draft?.bulkEditing == true,
+                    mode = when {
+                        draft?.bulkEditing != true -> EditorMode.TIMELINE
+                        target == LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD && draft.wordSource == null -> EditorMode.CODES
+                        else -> EditorMode.TEXT
+                    },
+                    wordSource = draft?.wordSource?.let(EditableWordByWordDocument::parse),
+                    timelineTimes = saved.getBoolean("timelineTimes", true),
+                    bulkTimes = saved.getBoolean("bulkTimes"),
                     timelineScrollY = saved.getInt("timelineScroll", if (item.isUntimed) 0 else saved.getInt("scroll"))
                 )
                 watchExpiry()
@@ -143,11 +156,15 @@ internal class LyricsEditorSession(
             WordByWordEditorStorage.read(context, item.toStorageItem())
         else LyricsStorage.readLocalLyricsItemText(context, item.toStorageItem(), target)
 
-    fun edit(text: String, start: Int, end: Int, scroll: Int) {
+    fun edit(text: String, start: Int, end: Int, scroll: Int, changeStart: Int? = null, removed: Int = 0) {
         val old = current.value ?: return
         if (old.busy || old.finished != null) return
         val next = if (old.showsTextEditor) {
+            val source = old.wordSource
             old.copy(
+                wordSource = if (source != null && changeStart != null && old.text != text) {
+                    WordByWordBulkText.applyEdit(source, old.text, text, changeStart, removed)
+                } else source,
                 text = text,
                 selectionStart = start.coerceIn(0, text.length),
                 selectionEnd = end.coerceIn(0, text.length),
@@ -160,28 +177,52 @@ internal class LyricsEditorSession(
         current.value = next
         saveMetadata(next)
         if (text != old.text) {
+            bulkValidation = null
             pendingWrite?.cancel()
             pendingWrite = scope.launch { delay(300.milliseconds); flush() }
         }
     }
 
-    fun switchMode(bulkEditing: Boolean, onInvalid: (List<Int>) -> Unit): EditorSession? {
+    fun toggleTimelineTimes(): Boolean? {
+        val old = current.value ?: return null
+        if (old.busy || old.mode != EditorMode.TIMELINE || old.finished != null) return null
+        val next = old.copy(timelineTimes = !old.timelineTimes)
+        current.value = next
+        saveMetadata(next)
+        return next.timelineTimes
+    }
+
+    fun switchMode(mode: EditorMode, onInvalid: (List<Int>) -> Unit): EditorSession? {
         val session = current.value ?: return null
-        if (session.item.isUntimed || session.busy || (session.finished != null) || (session.bulkEditing == bulkEditing)) {
-            return null
-        }
-        val text = if (bulkEditing) {
-            if (session.target == LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD) {
-                WordByWordBulkText.format(EditableWordByWordDocument.parse(session.text))
-            } else session.text
-        } else {
-            val (timelineText, _, invalidLines) = cachedBulkValidation(session)
-            timelineText ?: run {
-                onInvalid(invalidLines)
+        if (session.item.isUntimed || session.busy || session.finished != null || session.mode == mode) return null
+        val timeline = if (session.bulkEditing) {
+            val validation = cachedBulkValidation(session)
+            validation.timelineText ?: run {
+                onInvalid(validation.invalidLines)
                 return null
             }
+        } else session.text
+        val wordLyrics = session.target == LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD
+        val document = if (wordLyrics && mode != EditorMode.TIMELINE) EditableWordByWordDocument.parse(timeline) else null
+        val text = when {
+            document == null -> timeline
+            mode == EditorMode.TEXT -> WordByWordBulkText.lyrics(document)
+            else -> WordByWordBulkText.format(document)
         }
-        val next = session.copy(text = text, bulkEditing = bulkEditing, notice = null, invalidLines = emptyList())
+        fun mapped(offset: Int): Int = when {
+            document == null || !session.bulkEditing -> offset
+            mode == EditorMode.CODES -> WordByWordBulkText.mapOffset(session.text, text, offset, toCodes = true)
+            else -> WordByWordBulkText.mapOffset(text, session.text, offset, toCodes = false)
+        }
+        val start = mapped(session.selectionStart)
+        val next = session.copy(
+            mode = mode, text = text, wordSource = document.takeIf { mode == EditorMode.TEXT },
+            bulkTimes = if (mode == EditorMode.TIMELINE) session.mode == EditorMode.CODES else mode == EditorMode.CODES,
+            selectionStart = start,
+            selectionEnd = if (session.selectionEnd == session.selectionStart) start else mapped(session.selectionEnd),
+            notice = null, invalidLines = emptyList()
+        )
+        bulkValidation = null
         current.value = next
         flush()
         return next
@@ -200,7 +241,9 @@ internal class LyricsEditorSession(
 
     private fun validateBulk(session: EditorSession): BulkValidation {
         if (session.target == LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD) {
-            val (document, invalidLines) = WordByWordBulkText.parse(session.text)
+            val (document, invalidLines) = session.wordSource?.let {
+                WordByWordBulkText.editLyrics(it, session.text)
+            } ?: WordByWordBulkText.parse(session.text)
             return BulkValidation(document?.serialize(), !document?.lines.isNullOrEmpty(), invalidLines)
         }
         val (canSave, invalidLines) = LrcParser.validateForStorage(session.text)
@@ -213,6 +256,8 @@ internal class LyricsEditorSession(
             putString("target", session.target.name)
             putInt("start", session.selectionStart); putInt("end", session.selectionEnd); putInt("scroll", session.scrollY)
             putInt("timelineScroll", session.timelineScrollY)
+            putBoolean("timelineTimes", session.timelineTimes)
+            putBoolean("bulkTimes", session.bulkTimes)
         }
     }
 
@@ -223,7 +268,7 @@ internal class LyricsEditorSession(
         if ((session.finished != null) || (interactions.read("editor") == null)) return
         saveMetadata(session)
         if (session.item.provenance != LyricsStorage.PROVENANCE_PROVIDER_CACHE) {
-            drafts.write(session.id, session.text, session.bulkEditing)
+            drafts.write(session.id, session.text, session.bulkEditing, session.wordSource)
         }
     }
 

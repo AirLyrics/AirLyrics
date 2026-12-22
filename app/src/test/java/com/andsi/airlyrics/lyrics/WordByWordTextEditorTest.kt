@@ -14,6 +14,21 @@ class WordByWordTextEditorTest {
     ), isBackground = true, translatedText = "你好", translatedSegments = listOf(
         WordByWordSegment("你好", 1000, 6000)))
 
+    @Test fun deletingOneRepeatedCharacterKeepsTheOtherCharactersExactTime() {
+        val first = WordByWordSegment("长", 1000, 1510)
+        val second = WordByWordSegment("长", 1640, 1900)
+        val end = WordByWordSegment("🌙", 1850, 2900)
+        val source = WordByWordLine(900, 3200, "长长🌙", listOf(first, second, end), translatedText = "Moon")
+        assertEquals(
+            source.copy(text = "长🌙", segments = listOf(second, end)),
+            WordByWordTextEditor.editPlain(source, "长🌙", 0, 1)
+        )
+        assertEquals(
+            source.copy(text = "长🌙", segments = listOf(first, end)),
+            WordByWordTextEditor.editPlain(source, "长🌙", 1, 1)
+        )
+    }
+
     @Test fun lineTimingAllowsTextEditsAndCanBeReplacedByRealWordTimes() {
         val source = EditableWordByWordDocument.parse(
             """[{"startMs":1000,"endMs":3000,"text":"Hello","lineOnly":true,"tokens":[]}]"""

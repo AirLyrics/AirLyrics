@@ -16,6 +16,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.andsi.airlyrics.R
+import com.andsi.airlyrics.floating.FloatingWindowRuntimeState
 import com.andsi.airlyrics.ui.components.PanelActivation
 import com.andsi.airlyrics.ui.components.panelActivation
 import com.andsi.airlyrics.ui.layout.WindowLayoutSpec
@@ -123,7 +124,15 @@ internal class LyricsEditorBottomSheet(
         origin?.let { viewport.motion?.open(it.activation) }
     }
 
+    private val focusToken = Any()
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        FloatingWindowRuntimeState.setEditorFocused(focusToken, hasFocus)
+    }
+
     override fun onDetachedFromWindow() {
+        FloatingWindowRuntimeState.setEditorFocused(focusToken, false)
         attached = false
         editorBack.remove()
         behavior.removeBottomSheetCallback(dragCallback)

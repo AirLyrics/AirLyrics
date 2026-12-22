@@ -235,6 +235,7 @@ internal class FloatingLyricsWindow(
                 onInsetsApplied()
                 windowView.onApplyWindowInsets(insets)
             }
+            FloatingWindowRuntimeState.attachOverlay(root)
             root.requestApplyInsets()
             onVisibilityChanged(true)
             true
@@ -254,6 +255,7 @@ internal class FloatingLyricsWindow(
         stylePreview = null
         stylePreviewPosted = false
         view?.rootView?.viewTreeObserver?.removeOnPreDrawListener(commitMeasuredSize)
+        view?.rootView?.let(FloatingWindowRuntimeState::detachOverlay)
         view?.rootView?.setOnApplyWindowInsetsListener(null)
         view?.onWindowConfigurationChanged = null
         gestureActive = false
