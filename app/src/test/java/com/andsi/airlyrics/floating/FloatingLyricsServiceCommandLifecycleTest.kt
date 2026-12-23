@@ -188,6 +188,7 @@ class FloatingLyricsServiceCommandLifecycleTest {
         send(service, FloatingServiceCommand.Show)
         val view = requireNotNull(service.lyricsView)
         val settings = application.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
+        settings.edit().putBoolean("interlude_animation_enabled", false).commit()
 
         assertTrue(service.applyCurrentMediaInfo(media().copy(positionMs = 6_999L)))
         service.callbackDispatcher.takeDelivery().invoke()

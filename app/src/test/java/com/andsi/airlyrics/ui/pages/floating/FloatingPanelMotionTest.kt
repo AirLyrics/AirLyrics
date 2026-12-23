@@ -1621,6 +1621,7 @@ class FloatingPanelMotionTest {
 
     @Config(qualifiers = "zh-rCN-w320dp-h640dp-mdpi")
     @Test fun wordAnimationAppearsWhenEnabledAndItsSelectionUpdatesTheSummary() {
+        host.setHideUnsungWords(enabled = false)
         host.setWordByWordAnimationMode(WordByWordAnimationMode.CLASSIC)
         scope.panelOpeners.getValue(FloatingPanelId.WORD_BY_WORD).invoke()
         settle()
