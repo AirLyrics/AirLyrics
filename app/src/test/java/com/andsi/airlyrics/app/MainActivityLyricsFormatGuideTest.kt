@@ -98,6 +98,18 @@ class MainActivityLyricsFormatGuideTest {
     }
 
     @Test
+    @Config(sdk = [34], qualifiers = "ja-rJP-w360dp-h720dp-mdpi")
+    fun japaneseLocaleLoadsBothBundledFormatGuides() = withGuide { _, ttml, body ->
+        fun japaneseGuide(name: String) = body.context.assets.open("help/$name.ja.md")
+            .bufferedReader().use { it.readText().trim() }
+
+        assertEquals(japaneseGuide("lyrics_format"), body.text.toString())
+        assertTrue(ttml.performClick())
+        frames(32)
+        assertEquals(japaneseGuide("lyrics_format_ttml"), body.text.toString())
+    }
+
+    @Test
     @Config(sdk = [34], qualifiers = "en-rUS-w360dp-h720dp-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun formatTabsStretchAcrossTheGapAndReverseWithoutMovingHitTargets() = withGuide { lrc, ttml, body ->
