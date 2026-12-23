@@ -415,6 +415,12 @@ TTML de tiempo por palabra:
     <string name="ui_word_by_word_overwrite_message">Reemplaza las letras palabra por palabra y reconstruye las letras simples</string>
     <string name="ui_overwrite_plain_lyrics_msg">Reemplaza las letras simples actuales</string>
     <string name="ui_status_popups_mute">Ocultar mensajes emergentes de estado</string>
+    <string name="ui_bluetooth_lyrics">Letras por Bluetooth</string>
+    <string name="ui_bluetooth_lyrics_hint">Selecciona Apple Music en la pestaña de medios y activa las letras flotantes. Conecta un solo dispositivo de audio seleccionado a la vez. El título muestra la línea actual y el campo del artista muestra la canción y el artista. Android también puede mostrar la letra en la pantalla de bloqueo o en otros dispositivos.</string>
+    <string name="ui_bluetooth_allow">Permitir acceso a dispositivos vinculados</string>
+    <string name="ui_bluetooth_no_devices">Activa Bluetooth y vincula tu dispositivo de audio.</string>
+    <string name="ui_bluetooth_devices">Enviar letras a estos dispositivos</string>
+    <string name="ui_bluetooth_permission_denied">Permite el acceso a los dispositivos cercanos en los permisos de la aplicación.</string>
     <string name="ui_translation_only">Solo traducción</string>
     <string name="ui_unknown_artist">Artista desconocido</string>
     <string name="ui_unknown_size">Tamaño desconocido</string>

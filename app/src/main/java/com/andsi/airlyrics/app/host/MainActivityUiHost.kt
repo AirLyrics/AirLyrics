@@ -61,12 +61,14 @@ import com.andsi.airlyrics.lyrics.storage.LyricsStorage
 import com.andsi.airlyrics.media.CurrentMediaReader
 import com.andsi.airlyrics.media.MediaArtwork
 import com.andsi.airlyrics.media.MediaSourceStore
+import com.andsi.airlyrics.media.bluetooth.BluetoothLyricsRoutes
 import com.andsi.airlyrics.media.mediaArtwork
 import com.andsi.airlyrics.media.mediaArtworkRefreshKey
 import com.andsi.airlyrics.media.resolveMediaSongMetadata
 import com.andsi.airlyrics.media.displayText
 import com.andsi.airlyrics.media.toSongIdentity
 import com.andsi.airlyrics.settings.store.AppSettingsStore
+import com.andsi.airlyrics.settings.store.BluetoothLyricsStore
 import com.andsi.airlyrics.settings.store.DisplayScopeStore
 import com.andsi.airlyrics.settings.store.FloatingColorSwatchStore
 import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
@@ -76,6 +78,8 @@ import com.andsi.airlyrics.settings.store.LyricsSettingsStore
 import com.andsi.airlyrics.settings.store.ThemeSettingsStore
 import com.andsi.airlyrics.ui.components.LiveOptionGrid
 import com.andsi.airlyrics.ui.model.AppUpdateUi
+import com.andsi.airlyrics.ui.model.BluetoothLyricsDeviceUiItem
+import com.andsi.airlyrics.ui.model.BluetoothLyricsUiState
 import com.andsi.airlyrics.ui.model.CurrentLyricsUiState
 import com.andsi.airlyrics.ui.model.CurrentMediaUiInfo
 import com.andsi.airlyrics.ui.model.FloatingFocusBubbleHandle
@@ -664,6 +668,23 @@ internal class MainActivityUiHost(
         AppSettingsStore.setStatusPopupsMuted(this, muted)
         if (muted) graph.feedback.dismiss()
     }
+
+    override fun bluetoothLyricsState(): BluetoothLyricsUiState {
+        val enabled = BluetoothLyricsStore.isEnabled(this)
+        val permitted = BluetoothLyricsRoutes.hasPermission(this)
+        val devices = if (enabled && permitted) BluetoothLyricsRoutes.pairedDevices(this) else emptyList()
+        val selected = BluetoothLyricsStore.selectedDevices(this)
+        return BluetoothLyricsUiState(enabled, permitted, devices.map { (address, name) ->
+            BluetoothLyricsDeviceUiItem(address, name, address in selected)
+        })
+    }
+
+    override fun setBluetoothLyricsEnabled(enabled: Boolean) = BluetoothLyricsStore.setEnabled(this, enabled)
+
+    override fun setBluetoothLyricsDevice(address: String, selected: Boolean) =
+        BluetoothLyricsStore.setDeviceSelected(this, address, selected)
+
+    override fun requestBluetoothAccess() = graph.launchers.requestBluetoothAccess()
 
     private var lastLocales = resources.configuration.locales
     private var lastDarkTheme = isDarkTheme()

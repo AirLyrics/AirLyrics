@@ -47,6 +47,23 @@ playback in your music app and check **Notification access**.
 - In **Font**, import, preview, and manage custom fonts, including TTC collections.
 - On supported devices, use **Blur amount** to adjust the window's background blur.
 
+### Bluetooth lyrics for Apple Music
+
+1. Play a song in the official Apple Music app. Select **Apple Music** in **Media** and enable floating lyrics.
+2. Open **Settings > System > Bluetooth lyrics**. On Android 12 or later, allow access to paired devices.
+3. Select the Bluetooth audio devices you want to use. Connect one at a time. If no device is selected,
+   AirLyrics leaves the original song information alone.
+
+The Bluetooth title follows the current line from the selected AirLyrics source. It stays empty before
+the first timestamp and for songs without synced lyrics. The artist field shows the song and artist
+separated by a middle dot. Pausing holds the current line. Turn off Bluetooth lyrics or floating lyrics
+to stop publishing. The setting is off by default.
+
+This feature uses a local media session and a silent audio track without requesting audio focus.
+Android decides which session appears on each display. Some receivers cache titles or substitute
+text for empty titles. Use a single Bluetooth A2DP output. Separate app audio routing and simultaneous
+outputs can prevent correct detection.
+
 ## Lyrics and local files
 
 Manage lyrics in **Settings > Lyrics**. AirLyrics checks imported lyrics first, then the local

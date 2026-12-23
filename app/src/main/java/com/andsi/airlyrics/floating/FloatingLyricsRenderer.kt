@@ -362,6 +362,48 @@ internal class FloatingLyricsRenderer(
         return index
     }
 
+    internal data class BluetoothFrame(val line: String?, val nextDelayMs: Long?)
+
+    // Take one clock sample for both the current line and the deadline. The UI can animate
+    // a preview or interlude, but those animations never schedule Bluetooth text changes.
+    internal fun bluetoothFrame(playbackPositionMs: Long = playbackClock.estimatedPositionMs()): BluetoothFrame {
+        if (access?.isExpired() == true) return BluetoothFrame(null, null)
+        // Keep a negative offset signed until the first deadline. Clamping at zero
+        // would show a zero-time lyric early or schedule a 1 ms retry throughout the intro.
+        val positionMs = adjustedPosition(playbackPositionMs.coerceAtLeast(0L))
+        val index = findCurrentPlainIndex(positionMs)
+        val nextIndex = (LrcParser.findCurrentIndex(currentPlainLines, positionMs) ?: -1) + 1
+        val nextPlain = currentPlainLines.getOrNull(nextIndex)?.timeMs
+        val nextWord = if (index == null && isWordByWordActive()) {
+            currentWordByWordLines.getOrNull((findCurrentWordByWordIndex(positionMs) ?: -1) + 1)?.startMs
+        } else null
+        val nextTimestamp = listOfNotNull(nextPlain, nextWord).minOrNull()
+        return BluetoothFrame(
+            line = currentBluetoothLyricAt(positionMs, index),
+            nextDelayMs = nextTimestamp?.let { (it - positionMs).coerceAtLeast(1L) }
+        )
+    }
+
+    /** A timed blank clears the title. Null means there is no current lyric to mirror. */
+    private fun currentBluetoothLyricAt(positionMs: Long, index: Int?): String? {
+        if (index != null) {
+            val line = currentPlainLines[index]
+            if (line.isMetadata) return null
+            if (!line.hasTimedLyricText()) return ""
+
+            // Use the primary text even when the overlay puts the translation first.
+            val rendered = LyricsDisplayPolicy.render(
+                contentModeProvider(), line.text, line.translation, scriptPreferenceProvider()
+            )
+            return rendered.primary.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
+        }
+
+        // The overlay can preview a future line. Bluetooth waits for its actual start.
+        val wordIndex = findCurrentWordByWordIndex(positionMs) ?: return null
+        if (!isWordByWordActive() || contentModeProvider() == LyricsContentDisplayMode.TRANSLATION_ONLY) return null
+        return wordByWordOriginalText(currentWordByWordLines[wordIndex]).takeIf { it.isNotBlank() }
+    }
+
     private fun renderPrimaryAtCurrentPosition(): CharSequence {
         val positionMs = getEstimatedPositionMs()
         val currentIndex = findCurrentPlainIndex(positionMs)
@@ -861,12 +903,13 @@ internal class FloatingLyricsRenderer(
 
     private fun CharSequence.isNotBlankText(): Boolean = toString().isNotBlank()
 
-    fun getEstimatedPositionMs(): Long {
-        val positionMs = playbackClock.estimatedPositionMs()
+    fun getEstimatedPositionMs(): Long = adjustedPosition(playbackClock.estimatedPositionMs()).coerceAtLeast(0L)
+
+    private fun adjustedPosition(positionMs: Long): Long {
         return if (lyricsOffsetMs > 0L) {
             positionMs.coerceAtMost(Long.MAX_VALUE - lyricsOffsetMs) + lyricsOffsetMs
         } else {
-            (positionMs + lyricsOffsetMs).coerceAtLeast(0L)
+            positionMs + lyricsOffsetMs
         }
     }
 }

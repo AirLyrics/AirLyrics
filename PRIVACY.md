@@ -21,6 +21,7 @@ AirLyrics asks for each of these Android permissions only when a feature needs i
 | Notification access     | Detects current media playback information from local notifications / media sessions |
 | Notifications           | Keeps the foreground floating lyrics service visible to Android                      |
 | Usage access            | Checks whether apps selected in Display scope are visible (Android 10+)               |
+| Nearby devices          | Lists paired devices and checks the Bluetooth audio output for optional Bluetooth lyrics |
 | Internet access         | Searches for lyrics, signs in to Apple Music, and checks for app updates where available |
 | File picker             | Lets the user import or export local lyrics files                                    |
 | Install unknown apps    | Lets supported builds request installation of an update through Android              |
@@ -28,6 +29,13 @@ AirLyrics asks for each of these Android permissions only when a feature needs i
 Notification access is used locally on the device to detect media playback metadata such as the playing app, title, artist, album, playback state, and available media controls. AirLyrics does not upload notification content.
 
 Usage access is optional and used locally only for Display scope. AirLyrics does not read app content or upload usage data.
+
+Bluetooth lyrics is off by default. If enabled, AirLyrics saves the addresses of the devices you
+select in private app storage. It does not scan for nearby devices or upload Bluetooth identifiers.
+While the selected Bluetooth output is active, the current line and track information are published
+as Android media metadata. Other media controls, including a lock screen, watch, or app with
+notification access, may also read this information. Device selection controls when publishing starts
+and stops. Android can share the metadata with more than one display.
 
 ## Local data
 

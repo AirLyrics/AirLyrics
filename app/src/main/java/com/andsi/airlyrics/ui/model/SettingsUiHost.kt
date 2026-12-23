@@ -46,4 +46,20 @@ internal interface SettingsUiHost {
     fun setLanguageMode(mode: String)
     fun areStatusPopupsMuted(): Boolean
     fun setStatusPopupsMuted(muted: Boolean)
+    fun bluetoothLyricsState(): BluetoothLyricsUiState
+    fun setBluetoothLyricsEnabled(enabled: Boolean)
+    fun setBluetoothLyricsDevice(address: String, selected: Boolean)
+    fun requestBluetoothAccess()
 }
+
+internal data class BluetoothLyricsUiState(
+    val enabled: Boolean,
+    val hasPermission: Boolean,
+    val devices: List<BluetoothLyricsDeviceUiItem>,
+)
+
+internal data class BluetoothLyricsDeviceUiItem(
+    val address: String,
+    val name: String,
+    val selected: Boolean,
+)

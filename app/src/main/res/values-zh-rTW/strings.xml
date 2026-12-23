@@ -413,6 +413,12 @@
     <string name="ui_word_by_word_overwrite_message">將取代逐字歌詞，並重新產生一般歌詞</string>
     <string name="ui_overwrite_plain_lyrics_msg">將取代目前的一般歌詞</string>
     <string name="ui_status_popups_mute">隱藏狀態提示</string>
+    <string name="ui_bluetooth_lyrics">藍牙歌詞</string>
+    <string name="ui_bluetooth_lyrics_hint">在「媒體」中選擇 Apple Music 並開啟懸浮歌詞。每次僅連接一台已選的音訊裝置。歌名欄顯示目前的歌詞，歌手欄顯示「歌名・歌手」。Android 也可能在鎖定畫面或其他裝置上顯示歌詞。</string>
+    <string name="ui_bluetooth_allow">允許存取已配對的裝置</string>
+    <string name="ui_bluetooth_no_devices">請開啟藍牙並配對音訊裝置。</string>
+    <string name="ui_bluetooth_devices">選擇要接收歌詞的裝置</string>
+    <string name="ui_bluetooth_permission_denied">請在應用程式權限中允許存取附近的裝置。</string>
     <string name="ui_translation_only">僅翻譯</string>
     <string name="ui_unknown_artist">未知歌手</string>
     <string name="ui_unknown_size">未知大小</string>

@@ -418,6 +418,12 @@ Word-timed TTML:
     <string name="ui_word_by_word_overwrite_message">Replaces word-by-word lyrics and rebuilds plain lyrics</string>
     <string name="ui_overwrite_plain_lyrics_msg">Replaces the current plain lyrics</string>
     <string name="ui_status_popups_mute">Hide status pop-ups</string>
+    <string name="ui_bluetooth_lyrics">Bluetooth lyrics</string>
+    <string name="ui_bluetooth_lyrics_hint">Select Apple Music on the Media tab and turn on floating lyrics. Connect one selected audio device at a time. The title shows the current line and the artist field shows the song and artist. Android may also show lyrics on your lock screen or other devices.</string>
+    <string name="ui_bluetooth_allow">Allow access to paired devices</string>
+    <string name="ui_bluetooth_no_devices">Pair your audio device and turn on Bluetooth.</string>
+    <string name="ui_bluetooth_devices">Send lyrics to these devices</string>
+    <string name="ui_bluetooth_permission_denied">Allow Nearby devices in the app permissions to choose a Bluetooth device.</string>
     <string name="ui_translation_only">Translation only</string>
     <string name="ui_unknown_artist">Unknown artist</string>
     <string name="ui_unknown_size">Unknown size</string>

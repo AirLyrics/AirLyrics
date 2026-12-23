@@ -435,6 +435,53 @@ class FloatingLyricsServiceLatestMediaTest {
         }
     }
 
+    @Suppress("UsePropertyAccessSyntax")
+    @Test
+    fun restoringPausedWindowKeepsNewerSongReadDuringSkippedTrackUpdate() {
+        FloatingLyricsStyleStore.setAutoHideWhenPaused(context, true)
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, false)
+        saveLocalPlainLyrics(OLD_TITLE, "[00:00.00]old lyrics")
+        saveLocalPlainLyrics(NEW_TITLE, "[00:00.00]new lyrics")
+        val manager = shadowOf(context.getSystemService(MediaSessionManager::class.java))
+        val session = MediaSession(context, "resume-after-skip")
+        val player = MediaController(context, session.sessionToken)
+        val input = shadowOf(player)
+        input.setPackageName(SOURCE_PACKAGE)
+        fun select(title: String, playing: Boolean) {
+            input.setMetadata(MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, ARTIST)
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, DURATION_MS)
+                .build())
+            val state = if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+            input.setPlaybackState(PlaybackState.Builder().setState(state, 1_000L, if (playing) 1f else 0f).build())
+        }
+        try {
+            select(OLD_TITLE, playing = false)
+            manager.addController(player)
+            val service = Robolectric.buildService(QueuedLookupFloatingLyricsService::class.java)
+                .create().also { serviceController = it }.get()
+            assertTrue(service.showLyrics(manual = true))
+            service.callbackDispatcher.takeDelivery()()
+            ShadowLooper.idleMainLooper(AUTO_HIDE_WHEN_PAUSED_DELAY_MS, TimeUnit.MILLISECONDS)
+            assertFalse(service.windowController.isVisible)
+
+            // The queued update restores the window, which polls the player after the second skip.
+            select("Skipped track", playing = true)
+            val skipped = requireNotNull(CurrentMediaReader.currentMediaFromController(player))
+            select(NEW_TITLE, playing = true)
+            assertTrue(service.applyCurrentMediaInfo(skipped))
+            assertTrue(service.windowController.isVisible)
+            assertEquals(NEW_TITLE, service.currentMedia.title)
+            assertEquals(service.currentMedia.playbackLyricsKey(), service.lastPlaybackLyricsKey)
+            service.callbackDispatcher.takeDelivery()()
+            assertEquals("new lyrics", requireNotNull(service.lyricsView).text.toString())
+        } finally {
+            manager.clearControllers()
+            session.release()
+        }
+    }
+
     @Test
     fun lyricsChanged_visibleServiceReloadsSameSongAndIgnoresDifferentSong() {
         saveLocalPlainLyrics(OLD_TITLE, "[00:01.00]initial lyrics")

@@ -34,6 +34,7 @@ internal fun createSystemSettingsPage(activity: MainUiHost, animateChildren: Boo
 
     container.addView(languageChoiceCard(activity))
     container.addView(statusPopupsMuteCard(activity))
+    container.addView(bluetoothLyricsCard(activity))
 
     container.addView(systemPermissionCard())
 

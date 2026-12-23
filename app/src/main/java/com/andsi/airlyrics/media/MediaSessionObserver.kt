@@ -61,7 +61,7 @@ internal class MediaSessionObserver(
         runCatching {
             val sessions = activeSessions
                 ?: mediaSessionManager.getActiveSessions(notificationListenerComponent)
-            updateObservedControllers(sessions)
+            updateObservedControllers(CurrentMediaReader.inputControllers(appContext, sessions))
         }.onFailure { e ->
             listener.onObservationError("Failed to refresh media sessions", e)
         }
@@ -103,6 +103,10 @@ internal class MediaSessionObserver(
             }
 
             override fun onPlaybackStateChanged(state: PlaybackState?) {
+                publishBestControllers()
+            }
+
+            override fun onAudioInfoChanged(info: MediaController.PlaybackInfo) {
                 publishBestControllers()
             }
 

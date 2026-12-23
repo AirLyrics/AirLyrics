@@ -80,6 +80,8 @@ open class FloatingLyricsService : Service() {
         interludeSettingsProvider = { LyricsSettingsStore.getInterludeSettings(this) }
     )
     internal val syncHandler = Handler(Looper.getMainLooper())
+    internal var bluetoothLyrics: BluetoothLyricsRelay? = null
+        private set
     internal val lyricsLookupRunner: LyricsLookupRunner by lazy(LazyThreadSafetyMode.NONE) {
         createLyricsLookupRunner()
     }
@@ -220,6 +222,7 @@ open class FloatingLyricsService : Service() {
         }
 
         stylePreviewObservation = FloatingStylePreview.observe(windowController::previewStyle)
+        bluetoothLyrics = BluetoothLyricsRelay(this)
         prepareDisplayScopeStateForServiceStart()
         startForeground(FloatingServiceNotification.NOTIFICATION_ID, FloatingServiceNotification.create(this, currentQuickControlState()))
         networkRetry.start(this)
@@ -236,6 +239,7 @@ open class FloatingLyricsService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         runCatching {
             handleCommand(intent, startId)
+            bluetoothLyrics?.refresh()
         }.onFailure {
             // Keep the overlay's current truth intact for non-window command failures.
             // WindowManager operations already hide/broadcast from FloatingLyricsWindow.
@@ -282,6 +286,8 @@ open class FloatingLyricsService : Service() {
     }
 
     override fun onDestroy() {
+        bluetoothLyrics?.close()
+        bluetoothLyrics = null
         stylePreviewObservation?.close()
         stylePreviewObservation = null
         manualSearchObservation?.close()

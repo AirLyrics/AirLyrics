@@ -41,6 +41,7 @@ internal fun FloatingLyricsService.startSelectedMediaObservation() {
 }
 
 internal fun FloatingLyricsService.stopSelectedMediaObservation() {
+    bluetoothLyrics?.stop()
     syncHandler.removeCallbacks(currentMediaRefreshRunnable)
     cancelRuleFallback()
 }
@@ -84,6 +85,8 @@ internal fun FloatingLyricsService.applyCurrentMediaInfo(media: CurrentMediaInfo
     renderer.setLyricsOffset(LyricsOffsetStore.getOffsetMs(this, media.toSongIdentity(), media.sourcePackage))
     renderer.updateSpicyPlayback()
     reevaluateAutoHide()
+    // Restoring the window can synchronously read and apply a newer player snapshot.
+    if (currentMedia !== media) return true
 
     val playbackLyricsKey = media.playbackLyricsKey()
     if (automaticOnlineLookupSuppressedSong != null &&
@@ -94,6 +97,7 @@ internal fun FloatingLyricsService.applyCurrentMediaInfo(media: CurrentMediaInfo
     val samePlayback = playbackLyricsKey == lastPlaybackLyricsKey
     if (media.isRuleFallback && !samePlayback) {
         awaitRuleMatch(media)
+        bluetoothLyrics?.stop()
         return true
     }
     cancelRuleFallback()
@@ -105,6 +109,7 @@ internal fun FloatingLyricsService.applyCurrentMediaInfo(media: CurrentMediaInfo
         LyricsSettingsStore.getSearchOptions(this).useSpotifyId
     if (samePlayback && !retryWithId) {
         renderer.tick()
+        bluetoothLyrics?.refresh()
         scheduleNextLyricsSync()
         return true
     }
@@ -199,6 +204,7 @@ internal fun FloatingLyricsService.requestNotificationListenerRebind() {
 internal fun FloatingLyricsService.handleMediaSourceLost(sourcePackage: String) {
     if (sourcePackage.isBlank()) return
     if (sourcePackage != selectedSourcePackage) return
+    bluetoothLyrics?.stop()
     cancelRuleFallback()
     if (currentMedia.isEmpty || currentMedia.sourcePackage != sourcePackage) return
 
@@ -213,6 +219,7 @@ internal fun FloatingLyricsService.handleMediaSourceLost(sourcePackage: String) 
 internal fun FloatingLyricsService.syncSelectedMediaSource() {
     val packageName = MediaSourceStore.getSelectedPackage(this)
     if (selectedSourcePackage == packageName) return
+    bluetoothLyrics?.stop()
 
     cancelRuleFallback()
     selectedSourcePackage = packageName

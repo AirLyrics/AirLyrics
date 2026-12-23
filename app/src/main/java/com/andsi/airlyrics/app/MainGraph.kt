@@ -52,6 +52,7 @@ import com.andsi.airlyrics.ui.components.showAirDialog
 import com.andsi.airlyrics.ui.feedback.SnackbarAirFeedback
 import com.andsi.airlyrics.ui.model.MainUiActions
 import com.andsi.airlyrics.ui.model.RefreshState
+import com.andsi.airlyrics.ui.pages.settings.refreshBluetoothLyricsCard
 import com.andsi.airlyrics.ui.navigation.Page
 import com.andsi.airlyrics.ui.navigation.SettingsNavigation
 import com.andsi.airlyrics.ui.navigation.SettingsSubPage
@@ -115,6 +116,10 @@ internal class MainGraph(
         onFloatingFontFileResult = viewModel::importFloatingFont,
         onLyricsDirectorySelected = { uri -> lyricsWorkflow.handleLyricsDirectorySelected(uri) },
         onNotificationPermissionResult = ::handleNotificationPermissionResult,
+        onBluetoothPermissionResult = { granted ->
+            if (!granted) feedback.showError(R.string.ui_bluetooth_permission_denied)
+            uiHost.refreshBluetoothLyricsCard()
+        },
         onBatchLyricsFilesResult = { viewModel.batchLyricsSession(activity.applicationContext).filesSelected(it) },
         onBatchLyricsExportResult = { viewModel.batchLyricsSession(activity.applicationContext).exportDestinationSelected(it) }
     )
@@ -202,6 +207,7 @@ internal class MainGraph(
 
     fun onResume() {
         uiHost.applySystemBarsTheme()
+        uiHost.refreshBluetoothLyricsCard()
         val changes = syncForegroundState()
         if (changes.overlayBecameGranted) {
             restoreDesiredFloatingWindow()

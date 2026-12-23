@@ -402,6 +402,12 @@
     <string name="ui_word_by_word_overwrite_message">単語単位の歌詞を上書きし、通常の歌詞を作り直します</string>
     <string name="ui_overwrite_plain_lyrics_msg">保存されている通常の歌詞を上書きします</string>
     <string name="ui_status_popups_mute">ステータスのポップアップを非表示にする</string>
+    <string name="ui_bluetooth_lyrics">Bluetoothに歌詞を送信</string>
+    <string name="ui_bluetooth_lyrics_hint">「メディア」でApple Musicを選び、歌詞表示をオンにしてください。選んだ機器1台だけで再生中に、曲名欄に歌詞、アーティスト欄に「曲名・アーティスト名」を表示します。Androidの曲情報を使うため、ロック画面や他の機器にも歌詞が表示されることがあります。</string>
+    <string name="ui_bluetooth_allow">ペアリング済みの機器へのアクセスを許可</string>
+    <string name="ui_bluetooth_no_devices">Bluetoothをオンにして、オーディオ機器をペアリングしてください。</string>
+    <string name="ui_bluetooth_devices">歌詞を送る機器を選択</string>
+    <string name="ui_bluetooth_permission_denied">アプリの権限で「付近のデバイス」を許可してください。</string>
     <string name="ui_translation_only">翻訳のみ</string>
     <string name="ui_unknown_artist">不明なアーティスト</string>
     <string name="ui_unknown_size">サイズ不明</string>

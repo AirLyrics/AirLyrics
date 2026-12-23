@@ -100,6 +100,7 @@ internal fun FloatingLyricsService.lyricsSyncIntervalMs(): Long {
 internal fun FloatingLyricsService.applyLyricsOffset(offsetMs: Long) {
     if (renderer.setLyricsOffset(offsetMs)) {
         renderer.refresh()
+        bluetoothLyrics?.refresh()
         scheduleNextLyricsSync()
     }
 }
@@ -173,6 +174,7 @@ internal fun FloatingLyricsService.loadLyricsForSong(
     renderer.show {
         "${getString(R.string.ui_loading)}\n${media.displayText}"
     }
+    bluetoothLyrics?.refresh()
     markLyricsLoading(media.playbackLyricsKey())
 
     lyricsLookupRunner.submit(
@@ -227,12 +229,14 @@ internal fun FloatingLyricsService.applyLyricsResult(
         } else {
             markLyricsUnavailable(media.playbackLyricsKey())
         }
+        bluetoothLyrics?.refresh()
         scheduleNextLyricsSync()
         return
     }
 
     renderer.clear()
     renderer.show { lookupFailureText(result.exceptionOrNull(), media) }
+    bluetoothLyrics?.refresh()
     markLyricsUnavailable(media.playbackLyricsKey())
 }
 
@@ -244,6 +248,7 @@ private fun FloatingLyricsService.showUntimedLyricsStatus(
     renderer.clear()
     renderer.setLyricsAccess(access)
     renderer.show { "${media.displayText}\n${getString(R.string.ui_untimed_lyrics_unavailable)}" }
+    bluetoothLyrics?.refresh()
     markLyricsUnavailable(media.playbackLyricsKey())
 }
 
@@ -282,5 +287,6 @@ internal fun FloatingLyricsService.showManualLyricsSearch(song: SongIdentity) {
         getString(if (mode == LyricsSearchMode.International)
             R.string.ui_searching_international_title else R.string.ui_searching_online_again) + "\n" + currentMedia.displayText
     }
+    bluetoothLyrics?.refresh()
     markLyricsLoading(currentMedia.playbackLyricsKey())
 }
