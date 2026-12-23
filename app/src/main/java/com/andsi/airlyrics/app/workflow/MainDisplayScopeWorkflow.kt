@@ -43,7 +43,7 @@ import com.andsi.airlyrics.ui.theme.colorTextMuted
 import com.andsi.airlyrics.ui.theme.colorTextStrong
 
 internal class MainDisplayScopeWorkflow(
-    private val graph: MainGraph
+    private val graph: MainGraph,
 ) {
     private fun findList(view: View?): ListView? {
         if (view is ListView) return view
@@ -55,18 +55,18 @@ internal class MainDisplayScopeWorkflow(
         val icon: ImageView,
         val label: TextView,
         val packageName: TextView,
-        val toggle: SwitchCompat
+        val toggle: SwitchCompat,
     )
 
     private inner class AppPickerSession(
         private val dialog: Dialog,
         private val adapter: AppChoiceAdapter,
         private val emptyView: TextView,
-        private val loadingView: LyricsLoadingView
+        private val loadingView: LyricsLoadingView,
     ) {
         fun showChoices(
             choices: List<DisplayScopeAppChoice>,
-            pruneMissingSelections: Boolean
+            pruneMissingSelections: Boolean,
         ) {
             if (!dialog.isShowing) return
             loadingView.visibility = View.GONE
@@ -85,7 +85,7 @@ internal class MainDisplayScopeWorkflow(
     private inner class AppPickerScrollShortcutController(
         private val list: ListView,
         private val jumpToTop: View,
-        private val jumpToBottom: View
+        private val jumpToBottom: View,
     ) : AbsListView.OnScrollListener {
         private val shortcutOffset = graph.uiHost.dp(APP_SCROLL_SHORTCUT_OFFSET_DP).toFloat()
         private val hideShortcuts = Runnable { hideAllShortcuts() }
@@ -116,7 +116,7 @@ internal class MainDisplayScopeWorkflow(
             view: AbsListView,
             firstVisibleItem: Int,
             visibleItemCount: Int,
-            totalItemCount: Int
+            totalItemCount: Int,
         ) {
             val firstChildTop = view.getChildAt(0)?.top ?: 0
             if (!hasPreviousPosition) {
@@ -126,9 +126,9 @@ internal class MainDisplayScopeWorkflow(
             }
 
             val movingDown = firstVisibleItem > previousFirstVisibleItem ||
-                firstVisibleItem == previousFirstVisibleItem && firstChildTop < previousFirstChildTop
+                (firstVisibleItem == previousFirstVisibleItem && firstChildTop < previousFirstChildTop)
             val movingUp = firstVisibleItem < previousFirstVisibleItem ||
-                firstVisibleItem == previousFirstVisibleItem && firstChildTop > previousFirstChildTop
+                (firstVisibleItem == previousFirstVisibleItem && firstChildTop > previousFirstChildTop)
             rememberPosition(firstVisibleItem, firstChildTop)
 
             if (totalItemCount <= visibleItemCount) {
@@ -227,7 +227,7 @@ internal class MainDisplayScopeWorkflow(
         graph.activity.lifecycleScope.launch {
             val loaded = graph.viewModel.loadDisplayScopeChoices(graph.activity.applicationContext, newSession).await()
             if (currentDialog?.isShowing == true) session.showChoices(
-                loaded.getOrDefault(emptyList()), pruneMissingSelections = loaded.isSuccess
+                loaded.getOrDefault(emptyList()), pruneMissingSelections = loaded.isSuccess,
             )
         }
     }
@@ -247,7 +247,7 @@ internal class MainDisplayScopeWorkflow(
             headerAction = {
                 selectAll = appPickerHeaderButton(
                     text = getString(R.string.ui_select_all),
-                    onClick = adapter::toggleAll
+                    onClick = adapter::toggleAll,
                 )
                 adapter.onSelectionStateChanged = {
                     if (interactions.read("appPicker") != null) interactions.write("appPicker") {
@@ -268,7 +268,7 @@ internal class MainDisplayScopeWorkflow(
                     setHintTextColor(colorTextMuted)
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
                     ).apply {
                         setMargins(0, dp(AirUiTokens.Space.Xxl), 0, dp(AirUiTokens.Space.Sm))
                     }
@@ -288,15 +288,15 @@ internal class MainDisplayScopeWorkflow(
                         empty,
                         FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        ),
                     )
                     addView(
                         loading,
                         FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        ),
                     )
                 }
                 val list = ListView(this@with).apply {
@@ -310,57 +310,59 @@ internal class MainDisplayScopeWorkflow(
                 }
                 val jumpToTop = appPickerScrollShortcut(
                     rotationDegrees = -90f,
-                    contentDescription = getString(R.string.ui_jump_to_top)
+                    contentDescription = getString(R.string.ui_jump_to_top),
                 )
                 val jumpToBottom = appPickerScrollShortcut(
                     rotationDegrees = 90f,
-                    contentDescription = getString(R.string.ui_jump_to_bottom)
+                    contentDescription = getString(R.string.ui_jump_to_bottom),
                 )
-                addView(FrameLayout(this@with).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        dp(APP_LIST_MAX_HEIGHT_DP),
-                        1f
-                    ).apply {
-                        setMargins(0, dp(AirUiTokens.Space.Sm), 0, 0)
-                    }
-                    addView(
-                        list,
-                        FrameLayout.LayoutParams(
+                addView(
+                    FrameLayout(this@with).apply {
+                        layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                    )
-                    addView(
-                        emptyState,
-                        FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                    )
-                    addView(
-                        jumpToTop,
-                        FrameLayout.LayoutParams(
-                            dp(APP_SCROLL_SHORTCUT_SIZE_DP),
-                            dp(APP_SCROLL_SHORTCUT_SIZE_DP),
-                            Gravity.TOP or Gravity.START
+                            dp(APP_LIST_MAX_HEIGHT_DP),
+                            1f,
                         ).apply {
-                            topMargin = dp(AirUiTokens.Space.Xl)
-                            marginStart = dp(AirUiTokens.Space.Xl)
+                            setMargins(0, dp(AirUiTokens.Space.Sm), 0, 0)
                         }
-                    )
-                    addView(
-                        jumpToBottom,
-                        FrameLayout.LayoutParams(
-                            dp(APP_SCROLL_SHORTCUT_SIZE_DP),
-                            dp(APP_SCROLL_SHORTCUT_SIZE_DP),
-                            Gravity.BOTTOM or Gravity.START
-                        ).apply {
-                            bottomMargin = dp(AirUiTokens.Space.Xl)
-                            marginStart = dp(AirUiTokens.Space.Xl)
-                        }
-                    )
-                })
+                        addView(
+                            list,
+                            FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                            ),
+                        )
+                        addView(
+                            emptyState,
+                            FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                            ),
+                        )
+                        addView(
+                            jumpToTop,
+                            FrameLayout.LayoutParams(
+                                dp(APP_SCROLL_SHORTCUT_SIZE_DP),
+                                dp(APP_SCROLL_SHORTCUT_SIZE_DP),
+                                Gravity.TOP or Gravity.START,
+                            ).apply {
+                                topMargin = dp(AirUiTokens.Space.Xl)
+                                marginStart = dp(AirUiTokens.Space.Xl)
+                            },
+                        )
+                        addView(
+                            jumpToBottom,
+                            FrameLayout.LayoutParams(
+                                dp(APP_SCROLL_SHORTCUT_SIZE_DP),
+                                dp(APP_SCROLL_SHORTCUT_SIZE_DP),
+                                Gravity.BOTTOM or Gravity.START,
+                            ).apply {
+                                bottomMargin = dp(AirUiTokens.Space.Xl)
+                                marginStart = dp(AirUiTokens.Space.Xl)
+                            },
+                        )
+                    },
+                )
                 AppPickerScrollShortcutController(list, jumpToTop, jumpToBottom)
 
                 adapter.filter(search.text.toString())
@@ -377,26 +379,30 @@ internal class MainDisplayScopeWorkflow(
                         }
                     }
                 }
-                list.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                    override fun onViewAttachedToWindow(v: View) = Unit
-                    override fun onViewDetachedFromWindow(v: View) { interactionUi.forgetSnapshot(list) }
-                })
-                search.addTextChangedListener(object : TextWatcher {
-                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                        val query = s?.toString().orEmpty()
-                        adapter.filter(query)
-                        interactions.write("appPicker") { putString("query", query) }
-                    }
-                    override fun afterTextChanged(s: Editable?) = Unit
-                })
+                list.addOnAttachStateChangeListener(
+                    object : View.OnAttachStateChangeListener {
+                        override fun onViewAttachedToWindow(v: View) = Unit
+                        override fun onViewDetachedFromWindow(v: View) { interactionUi.forgetSnapshot(list) }
+                    },
+                )
+                search.addTextChangedListener(
+                    object : TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                            val query = s?.toString().orEmpty()
+                            adapter.filter(query)
+                            interactions.write("appPicker") { putString("query", query) }
+                        }
+                        override fun afterTextChanged(s: Editable?) = Unit
+                    },
+                )
             },
             useOuterScroll = false,
             onUserDismiss = { interactions.remove("appPicker") },
             onPositive = {
                 DisplayScopeStore.setSelectedPackages(this, selected)
                 graph.onDisplayScopeSelectionChanged()
-            }
+            },
         )
         currentDialog = dialog
         AppPickerSession(dialog, adapter, empty, loading)
@@ -404,11 +410,11 @@ internal class MainDisplayScopeWorkflow(
 
     private fun updateSelectAllButton(
         button: TextView,
-        adapter: AppChoiceAdapter
+        adapter: AppChoiceAdapter,
     ) {
         val hasChoices = adapter.hasChoices()
         button.setText(
-            if (adapter.areAllChoicesSelected()) R.string.ui_deselect_all else R.string.ui_select_all
+            if (adapter.areAllChoicesSelected()) R.string.ui_deselect_all else R.string.ui_select_all,
         )
         button.isEnabled = hasChoices
         button.alpha = if (hasChoices) 1f else APP_PICKER_DISABLED_ALPHA
@@ -416,7 +422,7 @@ internal class MainDisplayScopeWorkflow(
 
     private fun appPickerHeaderButton(
         text: String,
-        onClick: () -> Unit
+        onClick: () -> Unit,
     ): TextView = with(graph.uiHost) {
         TextView(this).apply {
             this.text = text
@@ -428,11 +434,11 @@ internal class MainDisplayScopeWorkflow(
                 dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Sm),
                 dp(AirUiTokens.Space.Xl),
                 dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Sm),
-                dp(AirUiTokens.Space.Xl)
+                dp(AirUiTokens.Space.Xl),
             )
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply {
                 marginStart = dp(AirUiTokens.Space.Xl)
             }
@@ -446,12 +452,12 @@ internal class MainDisplayScopeWorkflow(
 
     private fun appPickerScrollShortcut(
         rotationDegrees: Float,
-        contentDescription: String
+        contentDescription: String,
     ): ImageView = with(graph.uiHost) {
         airIconView(
             iconRes = R.drawable.ic_air_arrow_back,
             tint = colorTextStrong,
-            contentDescription = contentDescription
+            contentDescription = contentDescription,
         ).apply {
             drawable?.isAutoMirrored = false
             rotation = rotationDegrees
@@ -476,7 +482,7 @@ internal class MainDisplayScopeWorkflow(
 
     private inner class AppChoiceAdapter(
         choices: List<DisplayScopeAppChoice>,
-        selectedPackages: MutableSet<String>
+        selectedPackages: MutableSet<String>,
     ) : BaseAdapter() {
         var onSelectionStateChanged: (() -> Unit)? = null
 
@@ -500,7 +506,7 @@ internal class MainDisplayScopeWorkflow(
                     selection.setSelected(choice.packageName, selected)
                 },
                 onSelectionStateChanged = ::notifySelectionStateChanged,
-                expandedTexts = expandedTexts
+                expandedTexts = expandedTexts,
             )
             return row
         }
@@ -512,7 +518,7 @@ internal class MainDisplayScopeWorkflow(
 
         fun submitChoices(
             choices: List<DisplayScopeAppChoice>,
-            pruneMissingSelections: Boolean
+            pruneMissingSelections: Boolean,
         ) {
             expandedTexts.retainAll(choices.flatMap { listOf(it.packageName + ":label:" + it.label, it.packageName + ":package") }.toSet())
             selection.submitChoices(choices, pruneMissingSelections)
@@ -549,27 +555,39 @@ internal class MainDisplayScopeWorkflow(
             setPadding(0, dp(AirUiTokens.Space.Lg), 0, dp(AirUiTokens.Space.Lg))
             enableSoftPressFeedback(AirUiTokens.Motion.DefaultPressScale)
 
-            addView(icon.apply {
-                contentDescription = null
-                layoutParams = LinearLayout.LayoutParams(
-                    dp(AirUiTokens.Layout.IconSize + AirUiTokens.Space.Xl),
-                    dp(AirUiTokens.Layout.IconSize + AirUiTokens.Space.Xl)
-                ).apply {
-                    setMargins(0, 0, dp(AirUiTokens.Space.Xl), 0)
-                }
-            })
-            addView(LinearLayout(this@with).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                addView(expandableText(label.apply {
-                    textSize = AirUiTokens.TextSize.Button
-                    setTextColor(colorTextStrong)
-                }))
-                addView(expandableText(packageName.apply {
-                    textSize = AirUiTokens.TextSize.Caption
-                    setTextColor(colorTextMuted)
-                }))
-            })
+            addView(
+                icon.apply {
+                    contentDescription = null
+                    layoutParams = LinearLayout.LayoutParams(
+                        dp(AirUiTokens.Layout.IconSize + AirUiTokens.Space.Xl),
+                        dp(AirUiTokens.Layout.IconSize + AirUiTokens.Space.Xl),
+                    ).apply {
+                        setMargins(0, 0, dp(AirUiTokens.Space.Xl), 0)
+                    }
+                },
+            )
+            addView(
+                LinearLayout(this@with).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    addView(
+                        expandableText(
+                            label.apply {
+                                textSize = AirUiTokens.TextSize.Button
+                                setTextColor(colorTextStrong)
+                            },
+                        ),
+                    )
+                    addView(
+                        expandableText(
+                            packageName.apply {
+                                textSize = AirUiTokens.TextSize.Caption
+                                setTextColor(colorTextMuted)
+                            },
+                        ),
+                    )
+                },
+            )
             addView(toggle)
             tag = AppChoiceRowViews(icon, label, packageName, toggle)
         }
@@ -581,7 +599,7 @@ internal class MainDisplayScopeWorkflow(
         selected: Boolean,
         onSelectedChanged: (Boolean) -> Unit,
         onSelectionStateChanged: () -> Unit,
-        expandedTexts: MutableSet<String>
+        expandedTexts: MutableSet<String>,
     ) {
         val views = row.tag as AppChoiceRowViews
         views.icon.setImageDrawable(choice.icon)

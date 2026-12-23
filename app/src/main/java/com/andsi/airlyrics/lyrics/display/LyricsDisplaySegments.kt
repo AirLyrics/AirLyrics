@@ -44,8 +44,8 @@ internal fun conversionSegments(
                 ChineseText.normalizedForm(
                     convertedSource.substring(
                         boundaryStart,
-                        minOf(boundaryStart + segment.text.length, convertedSource.length)
-                    )
+                        minOf(boundaryStart + segment.text.length, convertedSource.length),
+                    ),
                 )
             else -> ChineseText.normalizedForm(segment.text)
         }

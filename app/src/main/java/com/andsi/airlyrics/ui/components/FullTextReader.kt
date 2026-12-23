@@ -28,15 +28,17 @@ internal fun MainUiHost.showFullText(
     title: String?,
     text: String,
     allowScroll: Boolean = false,
-    source: TextView? = null
+    source: TextView? = null,
 ) {
     if (isAuxiliaryDialogShowing("reader")) return
     val host = this
     rememberReader("reader", title, text, allowScroll)
-    auxiliaryDialogs["reader"] = showAirDialog(title = title, scrollStateKey = "aux.reader.scroll",
-        onUserDismiss = { forgetAuxiliaryDialog("reader") }, body = {
-        addView(FullTextReader(host, text, source, allowScroll))
-    })
+    auxiliaryDialogs["reader"] = showAirDialog(
+        title = title, scrollStateKey = "aux.reader.scroll",
+            onUserDismiss = { forgetAuxiliaryDialog("reader") }, body = {
+            addView(FullTextReader(host, text, source, allowScroll))
+        },
+    )
 }
 
 @SuppressLint("ViewConstructor")
@@ -44,7 +46,7 @@ internal class FullTextReader(
     private val host: MainUiHost,
     text: String,
     private val source: TextView? = null,
-    private val allowScroll: Boolean = false
+    private val allowScroll: Boolean = false,
 ) : LinearLayout(host) {
     private val accessibility = host.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
     private val staticText = TextView(host).apply {
@@ -57,7 +59,7 @@ internal class FullTextReader(
         this.text = text
         textSize = AirUiTokens.TextSize.Body
         setTextColor(host.colorTextStrong)
-        setSingleLine(true)
+        isSingleLine = true
     }
     private val viewport = HorizontalScrollView(host).apply {
         visibility = GONE
@@ -131,11 +133,13 @@ internal class FullTextReader(
             addUpdateListener {
                 if (!motionAllowed()) stopReading() else viewport.scrollTo(it.animatedValue as Int, 0)
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (reading) postDelayed(finish, AirUiTokens.Motion.TextScrollEndHoldMs)
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (reading) postDelayed(finish, AirUiTokens.Motion.TextScrollEndHoldMs)
+                    }
+                },
+            )
             start()
         }
     }

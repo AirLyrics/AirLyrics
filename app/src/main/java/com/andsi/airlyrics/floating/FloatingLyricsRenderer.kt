@@ -149,7 +149,7 @@ internal class FloatingLyricsRenderer(
 
     fun clear() {
         wordAnimationTextCache.clear()
-        (textViewProvider() as? FloatingLyricsTextView)?.updateSpicyPlayback(null, false)
+        (textViewProvider() as? FloatingLyricsTextView)?.updateSpicyPlayback(null, playing = false)
         setLyricsAccess(null)
         clearTimeline()
         currentMessage = null
@@ -184,14 +184,14 @@ internal class FloatingLyricsRenderer(
         lineLrc: String,
         translatedLrc: String? = null,
         wordByWordLines: List<WordByWordLine> = emptyList(),
-        emptyText: String
+        emptyText: String,
     ): ParsedLyricsAvailability = parseAndShow(lineLrc, translatedLrc, wordByWordLines) { emptyText }
 
     internal fun parseAndShow(
         lineLrc: String,
         translatedLrc: String? = null,
         wordByWordLines: List<WordByWordLine> = emptyList(),
-        emptyText: () -> String
+        emptyText: () -> String,
     ): ParsedLyricsAvailability {
         if (expireIfNeeded()) return ParsedLyricsAvailability.EMPTY
         currentPlainLines = LrcParser.parseWithTranslation(lineLrc, translatedLrc)
@@ -295,7 +295,7 @@ internal class FloatingLyricsRenderer(
             InterludeDotsSpan(view, interlude, ::getEstimatedPositionMs) {
                 playbackClock.isPlaying
             },
-            start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
         )
         if (mode == LyricsLineDisplayMode.CURRENT_AND_NEXT ||
             mode == LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT
@@ -320,7 +320,7 @@ internal class FloatingLyricsRenderer(
                 contentMode = contentMode,
                 scriptPreference = scriptPreferenceProvider(),
                 lineMode = LyricsLineDisplayMode.CURRENT_ONLY,
-                noTranslationText = ""
+                noTranslationText = "",
             )
         }
     }
@@ -393,15 +393,17 @@ internal class FloatingLyricsRenderer(
 
     private fun renderPlainTextAtIndex(index: Int): CharSequence {
         if (usesLineEffects()) {
-            return spicyLineText(LineLyricsDisplayFormatter.formatWithTiming(
-                plainLines = currentPlainLines,
-                currentIndex = index,
-                contentMode = contentModeProvider(),
-                scriptPreference = scriptPreferenceProvider(),
-                lineMode = lineModeProvider(),
-                noTranslationText = noTranslationTextProvider(),
-                durationMs = durationMsProvider()
-            ), wordByWordHighlightColorProvider(), animated = usesSpicyLines())
+            return spicyLineText(
+                LineLyricsDisplayFormatter.formatWithTiming(
+                    plainLines = currentPlainLines,
+                    currentIndex = index,
+                    contentMode = contentModeProvider(),
+                    scriptPreference = scriptPreferenceProvider(),
+                    lineMode = lineModeProvider(),
+                    noTranslationText = noTranslationTextProvider(),
+                    durationMs = durationMsProvider(),
+                ), wordByWordHighlightColorProvider(), animated = usesSpicyLines(),
+            )
         }
         return LineLyricsDisplayFormatter.format(
             plainLines = currentPlainLines,
@@ -409,7 +411,7 @@ internal class FloatingLyricsRenderer(
             contentMode = contentModeProvider(),
             scriptPreference = scriptPreferenceProvider(),
             lineMode = lineModeProvider(),
-            noTranslationText = noTranslationTextProvider()
+            noTranslationText = noTranslationTextProvider(),
         )
     }
 
@@ -435,7 +437,7 @@ internal class FloatingLyricsRenderer(
             val wordByWordLine = if (isCurrent) findWordByWordLineForPlainLine(line, positionMs) else null
 
             val rendered = LyricsDisplayPolicy.render(
-                contentMode, original, translation, scriptPreferenceProvider()
+                contentMode, original, translation, scriptPreferenceProvider(),
             )
             val showsTranslationOnly = contentMode == LyricsContentDisplayMode.TRANSLATION_ONLY ||
                 (rendered.secondary == null && rendered.primary != original)
@@ -550,7 +552,7 @@ internal class FloatingLyricsRenderer(
         wordByWordLine: WordByWordLine,
         displayText: String,
         positionMs: Long,
-        displaySegments: List<WordByWordSegment> = wordByWordLine.segments
+        displaySegments: List<WordByWordSegment> = wordByWordLine.segments,
     ): CharSequence {
         val text = displayText.trim()
         if (text.isBlank() || wordByWordLine.isLineOnly) return text
@@ -586,7 +588,7 @@ internal class FloatingLyricsRenderer(
             }
         }
         val progress = wordByWordHighlightProgress(
-            wordByWordLine, text, positionMs, segments, clearAtLineEnd = segments !== displaySegments
+            wordByWordLine, text, positionMs, segments, clearAtLineEnd = segments !== displaySegments,
         )
         val span = SpannableString(text)
         if (progress.completedEnd > 0 || progress.hasActiveCharacter) {
@@ -596,7 +598,7 @@ internal class FloatingLyricsRenderer(
                     ForegroundColorSpan(highlightColor),
                     0,
                     progress.completedEnd.coerceIn(0, text.length),
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
                 )
             }
 
@@ -605,13 +607,13 @@ internal class FloatingLyricsRenderer(
                 val transitioningColor = ColorUtils.blendARGB(
                     baseColor,
                     highlightColor,
-                    progress.activeFraction
+                    progress.activeFraction,
                 )
                 span.setSpan(
                     ForegroundColorSpan(transitioningColor),
                     progress.activeStart.coerceIn(0, text.length),
                     progress.activeEnd.coerceIn(0, text.length),
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
                 )
             }
         }

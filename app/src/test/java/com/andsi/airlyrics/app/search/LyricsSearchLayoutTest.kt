@@ -14,6 +14,8 @@ import android.text.method.LinkMovementMethod
 import android.text.style.URLSpan
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.Animation
 import android.view.animation.AnimationUtils
 import android.view.animation.Transformation
@@ -131,7 +133,7 @@ class LyricsSearchLayoutTest {
             assertEquals(target.title, intent.getStringExtra("search.title"))
             assertTrue(
                 "Search entry should request a custom animation",
-                shadow.pendingTransitionEnterAnimationResourceId > 0
+                shadow.pendingTransitionEnterAnimationResourceId > 0,
             )
             val enter = AnimationUtils.loadAnimation(activity, shadow.pendingTransitionEnterAnimationResourceId)
             assertEquals(190L, enter.computeDurationHint())
@@ -144,7 +146,7 @@ class LyricsSearchLayoutTest {
                 val searchShadow = shadowOf(search)
                 assertTrue(
                     "Closing search should request a custom animation",
-                    searchShadow.pendingTransitionExitAnimationResourceId > 0
+                    searchShadow.pendingTransitionExitAnimationResourceId > 0,
                 )
                 val exit = AnimationUtils.loadAnimation(search, searchShadow.pendingTransitionExitAnimationResourceId)
                 assertEquals(140L, exit.computeDurationHint())
@@ -169,9 +171,11 @@ class LyricsSearchLayoutTest {
     @Test fun previewFollowsPredictiveBackAndCancellationRestoresItsFrame() {
         val source = LyricsSearchSource.LRCLIB
         val song = target.copy(title = "Voyager alternate take")
-        setPreview(source, song, LyricsProviderResult(
-            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
-        ))
+        setPreview(
+            source, song, LyricsProviderResult(
+                providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
+            ),
+        )
         fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
             val activity = controller.get()
             val content = fixture.content(activity)
@@ -199,8 +203,10 @@ class LyricsSearchLayoutTest {
             val origin = IntArray(2).also(content::getLocationOnScreen)
             val firstCenter = minOf(rowBounds.centerY(), headingBounds.centerY()) - origin[1]
             val lastCenter = maxOf(rowBounds.centerY(), headingBounds.centerY()) - origin[1]
-            assertTrue("The one visible title should be between the row and preview",
-                text.top > firstCenter && text.bottom < lastCenter)
+            assertTrue(
+                "The one visible title should be between the row and preview",
+                text.top > firstCenter && text.bottom < lastCenter,
+            )
             assertTrue(preview.isShown)
 
             back.dispatchOnBackCancelled()
@@ -222,9 +228,11 @@ class LyricsSearchLayoutTest {
     @Test fun committingPreviewBackPreservesTheGestureFrameUntilResultsAreLaidOut() {
         val source = LyricsSearchSource.LRCLIB
         val song = target.copy(title = "Voyager alternate take")
-        setPreview(source, song, LyricsProviderResult(
-            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
-        ))
+        setPreview(
+            source, song, LyricsProviderResult(
+                providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
+            ),
+        )
         fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
             val activity = controller.get()
             val content = fixture.content(activity)
@@ -241,8 +249,10 @@ class LyricsSearchLayoutTest {
             fixture.renderPendingState()
             assertFalse(descendants(content).filterIsInstance<LyricsSearchPreviewPanel>().single().isShown)
             val committed = renderPixels(content)
-            assertTrue("Committing the gesture should keep the drawn frame until layout",
-                beforeCommit.contentEquals(committed))
+            assertTrue(
+                "Committing the gesture should keep the drawn frame until layout",
+                beforeCommit.contentEquals(committed),
+            )
 
             fixture.layout(content)
             assertTrue(fixture.row(activity, song.title).isShown)
@@ -254,9 +264,11 @@ class LyricsSearchLayoutTest {
     @Test fun fastLyricsPreviewShowsLyricsWithoutLoadingFeedback() = withPreviewFrameClock {
         val source = LyricsSearchSource.LRCLIB
         val song = target.copy(title = "Voyager alternate take")
-        setPreview(source, song, LyricsProviderResult(
-            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
-        ))
+        setPreview(
+            source, song, LyricsProviderResult(
+                providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
+            ),
+        )
         fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
             val activity = controller.get()
             val content = fixture.content(activity)
@@ -285,9 +297,11 @@ class LyricsSearchLayoutTest {
     @Test fun slowLyricsPreviewShowsLoadingInItsBodyAfterEntryWithoutShiftingTheHeader() = withPreviewFrameClock {
         val source = LyricsSearchSource.LRCLIB
         val song = target.copy(title = "远航之后在海面等到天亮的另一版录音")
-        setPreview(source, song, LyricsProviderResult(
-            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]海面渐渐亮起来",
-        ))
+        setPreview(
+            source, song, LyricsProviderResult(
+                providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]海面渐渐亮起来",
+            ),
+        )
         fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
             val activity = controller.get()
             val content = fixture.content(activity)
@@ -340,9 +354,11 @@ class LyricsSearchLayoutTest {
     @Test fun leavingThePreviewCancelsItsPendingLoadingFeedback() = withPreviewFrameClock {
         val source = LyricsSearchSource.LRCLIB
         val song = target.copy(title = "Voyager alternate take")
-        setPreview(source, song, LyricsProviderResult(
-            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
-        ))
+        setPreview(
+            source, song, LyricsProviderResult(
+                providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
+            ),
+        )
         fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
             val activity = controller.get()
             val content = fixture.content(activity)
@@ -380,13 +396,71 @@ class LyricsSearchLayoutTest {
         return visibleTextViews(view).filter { it.contentDescription == label || it.text == label }
     }
 
+    @Config(sdk = [34], qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun previewRespectsAccessibilityFocusDuringBackNavigation() {
+        val source = LyricsSearchSource.LRCLIB
+        val song = target.copy(title = "Voyager alternate take")
+        setPreview(
+            source, song, LyricsProviderResult(
+                providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
+            ),
+        )
+        fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
+            val activity = controller.get()
+            val content = fixture.content(activity)
+            val accessibility = activity.getSystemService(AccessibilityManager::class.java)
+            // Robolectric exposes both setters with protected getters.
+            @Suppress("UsePropertyAccessSyntax")
+            shadowOf(accessibility).apply {
+                setEnabled(true)
+                setTouchExplorationEnabled(true)
+            }
+            controller.windowFocusChanged(true)
+            submitSearch(activity)
+            assertEquals(View.VISIBLE, content.windowVisibility)
+            val focus = AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS
+            val trigger = fixture.row(activity, song.title)
+            assertTrue(trigger.performAccessibilityAction(focus, null))
+            assertTrue(trigger.createAccessibilityNodeInfo().isAccessibilityFocused)
+            selectRow(activity, song.title)
+            val lyric = visibleTextViews(content).single { it.text.contains("Preview lyric") }
+            assertTrue(lyric.performAccessibilityAction(focus, null))
+            assertTrue("Reader must start on the lyric", lyric.createAccessibilityNodeInfo().isAccessibilityFocused)
+
+            val back = activity.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(0f, 240f, 0f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(64f, 240f, 0.5f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackCancelled()
+            fixture.layout(content)
+            assertEquals(View.VISIBLE, content.windowVisibility)
+            assertTrue(
+                "Cancelling back must keep the reader on the lyric",
+                lyric.createAccessibilityNodeInfo().isAccessibilityFocused,
+            )
+            val preview = descendants(content).filterIsInstance<LyricsSearchPreviewPanel>().single()
+            assertEquals(song.title, ViewCompat.getAccessibilityPaneTitle(preview))
+
+            val button = descendants(content).single { it.contentDescription == activity.getString(R.string.ui_back) }
+            assertTrue(button.performAccessibilityAction(focus, null))
+            assertTrue(button.performClick())
+            fixture.layout(content)
+            assertTrue(
+                "Closing must respect the reader's current focus",
+                button.createAccessibilityNodeInfo().isAccessibilityFocused,
+            )
+        }
+    }
+
     @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
     @Test fun closingPreviewReturnsInputFocusToItsCandidate() {
         val source = LyricsSearchSource.LRCLIB
         val song = target.copy(title = "Voyager alternate take")
-        setPreview(source, song, LyricsProviderResult(
-            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
-        ))
+        setPreview(
+            source, song, LyricsProviderResult(
+                providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric",
+            ),
+        )
         fixture.launch(listOf(source), fixture.intent(target)).use { controller ->
             val activity = controller.get()
             val content = fixture.content(activity)
@@ -414,9 +488,11 @@ class LyricsSearchLayoutTest {
         }
         val source = LyricsSearchSource.LRCLIB
         val song = target.copy(title = "远航之后在海面等到天亮的另一版录音")
-        setPreview(source, song, LyricsProviderResult(
-            providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]海面渐渐亮起来",
-        ))
+        setPreview(
+            source, song, LyricsProviderResult(
+                providerId = source.key, providerName = "LRCLIB", lineLrc = "[00:01.000]海面渐渐亮起来",
+            ),
+        )
         ThemeSettingsStore.setDark(app, enabled = true)
         durationScale(1f)
         try {
@@ -435,8 +511,10 @@ class LyricsSearchLayoutTest {
                 val frame = renderPixels(content, "zh-dark-fade-to-results")
                 assertFalse(opened.contentEquals(frame))
                 val background = results[0]
-                assertTrue("The preview is gone before the results fade in at their resting positions",
-                    frame.indices.all { i -> results[i] != background || frame[i] == background })
+                assertTrue(
+                    "The preview is gone before the results fade in at their resting positions",
+                    frame.indices.all { i -> results[i] != background || frame[i] == background },
+                )
                 back.dispatchOnBackCancelled()
                 fixture.layout(content, width = 320)
                 assertArrayEquals(opened, renderPixels(content))
@@ -528,8 +606,10 @@ class LyricsSearchLayoutTest {
                 val picker = descendants(sheet.requireDialog().window!!.decorView)
                 val name = activity.localizedLyricsProviderName(source.key)
                 assertTrue(picker.single { it.contentDescription == name }.performClick())
-                assertTrue(picker.filterIsInstance<MaterialButton>()
-                    .single { it.text == activity.getString(R.string.ui_apply) }.performClick())
+                assertTrue(
+                    picker.filterIsInstance<MaterialButton>()
+                    .single { it.text == activity.getString(R.string.ui_apply) }.performClick(),
+                )
                 fixture.renderPendingState()
                 fixture.layoutFrame(content, height = 775, width = 1240)
             }
@@ -541,8 +621,10 @@ class LyricsSearchLayoutTest {
             assertTrue(removed.isAttachedToWindow)
             assertTrue(removed.alpha > 0f && removed.alpha < 1f)
             val removal = renderPixels(tabs, "source-removal-frame")
-            assertTrue("The indicator must stay at the bottom during removal",
-                removal.takeLast(tabs.width).any { it != removal.last() })
+            assertTrue(
+                "The indicator must stay at the bottom during removal",
+                removal.takeLast(tabs.width).any { it != removal.last() },
+            )
             frames(2)
             assertSame("The retained source must keep its label", label, tabs.getTabAt(0)?.customView)
             assertTrue(label.isShown)
@@ -591,8 +673,10 @@ class LyricsSearchLayoutTest {
                 val picker = descendants(fixture.showSources(activity).requireDialog().window!!.decorView)
                 val name = activity.localizedLyricsProviderName(sources.last().key)
                 assertTrue(picker.single { it.contentDescription == name }.performClick())
-                assertTrue(picker.filterIsInstance<MaterialButton>()
-                    .single { it.text == activity.getString(R.string.ui_apply) }.performClick())
+                assertTrue(
+                    picker.filterIsInstance<MaterialButton>()
+                    .single { it.text == activity.getString(R.string.ui_apply) }.performClick(),
+                )
                 fixture.renderPendingState()
                 fixture.layoutFrame(content, width = 320)
             }
@@ -627,7 +711,7 @@ class LyricsSearchLayoutTest {
             LyricsCandidate(lrclib, index.toString(), target.copy(title = "Match $index"), 1.0)
         }
         fixture.access.fetchResult = ManualLyricsFetchResult.Available(
-            LyricsProviderResult(providerId = lrclib.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric")
+            LyricsProviderResult(providerId = lrclib.key, providerName = "LRCLIB", lineLrc = "[00:01.000]Preview lyric"),
         )
         fixture.launch(listOf(netease, lrclib), fixture.intent(target)).use { controller ->
             val activity = controller.get()
@@ -676,8 +760,10 @@ class LyricsSearchLayoutTest {
                 assertEquals(top, restoredRow.top)
                 appBar(root).setExpanded(true, false)
                 fixture.layout(root, height, width)
-                assertEquals(query, descendants(root).filterIsInstance<EditText>()
-                    .filter { it.isShown }.map { it.text.toString() })
+                assertEquals(
+                    query, descendants(root).filterIsInstance<EditText>()
+                    .filter { it.isShown }.map { it.text.toString() },
+                )
                 appBar(root).setExpanded(false, false)
                 fixture.layout(root, height, width)
             }
@@ -735,8 +821,10 @@ class LyricsSearchLayoutTest {
                 it.contentDescription == activity.localizedLyricsProviderName(spicy.key)
             }
             assertTrue(sourceChoice.performClick())
-            assertTrue(picker.filterIsInstance<MaterialButton>()
-                .single { it.text == activity.getString(R.string.ui_apply) }.performClick())
+            assertTrue(
+                picker.filterIsInstance<MaterialButton>()
+                .single { it.text == activity.getString(R.string.ui_apply) }.performClick(),
+            )
 
             for (height in listOf(1000, 300, 180, 1000)) {
                 fixture.layout(content, height)
@@ -781,9 +869,11 @@ class LyricsSearchLayoutTest {
                 val visibleTexts = visibleTextViews(content).map { it.text.toString() }
                 assertTrue(visibleTexts.contains(song.title))
                 assertTrue(visibleTexts.any { song.artist in it && spotifyId in it })
-                assertEquals(1, visibleTextViews(content).count {
-                    it.contentDescription == activity.getString(R.string.search_id_match)
-                })
+                assertEquals(
+                    1, visibleTextViews(content).count {
+                        it.contentDescription == activity.getString(R.string.search_id_match)
+                    },
+                )
             }
         } finally {
             ThemeSettingsStore.setDark(app, enabled = dark)
@@ -839,10 +929,12 @@ class LyricsSearchLayoutTest {
         val source = LyricsSearchSource.UNISON
         val song = target.copy(title = "Unison candidate")
         val keyId = "0123456789abcdef".repeat(4)
-        setPreview(source, song, LyricsProviderResult(
-            "unison", "Unison", "[00:01.00]A line",
-            unisonOrigin = UnisonLyricsOrigin(42L, "testVideoId", keyId, "Contributor"),
-        ))
+        setPreview(
+            source, song, LyricsProviderResult(
+                "unison", "Unison", "[00:01.00]A line",
+                unisonOrigin = UnisonLyricsOrigin(42L, "testVideoId", keyId, "Contributor"),
+            ),
+        )
 
         fixture.launch(emptyList(), fixture.intent(target)).use { controller ->
             val activity = controller.get()
@@ -850,8 +942,10 @@ class LyricsSearchLayoutTest {
             val picker = descendants(sheet.requireDialog().window!!.decorView)
             val choice = picker.single { it.contentDescription == activity.getString(R.string.provider_unison) }
             assertTrue(choice.performClick())
-            assertTrue(picker.filterIsInstance<MaterialButton>()
-                .single { it.text == activity.getString(R.string.ui_apply) }.performClick())
+            assertTrue(
+                picker.filterIsInstance<MaterialButton>()
+                .single { it.text == activity.getString(R.string.ui_apply) }.performClick(),
+            )
             assertTrue(LyricsSettingsStore.getLyricsSearchSources(activity).isEmpty())
 
             submitSearch(activity, width = 320)
@@ -1135,7 +1229,7 @@ class LyricsSearchLayoutTest {
             val provider = activity.localizedLyricsProviderName(supplier.key)
             assertEquals(
                 listOf(recording.song.title, "$provider · ${recording.song.artist}"),
-                visibleTextViews(recordingRow).map { it.text.toString() }.filter { it.isNotBlank() }
+                visibleTextViews(recordingRow).map { it.text.toString() }.filter { it.isNotBlank() },
             )
             assertEquals(1, catalogueTexts.count { it.text.toString() == activity.getString(R.string.search_more_songs) })
 

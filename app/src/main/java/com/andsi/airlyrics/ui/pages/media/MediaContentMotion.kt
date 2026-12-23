@@ -93,14 +93,16 @@ internal class MediaStatusMotion(
                     view.setTextColor(colors.evaluate(colorAmount, oldForeground, newForeground) as Int)
                 }
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator === animation) {
-                        animator = null
-                        applyFinal()
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (animator === animation) {
+                            animator = null
+                            applyFinal()
+                        }
                     }
-                }
-            })
+                },
+            )
         }
         animator = running
         running.start()
@@ -154,7 +156,7 @@ internal class MediaArtworkMotionState {
     fun lastArtwork(): Pair<String, Bitmap>? = lastPresentedKey?.let { key ->
         lastPresentedBitmap?.let { key to it }
     }
-    fun decoded(key: String): Bitmap? = decodedUris.get(key)
+    fun decoded(key: String): Bitmap? = decodedUris[key]
     fun cache(key: String, bitmap: Bitmap) { decodedUris.put(key, bitmap) }
     fun hardwareKey(bitmap: Bitmap): String? = hardwareKeys[bitmap]
     fun cacheHardwareKey(bitmap: Bitmap, key: String) { hardwareKeys[bitmap] = key }
@@ -163,7 +165,7 @@ internal class MediaArtworkMotionState {
 @SuppressLint("ViewConstructor")
 internal class MediaArtworkSwap(
     private val host: MainUiHost,
-    private val motionState: MediaArtworkMotionState = MediaArtworkMotionState()
+    private val motionState: MediaArtworkMotionState = MediaArtworkMotionState(),
 ) : FrameLayout(host) {
     private val compactSize = host.dp(72)
     private val maxSize = host.dp(112)
@@ -308,7 +310,7 @@ internal class MediaArtworkSwap(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         layoutParams = LayoutParams(
             LayoutParams.MATCH_PARENT,
-            LayoutParams.MATCH_PARENT
+            LayoutParams.MATCH_PARENT,
         )
     }
 
@@ -378,11 +380,13 @@ internal class MediaArtworkSwap(
                 next.alpha = fade
                 old?.alpha = 1f - fade
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator === animation) completeTransition()
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (animator === animation) completeTransition()
+                    }
+                },
+            )
         }
         animator = running
         running.start()

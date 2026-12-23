@@ -19,11 +19,11 @@ class FloatingWindowStateBroadcastTest {
         val state = FloatingWindowStateBroadcast.State(
             visible = true,
             locked = false,
-            clickThrough = true
+            clickThrough = true,
         )
 
         val decoded = FloatingWindowStateBroadcast.readState(
-            FloatingWindowStateBroadcast.windowVisibilityChangedIntent(context, state)
+            FloatingWindowStateBroadcast.windowVisibilityChangedIntent(context, state),
         )
 
         assertEquals(state, decoded)
@@ -34,11 +34,11 @@ class FloatingWindowStateBroadcastTest {
         val state = FloatingWindowStateBroadcast.State(
             visible = false,
             locked = true,
-            clickThrough = false
+            clickThrough = false,
         )
 
         val decoded = FloatingWindowStateBroadcast.readState(
-            FloatingWindowStateBroadcast.quickControlChangedIntent(context, state)
+            FloatingWindowStateBroadcast.quickControlChangedIntent(context, state),
         )
 
         assertEquals(state, decoded)
@@ -51,8 +51,8 @@ class FloatingWindowStateBroadcastTest {
             FloatingWindowStateBroadcast.State(
                 visible = true,
                 locked = true,
-                clickThrough = false
-            )
+                clickThrough = false,
+            ),
         )
         val missingPayload = Intent(validIntent.action)
 

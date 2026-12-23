@@ -8,7 +8,7 @@ internal fun loadDisplayScopeChoices(context: Context): List<DisplayScopeAppChoi
     val packageManager = context.packageManager
     val intents = listOf(
         Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
-        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
     )
     return intents
         .asSequence()
@@ -26,7 +26,7 @@ internal fun loadDisplayScopeChoices(context: Context): List<DisplayScopeAppChoi
             DisplayScopeAppChoice(
                 packageName = packageName,
                 label = label,
-                icon = runCatching { resolveInfo.loadIcon(packageManager) }.getOrNull()
+                icon = runCatching { resolveInfo.loadIcon(packageManager) }.getOrNull(),
             )
         }
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, DisplayScopeAppChoice::label))

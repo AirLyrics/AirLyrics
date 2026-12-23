@@ -5,7 +5,7 @@ class LyricsLookupException(
     val providerName: String,
     val errorType: LyricsLookupErrorType,
     val detailMessage: String,
-    cause: Throwable? = null
+    cause: Throwable? = null,
 ) : Exception(detailMessage, cause)
 
 internal fun Throwable.isLyricsNetworkFailure(): Boolean = when (this) {

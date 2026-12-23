@@ -27,11 +27,11 @@ internal data class AppearanceFrame(
         return AppearanceFrame(
             palette.interpolate(to.palette, t),
             ColorUtils.blendARGB(accentText, to.accentText, t),
-            darkFraction + (to.darkFraction - darkFraction) * t,
-            solidButtonFraction + (to.solidButtonFraction - solidButtonFraction) * t,
+            darkFraction + ((to.darkFraction - darkFraction) * t),
+            solidButtonFraction + ((to.solidButtonFraction - solidButtonFraction) * t),
             (accentSelection.keys + to.accentSelection.keys).associateWith { accent ->
                 val from = accentSelectionFraction(accent)
-                from + (to.accentSelectionFraction(accent) - from) * t
+                from + ((to.accentSelectionFraction(accent) - from) * t)
             },
         )
     }
@@ -96,13 +96,15 @@ internal class AppearanceTransition(private val host: MainUiHost) {
                 frame = from.interpolate(target, it.animatedValue as Float)
                 refresh()
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    animator = null
-                    frame = target
-                    refresh()
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        animator = null
+                        frame = target
+                        refresh()
+                    }
+                },
+            )
             start()
         }
     }

@@ -28,7 +28,7 @@ class MainActivityNavigationInstrumentedTest {
                     R.string.ui_overlay,
                     R.string.ui_notif_access,
                     R.string.ui_notify,
-                    R.string.ui_usage_access
+                    R.string.ui_usage_access,
                 ).forEach { titleRes ->
                     val title = activity.getString(titleRes)
                     val entry = root.findTextView(title)?.clickableAncestor()
@@ -49,7 +49,7 @@ class MainActivityNavigationInstrumentedTest {
 
     private fun clickText(
         scenario: ActivityScenario<MainActivity>,
-        @StringRes textRes: Int
+        @StringRes textRes: Int,
     ) {
         scenario.onActivity { activity ->
             val text = activity.getString(textRes)

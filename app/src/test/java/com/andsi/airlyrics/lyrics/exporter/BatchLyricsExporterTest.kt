@@ -42,8 +42,12 @@ class BatchLyricsExporterTest {
 
     @Test fun safeUniqueFilenamesAndIdentitySurviveEditingAndReimport() {
         for (title in listOf("../Song:Live", "../Song/Live")) {
-            assertTrue(seedPlainLyrics(context, title, "Artist/Name", 180_000,
-                "[00:01.00]old"))
+            assertTrue(
+                seedPlainLyrics(
+                    context, title, "Artist/Name", 180_000,
+                    "[00:01.00]old",
+                ),
+            )
         }
         val items = LyricsStorage.listAllLyrics(context)
         val result = export(items)
@@ -61,9 +65,11 @@ class BatchLyricsExporterTest {
                 parsed.document
             }
         }
-        val matches = BatchLyricsMatcher.match(documents.map { it.matchInfo }, items.map {
-            BatchLyricsMatcher.Target(it.indexKey, SongIdentity(it.title, it.artist, it.album, it.durationMs))
-        })
+        val matches = BatchLyricsMatcher.match(
+            documents.map { it.matchInfo }, items.map {
+                BatchLyricsMatcher.Target(it.indexKey, SongIdentity(it.title, it.artist, it.album, it.durationMs))
+            },
+        )
         assertEquals(items.map { it.indexKey }.toSet(), matches.map { it.target?.key }.toSet())
         assertTrue(LyricsStorage.listAllLyrics(context) == items)
         assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("lyrics-export-") })
@@ -128,13 +134,16 @@ class BatchLyricsExporterTest {
 
     @Test fun destinationFailureIsReportedAndStagingFileIsRemoved() {
         assertTrue(seedPlainLyrics(context, "Local", "Artist", 180_000, "[00:01.00]local"))
-        val result = BatchLyricsExporter.export(context, LyricsStorage.listAllLyrics(context),
-            LyricsStorage.getLyricsDirRawPath(context), Uri.fromFile(context.cacheDir))
+        val result = BatchLyricsExporter.export(
+            context, LyricsStorage.listAllLyrics(context),
+            LyricsStorage.getLyricsDirRawPath(context), Uri.fromFile(context.cacheDir),
+        )
         assertTrue(result.writeFailed)
         assertEquals(0, result.exported)
         assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("lyrics-export-") })
     }
 
     private fun export(items: List<LyricsStorage.LocalLyricsItem>) = BatchLyricsExporter.export(
-        context, items, LyricsStorage.getLyricsDirRawPath(context), Uri.fromFile(destination))
+        context, items, LyricsStorage.getLyricsDirRawPath(context), Uri.fromFile(destination),
+    )
 }

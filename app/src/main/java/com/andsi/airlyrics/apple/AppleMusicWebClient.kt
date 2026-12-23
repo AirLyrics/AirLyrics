@@ -56,7 +56,7 @@ object AppleMusicWebClient {
                         "Authorization" to "Bearer $developerToken",
                         "media-user-token" to mediaUserToken,
                     ),
-                    openConnection = openConnection
+                    openConnection = openConnection,
                 )
                 Regex("\"id\"\\s*:\\s*\"([a-z]{2})\"").find(body)?.groupValues?.getOrNull(1)
                     ?: error("Account info has no storefront")
@@ -99,7 +99,7 @@ object AppleMusicWebClient {
                         (target.protocol == "https") &&
                             target.host.equals(initial.host, ignoreCase = true) &&
                             ((target.port == -1) || (target.port == initial.defaultPort)) &&
-                            (target.userInfo == null)
+                            (target.userInfo == null),
                     ) { "Unexpected Apple Music account redirect address" }
                     next = target
                     return@repeat

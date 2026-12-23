@@ -94,7 +94,7 @@ internal class AdaptiveWindowLayout(private val host: MainUiHost, private val co
         val contentHeight = if (rail) availableHeight else availableHeight - navigation.measuredHeight
         content.measure(
             MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(contentHeight, MeasureSpec.EXACTLY)
+            MeasureSpec.makeMeasureSpec(contentHeight, MeasureSpec.EXACTLY),
         )
         setMeasuredDimension(width, height)
     }

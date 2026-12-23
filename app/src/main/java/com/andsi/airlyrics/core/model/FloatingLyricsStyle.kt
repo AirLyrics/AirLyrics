@@ -43,7 +43,7 @@ internal data class FloatingLyricsLayout(
     val rotationDegrees: Int,
 ) {
     val isAxisAligned: Boolean
-        get() = rotationDegrees % 90 == 0
+        get() = (rotationDegrees % 90) == 0
 
     companion object {
         fun width(available: Int, percent: Int): Int =

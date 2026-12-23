@@ -12,6 +12,6 @@ internal interface MainFloatingState {
         desiredVisible: Boolean? = null,
         overlayGranted: Boolean? = null,
         locked: Boolean? = null,
-        clickThrough: Boolean? = null
+        clickThrough: Boolean? = null,
     )
 }

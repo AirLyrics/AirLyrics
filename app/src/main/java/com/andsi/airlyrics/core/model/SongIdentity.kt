@@ -8,7 +8,7 @@ data class SongIdentity(
     val title: String,
     val artist: String,
     val album: String = "",
-    val durationMs: Long
+    val durationMs: Long,
 ) {
     val durationSeconds: Long
         get() = durationMs.toDurationSeconds()
@@ -21,19 +21,19 @@ data class SongIdentity(
         return storageKeyForDurationSeconds(
             title = title,
             artist = artist,
-            durationSeconds = durationSeconds
+            durationSeconds = durationSeconds,
         )
     }
 
     internal fun legacyStorageKeysAtDurationSeconds(
         durationSeconds: Iterable<Long>,
-        currentLocale: Locale
+        currentLocale: Locale,
     ): List<String> {
         val locales = listOf(
             currentLocale,
             Locale.forLanguageTag("tr"),
             Locale.forLanguageTag("az"),
-            Locale.forLanguageTag("lt")
+            Locale.forLanguageTag("lt"),
         )
         return buildList {
             locales.forEach { locale ->
@@ -43,8 +43,8 @@ data class SongIdentity(
                             title = title,
                             artist = artist,
                             durationSeconds = seconds,
-                            locale = locale
-                        )
+                            locale = locale,
+                        ),
                     )
                 }
             }
@@ -73,7 +73,7 @@ data class SongIdentity(
                 title = title,
                 artist = artist,
                 durationSeconds = durationSeconds,
-                locale = Locale.ROOT
+                locale = Locale.ROOT,
             )
         }
 
@@ -81,7 +81,7 @@ data class SongIdentity(
             title: String,
             artist: String,
             durationSeconds: Long,
-            locale: Locale
+            locale: Locale,
         ): String {
             val normalizedDuration = durationSeconds.coerceAtLeast(0L)
             val raw = "${normalizeText(title, locale)}|${normalizeText(artist, locale)}|$normalizedDuration"

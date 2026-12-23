@@ -71,7 +71,7 @@ class BatchLyricsSessionTest {
 
     @Test fun cancelPickerDoesNotReadWriteOrRetainGrants() {
         val f = fixture()
-        assertTrue(f.session.begin(items(), false))
+        assertTrue(f.session.begin(items(), delete = false))
         f.session.filesSelected(emptyList())
         f.scope.testScheduler.advanceUntilIdle()
         assertNull(f.session.state.value)
@@ -98,7 +98,7 @@ class BatchLyricsSessionTest {
     @Test fun unmatchedDocumentNeverWrites() {
         val f = fixture()
         document("Unknown")
-        f.session.begin(items(), false)
+        f.session.begin(items(), delete = false)
         f.session.filesSelected(listOf(uri("Unknown")))
         f.scope.testScheduler.advanceUntilIdle()
         assertEquals(BatchLyricsProblem.NO_MATCH, f.session.state.value!!.rows.single().problem)
@@ -146,7 +146,7 @@ class BatchLyricsSessionTest {
 
     @Test fun busySessionRejectsDismissAndRepeatedConfirm() {
         val f = fixture()
-        f.session.begin(items(), false)
+        f.session.begin(items(), delete = false)
         f.session.filesSelected(listOf(uri("One"), uri("Two")))
         assertEquals(BatchLyricsStage.READING, f.session.state.value!!.stage)
         f.session.dismiss()
@@ -180,7 +180,7 @@ class BatchLyricsSessionTest {
         val f = fixture()
         val local = items().first { it.title == "One" }
         val cache = local.copy(indexKey = "spicy-cache:one", provenance = LyricsStorage.PROVENANCE_PROVIDER_CACHE)
-        f.session.begin(listOf(cache, local), false)
+        f.session.begin(listOf(cache, local), delete = false)
         f.session.filesSelected(listOf(uri("One")))
         f.scope.testScheduler.advanceUntilIdle()
         assertEquals(local, f.session.state.value!!.rows.single().target)
@@ -205,7 +205,7 @@ class BatchLyricsSessionTest {
     }
 
     private fun preview(): Fixture = fixture().also {
-        it.session.begin(items(), false)
+        it.session.begin(items(), delete = false)
         it.session.filesSelected(listOf(uri("One"), uri("Two")))
         it.scope.testScheduler.advanceUntilIdle()
         assertEquals(BatchLyricsStage.PREVIEW, it.session.state.value!!.stage)
@@ -215,24 +215,31 @@ class BatchLyricsSessionTest {
         val dispatcher = StandardTestDispatcher(scope.testScheduler)
         val owner = CoroutineScope(SupervisorJob() + dispatcher)
         val state = MainInteractionState(handle)
-        val session = BatchLyricsSession(context, state, owner, dispatcher,
+        val session = BatchLyricsSession(
+            context, state, owner, dispatcher,
             readDocument = { _, uri -> reads++; documents.getValue(uri) },
             replaceDocument = { ctx, item, doc ->
                 writes++
                 if (item.title == failTitle) LyricsReplacementOps.Result.FAILED
                 else LyricsStorage.replaceSavedLyrics(ctx, item, doc)
-            }, publisher = LyricsChangedPublisher(changes::add), access = access)
+            },
+            publisher = LyricsChangedPublisher(changes::add), access = access,
+        )
         return Fixture(handle, state, scope, session, owner).also(scopes::add)
     }
     private fun items() = LyricsStorage.listAllLyrics(context).filter { it.title != "Untouched" }.map {
-        LocalLyricsUiItem(it.name, it.modifiedTimeMillis, it.sizeBytes, it.title, it.artist, it.album,
+        LocalLyricsUiItem(
+            it.name, it.modifiedTimeMillis, it.sizeBytes, it.title, it.artist, it.album,
             it.durationMs, it.indexKey, it.provenance, it.providerId, it.hasLyricsText, it.hasWordByWordLyrics,
-            it.canDelete, it.displayTitle)
+            it.canDelete, it.displayTitle,
+        )
     }
     private fun uri(title: String) = Uri.parse("content://session/$title.lrc")
     private fun document(title: String, fingerprint: String = title) {
-        documents[uri(title)] = BatchLyricsDocumentReader.Result("$title.lrc",
-            BatchLyricsDocument("$title.lrc", "[00:02.00]new $title", title = title, artist = "Artist"), fingerprint = fingerprint)
+        documents[uri(title)] = BatchLyricsDocumentReader.Result(
+            "$title.lrc",
+            BatchLyricsDocument("$title.lrc", "[00:02.00]new $title", title = title, artist = "Artist"), fingerprint = fingerprint,
+        )
     }
     private fun content(title: String) = LyricsStorage.readLyricsText(context, title, "Artist", 180_000)
     private fun copyHandle(handle: SavedStateHandle) = SavedStateHandle(handle.keys().associateWith { Bundle(handle.get<Bundle>(it)!!) })

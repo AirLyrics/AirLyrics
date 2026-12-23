@@ -8,7 +8,7 @@ import com.andsi.airlyrics.core.model.ThemeAccent
 internal data class AppearancePreferences(
     val isDark: Boolean,
     val accent: ThemeAccent,
-    val buttonStyle: ButtonStyle
+    val buttonStyle: ButtonStyle,
 )
 
 internal interface AppearancePreferencesProvider {
@@ -21,6 +21,6 @@ internal fun Context.appearancePreferences(): AppearancePreferences {
     return AppearancePreferences(
         isDark = nightMode == Configuration.UI_MODE_NIGHT_YES,
         accent = ThemeAccent.DEFAULT,
-        buttonStyle = ButtonStyle.DEFAULT
+        buttonStyle = ButtonStyle.DEFAULT,
     )
 }

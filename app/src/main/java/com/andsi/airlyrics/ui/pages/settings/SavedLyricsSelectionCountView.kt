@@ -16,7 +16,7 @@ import java.text.NumberFormat
 internal class SavedLyricsSelectionCountView(
     context: Context,
     initialCount: Int,
-    private val numberFormat: NumberFormat
+    private val numberFormat: NumberFormat,
 ) : AppCompatTextView(context) {
     var count: Int = initialCount
         private set
@@ -52,15 +52,17 @@ internal class SavedLyricsSelectionCountView(
                 fraction = it.animatedValue as Float
                 invalidate()
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator !== animation) return
-                    animator = null
-                    outgoingText = null
-                    fraction = 1f
-                    invalidate()
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (animator !== animation) return
+                        animator = null
+                        outgoingText = null
+                        fraction = 1f
+                        invalidate()
+                    }
+                },
+            )
         }
         animator = next
         next.start()
@@ -94,7 +96,7 @@ internal class SavedLyricsSelectionCountView(
         value: String,
         baseline: Float,
         incoming: Boolean,
-        originalAlpha: Int
+        originalAlpha: Int,
     ) {
         val glyphs = value.map(Char::toString)
         val widths = glyphs.map { paint.measureText(it) }
@@ -114,8 +116,10 @@ internal class SavedLyricsSelectionCountView(
                 val remaining = if (incoming) 1f - progress else progress
                 val vertical = direction * distance * remaining * if (incoming) 1f else -1f
                 val scale = if (incoming) 1f + 0.07f * remaining else 1f - 0.04f * progress
-                drawSplitGlyph(canvas, glyphs[index], x + widths[index] / 2f,
-                    baseline + vertical, widths[index], scale, split * remaining)
+                drawSplitGlyph(
+                    canvas, glyphs[index], x + widths[index] / 2f,
+                    baseline + vertical, widths[index], scale, split * remaining,
+                )
             }
             x += widths[index]
         }
@@ -128,7 +132,7 @@ internal class SavedLyricsSelectionCountView(
         baseline: Float,
         glyphWidth: Float,
         scale: Float,
-        split: Float
+        split: Float,
     ) {
         canvas.withSave {
             translate(centerX, baseline)
@@ -136,8 +140,10 @@ internal class SavedLyricsSelectionCountView(
             val fm = paint.fontMetrics
             for (half in 0..1) {
                 val topHalf = half == 0
-                withClip(-glyphWidth / 2f - 2f, if (topHalf) fm.top - 2f else 0f,
-                    glyphWidth / 2f + 2f, if (topHalf) 0f else fm.bottom + 2f) {
+                withClip(
+                    -glyphWidth / 2f - 2f, if (topHalf) fm.top - 2f else 0f,
+                    glyphWidth / 2f + 2f, if (topHalf) 0f else fm.bottom + 2f,
+                ) {
                     translate(0f, if (topHalf) -split else split)
                     drawText(glyph, -glyphWidth / 2f, 0f, paint)
                 }

@@ -10,7 +10,7 @@ internal class LyricsSearchHeading(
     context: Context,
     private val back: View,
     private val title: View,
-    private val action: View
+    private val action: View,
 ) : ViewGroup(context) {
     private var stacked = false
     private val gap get() = dp(8)
@@ -27,7 +27,7 @@ internal class LyricsSearchHeading(
         val hasAction = action.visibility != GONE
         if (hasAction) action.measure(atMost((width - gap).coerceAtLeast(0)), unspecified())
         val actionWidth = if (hasAction) action.measuredWidth else 0
-        stacked = hasAction && width - back.measuredWidth - actionWidth - gap < dp(136)
+        stacked = hasAction && (width - back.measuredWidth - actionWidth - gap) < dp(136)
         val titleWidth = (width - back.measuredWidth - if (stacked || !hasAction) 0 else actionWidth + gap)
             .coerceAtLeast(0)
         title.measure(exact(titleWidth), unspecified())

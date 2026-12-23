@@ -140,8 +140,8 @@ object LyricsSettingsStore {
             enabled = preferences.getBoolean(KEY_INTERLUDE_ANIMATION_ENABLED, defaultValue = true),
             minimumIntervalSeconds = preferences.getInt(
                 KEY_INTERLUDE_MINIMUM_INTERVAL_SECONDS,
-                LyricsInterludeSettings.DEFAULT_INTERVAL_SECONDS
-            ).coerceAtLeast(LyricsInterludeSettings.MIN_INTERVAL_SECONDS)
+                LyricsInterludeSettings.DEFAULT_INTERVAL_SECONDS,
+            ).coerceAtLeast(LyricsInterludeSettings.MIN_INTERVAL_SECONDS),
         )
     }
 
@@ -152,7 +152,7 @@ object LyricsSettingsStore {
     internal fun setInterludeMinimumIntervalSeconds(context: Context, seconds: Int) {
         store(context).setInt(
             KEY_INTERLUDE_MINIMUM_INTERVAL_SECONDS,
-            seconds.coerceAtLeast(LyricsInterludeSettings.MIN_INTERVAL_SECONDS)
+            seconds.coerceAtLeast(LyricsInterludeSettings.MIN_INTERVAL_SECONDS),
         )
     }
 

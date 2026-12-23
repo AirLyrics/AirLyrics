@@ -23,17 +23,17 @@ internal sealed interface LyricsDocumentValidation {
 
 internal data class LyricsImportAvailability(
     val plainImportEnabled: Boolean,
-    val wordByWordImportEnabled: Boolean
+    val wordByWordImportEnabled: Boolean,
 )
 
 internal sealed interface LyricsImportOutcome {
     data class ConfirmationRequired(
-        val request: PendingLyricsOverwrite
+        val request: PendingLyricsOverwrite,
     ) : LyricsImportOutcome
 
     data class Finished(
         val result: LyricsStorage.ImportLyricsResult,
-        val importAsWordByWord: Boolean
+        val importAsWordByWord: Boolean,
     ) : LyricsImportOutcome
 }
 
@@ -45,7 +45,7 @@ internal class LyricsController(
     private val lyricsImportGateway: LyricsImportGateway = StorageLyricsImportGateway(),
 ) : LyricsOperations {
     override fun validatePickedDocument(
-        uri: Uri
+        uri: Uri,
     ): LyricsDocumentValidation {
         if (!LyricsImportValidator.isLikelyLyricsDocument(context, uri)) {
             return LyricsDocumentValidation.UnsupportedFormat
@@ -61,18 +61,18 @@ internal class LyricsController(
             context = context,
             title = target.title,
             artist = target.artist,
-            durationMs = target.durationMs
+            durationMs = target.durationMs,
         )
         val hasWordByWordLyrics = LyricsStorage.hasWordByWordLyrics(
             context = context,
             title = target.title,
             artist = target.artist,
-            durationMs = target.durationMs
+            durationMs = target.durationMs,
         )
         return LyricsImportAvailability(
             plainImportEnabled = localInfo?.provenance == LyricsStorage.PROVENANCE_PROVIDER_CACHE || !hasWordByWordLyrics,
             wordByWordImportEnabled = localInfo == null || localInfo.provenance == LyricsStorage.PROVENANCE_PROVIDER_CACHE ||
-                localInfo.provenance == LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK
+                localInfo.provenance == LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK,
         )
     }
 
@@ -80,7 +80,7 @@ internal class LyricsController(
         uri: Uri,
         target: SongIdentity,
         overwrite: Boolean,
-        importAsWordByWord: Boolean
+        importAsWordByWord: Boolean,
     ): LyricsImportOutcome {
         val blockedImportResult = blockedImportResult(target, importAsWordByWord)
         if (blockedImportResult != null) {
@@ -96,8 +96,8 @@ internal class LyricsController(
                         LyricsImportType.WORD_BY_WORD
                     } else {
                         LyricsImportType.PLAIN
-                    }
-                )
+                    },
+                ),
             )
         }
 
@@ -106,14 +106,14 @@ internal class LyricsController(
                 context = context,
                 uri = uri,
                 target = target,
-                overwrite = overwrite
+                overwrite = overwrite,
             )
         } else {
             lyricsImportGateway.importPlainLyrics(
                 context = context,
                 uri = uri,
                 target = target,
-                overwrite = overwrite
+                overwrite = overwrite,
             )
         }
 
@@ -125,7 +125,7 @@ internal class LyricsController(
                 "LyricsController",
                 "Word-by-word lyrics import rollback failed after " +
                     "${result.originalFailureStep} (${result.originalFailureCause}); " +
-                    "failed steps=${result.failedRollbackSteps}"
+                    "failed steps=${result.failedRollbackSteps}",
             )
         }
         return LyricsImportOutcome.Finished(result, importAsWordByWord)
@@ -133,7 +133,7 @@ internal class LyricsController(
 
     override fun deleteLyricsForCurrentMedia(
         media: CurrentMediaInfo,
-        mode: LyricsStorage.DeleteMode
+        mode: LyricsStorage.DeleteMode,
     ): LyricsStorage.DeleteLocalLyricsItemResult {
         val result = LyricsStorage.deleteLocalLyrics(context, media.toSongIdentity(), mode)
         if (result is LyricsStorage.DeleteLocalLyricsItemResult.Deleted) {
@@ -154,7 +154,7 @@ internal class LyricsController(
         val selectedPackage = MediaSourceStore.getSelectedPackage(context)
         val selectedController = CurrentMediaReader.selectedController(
             controllers = mediaControllerProvider.getActiveControllers(),
-            selectedPackage = selectedPackage
+            selectedPackage = selectedPackage,
         )
         return selectedController?.let(CurrentMediaReader::currentMediaFromController)
     }
@@ -166,7 +166,7 @@ internal class LyricsController(
 
     private fun blockedImportResult(
         target: SongIdentity,
-        importAsWordByWord: Boolean
+        importAsWordByWord: Boolean,
     ): LyricsStorage.ImportLyricsResult? {
         if (LyricsStorage.readLyricsTextInfo(context, target.title, target.artist, target.durationMs)?.provenance == LyricsStorage.PROVENANCE_PROVIDER_CACHE) return null
         return if (importAsWordByWord) {
@@ -174,7 +174,7 @@ internal class LyricsController(
                 context = context,
                 title = target.title,
                 artist = target.artist,
-                durationMs = target.durationMs
+                durationMs = target.durationMs,
             )
             if (localInfo != null &&
                 localInfo.provenance != LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK
@@ -188,7 +188,7 @@ internal class LyricsController(
                 context = context,
                 title = target.title,
                 artist = target.artist,
-                durationMs = target.durationMs
+                durationMs = target.durationMs,
             )
         ) {
             LyricsStorage.ImportLyricsResult.WordByWordLyricsAlreadyExists
@@ -199,21 +199,21 @@ internal class LyricsController(
 
     private fun hasLyricsForTarget(
         target: SongIdentity,
-        importAsWordByWord: Boolean
+        importAsWordByWord: Boolean,
     ): Boolean {
         return if (importAsWordByWord) {
             LyricsStorage.hasWordByWordLyrics(
                 context = context,
                 title = target.title,
                 artist = target.artist,
-                durationMs = target.durationMs
+                durationMs = target.durationMs,
             )
         } else {
             LyricsStorage.hasLyricsText(
                 context = context,
                 title = target.title,
                 artist = target.artist,
-                durationMs = target.durationMs
+                durationMs = target.durationMs,
             )
         }
     }

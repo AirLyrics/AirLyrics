@@ -87,7 +87,7 @@ internal class LyricsResultCommitter(context: Context) {
             LyricsStorage.PROVENANCE_MANUAL_IMPORT,
             LyricsStorage.PROVENANCE_MANUAL_EDIT,
             LyricsStorage.PROVENANCE_LEGACY,
-            LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK
+            LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK,
         )
     }
 }

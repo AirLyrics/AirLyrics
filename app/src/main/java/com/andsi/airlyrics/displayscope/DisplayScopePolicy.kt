@@ -8,7 +8,7 @@ internal enum class DisplayScopeBlockReason {
 
 internal data class DisplayScopeDecision(
     val allowsDisplay: Boolean,
-    val blockReason: DisplayScopeBlockReason? = null
+    val blockReason: DisplayScopeBlockReason? = null,
 )
 
 internal object DisplayScopePolicy {
@@ -17,19 +17,19 @@ internal object DisplayScopePolicy {
         usageAccessGranted: Boolean,
         visibilitySnapshotAvailable: Boolean,
         selectedPackages: Set<String>,
-        visiblePackages: Set<String>
+        visiblePackages: Set<String>,
     ): DisplayScopeDecision {
         if (!enabled) return DisplayScopeDecision(allowsDisplay = true)
         if (!usageAccessGranted) {
             return DisplayScopeDecision(
                 allowsDisplay = false,
-                blockReason = DisplayScopeBlockReason.USAGE_ACCESS_REQUIRED
+                blockReason = DisplayScopeBlockReason.USAGE_ACCESS_REQUIRED,
             )
         }
         if (!visibilitySnapshotAvailable) {
             return DisplayScopeDecision(
                 allowsDisplay = false,
-                blockReason = DisplayScopeBlockReason.CHECKING_SELECTED_APPS
+                blockReason = DisplayScopeBlockReason.CHECKING_SELECTED_APPS,
             )
         }
         val selectedAppVisible = selectedPackages.any(visiblePackages::contains)
@@ -38,7 +38,7 @@ internal object DisplayScopePolicy {
         } else {
             DisplayScopeDecision(
                 allowsDisplay = false,
-                blockReason = DisplayScopeBlockReason.WAITING_FOR_SELECTED_APP
+                blockReason = DisplayScopeBlockReason.WAITING_FOR_SELECTED_APP,
             )
         }
     }

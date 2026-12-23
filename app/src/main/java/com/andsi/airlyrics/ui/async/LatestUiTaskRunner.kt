@@ -9,7 +9,7 @@ internal class LatestUiTaskRunner {
     fun <T> submit(
         runtime: MainRuntimeHost,
         load: () -> T,
-        deliver: (T) -> Unit
+        deliver: (T) -> Unit,
     ) {
         val taskGeneration = generation.incrementAndGet()
         val uiGeneration = runtime.currentUiGeneration()

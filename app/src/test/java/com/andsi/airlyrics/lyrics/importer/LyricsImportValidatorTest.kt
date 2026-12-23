@@ -42,7 +42,7 @@ class LyricsImportValidatorTest {
             provider.displayName = displayName
             assertTrue(
                 "$displayName should be accepted",
-                LyricsImportValidator.isLikelyLyricsDocument(context, DOCUMENT_URI)
+                LyricsImportValidator.isLikelyLyricsDocument(context, DOCUMENT_URI),
             )
         }
     }
@@ -59,12 +59,12 @@ class LyricsImportValidatorTest {
             "application/xml; charset=utf-8",
             "text/xml",
             "text/plain",
-            "application/octet-stream"
+            "application/octet-stream",
         ).forEach { mimeType ->
             provider.mimeType = mimeType
             assertTrue(
                 "$mimeType should be accepted",
-                LyricsImportValidator.isLikelyLyricsDocument(context, DOCUMENT_URI)
+                LyricsImportValidator.isLikelyLyricsDocument(context, DOCUMENT_URI),
             )
         }
     }
@@ -88,7 +88,7 @@ class LyricsImportValidatorTest {
             projection: Array<out String>?,
             selection: String?,
             selectionArgs: Array<out String>?,
-            sortOrder: String?
+            sortOrder: String?,
         ): Cursor {
             val columns = (projection ?: arrayOf(OpenableColumns.DISPLAY_NAME)).toList().toTypedArray()
             return MatrixCursor(columns).apply {
@@ -111,14 +111,14 @@ class LyricsImportValidatorTest {
         override fun delete(
             uri: Uri,
             selection: String?,
-            selectionArgs: Array<out String>?
+            selectionArgs: Array<out String>?,
         ): Int = 0
 
         override fun update(
             uri: Uri,
             values: ContentValues?,
             selection: String?,
-            selectionArgs: Array<out String>?
+            selectionArgs: Array<out String>?,
         ): Int = 0
     }
 

@@ -14,7 +14,7 @@ class LatestUiTaskRunnerTest {
         runner.submit(
             runtime = runtime,
             load = { "first" },
-            deliver = delivered::add
+            deliver = delivered::add,
         )
         runtime.runNextIo()
         runtime.runNextMain()
@@ -31,12 +31,12 @@ class LatestUiTaskRunnerTest {
         runner.submit(
             runtime = runtime,
             load = { "older" },
-            deliver = delivered::add
+            deliver = delivered::add,
         )
         runner.submit(
             runtime = runtime,
             load = { "newer" },
-            deliver = delivered::add
+            deliver = delivered::add,
         )
         runtime.runNextIo()
         runtime.runNextIo()

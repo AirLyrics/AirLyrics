@@ -42,7 +42,7 @@ internal enum class MediaRollingRole(val durationMs: Long, val staggerMs: Long, 
 internal class MediaRollingTextSlot(
     host: MainUiHost,
     val textView: TextView,
-    private val role: MediaRollingRole = MediaRollingRole.DETAIL
+    private val role: MediaRollingRole = MediaRollingRole.DETAIL,
 ) : ViewGroup(host) {
     private data class Strip(
         val left: Int,
@@ -50,7 +50,7 @@ internal class MediaRollingTextSlot(
         val right: Int,
         val bottom: Int,
         val delayIndex: Int,
-        val windowBottom: Int = bottom
+        val windowBottom: Int = bottom,
     ) {
         val windowHeight: Int get() = windowBottom - top
     }
@@ -62,7 +62,7 @@ internal class MediaRollingTextSlot(
         val source: Rect,
         val fromX: Float,
         val toX: Float,
-        val top: Float
+        val top: Float,
     )
 
     private val content = host.expandableText(textView)
@@ -86,7 +86,7 @@ internal class MediaRollingTextSlot(
     init {
         layoutParams = LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT,
-            LayoutParams.WRAP_CONTENT
+            LayoutParams.WRAP_CONTENT,
         )
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
@@ -95,7 +95,7 @@ internal class MediaRollingTextSlot(
         text: String,
         delayMs: Long = 0L,
         stablePrefix: String? = null,
-        stableSuffix: String? = null
+        stableSuffix: String? = null,
     ) {
         if (displayedText == text) return
         val canAnimate = ValueAnimator.areAnimatorsEnabled() && isAttachedToWindow &&
@@ -143,7 +143,7 @@ internal class MediaRollingTextSlot(
         heightOverride = oldHeight
         motionMaxDelayMs = maxOf(
             outgoing?.strips?.maxOfOrNull(Strip::delayIndex) ?: 0,
-            incoming?.strips?.maxOfOrNull(Strip::delayIndex) ?: 0
+            incoming?.strips?.maxOfOrNull(Strip::delayIndex) ?: 0,
         ) * role.staggerMs.toFloat()
         motionTimeMs = 0f
         textView.alpha = 0f
@@ -158,11 +158,13 @@ internal class MediaRollingTextSlot(
                 updateHeight(fraction)
                 invalidate()
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator === animation) clearMotion(requestFinalLayout = true)
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (animator === animation) clearMotion(requestFinalLayout = true)
+                    }
+                },
+            )
         }
         animator = running
         running.start()
@@ -185,7 +187,7 @@ internal class MediaRollingTextSlot(
         }
         setMeasuredDimension(
             resolveSize(availableWidth, widthMeasureSpec),
-            resolveSize(heightOverride ?: contentHeight, heightMeasureSpec)
+            resolveSize(heightOverride ?: contentHeight, heightMeasureSpec),
         )
     }
 
@@ -252,26 +254,30 @@ internal class MediaRollingTextSlot(
         return StableEdges(prefixEnd, suffixStart)
     }
 
-    private fun TextFrame.clippedTo(start: Int, end: Int) = copy(strips = strips.mapNotNull { strip ->
-        val left = maxOf(strip.left, start)
-        val right = minOf(strip.right, end)
-        if (right > left) strip.copy(left = left, right = right) else null
-    })
-
-    private fun TextFrame.asBlock(windowHeight: Int) = copy(
-        strips = listOf(Strip(0, 0, bitmap.width, bitmap.height, 0, windowHeight))
+    private fun TextFrame.clippedTo(start: Int, end: Int) = copy(
+        strips = strips.mapNotNull { strip ->
+            val left = maxOf(strip.left, start)
+            val right = minOf(strip.right, end)
+            if (right > left) strip.copy(left = left, right = right) else null
+        },
     )
 
-    private fun TextFrame.waitForExit(old: TextFrame) = copy(strips = strips.map { strip ->
-        // Grapheme groups need not occupy the same columns in the two strings. Do not
-        // let an entering group overtake any outgoing group in its horizontal window.
-        val exitDelay = old.strips.asSequence().filter { other ->
-            other.top == strip.top &&
-                old.left + other.left < left + strip.right &&
-                old.left + other.right > left + strip.left
-        }.maxOfOrNull(Strip::delayIndex) ?: 0
-        strip.copy(delayIndex = maxOf(strip.delayIndex, exitDelay))
-    })
+    private fun TextFrame.asBlock(windowHeight: Int) = copy(
+        strips = listOf(Strip(0, 0, bitmap.width, bitmap.height, 0, windowHeight)),
+    )
+
+    private fun TextFrame.waitForExit(old: TextFrame) = copy(
+        strips = strips.map { strip ->
+            // Grapheme groups need not occupy the same columns in the two strings. Do not
+            // let an entering group overtake any outgoing group in its horizontal window.
+            val exitDelay = old.strips.asSequence().filter { other ->
+                other.top == strip.top &&
+                    old.left + other.left < left + strip.right &&
+                    old.left + other.right > left + strip.left
+            }.maxOfOrNull(Strip::delayIndex) ?: 0
+            strip.copy(delayIndex = maxOf(strip.delayIndex, exitDelay))
+        },
+    )
 
     private fun buildStableInk(
         old: TextFrame,
@@ -279,17 +285,25 @@ internal class MediaRollingTextSlot(
         oldEdges: StableEdges,
         nextEdges: StableEdges,
         prefix: String?,
-        suffix: String?
+        suffix: String?,
     ): List<StableInk> = buildList {
         if (prefix != null && oldEdges.prefixEnd > 0) {
-            add(StableInk(old.bitmap, Rect(0, 0, oldEdges.prefixEnd, old.bitmap.height),
-                old.left.toFloat(), next.left.toFloat(), 0f))
+            add(
+                StableInk(
+                    old.bitmap, Rect(0, 0, oldEdges.prefixEnd, old.bitmap.height),
+                    old.left.toFloat(), next.left.toFloat(), 0f,
+                ),
+            )
         }
         if (suffix != null && oldEdges.suffixStart < old.bitmap.width) {
-            add(StableInk(old.bitmap,
-                Rect(oldEdges.suffixStart, 0, old.bitmap.width, old.bitmap.height),
-                (old.left + oldEdges.suffixStart).toFloat(),
-                (next.left + nextEdges.suffixStart).toFloat(), 0f))
+            add(
+                StableInk(
+                    old.bitmap,
+                    Rect(oldEdges.suffixStart, 0, old.bitmap.width, old.bitmap.height),
+                    (old.left + oldEdges.suffixStart).toFloat(),
+                    (next.left + nextEdges.suffixStart).toFloat(), 0f,
+                ),
+            )
         }
     }
 
@@ -385,7 +399,7 @@ internal class MediaRollingTextSlot(
             sourceRect.set(strip.left, strip.top, strip.right, strip.bottom)
             destinationRect.set(
                 (frame.left + strip.left).toFloat(), strip.top + dy,
-                (frame.left + strip.right).toFloat(), strip.bottom + dy
+                (frame.left + strip.right).toFloat(), strip.bottom + dy,
             )
             canvas.withClip(frame.left + strip.left, strip.top, frame.left + strip.right, strip.windowBottom) {
                 // Crop the source as well as the destination. Moving the whole bitmap
@@ -414,7 +428,7 @@ internal class MediaRollingTextSlot(
         val nextHeight = maxOf(
             (fromHeight + (toHeight - fromHeight) * eased).roundToInt(),
             outgoing?.visibleBottom(incomingFrame = false) ?: 0,
-            incoming?.visibleBottom(incomingFrame = true) ?: 0
+            incoming?.visibleBottom(incomingFrame = true) ?: 0,
         )
         if (heightOverride != nextHeight) {
             heightOverride = nextHeight

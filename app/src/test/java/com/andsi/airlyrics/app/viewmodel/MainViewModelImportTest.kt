@@ -31,14 +31,14 @@ class MainViewModelImportTest : MainViewModelTestBase() {
             viewModel.requestLyricsImport()
             assertEquals(
                 listOf(MainUiEffect.ShowMessage(R.string.ui_please_play_and_select_a_song_first)),
-                effects
+                effects,
             )
 
             effects.clear()
             lyrics.currentMedia = media(songA)
             lyrics.availability = LyricsImportAvailability(
                 plainImportEnabled = false,
-                wordByWordImportEnabled = true
+                wordByWordImportEnabled = true,
             )
             viewModel.requestLyricsImport()
             advanceUntilIdle()
@@ -48,10 +48,10 @@ class MainViewModelImportTest : MainViewModelTestBase() {
                     MainUiEffect.ShowLyricsImportChoices(
                         target = songA,
                         plainImportEnabled = false,
-                        wordByWordImportEnabled = true
-                    )
+                        wordByWordImportEnabled = true,
+                    ),
                 ),
-                effects
+                effects,
             )
             assertEquals(listOf(songA), lyrics.availabilityRequests)
         }
@@ -78,7 +78,7 @@ class MainViewModelImportTest : MainViewModelTestBase() {
                 currentMedia = media(songB)
                 importOutcomes += LyricsImportOutcome.Finished(
                     LyricsStorage.ImportLyricsResult.Saved,
-                    importAsWordByWord = false
+                    importAsWordByWord = false,
                 )
             }
             val viewModel = viewModel(lyrics = lyrics)
@@ -90,14 +90,14 @@ class MainViewModelImportTest : MainViewModelTestBase() {
 
             assertEquals(
                 listOf(ImportRequest(uriA, songA, overwrite = false, wordByWord = false)),
-                lyrics.importRequests
+                lyrics.importRequests,
             )
             assertEquals(
                 listOf(
                     MainUiEffect.ShowMessage(R.string.ui_importing_lyrics),
-                    MainUiEffect.ShowMessage(R.string.ui_plain_lrc_import_success)
+                    MainUiEffect.ShowMessage(R.string.ui_plain_lrc_import_success),
                 ),
-                effects
+                effects,
             )
         }
 
@@ -110,22 +110,22 @@ class MainViewModelImportTest : MainViewModelTestBase() {
                     LyricsDocumentValidation.UnsupportedFormat,
                     MainUiEffect.ShowMessage(
                         R.string.ui_please_choose_a_plain_lrc_lyrics_file,
-                        error = true
-                    )
+                        error = true,
+                    ),
                 ),
                 Triple(
                     LyricsImportType.WORD_BY_WORD,
                     LyricsDocumentValidation.UnsupportedFormat,
                     MainUiEffect.ShowMessage(
                         R.string.ui_please_choose_a_word_by_word_lrc_file,
-                        error = true
-                    )
+                        error = true,
+                    ),
                 ),
                 Triple(
                     LyricsImportType.PLAIN,
                     LyricsDocumentValidation.TooLarge,
-                    MainUiEffect.ShowMessage(R.string.ui_lrc_file_too_large, error = true)
-                )
+                    MainUiEffect.ShowMessage(R.string.ui_lrc_file_too_large, error = true),
+                ),
             )
 
             cases.forEach { (type, validation, expectedEffect) ->
@@ -148,62 +148,62 @@ class MainViewModelImportTest : MainViewModelTestBase() {
             val cases = listOf(
                 ImportResultCase(
                     LyricsStorage.ImportLyricsResult.TooLarge,
-                    expected = MainUiEffect.ShowMessage(R.string.ui_lrc_file_too_large, error = true)
+                    expected = MainUiEffect.ShowMessage(R.string.ui_lrc_file_too_large, error = true),
                 ),
                 ImportResultCase(
                     LyricsStorage.ImportLyricsResult.InvalidFormat(listOf(2, 7)),
-                    expected = MainUiEffect.ShowImportFormatError(listOf(2, 7), wordByWord = false)
+                    expected = MainUiEffect.ShowImportFormatError(listOf(2, 7), wordByWord = false),
                 ),
                 ImportResultCase(
                     LyricsStorage.ImportLyricsResult.PlainLyricsAlreadyExists,
                     expected = MainUiEffect.ShowMessage(
                         R.string.ui_word_by_word_blocked_by_plain_lrc,
-                        error = true
-                    )
+                        error = true,
+                    ),
                 ),
                 ImportResultCase(
                     LyricsStorage.ImportLyricsResult.WordByWordLyricsAlreadyExists,
                     expected = MainUiEffect.ShowMessage(
                         R.string.ui_plain_lrc_blocked_by_word_by_word,
-                        error = true
-                    )
+                        error = true,
+                    ),
                 ),
                 ImportResultCase(
                     LyricsStorage.ImportLyricsResult.ReadFailed,
                     expected = MainUiEffect.ShowMessage(
                         R.string.ui_cannot_read_this_lyric_file,
-                        error = true
-                    )
+                        error = true,
+                    ),
                 ),
                 ImportResultCase(
                     LyricsStorage.ImportLyricsResult.ReadFailed,
                     wordByWord = true,
                     expected = MainUiEffect.ShowMessage(
                         R.string.ui_cannot_read_word_by_word_lyrics_file,
-                        error = true
-                    )
+                        error = true,
+                    ),
                 ),
                 ImportResultCase(
                     LyricsStorage.ImportLyricsResult.SaveFailed,
                     expected = MainUiEffect.ShowMessage(
                         R.string.ui_lrc_import_save_failed,
-                        error = true
-                    )
+                        error = true,
+                    ),
                 ),
                 ImportResultCase(
                     LyricsStorage.ImportLyricsResult.SnapshotFailed,
                     expected = MainUiEffect.ShowMessage(
                         R.string.ui_lrc_import_save_failed,
-                        error = true
-                    )
+                        error = true,
+                    ),
                 ),
                 ImportResultCase(
                     rollbackFailure(),
                     expected = MainUiEffect.ShowMessage(
                         R.string.ui_lrc_import_save_failed,
-                        error = true
-                    )
-                )
+                        error = true,
+                    ),
+                ),
             )
 
             cases.forEach { case ->
@@ -225,9 +225,9 @@ class MainViewModelImportTest : MainViewModelTestBase() {
                 assertEquals(
                     listOf(
                         MainUiEffect.ShowMessage(R.string.ui_importing_lyrics),
-                        case.expected
+                        case.expected,
                     ),
-                    effects
+                    effects,
                 )
             }
         }
@@ -240,13 +240,13 @@ class MainViewModelImportTest : MainViewModelTestBase() {
                 importOutcomes += LyricsImportOutcome.ConfirmationRequired(expected)
                 importOutcomes += LyricsImportOutcome.Finished(
                     LyricsStorage.ImportLyricsResult.Saved,
-                    importAsWordByWord = true
+                    importAsWordByWord = true,
                 )
             }
             val viewModel = viewModel(lyrics = lyrics)
             val effects = recordEffects(viewModel)
             viewModel.setPendingLyricsImport(
-                PendingLyricsImport(songA, LyricsImportType.WORD_BY_WORD)
+                PendingLyricsImport(songA, LyricsImportType.WORD_BY_WORD),
             )
 
             viewModel.handleLyricsFileResult(uriA)
@@ -264,17 +264,17 @@ class MainViewModelImportTest : MainViewModelTestBase() {
             assertEquals(
                 listOf(
                     ImportRequest(uriA, songA, overwrite = false, wordByWord = true),
-                    ImportRequest(uriA, songA, overwrite = true, wordByWord = true)
+                    ImportRequest(uriA, songA, overwrite = true, wordByWord = true),
                 ),
-                lyrics.importRequests
+                lyrics.importRequests,
             )
             assertEquals(
                 listOf(
                     MainUiEffect.ShowMessage(R.string.ui_importing_lyrics),
                     MainUiEffect.ShowMessage(R.string.ui_importing_lyrics),
-                    MainUiEffect.ShowMessage(R.string.ui_word_by_word_lyrics_import_success)
+                    MainUiEffect.ShowMessage(R.string.ui_word_by_word_lyrics_import_success),
                 ),
-                effects
+                effects,
             )
         }
 

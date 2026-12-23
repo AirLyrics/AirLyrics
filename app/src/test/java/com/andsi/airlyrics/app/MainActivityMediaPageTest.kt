@@ -132,9 +132,11 @@ class MainActivityMediaPageTest {
                 assertTrue(!save.isEnabled)
                 reopenedModes.first().performClick()
                 assertTrue(save.isShown && save.isEnabled)
-                assertTrue(descendants(reopened).filterIsInstance<TextView>().none { view ->
-                    view.isShown && view.text == help
-                })
+                assertTrue(
+                    descendants(reopened).filterIsInstance<TextView>().none { view ->
+                        view.isShown && view.text == help
+                    },
+                )
                 assertTrue(action.isSelected)
                 val other = "unrelated.player"
                 val previous = com.andsi.airlyrics.media.MediaRules[other]
@@ -337,9 +339,11 @@ class MainActivityMediaPageTest {
                 val title = context.getString(R.string.media_rule_title)
                 val artist = context.getString(R.string.media_rule_artist)
                 texts.single { view -> view.text.toString() == "$title - $artist" }.performClick()
-                assertTrue(texts.any { view ->
-                    view.text.toString() == context.getString(R.string.media_rule_preview, "Vaporum", "Kick Bong")
-                })
+                assertTrue(
+                    texts.any { view ->
+                        view.text.toString() == context.getString(R.string.media_rule_preview, "Vaporum", "Kick Bong")
+                    },
+                )
                 texts.single { view -> view.text.toString() == context.getString(R.string.ui_save) }.performClick()
                 assertEquals("other.player", MediaSourceStore.getSelectedPackage(context))
                 assertEquals("Vaporum", com.andsi.airlyrics.media.CurrentMediaReader.currentMediaFromController(controller)?.title)
@@ -365,9 +369,11 @@ class MainActivityMediaPageTest {
             return MediaController(context, session.sessionToken).also { controller ->
                 shadowOf(controller).setPackageName(packageName)
                 shadowOf(controller).setMetadata(metadata(key, "Artist", null, null))
-                shadowOf(controller).setPlaybackState(PlaybackState.Builder()
+                shadowOf(controller).setPlaybackState(
+                    PlaybackState.Builder()
                     .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, 0L, 1f)
-                    .build())
+                    .build(),
+                )
             }
         }
 
@@ -377,7 +383,7 @@ class MainActivityMediaPageTest {
             "b" to controller("b", "player.beta"),
             "c" to controller("c", "player.gamma"),
             "d" to controller("d", "player.delta"),
-            "e" to controller("e", "player.epsilon")
+            "e" to controller("e", "player.epsilon"),
         )
         fun show(vararg keys: String) {
             managerShadow.clearControllers()
@@ -421,20 +427,26 @@ class MainActivityMediaPageTest {
                 show("e", "c", "a2", "d", "b", "a1")
                 activity.graph.viewModel.refreshForegroundState()
                 host.refreshMediaContent()
-                assertEquals(initialOrder + listOf("player.epsilon", "player.delta"),
-                    packages(container.getChildAt(0)))
+                assertEquals(
+                    initialOrder + listOf("player.epsilon", "player.delta"),
+                    packages(container.getChildAt(0)),
+                )
 
                 show("d", "a1", "c", "e", "a2")
                 activity.graph.viewModel.refreshForegroundState()
                 host.refreshMediaContent()
-                assertEquals(listOf("player.alpha", "player.gamma", "player.epsilon", "player.delta"),
-                    packages(container.getChildAt(0)))
+                assertEquals(
+                    listOf("player.alpha", "player.gamma", "player.epsilon", "player.delta"),
+                    packages(container.getChildAt(0)),
+                )
 
                 show("b", "d", "a2", "e", "c", "a1")
                 activity.graph.viewModel.refreshForegroundState()
                 host.refreshMediaContent()
-                assertEquals(listOf("player.alpha", "player.gamma", "player.epsilon", "player.delta", "player.beta"),
-                    packages(container.getChildAt(0)))
+                assertEquals(
+                    listOf("player.alpha", "player.gamma", "player.epsilon", "player.delta", "player.beta"),
+                    packages(container.getChildAt(0)),
+                )
             }
         } finally {
             managerShadow.clearControllers()
@@ -475,10 +487,12 @@ class MainActivityMediaPageTest {
         withPlayer("other.player") { host, controller ->
             val bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
             val uri = Uri.parse("content://artwork/current")
-            shadowOf(controller).setMetadata(MediaMetadata.Builder()
+            shadowOf(controller).setMetadata(
+                MediaMetadata.Builder()
                 .putBitmap(MediaMetadata.METADATA_KEY_ART, bitmap)
                 .putString(MediaMetadata.METADATA_KEY_ART_URI, uri.toString())
-                .build())
+                .build(),
+            )
 
             val bitmapState = host.mediaPageState()
             assertSame(bitmap, bitmapState.selectedArtworkBitmap)
@@ -489,9 +503,11 @@ class MainActivityMediaPageTest {
             assertEquals(View.VISIBLE, artworkView.visibility)
             assertSame(bitmap, (artworkView.drawable as BitmapDrawable).bitmap)
 
-            shadowOf(controller).setMetadata(MediaMetadata.Builder()
+            shadowOf(controller).setMetadata(
+                MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_ART_URI, uri.toString())
-                .build())
+                .build(),
+            )
             val uriState = host.mediaPageState()
             assertNull(uriState.selectedArtworkBitmap)
             assertEquals(uri, uriState.selectedArtworkUri)
@@ -543,8 +559,10 @@ class MainActivityMediaPageTest {
             val hardware = pixels.copy(Bitmap.Config.HARDWARE, false)
 
             assertEquals(Bitmap.Config.HARDWARE, hardware.config)
-            assertEquals(pixels.mediaArtworkRefreshKey(),
-                host.mediaArtworkRefreshKey(hardware, "other.player\u0000Song\u0000Artist"))
+            assertEquals(
+                pixels.mediaArtworkRefreshKey(),
+                host.mediaArtworkRefreshKey(hardware, "other.player\u0000Song\u0000Artist"),
+            )
         }
     }
 
@@ -571,13 +589,15 @@ class MainActivityMediaPageTest {
     private fun verifyMediaStack(locale: String, title: String, artist: String, playerName: String) {
         val packageName = "preview.player"
         withPlayer(packageName, visible = true) { host, player ->
-            shadowOf(host.packageManager).installPackage(PackageInfo().apply {
-                this.packageName = packageName
-                applicationInfo = ApplicationInfo().apply {
+            shadowOf(host.packageManager).installPackage(
+                PackageInfo().apply {
                     this.packageName = packageName
-                    nonLocalizedLabel = playerName
-                }
-            })
+                    applicationInfo = ApplicationInfo().apply {
+                        this.packageName = packageName
+                        nonLocalizedLabel = playerName
+                    }
+                },
+            )
             val cover = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888).apply {
                 val canvas = Canvas(this)
                 canvas.drawColor(Color.rgb(84, 70, 116))
@@ -587,14 +607,18 @@ class MainActivityMediaPageTest {
                     draw(canvas)
                 }
             }
-            shadowOf(player).setMetadata(MediaMetadata.Builder()
+            shadowOf(player).setMetadata(
+                MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
                 .putBitmap(MediaMetadata.METADATA_KEY_ART, cover)
-                .build())
-            shadowOf(player).setPlaybackState(PlaybackState.Builder()
+                .build(),
+            )
+            shadowOf(player).setPlaybackState(
+                PlaybackState.Builder()
                 .setState(PlaybackState.STATE_PLAYING, 0L, 1f)
-                .build())
+                .build(),
+            )
             host.refreshMediaContent()
             val content = requireNotNull(host.contentContainer)
             val root = content.parent as ViewGroup
@@ -704,13 +728,17 @@ class MainActivityMediaPageTest {
             assertEquals("Player song roll was cancelled by layout", 0f, playerSong.textView.alpha)
 
             assertSame(page, container.getChildAt(0))
-            assertSame(card, descendants(page).single {
-                it.getTag(R.id.interaction_anchor) ==
-                    "media.player.${controller.packageName}"
-            })
-            assertSame(icon, descendants(card).filterIsInstance<ImageView>().single {
-                it.layoutParams.width == host.dp(40)
-            })
+            assertSame(
+                card, descendants(page).single {
+                    it.getTag(R.id.interaction_anchor) ==
+                        "media.player.${controller.packageName}"
+                },
+            )
+            assertSame(
+                icon, descendants(card).filterIsInstance<ImageView>().single {
+                    it.layoutParams.width == host.dp(40)
+                },
+            )
             val texts = descendants(page).filterIsInstance<TextView>().map { it.text.toString() }
             assertTrue("Latest song missing from page: $texts", "Second song" in texts)
             assertTrue("Latest player song missing from page: $texts", "Second song - Second artist" in texts)
@@ -734,8 +762,10 @@ class MainActivityMediaPageTest {
             host.refreshMediaContent()
             measurePage(page)
             assertEquals("Rolling text was cancelled by the next layout pass", 0f, slot.textView.alpha)
-            assertSame(slot, descendants(page).filterIsInstance<MediaRollingTextSlot>()
-                .single { it.textView.text.toString() == longTitle })
+            assertSame(
+                slot, descendants(page).filterIsInstance<MediaRollingTextSlot>()
+                .single { it.textView.text.toString() == longTitle },
+            )
             assertEquals(1, slot.childCount)
             slot.finish()
             measurePage(page)
@@ -777,8 +807,10 @@ class MainActivityMediaPageTest {
             assertEquals(1f, title.textView.alpha)
             assertEquals("Same song - Second artist", playerSong.textView.text.toString())
 
-            shadowOf(controller).setPlaybackState(PlaybackState.Builder()
-                .setState(PlaybackState.STATE_PLAYING, 0L, 1f).build())
+            shadowOf(controller).setPlaybackState(
+                PlaybackState.Builder()
+                .setState(PlaybackState.STATE_PLAYING, 0L, 1f).build(),
+            )
             host.refreshMediaContent()
             assertEquals("Same song", title.textView.text.toString())
             assertEquals(1f, title.textView.alpha)
@@ -792,7 +824,7 @@ class MainActivityMediaPageTest {
         val height = (720 * density).roundToInt()
         page.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
         )
         page.layout(0, 0, width, height)
     }

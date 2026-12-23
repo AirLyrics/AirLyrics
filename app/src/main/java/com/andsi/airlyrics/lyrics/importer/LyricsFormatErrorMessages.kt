@@ -24,26 +24,26 @@ internal fun Context.wordByWordLyricsFormatErrorMessage(invalidLineNumbers: List
 }
 
 internal fun Context.plainLyricsImportFormatErrorMessage(
-    invalidLineNumbers: List<Int>
+    invalidLineNumbers: List<Int>,
 ): String {
     return importFormatErrorMessage(
         invalidLineNumbers = invalidLineNumbers,
-        emptyMessageRes = R.string.ui_import_no_valid_plain_lyrics
+        emptyMessageRes = R.string.ui_import_no_valid_plain_lyrics,
     )
 }
 
 internal fun Context.wordByWordLyricsImportFormatErrorMessage(
-    invalidLineNumbers: List<Int>
+    invalidLineNumbers: List<Int>,
 ): String {
     return importFormatErrorMessage(
         invalidLineNumbers = invalidLineNumbers,
-        emptyMessageRes = R.string.ui_import_no_valid_word_by_word_lyrics
+        emptyMessageRes = R.string.ui_import_no_valid_word_by_word_lyrics,
     )
 }
 
 private fun Context.importFormatErrorMessage(
     invalidLineNumbers: List<Int>,
-    emptyMessageRes: Int
+    emptyMessageRes: Int,
 ): String {
     if (invalidLineNumbers.isEmpty()) return getString(emptyMessageRes)
 

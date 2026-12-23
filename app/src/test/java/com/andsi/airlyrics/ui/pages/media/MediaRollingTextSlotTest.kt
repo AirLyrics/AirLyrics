@@ -55,8 +55,10 @@ class MediaRollingTextSlotTest {
                     layout(slot)
                     val pixels = pixels(slot)
                     assertTrue("No ink at $percent% for $old → $next", pixels.any { Color.alpha(it) > 32 })
-                    assertFalse("Old and new ink overlap at $percent% for $old → $next",
-                        pixels.any { Color.red(it) > 24 && Color.blue(it) > 24 })
+                    assertFalse(
+                        "Old and new ink overlap at $percent% for $old → $next",
+                        pixels.any { Color.red(it) > 24 && Color.blue(it) > 24 },
+                    )
                 }
                 animation.end()
                 layout(slot)
@@ -77,8 +79,10 @@ class MediaRollingTextSlotTest {
                 animation.currentPlayTime = animation.duration * percent / 100
                 layout(slot)
                 val firstLine = pixels(slot).take(slot.width * firstLineBottom)
-                assertFalse("Second-line ink leaked into the first line at $percent%",
-                    firstLine.any { Color.green(it) > 24 })
+                assertFalse(
+                    "Second-line ink leaked into the first line at $percent%",
+                    firstLine.any { Color.green(it) > 24 },
+                )
             }
         }
     }
@@ -91,8 +95,10 @@ class MediaRollingTextSlotTest {
             for (percent in 0..99 step 3) {
                 animation.currentPlayTime = animation.duration * percent / 100
                 layout(slot)
-                assertFalse("Different stagger boundaries overlap at $percent%",
-                    pixels(slot).any { Color.red(it) > 24 && Color.blue(it) > 24 })
+                assertFalse(
+                    "Different stagger boundaries overlap at $percent%",
+                    pixels(slot).any { Color.red(it) > 24 && Color.blue(it) > 24 },
+                )
             }
         }
     }
@@ -140,18 +146,20 @@ class MediaRollingTextSlotTest {
                         val state = host.mediaPageState().copy(
                             controllers = listOf(media), selectedController = media,
                             selectedPackage = "media.preview", selectedTitle = old,
-                            selectedArtist = if (locale == "en") "Artist" else "歌手"
+                            selectedArtist = if (locale == "en") "Artist" else "歌手",
                         )
                         lateinit var binding: MediaPageBinding
-                        val page = createMediaPage(host, animateContent = false, pageState = state,
-                            onBound = { binding = it })
+                        val page = createMediaPage(
+                            host, animateContent = false, pageState = state,
+                            onBound = { binding = it },
+                        )
                         Robolectric.buildActivity(Activity::class.java).setup().visible().use { owner ->
                             owner.get().setContentView(FrameLayout(owner.get()).apply { addView(page) })
                             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(32))
                             fun measurePage() {
                                 page.measure(
                                     View.MeasureSpec.makeMeasureSpec(host.dp(widthDp), View.MeasureSpec.EXACTLY),
-                                    View.MeasureSpec.makeMeasureSpec(host.dp(720), View.MeasureSpec.EXACTLY)
+                                    View.MeasureSpec.makeMeasureSpec(host.dp(720), View.MeasureSpec.EXACTLY),
                                 )
                                 page.layout(0, 0, page.measuredWidth, page.measuredHeight)
                             }
@@ -186,8 +194,10 @@ class MediaRollingTextSlotTest {
                                 }
                                 assertEquals(1, title.textView.lineCount)
                                 assertEquals(0, title.textView.layout.getEllipsisCount(0))
-                                File(System.getProperty("java.io.tmpdir"),
-                                    "airlyrics-media-roll-$locale-$widthDp-$fontScale.png").outputStream().use {
+                                File(
+                                    System.getProperty("java.io.tmpdir"),
+                                    "airlyrics-media-roll-$locale-$widthDp-$fontScale.png",
+                                ).outputStream().use {
                                     sheet.compress(Bitmap.CompressFormat.PNG, 100, it)
                                 }
                             } finally {
@@ -206,7 +216,7 @@ class MediaRollingTextSlotTest {
     private fun withSlot(
         initial: String,
         colors: List<Int> = listOf(Color.RED),
-        block: (MediaRollingTextSlot, InkTextView) -> Unit
+        block: (MediaRollingTextSlot, InkTextView) -> Unit,
     ) {
         Robolectric.buildActivity(MainActivity::class.java).setup().use { controller ->
             val host = controller.get().graph.uiHost
@@ -241,7 +251,7 @@ class MediaRollingTextSlotTest {
                 ink.alpha = 128
                 canvas.drawRect(
                     0f, (compoundPaddingTop + lines.getLineTop(line) + 3).toFloat(),
-                    width.toFloat(), (compoundPaddingTop + lines.getLineBottom(line) - 3).toFloat(), ink
+                    width.toFloat(), (compoundPaddingTop + lines.getLineBottom(line) - 3).toFloat(), ink,
                 )
             }
         }
@@ -251,8 +261,10 @@ class MediaRollingTextSlotTest {
         requireNotNull(ReflectionHelpers.getField<ValueAnimator?>(slot, "animator"))
 
     private fun layout(slot: MediaRollingTextSlot) {
-        slot.measure(View.MeasureSpec.makeMeasureSpec(240, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        slot.measure(
+            View.MeasureSpec.makeMeasureSpec(240, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
         slot.layout(0, 0, slot.measuredWidth, slot.measuredHeight)
     }
 

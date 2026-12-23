@@ -97,9 +97,9 @@ class MainViewModelStateTest : MainViewModelTestBase() {
                 MainUiEffect.OpenUsageAccessSettings,
                 MainUiEffect.SelectLyricsDirectory,
                 MainUiEffect.SelectLyricsFile,
-                MainUiEffect.SelectFloatingFontFile
+                MainUiEffect.SelectFloatingFontFile,
             ),
-            effects
+            effects,
         )
     }
 

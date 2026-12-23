@@ -12,7 +12,7 @@ internal class AdaptiveSliderLayout(
     host: MainUiHost,
     private val label: View,
     private val slider: View,
-    private val value: View
+    private val value: View,
 ) : ViewGroup(host) {
     private val gap = host.dp(AirUiTokens.SettingsPanel.ControlGap)
     private val lineGap = host.dp(AirUiTokens.Space.Sm)
@@ -33,9 +33,9 @@ internal class AdaptiveSliderLayout(
         label.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         value.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val width = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
-            label.measuredWidth + value.measuredWidth + gap * 2 + trackMinWidth
+            label.measuredWidth + value.measuredWidth + (gap * 2) + trackMinWidth
         } else MeasureSpec.getSize(widthMeasureSpec)
-        isStacked = width - label.measuredWidth - value.measuredWidth - gap * 2 < trackMinWidth
+        isStacked = width - label.measuredWidth - value.measuredWidth - (gap * 2) < trackMinWidth
         stackedValue = isStacked && label.measuredWidth + value.measuredWidth + gap > width
         if (isStacked) {
             label.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
@@ -43,9 +43,11 @@ internal class AdaptiveSliderLayout(
             headerHeight = if (stackedValue) label.measuredHeight + lineGap + value.measuredHeight
                 else max(label.measuredHeight, value.measuredHeight)
         }
-        val sliderWidth = if (isStacked) width else width - label.measuredWidth - value.measuredWidth - gap * 2
-        slider.measure(MeasureSpec.makeMeasureSpec(sliderWidth.coerceAtLeast(0), MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(trackHeight, MeasureSpec.EXACTLY))
+        val sliderWidth = if (isStacked) width else width - label.measuredWidth - value.measuredWidth - (gap * 2)
+        slider.measure(
+            MeasureSpec.makeMeasureSpec(sliderWidth.coerceAtLeast(0), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(trackHeight, MeasureSpec.EXACTLY),
+        )
         val height = if (isStacked) headerHeight + trackHeight
             else maxOf(trackHeight, label.measuredHeight, value.measuredHeight)
         setMeasuredDimension(resolveSize(width, widthMeasureSpec), resolveSize(height, heightMeasureSpec))
@@ -54,8 +56,10 @@ internal class AdaptiveSliderLayout(
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         if (isStacked) {
             place(label, 0, 0)
-            place(value, if (stackedValue) 0 else width - value.measuredWidth,
-                if (stackedValue) label.measuredHeight + lineGap else (headerHeight - value.measuredHeight) / 2)
+            place(
+                value, if (stackedValue) 0 else width - value.measuredWidth,
+                if (stackedValue) label.measuredHeight + lineGap else (headerHeight - value.measuredHeight) / 2,
+            )
             place(slider, 0, headerHeight)
         } else {
             place(label, 0, (height - label.measuredHeight) / 2)

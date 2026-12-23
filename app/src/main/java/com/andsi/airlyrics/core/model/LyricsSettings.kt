@@ -36,7 +36,7 @@ enum class MusixmatchTranslation(val languageCode: String?) {
 
 internal data class LyricsInterludeSettings(
     val enabled: Boolean = false,
-    val minimumIntervalSeconds: Int = DEFAULT_INTERVAL_SECONDS
+    val minimumIntervalSeconds: Int = DEFAULT_INTERVAL_SECONDS,
 ) {
     companion object {
         const val DEFAULT_INTERVAL_SECONDS = 9

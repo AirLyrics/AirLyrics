@@ -29,10 +29,10 @@ class LocalLyricsEditorSheetInstrumentedTest {
                     id = "layout-preview",
                     item = LocalLyricsUiItem(
                         name = "preview", modifiedTimeMillis = 0, sizeBytes = 0,
-                        canDelete = true, displayTitle = "Editor layout"
+                        canDelete = true, displayTitle = "Editor layout",
                     ),
                     target = LyricsStorage.LocalLyricsEditTarget.PLAIN,
-                    text = "[00:01.00]x\n[00:02.00]A long lyric that wraps across multiple lines in the editor\n[00:03.00]\n[00:04.00]♪ music ♪"
+                    text = "[00:01.00]x\n[00:02.00]A long lyric that wraps across multiple lines in the editor\n[00:03.00]\n[00:04.00]♪ music ♪",
                 )
                 val dialog = activity.graph.uiHost.showLocalLyricsEditorSheet(session).dialog
                 list = descendants(dialog.window!!.decorView).filterIsInstance<RecyclerView>().single()
@@ -57,7 +57,7 @@ class LocalLyricsEditorSheetInstrumentedTest {
                         it.text.toString() in listOf(
                             activity.getString(R.string.ui_edit_line),
                             activity.getString(R.string.ui_delete),
-                            activity.getString(R.string.ui_add_next_line)
+                            activity.getString(R.string.ui_add_next_line),
                         )
                     }
                     assertEquals(3, buttons.size)

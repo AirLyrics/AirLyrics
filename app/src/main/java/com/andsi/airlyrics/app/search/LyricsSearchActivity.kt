@@ -25,7 +25,6 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -80,7 +79,7 @@ internal class LyricsSearchDependencies(
     val access: LyricsSearchAccess,
     val io: CoroutineDispatcher = Dispatchers.IO,
     val computation: CoroutineDispatcher = Dispatchers.Default,
-    val diffExecutor: Executor? = null
+    val diffExecutor: Executor? = null,
 )
 
 private fun manualSearchAccess(context: Context): LyricsSearchAccess {
@@ -96,11 +95,11 @@ private fun manualSearchAccess(context: Context): LyricsSearchAccess {
             service.fetchCandidateLyrics(candidate, target, token)
 
         override fun fetchLyricsBySpotifyTrackId(
-            id: String, mediaSong: SongIdentity?, target: SongIdentity, token: LyricsLookupCancellationToken
+            id: String, mediaSong: SongIdentity?, target: SongIdentity, token: LyricsLookupCancellationToken,
         ) = service.fetchLyricsBySpotifyTrackId(id, mediaSong, target, token)
 
         override fun searchWordRecordings(
-            source: ManualWordSource, query: SongIdentity, page: Int, keyword: String, token: LyricsLookupCancellationToken
+            source: ManualWordSource, query: SongIdentity, page: Int, keyword: String, token: LyricsLookupCancellationToken,
         ) = service.searchWordRecordings(source, query, page, keyword, token)
 
         override fun loadWordRecordingDetails(recording: ManualWordRecording, token: LyricsLookupCancellationToken) =
@@ -112,7 +111,7 @@ private fun manualSearchAccess(context: Context): LyricsSearchAccess {
         override fun protectedRevision(target: SongIdentity) = service.protectedRevision(target)
 
         override fun apply(
-            target: SongIdentity, result: LyricsProviderResult, token: LyricsLookupCancellationToken, approvedRevision: String?
+            target: SongIdentity, result: LyricsProviderResult, token: LyricsLookupCancellationToken, approvedRevision: String?,
         ) = service.apply(target, result, token, approvedRevision)
     }
 }
@@ -178,7 +177,6 @@ class LyricsSearchActivity : AppCompatActivity() {
         val optionKey: String? = null,
         val input: SearchPreviewInput = SearchPreviewInput.TOUCH,
         val inputFocused: Boolean = false,
-        val accessibilityFocused: Boolean = false,
     ) {
         fun matches(candidate: LyricsCandidate, state: LyricsSearchState): Boolean {
             if (key == candidate.previewKey) return true
@@ -200,29 +198,32 @@ class LyricsSearchActivity : AppCompatActivity() {
             overrideActivityTransition(
                 OVERRIDE_TRANSITION_OPEN,
                 R.anim.lyrics_search_open_enter,
-                R.anim.lyrics_search_open_exit
+                R.anim.lyrics_search_open_exit,
             )
             overrideActivityTransition(
                 OVERRIDE_TRANSITION_CLOSE,
                 R.anim.lyrics_search_close_enter,
-                R.anim.lyrics_search_close_exit
+                R.anim.lyrics_search_close_exit,
             )
         }
         val app = applicationContext
         val dependencies = dependenciesFactory?.invoke(app)
-        session = ViewModelProvider(this, object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                @Suppress("UNCHECKED_CAST")
-                return LyricsSearchSession(
-                    target = initial,
-                    sources = LyricsSettingsStore.getLyricsSearchSources(app).toSet(),
-                    access = dependencies?.access ?: manualSearchAccess(app),
-                    io = dependencies?.io ?: Dispatchers.IO,
-                    initialSpotifyTrackId = (savedInstanceState ?: intent.extras)?.getString("search.spotifyId"),
-                    computation = dependencies?.computation ?: Dispatchers.Default
-                ) as T
-            }
-        })[LyricsSearchSession::class.java]
+        session = ViewModelProvider(
+            this,
+            object : ViewModelProvider.Factory {
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    @Suppress("UNCHECKED_CAST")
+                    return LyricsSearchSession(
+                        target = initial,
+                        sources = LyricsSettingsStore.getLyricsSearchSources(app).toSet(),
+                        access = dependencies?.access ?: manualSearchAccess(app),
+                        io = dependencies?.io ?: Dispatchers.IO,
+                        initialSpotifyTrackId = (savedInstanceState ?: intent.extras)?.getString("search.spotifyId"),
+                        computation = dependencies?.computation ?: Dispatchers.Default,
+                    ) as T
+                }
+            },
+        )[LyricsSearchSession::class.java]
         supportFragmentManager.setFragmentResultListener(LyricsSourcesSheet.RESULT,this) { _,result ->
             val selected=result.getStringArrayList(LyricsSourcesSheet.KEYS).orEmpty()
                 .mapNotNull(LyricsSearchSource::fromKeyOrNull)
@@ -240,10 +241,12 @@ class LyricsSearchActivity : AppCompatActivity() {
         supportFragmentManager.setFragmentResultListener(WordLyricsSearchDialog.RESULT,this) { _,result ->
             val state=session.state.value
             if(result.getString(WordLyricsSearchDialog.TARGET)==state.target.storageKey()) {
-                val query=SongIdentity(result.getString(WordLyricsSearchDialog.TITLE).orEmpty(),
+                val query=SongIdentity(
+                    result.getString(WordLyricsSearchDialog.TITLE).orEmpty(),
                     result.getString(WordLyricsSearchDialog.ARTIST).orEmpty(),
                     result.getString(WordLyricsSearchDialog.ALBUM).orEmpty(),
-                    result.getLong(WordLyricsSearchDialog.DURATION))
+                    result.getLong(WordLyricsSearchDialog.DURATION),
+                )
                 pendingSourceFocus=true
                 session.searchWordLyrics(query)
             }
@@ -255,27 +258,32 @@ class LyricsSearchActivity : AppCompatActivity() {
             if (session.state.value.previewCandidate != null) scroll.scrollTo(0, initialScroll)
             else if (session.state.value.results.isNotEmpty()) appBar.setExpanded(initialScroll == 0, false)
         }
-        onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true) {
-            override fun handleOnBackStarted(backEvent: BackEventCompat) {
-                val state = session.state.value
-                if (!state.applying && state.previewCandidate != null && !imeVisible()) paneMotion.beginBack()
-            }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object:OnBackPressedCallback(true) {
+                override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                    val state = session.state.value
+                    if (!state.applying && state.previewCandidate != null && !imeVisible()) paneMotion.beginBack()
+                }
 
-            override fun handleOnBackProgressed(backEvent: BackEventCompat) {
-                paneMotion.updateBack(backEvent.progress)
-            }
+                override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                    paneMotion.updateBack(backEvent.progress)
+                }
 
-            override fun handleOnBackCancelled() = paneMotion.cancelBack()
+                override fun handleOnBackCancelled() = paneMotion.cancelBack()
 
-            override fun handleOnBackPressed() = navigateBack()
-        })
+                override fun handleOnBackPressed() = navigateBack()
+            },
+        )
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { session.state.collect(::render) }
                 launch {
                     while (true) {
-                        val media=CurrentMediaReader.readSelectedCurrentMedia(this@LyricsSearchActivity,
-                            MediaSourceStore.getSelectedPackage(this@LyricsSearchActivity))
+                        val media=CurrentMediaReader.readSelectedCurrentMedia(
+                            this@LyricsSearchActivity,
+                            MediaSourceStore.getSelectedPackage(this@LyricsSearchActivity),
+                        )
                         currentSong=media?.toSongIdentity()
                         currentSpotifyTrackId=media?.spotifyTrackId
                         renderTarget(session.state.value)
@@ -307,7 +315,6 @@ class LyricsSearchActivity : AppCompatActivity() {
             candidate.wordOption?.key,
             input,
             inputFocused = anchor.row.hasFocus() || input == SearchPreviewInput.KEYBOARD,
-            accessibilityFocused = anchor.row.createAccessibilityNodeInfo().isAccessibilityFocused,
         )
         session.preview(candidate)
     }
@@ -354,12 +361,16 @@ class LyricsSearchActivity : AppCompatActivity() {
             stateListAnimator=null
         }
         header=column().apply { setPadding(0,dp(12),0,0) }
-        appBar.addView(header,AppBarLayout.LayoutParams(-1,-2).apply {
-            scrollFlags=AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL
-        })
-        panel.addView(appBar,CoordinatorLayout.LayoutParams(-1,-2).apply {
-            behavior = appBarBehavior
-        })
+        appBar.addView(
+            header,AppBarLayout.LayoutParams(-1,-2).apply {
+                scrollFlags=AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL
+            },
+        )
+        panel.addView(
+            appBar,CoordinatorLayout.LayoutParams(-1,-2).apply {
+                behavior = appBarBehavior
+            },
+        )
         queryScroll=NestedScrollView(this).apply {
             applyAirScrollbar(palette)
             isFillViewport=true
@@ -426,9 +437,11 @@ class LyricsSearchActivity : AppCompatActivity() {
         header.addView(form)
         titleInput=input(R.string.search_title,SearchQueryField.TITLE,R.string.search_restore_title).also { form.addView(it.second) }.first
         artistInput=input(R.string.search_artist,SearchQueryField.ARTIST,R.string.search_restore_artist).also { form.addView(it.second) }.first
-        form.addView(textAction(R.string.search_more) { session.toggleMore() }.apply {
-            layoutParams = LinearLayout.LayoutParams(-2, -2)
-        })
+        form.addView(
+            textAction(R.string.search_more) { session.toggleMore() }.apply {
+                layoutParams = LinearLayout.LayoutParams(-2, -2)
+            },
+        )
         val album=input(R.string.search_album,SearchQueryField.ALBUM,R.string.search_restore_album);albumInput=album.first;albumField=album.second
         albumSlot=FrameLayout(this).apply {
             addView(albumField,FrameLayout.LayoutParams(-1,-2))
@@ -471,19 +484,23 @@ class LyricsSearchActivity : AppCompatActivity() {
         header.addView(applyLoadingSlot, LinearLayout.LayoutParams(-1, 0))
         applyLoadingReveal = LyricsSearchReveal(applyLoadingSlot, applyLoading, 0, 150, dp(4).toFloat(), 0f)
         results = LyricsSourcePages(
-            this, palette, session, ::errorText, ::showSpotifyIdSearch, ::showWordLyricsSearch, diffExecutor, ::openPreview
+            this, palette, session, ::errorText, ::showSpotifyIdSearch, ::showWordLyricsSearch, diffExecutor, ::openPreview,
         )
-        panel.addView(results,CoordinatorLayout.LayoutParams(-1,-1).apply {
-            behavior=AppBarLayout.ScrollingViewBehavior()
-        })
+        panel.addView(
+            results,CoordinatorLayout.LayoutParams(-1,-1).apply {
+                behavior=AppBarLayout.ScrollingViewBehavior()
+            },
+        )
         previewPanel=LyricsSearchPreviewPanel(this).apply {
             orientation=LinearLayout.VERTICAL
             setPadding(0,0,0,dp(12))
             setBackgroundColor(palette.background)
         }
-        panel.addView(previewPanel,CoordinatorLayout.LayoutParams(-1,-1).apply {
-            behavior=AppBarLayout.ScrollingViewBehavior()
-        })
+        panel.addView(
+            previewPanel,CoordinatorLayout.LayoutParams(-1,-1).apply {
+                behavior=AppBarLayout.ScrollingViewBehavior()
+            },
+        )
         scroll=ScrollView(this).apply {
             applyAirScrollbar(palette)
             isFillViewport=true
@@ -496,10 +513,12 @@ class LyricsSearchActivity : AppCompatActivity() {
             visibility = View.INVISIBLE
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        previewContent.addView(FrameLayout(this).apply {
-            addView(preview, FrameLayout.LayoutParams(-1, -2))
-            addView(previewLoadingLabel, FrameLayout.LayoutParams(-1, -2))
-        })
+        previewContent.addView(
+            FrameLayout(this).apply {
+                addView(preview, FrameLayout.LayoutParams(-1, -2))
+                addView(previewLoadingLabel, FrameLayout.LayoutParams(-1, -2))
+            },
+        )
         scroll.addView(previewContent)
         previewPanel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         previewRetry=textAction(R.string.search_retry) {
@@ -521,9 +540,6 @@ class LyricsSearchActivity : AppCompatActivity() {
         if (visible) {
             revealPreviewLoadingIfReady()
             if (trigger?.inputFocused == true && currentFocus?.isShown != true) backButton.requestFocus()
-            if (trigger?.accessibilityFocused == true) {
-                backButton.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
-            }
         } else {
             preview.animate().cancel()
             preview.alpha=1f
@@ -532,11 +548,7 @@ class LyricsSearchActivity : AppCompatActivity() {
             shownPreview=null
             previewRetry.visibility=View.GONE
             previewTrigger = null
-            trigger?.let {
-                val row = results.previewAnchor(it.key)?.row ?: return@let
-                if (it.inputFocused) row.requestFocus()
-                if (it.accessibilityFocused) row.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
-            }
+            if (trigger?.inputFocused == true) results.previewAnchor(trigger.key)?.row?.requestFocus()
         }
     }
 
@@ -603,7 +615,7 @@ class LyricsSearchActivity : AppCompatActivity() {
         sourcesButton.visibility=if(state.previewCandidate==null) View.VISIBLE else View.GONE
         ViewCompat.setStateDescription(
             sourcesButton,
-            resources.getQuantityString(R.plurals.search_sources_selection_count, sourceCount, sourceCount)
+            resources.getQuantityString(R.plurals.search_sources_selection_count, sourceCount, sourceCount),
         )
         updating=false
         if(shownMore!=state.moreConditions) {
@@ -639,7 +651,7 @@ class LyricsSearchActivity : AppCompatActivity() {
         if (changed) {
             if (showPreview) {
                 // Clear the results offset before the fixed preview header and its contents are laid out.
-                appBarBehavior.setTopAndBottomOffset(0)
+                appBarBehavior.topAndBottomOffset = 0
                 scroll.post { scroll.scrollTo(0, session.previewScroll) }
             }
             appBar.setExpanded(showPreview || (session.resultsScroll <= 0), false)
@@ -683,11 +695,13 @@ class LyricsSearchActivity : AppCompatActivity() {
             preview.translationY=0f
             preview.removeAllViews()
             state.preview?.takeIf { it.lyrics.hasUsableLyrics() }?.let { p ->
-                val heading = getString(when (p.lyrics.precision) {
-                    LyricsPrecision.TEXT -> R.string.ui_untimed_lyrics
-                    LyricsPrecision.LINE -> R.string.search_line_lyrics
-                    LyricsPrecision.WORD -> R.string.search_word_lyrics
-                })
+                val heading = getString(
+                    when (p.lyrics.precision) {
+                        LyricsPrecision.TEXT -> R.string.ui_untimed_lyrics
+                        LyricsPrecision.LINE -> R.string.search_line_lyrics
+                        LyricsPrecision.WORD -> R.string.search_word_lyrics
+                    },
+                )
                 val content = when (p.lyrics.precision) {
                     LyricsPrecision.TEXT -> p.lyrics.untimedLyrics!!.text
                     LyricsPrecision.LINE -> p.lyrics.lineLrc
@@ -695,22 +709,28 @@ class LyricsSearchActivity : AppCompatActivity() {
                         .wordByWordLinesToWordByWordLrc(p.lyrics.wordByWordLines)
                 }
                 preview.addView(previewHeading(heading, R.string.search_copy_lyrics, content))
-                if (p.lyrics.isUntimed) preview.addView(text(getString(R.string.search_untimed_notice)).apply {
-                    setTextColor(palette.textMuted)
-                })
+                if (p.lyrics.isUntimed) preview.addView(
+                    text(getString(R.string.search_untimed_notice)).apply {
+                        setTextColor(palette.textMuted)
+                    },
+                )
                 val attribution = lyricsAttribution(p.lyrics.unisonOrigin, p.lyrics.access) { localizedUnisonAttributionTitle() }
                 if (attribution != null) {
-                    preview.addView(text("").apply {
-                        text = attribution.displayText()
-                        movementMethod = LinkMovementMethod.getInstance()
-                    })
+                    preview.addView(
+                        text("").apply {
+                            text = attribution.displayText()
+                            movementMethod = LinkMovementMethod.getInstance()
+                        },
+                    )
                 }
                 preview.addView(text(content).apply { setTextIsSelectable(true) })
                 (p.lyrics.untimedLyrics?.translatedText ?: p.lyrics.translatedLrc)
                     ?.takeIf { it.isNotBlank() }?.let { translation ->
-                        preview.addView(previewHeading(
-                            getString(R.string.search_translation), R.string.search_copy_translation, translation
-                        ))
+                        preview.addView(
+                            previewHeading(
+                                getString(R.string.search_translation), R.string.search_copy_translation, translation,
+                            ),
+                        )
                         preview.addView(text(translation).apply { setTextIsSelectable(true) })
                     }
                 if(!changed && !paneMotion.isMoving && preview.isAttachedToWindow && ValueAnimator.areAnimatorsEnabled()) {
@@ -721,9 +741,12 @@ class LyricsSearchActivity : AppCompatActivity() {
                 }
             }
         }
-        paneMotion.show(showPreview, state.sources.isNotEmpty(), previewTrigger?.key?.let { key ->
-            { results.previewAnchor(key) }
-        })
+        if (showPreview) ViewCompat.setAccessibilityPaneTitle(previewPanel, title)
+        paneMotion.show(
+            showPreview, state.sources.isNotEmpty(), previewTrigger?.key?.let { key ->
+                { results.previewAnchor(key) }
+            },
+        )
         updatePreviewLoading(candidate.takeIf { state.previewLoading })
         if(hadRenderedResults && !hadResults && state.results.isNotEmpty() && !showPreview &&
             results.isAttachedToWindow && ValueAnimator.areAnimatorsEnabled()) {
@@ -749,7 +772,7 @@ class LyricsSearchActivity : AppCompatActivity() {
                     },
                     onPositive = {
                         if (session.state.value.confirmationRevision == pendingRevision) session.apply(pendingRevision)
-                    }
+                    },
                 )
             }
         }
@@ -783,7 +806,7 @@ class LyricsSearchActivity : AppCompatActivity() {
     private fun showMissingSourcesDialog() {
         if(missingSourcesDialog?.isShowing==true) return
         missingSourcesDialog=MissingSourcesDialog(
-            this,palette,ThemeSettingsStore.isDark(this),interactionUi.maxShowingDimAmount()
+            this,palette,ThemeSettingsStore.isDark(this),interactionUi.maxShowingDimAmount(),
         ).apply {
             setOnDismissListener {
                 interactionUi.forget(this)
@@ -799,7 +822,7 @@ class LyricsSearchActivity : AppCompatActivity() {
         val changed=currentSong?.let { !it.matchesTitleArtistAndDurationIfKnown(state.target) }==true
         targetText.text = listOfNotNull(
             listOf(state.target.title, state.target.artist).filter { it.isNotBlank() }.joinToString(" · "),
-            getString(R.string.search_previous_song).takeIf { changed }
+            getString(R.string.search_previous_song).takeIf { changed },
         ).joinToString("\n")
         val showPreview=state.previewCandidate!=null
         targetText.visibility=if(showPreview) View.GONE else View.VISIBLE
@@ -812,8 +835,10 @@ class LyricsSearchActivity : AppCompatActivity() {
         val album=song.album.takeUnless { it.trim().equals(song.title.trim(),ignoreCase=true) }.orEmpty()
         return listOf(
             listOf(song.artist,album).filter { it.isNotBlank() }.joinToString(" · "),
-            listOfNotNull(duration,localizedLyricsProviderName(provider),
-                candidate.id.takeIf { candidate.spotifyIdMatch }).filter { it.isNotBlank() }.joinToString(" · ")
+            listOfNotNull(
+                duration,localizedLyricsProviderName(provider),
+                candidate.id.takeIf { candidate.spotifyIdMatch },
+            ).filter { it.isNotBlank() }.joinToString(" · "),
         ).filter { it.isNotBlank() }.joinToString("\n")
     }
     private fun unavailableMessage(reason:LyricsUnavailableReason?)=when(reason) {
@@ -838,12 +863,15 @@ class LyricsSearchActivity : AppCompatActivity() {
         val headingColor = ColorUtils.blendARGB(palette.accent, palette.textStrong, 0.45f)
         val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(text(title, 17f).apply {
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(headingColor)
-                setPaddingRelative(0, dp(6), dp(8), dp(6))
-                ViewCompat.setAccessibilityHeading(this, true)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(
+                text(title, 17f).apply {
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(headingColor)
+                    setPaddingRelative(0, dp(6), dp(8), dp(6))
+                    ViewCompat.setAccessibilityHeading(this, true)
+                },
+                LinearLayout.LayoutParams(0, -2, 1f),
+            )
         }
         val failure = text(getString(R.string.search_copy_failed), AirUiTokens.TextSize.BodySmall).apply {
             setTextColor(palette.textMuted)

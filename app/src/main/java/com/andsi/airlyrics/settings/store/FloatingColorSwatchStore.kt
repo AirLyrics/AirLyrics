@@ -18,7 +18,7 @@ internal object FloatingColorSwatchStore {
     val changes = version.asStateFlow()
 
     private class WriteSnapshot(
-        val preferences: SharedPreferences, val previous: List<Int>, val pending: Boolean = true
+        val preferences: SharedPreferences, val previous: List<Int>, val pending: Boolean = true,
     )
     @Volatile private var writeSnapshot: WriteSnapshot? = null
 

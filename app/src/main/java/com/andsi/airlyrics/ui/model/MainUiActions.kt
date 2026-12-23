@@ -44,5 +44,5 @@ internal data class MainUiActions(
     val setLyricsSources: (List<LyricsSearchSource>) -> Unit,
     val setSearchOptions: (LyricsSearchOptions) -> Unit,
     val selectMediaSource: (String, View) -> Unit,
-    val openLyricsSearch: () -> Unit = {}
+    val openLyricsSearch: () -> Unit = {},
 )

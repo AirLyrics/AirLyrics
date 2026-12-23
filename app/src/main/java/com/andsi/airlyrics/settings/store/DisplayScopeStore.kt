@@ -26,7 +26,7 @@ internal object DisplayScopeStore {
         store(context).setStringSet(
             KEY_SELECTED_PACKAGES,
             packageNames.filterTo(linkedSetOf()) { it.isNotBlank() },
-            commit = true
+            commit = true,
         )
     }
 }

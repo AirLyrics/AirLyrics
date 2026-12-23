@@ -88,8 +88,10 @@ class FloatingWindowAreaTest {
         root.layout(0, 0, root.measuredWidth, root.measuredHeight)
         assertTrue(lyrics.lineCount > 1)
         val drawCancelled = root.viewTreeObserver.dispatchOnPreDraw()
-        assertTrue("A search status must fit if the window is about to draw it",
-            drawCancelled || lyricsFitsInParent(lyrics))
+        assertTrue(
+            "A search status must fit if the window is about to draw it",
+            drawCancelled || lyricsFitsInParent(lyrics),
+        )
 
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue("The search status must fit once the window is drawn", lyricsFitsInParent(lyrics))

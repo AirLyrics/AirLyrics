@@ -29,7 +29,7 @@ class LrclibEmbeddedTranslationSplitterTest {
             [00:03.00]また会える
             [00:04.00]終わり
             """.trimIndent(),
-            tracks.originalLrc
+            tracks.originalLrc,
         )
         assertEquals(
             """
@@ -37,7 +37,7 @@ class LrclibEmbeddedTranslationSplitterTest {
             [00:02.00]跨越黑夜
             [00:03.00]还会再见
             """.trimIndent(),
-            tracks.translatedLrc
+            tracks.translatedLrc,
         )
     }
 
@@ -99,7 +99,7 @@ class LrclibEmbeddedTranslationSplitterTest {
             [00:04.00]Go
             [00:04.00]Да
             """.trimIndent(),
-            tracks.originalLrc
+            tracks.originalLrc,
         )
         assertEquals(
             """
@@ -107,7 +107,7 @@ class LrclibEmbeddedTranslationSplitterTest {
             [00:02.00]跨越黑夜
             [00:03.00]还会再见
             """.trimIndent(),
-            tracks.translatedLrc
+            tracks.translatedLrc,
         )
     }
 

@@ -9,7 +9,7 @@ internal fun MainUiHost.confirmOperation(
     action: ConfirmationAction,
     title: String,
     message: String,
-    positiveText: String
+    positiveText: String,
 ) {
     confirmations.request(action, title, message, positiveText)
     restoreOperationConfirmation()
@@ -29,6 +29,6 @@ internal fun MainUiHost.restoreOperationConfirmation() {
         onPositive = {
             if (activeConfirmationId == prompt.id) activeConfirmationId = null
             confirmations.confirm(prompt.id)
-        }
+        },
     )
 }

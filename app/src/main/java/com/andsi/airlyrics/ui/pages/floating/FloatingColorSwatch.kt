@@ -31,7 +31,7 @@ import com.andsi.airlyrics.ui.theme.colorTextStrong
 internal class FloatingColorSwatch(
     private val host: MainUiHost,
     private val color: Int,
-    private val label: String
+    private val label: String,
 ) : View(host) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var selectionAmount = 0f
@@ -41,8 +41,10 @@ internal class FloatingColorSwatch(
     var removalArmed: Boolean = false
         private set
     private val check = requireNotNull(AppCompatResources.getDrawable(host, R.drawable.ic_air_check)).mutate().apply {
-        setTint(if (ColorUtils.calculateContrast(Color.BLACK, color) >=
-            ColorUtils.calculateContrast(Color.WHITE, color)) Color.BLACK else Color.WHITE)
+        setTint(
+            if (ColorUtils.calculateContrast(Color.BLACK, color) >=
+            ColorUtils.calculateContrast(Color.WHITE, color)) Color.BLACK else Color.WHITE,
+        )
     }
     private val cross = requireNotNull(AppCompatResources.getDrawable(host, R.drawable.ic_air_close)).mutate().apply {
         setTint(host.colorDanger)
@@ -63,10 +65,12 @@ internal class FloatingColorSwatch(
                 info.isChecked = isSelected && !removalArmed
                 if (removalArmed) {
                     info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
-                    info.addAction(AccessibilityNodeInfo.AccessibilityAction(
-                        AccessibilityNodeInfo.ACTION_CLICK,
-                        this@FloatingColorSwatch.host.getString(R.string.ui_delete_color_swatch)
-                    ))
+                    info.addAction(
+                        AccessibilityNodeInfo.AccessibilityAction(
+                            AccessibilityNodeInfo.ACTION_CLICK,
+                            this@FloatingColorSwatch.host.getString(R.string.ui_delete_color_swatch),
+                        ),
+                    )
                 }
             }
         }
@@ -112,15 +116,15 @@ internal class FloatingColorSwatch(
         val fromRemoval = removalAmount
         val scale = if (bounce) PropertyValuesHolder.ofKeyframe(
             "scale", Keyframe.ofFloat(0f, .90f), Keyframe.ofFloat(.60f, 1.10f),
-            Keyframe.ofFloat(.86f, .99f), Keyframe.ofFloat(1f, 1f)
+            Keyframe.ofFloat(.86f, .99f), Keyframe.ofFloat(1f, 1f),
         ) else PropertyValuesHolder.ofFloat("scale", discScale, 1f)
         stateAnimator = ValueAnimator.ofPropertyValuesHolder(PropertyValuesHolder.ofFloat("progress", 0f, 1f), scale).apply {
             duration = if (bounce) AirUiTokens.Motion.UndoArrowMs else AirUiTokens.Motion.LayoutChangeMs
             interpolator = LinearInterpolator()
             addUpdateListener {
                 val fraction = floatingPanelEaseOut.getInterpolation(it.animatedFraction)
-                selectionAmount = fromSelection + (selectionTarget - fromSelection) * fraction
-                removalAmount = fromRemoval + (removalTarget - fromRemoval) * fraction
+                selectionAmount = fromSelection + ((selectionTarget - fromSelection) * fraction)
+                removalAmount = fromRemoval + ((removalTarget - fromRemoval) * fraction)
                 discScale = it.getAnimatedValue("scale") as Float
                 invalidate()
             }
@@ -161,7 +165,7 @@ internal class FloatingColorSwatch(
         super.onDraw(canvas)
         val cx = width / 2f
         val cy = height / 2f
-        val radius = host.dp(18) - host.dp(AirUiTokens.Stroke.Selected) * selectionAmount
+        val radius = host.dp(18) - (host.dp(AirUiTokens.Stroke.Selected) * selectionAmount)
         canvas.withScale(discScale, discScale, cx, cy) {
             paint.style = Paint.Style.FILL
             paint.color = color
@@ -176,7 +180,7 @@ internal class FloatingColorSwatch(
         if (ringAmount > 0f) {
             paint.color = ColorUtils.setAlphaComponent(
                 ColorUtils.blendARGB(host.colorAccentText, host.colorDanger, removalAmount),
-                (255 * ringAmount).toInt()
+                (255 * ringAmount).toInt(),
             )
             canvas.drawCircle(cx, cy, host.dp(18) + host.dp(4) * ringAmount, paint)
         }
@@ -187,8 +191,10 @@ internal class FloatingColorSwatch(
             paint.color = ColorUtils.setAlphaComponent(host.colorBubble, (255 * deleteAlpha).toInt())
             canvas.drawCircle(cx, cy, host.dp(13).toFloat(), paint)
         }
-        drawMark(canvas, check, cx, cy, selectionAmount * (1f - removalAmount),
-            discScale * (0.9f + 0.1f * selectionAmount))
+        drawMark(
+            canvas, check, cx, cy, selectionAmount * (1f - removalAmount),
+            discScale * (0.9f + 0.1f * selectionAmount),
+        )
         drawMark(canvas, cross, cx, cy, deleteAlpha, 0.9f + 0.1f * removalAmount)
     }
 

@@ -67,7 +67,7 @@ internal class LyricsEditorSession(
     context: Context,
     private val interactions: MainInteractionState,
     private val scope: CoroutineScope,
-    private val drafts: LyricsDraftStore = LyricsDraftStore.forSession(context, interactions, "editor-drafts")
+    private val drafts: LyricsDraftStore = LyricsDraftStore.forSession(context, interactions, "editor-drafts"),
 ) {
     private val context = context.applicationContext
     private val current = MutableStateFlow<EditorSession?>(null)
@@ -116,7 +116,7 @@ internal class LyricsEditorSession(
                     wordSource = draft?.wordSource?.let(EditableWordByWordDocument::parse),
                     timelineTimes = saved.getBoolean("timelineTimes", true),
                     bulkTimes = saved.getBoolean("bulkTimes", session.bulkTimes),
-                    timelineScrollY = saved.getInt("timelineScroll", if (item.isUntimed) 0 else saved.getInt("scroll"))
+                    timelineScrollY = saved.getInt("timelineScroll", if (item.isUntimed) 0 else saved.getInt("scroll")),
                 )
                 watchExpiry()
             }
@@ -275,13 +275,13 @@ internal class LyricsEditorSession(
             mode = mode, text = text,
             wordSource = when {
                 mode != EditorMode.TEXT -> null
-                untimed && wordLyrics -> EditableWordByWordDocument(emptyList())
+                untimed -> EditableWordByWordDocument(emptyList())
                 else -> document
             },
             bulkTimes = if (mode == EditorMode.TIMELINE) session.mode == EditorMode.CODES else mode == EditorMode.CODES,
             selectionStart = start,
             selectionEnd = if (session.selectionEnd == session.selectionStart) start else mapped(session.selectionEnd),
-            notice = null, invalidLines = emptyList()
+            notice = null, invalidLines = emptyList(),
         )
         bulkValidation = null
         current.value = next
@@ -293,7 +293,7 @@ internal class LyricsEditorSession(
         val timelineText: String?,
         val canSave: Boolean,
         val invalidLines: List<Int> = emptyList(),
-        val replacement: BatchLyricsDocument? = null
+        val replacement: BatchLyricsDocument? = null,
     )
 
     private data class CachedBulkValidation(val id: String, val text: String, val result: BulkValidation)
@@ -334,7 +334,7 @@ internal class LyricsEditorSession(
         }
         if (managed && WordByWordLrcParser.hasWordTiming(text)) {
             val validation = WordByWordLrcParser.validateForStorage(text)
-            if (!validation.isValid) return BulkValidation(null, false, validation.invalidLineNumbers)
+            if (!validation.isValid) return BulkValidation(null, canSave = false, validation.invalidLineNumbers)
             val parsed = WordByWordLrcParser.parseImport(text)
             val replacement = BatchLyricsDocument(item.name, parsed.lineLrc, parsed.wordByWordLines, parsed.metadataLines)
             return BulkValidation(text, canSave = true, replacement = replacement)

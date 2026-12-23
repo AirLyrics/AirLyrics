@@ -46,7 +46,7 @@ class LyricsGlowTest {
         if (shadow) view.setShadowLayer(5f, 4f, 4f, Color.RED)
         val paint = TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 32f; this.color = color }
         val halo = LyricsHalo(view, paint, color)
-        return bitmap { halo.draw(it, "Halo", 0, 4, 0, 4, 70f, 90f, false, paint.measureText("Halo"), 1f, style) }
+        return bitmap { halo.draw(it, "Halo", 0, 4, 0, 4, 70f, 90f, rtl = false, paint.measureText("Halo"), 1f, style) }
     }
 
     private fun sumAlphaOutsideGlyphBounds(image: IntArray): Long {
@@ -67,12 +67,18 @@ class LyricsGlowTest {
     }
 
     @Test fun intensitySpreadAndTextOpacityControlOuterHalo() {
-        assertTrue(sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle(strengthPercent = 150))) >
-            sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle(strengthPercent = 50))) * 1.5)
-        assertTrue(sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle(spreadPercent = 200))) >
-            sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle(spreadPercent = 50))) * 1.5)
-        assertTrue(sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle(), Color.argb(64, 92, 38, 130))) <
-            sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle())))
+        assertTrue(
+            sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle(strengthPercent = 150))) >
+            sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle(strengthPercent = 50))) * 1.5,
+        )
+        assertTrue(
+            sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle(spreadPercent = 200))) >
+            sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle(spreadPercent = 50))) * 1.5,
+        )
+        assertTrue(
+            sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle(), Color.argb(64, 92, 38, 130))) <
+            sumAlphaOutsideGlyphBounds(halo(LyricsGlowStyle())),
+        )
     }
 
     @Test fun disablingGlowDoesNotRemoveUserShadow() {
@@ -88,17 +94,21 @@ class LyricsGlowTest {
     }
 
     private fun measure(view: View) {
-        view.measure(View.MeasureSpec.makeMeasureSpec(280, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(280, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY),
+        )
         view.layout(0, 0, 280, 180)
     }
 
     @Test fun everyLineAnimationReceivesHaloWithoutForcingSpicyFillOrTransform() {
         for (mode in LyricsSwitchAnimationMode.entries) {
             val view = view()
-            val renderer = FloatingLyricsRenderer({ view }, playbackClock, switchAnimationModeProvider = { mode },
-                wordByWordHighlightColorProvider = { purple })
-            playbackClock.update(2000, false)
+            val renderer = FloatingLyricsRenderer(
+                { view }, playbackClock, switchAnimationModeProvider = { mode },
+                wordByWordHighlightColorProvider = { purple },
+            )
+            playbackClock.update(2000, isPlaying = false)
             renderer.parseAndShow("[00:00.00]Halo\n[00:04.00]Next", emptyText = "")
             val text = view.text as Spanned
             val span = text.getSpans(0, text.length, SpicyLineSpan::class.java).single()
@@ -113,14 +123,18 @@ class LyricsGlowTest {
 
     @Test fun classicWordModeRetainsNativeColorsAndAddsOnlyHalo() {
         val view = view()
-        val renderer = FloatingLyricsRenderer({ view }, playbackClock,
+        val renderer = FloatingLyricsRenderer(
+            { view }, playbackClock,
             wordByWordLyricsEnabledProvider = { true },
             wordByWordAnimationModeProvider = { WordByWordAnimationMode.CLASSIC },
-            wordByWordHighlightColorProvider = { purple })
-        playbackClock.update(500, false)
-        renderer.parseAndShow("[00:00.00]Hello", wordByWordLines = listOf(
-            WordByWordLine(0, 2000, "Hello", listOf(WordByWordSegment("Hello", 0, 2000)))
-        ), emptyText = "")
+            wordByWordHighlightColorProvider = { purple },
+        )
+        playbackClock.update(500, isPlaying = false)
+        renderer.parseAndShow(
+            "[00:00.00]Hello", wordByWordLines = listOf(
+                WordByWordLine(0, 2000, "Hello", listOf(WordByWordSegment("Hello", 0, 2000))),
+            ), emptyText = "",
+        )
         val text = view.text as Spanned
         val colors = text.getSpans(0, text.length, ForegroundColorSpan::class.java)
         assertTrue(colors.isNotEmpty())
@@ -137,9 +151,11 @@ class LyricsGlowTest {
         for (mode in listOf(LyricsSwitchAnimationMode.SPICY, LyricsSwitchAnimationMode.FADE)) {
             val view = view()
             var settings = LyricsGlowStyle()
-            val renderer = FloatingLyricsRenderer({ view }, playbackClock, switchAnimationModeProvider = { mode },
-                glowStyleProvider = { settings })
-            playbackClock.update(2000, false)
+            val renderer = FloatingLyricsRenderer(
+                { view }, playbackClock, switchAnimationModeProvider = { mode },
+                glowStyleProvider = { settings },
+            )
+            playbackClock.update(2000, isPlaying = false)
             renderer.parseAndShow("[00:00.00]Hello\n[00:04.00]Next", emptyText = "")
             measure(view)
             bitmap(view::draw)
@@ -156,20 +172,26 @@ class LyricsGlowTest {
     @Test fun reducedMotionKeepsWeakStationaryGlow() {
         val oldScale = ValueAnimator.getDurationScale()
         try {
-            ReflectionHelpers.callStaticMethod<Unit>(ValueAnimator::class.java, "setDurationScale",
-                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, 0f))
+            ReflectionHelpers.callStaticMethod<Unit>(
+                ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, 0f),
+            )
             val view = view()
-            val renderer = FloatingLyricsRenderer({ view }, playbackClock,
-                switchAnimationModeProvider = { LyricsSwitchAnimationMode.SPICY })
-            playbackClock.update(2000, false)
+            val renderer = FloatingLyricsRenderer(
+                { view }, playbackClock,
+                switchAnimationModeProvider = { LyricsSwitchAnimationMode.SPICY },
+            )
+            playbackClock.update(2000, isPlaying = false)
             renderer.parseAndShow("[00:00.00]Hello\n[00:04.00]Next", emptyText = "")
             measure(view)
             val first = bitmap(view::draw)
             assertArrayEquals(first, bitmap(view::draw))
             assertEquals(1f, view.scaleX)
         } finally {
-            ReflectionHelpers.callStaticMethod<Unit>(ValueAnimator::class.java, "setDurationScale",
-                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, oldScale))
+            ReflectionHelpers.callStaticMethod<Unit>(
+                ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, oldScale),
+            )
         }
     }
 
@@ -179,10 +201,10 @@ class LyricsGlowTest {
         val original = FloatingLyricsStyleStore.getStyle(context)
         assertEquals(purple, original.wordByWordHighlightColor)
         assertEquals(LyricsGlowStyle(), original.glow)
-        FloatingLyricsStyleStore.setStyle(context, original.copy(glow = LyricsGlowStyle(false, 160, 180)))
-        assertEquals(LyricsGlowStyle(false, 160, 180), FloatingLyricsStyleStore.getStyle(context).glow)
+        FloatingLyricsStyleStore.setStyle(context, original.copy(glow = LyricsGlowStyle(enabled = false, 160, 180)))
+        assertEquals(LyricsGlowStyle(enabled = false, 160, 180), FloatingLyricsStyleStore.getStyle(context).glow)
         prefs.edit().putInt("glow_strength_percent", 999).putInt("glow_spread_percent", -10).commit()
-        assertEquals(LyricsGlowStyle(false, 200, 50), FloatingLyricsStyleStore.getGlowStyle(context))
+        assertEquals(LyricsGlowStyle(enabled = false, 200, 50), FloatingLyricsStyleStore.getGlowStyle(context))
         FloatingLyricsStyleStore.applyPreset(context, FloatingLyricsStyleStore.PRESET_BUBBLE)
         assertEquals(LyricsGlowStyle(), FloatingLyricsStyleStore.getStyle(context).glow)
     }

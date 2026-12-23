@@ -44,7 +44,7 @@ internal object AppUpdateInstaller {
 
     suspend fun install(
         activity: ComponentActivity,
-        release: AppUpdateRelease
+        release: AppUpdateRelease,
     ): AppUpdateInstallResult = withContext(Dispatchers.Main.immediate) {
         if (!BuildConfig.APP_UPDATE_INSTALLER_ENABLED) return@withContext AppUpdateInstallResult.Disabled
         if (!installLock.tryLock()) return@withContext AppUpdateInstallResult.Busy
@@ -54,7 +54,7 @@ internal object AppUpdateInstaller {
             if (!manager.canRequestPackageInstalls()) {
                 val settings = Intent(
                     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.fromParts("package", activity.packageName, null)
+                    Uri.fromParts("package", activity.packageName, null),
                 )
                 AppUpdateInstallResult.PermissionRequired(settings.setComponent(systemHandler(manager, settings)))
             } else {
@@ -71,7 +71,7 @@ internal object AppUpdateInstaller {
 
     private suspend fun stageAndConfirm(
         activity: ComponentActivity,
-        release: AppUpdateRelease
+        release: AppUpdateRelease,
     ): AppUpdateInstallResult {
         val app = activity.applicationContext
         val installer = app.packageManager.packageInstaller
@@ -101,7 +101,7 @@ internal object AppUpdateInstaller {
                     app,
                     id,
                     Intent(app, AppUpdateInstallReceiver::class.java).setAction(INSTALL_STATUS),
-                    flags
+                    flags,
                 )
                 statusIntent = pending
                 installer.openSession(id).use { session ->

@@ -22,7 +22,7 @@ internal object LyricsDirectoryMigration {
         val rootLyrics: List<ChildDocument>,
         val managedLyrics: List<ChildDocument>,
         val index: ChildDocument?,
-        val hasIndexedLyrics: Boolean
+        val hasIndexedLyrics: Boolean,
     ) {
         val isEmpty: Boolean
             get() = rootLyrics.isEmpty() && managedLyrics.isEmpty() && !hasIndexedLyrics
@@ -132,7 +132,7 @@ internal object LyricsDirectoryMigration {
                 !it.isDirectory && LyricsFileNaming.isManagedLyricsCandidate(it.name, indexedNames)
             },
             index = index,
-            hasIndexedLyrics = indexedNames.isNotEmpty()
+            hasIndexedLyrics = indexedNames.isNotEmpty(),
         )
     }
 
@@ -154,7 +154,7 @@ internal object LyricsDirectoryMigration {
         entry: ChildDocument,
         parent: DocumentFile,
         created: MutableList<DocumentFile>,
-        checkActive: () -> Unit
+        checkActive: () -> Unit,
     ): Uri {
         checkActive()
         val file = createFile(parent, entry.name, created)

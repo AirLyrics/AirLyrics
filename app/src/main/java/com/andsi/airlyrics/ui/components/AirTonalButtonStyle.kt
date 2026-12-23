@@ -29,7 +29,7 @@ internal data class AirTonalButtonStyle(
     val fillColor: Int,
     val strokeColor: Int,
     val textColor: Int,
-    val strokeWidthDp: Int
+    val strokeWidthDp: Int,
 ) {
     fun interpolate(target: AirTonalButtonStyle, amount: Float): AirTonalButtonStyle {
         if (amount <= 0f) return this
@@ -38,7 +38,7 @@ internal data class AirTonalButtonStyle(
             ColorUtils.blendARGB(fillColor, target.fillColor, amount),
             ColorUtils.blendARGB(strokeColor, target.strokeColor, amount),
             ColorUtils.blendARGB(textColor, target.textColor, amount),
-            (strokeWidthDp + (target.strokeWidthDp - strokeWidthDp) * amount).roundToInt(),
+            (strokeWidthDp + ((target.strokeWidthDp - strokeWidthDp) * amount)).roundToInt(),
         )
     }
 }
@@ -47,7 +47,7 @@ private data class AirTonalButtonToneSpec(
     val fillTint: Float,
     val strokeTint: Float,
     val textColor: Int,
-    val strokeWidthDp: Int
+    val strokeWidthDp: Int,
 )
 
 internal fun MainUiHost.airTonalButtonStyle(
@@ -57,8 +57,7 @@ internal fun MainUiHost.airTonalButtonStyle(
     val frame = appearance.frame
     fun style(mode: ButtonStyle) = frame.palette.airTonalButtonStyle(tone, mode, isDarkTheme(), frame.darkFraction)
     if (buttonStyle != null) return style(buttonStyle)
-    val solid = frame.solidButtonFraction
-    return when (solid) {
+    return when (val solid = frame.solidButtonFraction) {
         0f -> style(ButtonStyle.TRANSPARENT)
         1f -> style(ButtonStyle.SOLID)
         else -> style(ButtonStyle.TRANSPARENT).interpolate(style(ButtonStyle.SOLID), solid)
@@ -74,7 +73,7 @@ internal fun AirLyricsPalette.airTonalButtonStyle(
     tone: AirTonalButtonTone,
     buttonStyle: ButtonStyle,
     isDark: Boolean,
-    darkFraction: Float = if (isDark) 1f else 0f
+    darkFraction: Float = if (isDark) 1f else 0f,
 ): AirTonalButtonStyle = when (buttonStyle) {
     ButtonStyle.SOLID -> solidButtonStyle(tone)
     ButtonStyle.TRANSPARENT -> transparentButtonStyle(tone, darkFraction)
@@ -82,45 +81,45 @@ internal fun AirLyricsPalette.airTonalButtonStyle(
 
 private fun AirLyricsPalette.solidButtonStyle(tone: AirTonalButtonTone): AirTonalButtonStyle = when (tone) {
     AirTonalButtonTone.PRIMARY -> AirTonalButtonStyle(
-        accent, accent, onAccent, 0
+        accent, accent, onAccent, 0,
     )
     AirTonalButtonTone.DEFAULT -> AirTonalButtonStyle(
-        surfaceLight, stroke, text, AirUiTokens.Stroke.Hairline
+        surfaceLight, stroke, text, AirUiTokens.Stroke.Hairline,
     )
     AirTonalButtonTone.SELECTED -> AirTonalButtonStyle(
-        accent, accentLight, onAccent, AirUiTokens.Stroke.Hairline
+        accent, accentLight, onAccent, AirUiTokens.Stroke.Hairline,
     )
     AirTonalButtonTone.SOURCE_SELECTED -> AirTonalButtonStyle(
-        accent, accentLight, onAccent, AirUiTokens.Stroke.Selected
+        accent, accentLight, onAccent, AirUiTokens.Stroke.Selected,
     )
     AirTonalButtonTone.SUCCESS -> AirTonalButtonStyle(
-        accentSoft, accentSoft, onAccent, 0
+        accentSoft, accentSoft, onAccent, 0,
     )
     AirTonalButtonTone.DANGER -> AirTonalButtonStyle(
-        surfaceLight, danger, danger, AirUiTokens.Stroke.Hairline
+        surfaceLight, danger, danger, AirUiTokens.Stroke.Hairline,
     )
 }
 
 private fun AirLyricsPalette.transparentButtonStyle(tone: AirTonalButtonTone, darkFraction: Float): AirTonalButtonStyle {
-    fun shade(light: Float, dark: Float) = light + (dark - light) * darkFraction
+    fun shade(light: Float, dark: Float) = light + ((dark - light) * darkFraction)
     val spec = when (tone) {
         AirTonalButtonTone.PRIMARY, AirTonalButtonTone.DEFAULT -> AirTonalButtonToneSpec(
             shade(AirUiTokens.Button.DefaultFillLight, AirUiTokens.Button.DefaultFillDark),
             shade(AirUiTokens.Button.DefaultStrokeLight, AirUiTokens.Button.DefaultStrokeDark),
             textStrong,
-            AirUiTokens.Stroke.Hairline
+            AirUiTokens.Stroke.Hairline,
         )
         AirTonalButtonTone.SELECTED, AirTonalButtonTone.SOURCE_SELECTED, AirTonalButtonTone.SUCCESS -> AirTonalButtonToneSpec(
             shade(AirUiTokens.Button.SelectedFillLight, AirUiTokens.Button.SelectedFillDark),
             shade(AirUiTokens.Button.SelectedStrokeLight, AirUiTokens.Button.SelectedStrokeDark),
             textStrong,
-            AirUiTokens.Stroke.Selected
+            AirUiTokens.Stroke.Selected,
         )
         AirTonalButtonTone.DANGER -> AirTonalButtonToneSpec(
             shade(AirUiTokens.Button.DangerFillLight, AirUiTokens.Button.DangerFillDark),
             AirUiTokens.Button.DangerStroke,
             danger,
-            AirUiTokens.Stroke.Hairline
+            AirUiTokens.Stroke.Hairline,
         )
     }
     val tintColor = when (tone) {
@@ -132,7 +131,7 @@ private fun AirLyricsPalette.transparentButtonStyle(tone: AirTonalButtonTone, da
         fillColor = ColorUtils.blendARGB(surfaceLight, tintColor, spec.fillTint),
         strokeColor = ColorUtils.blendARGB(stroke, tintColor, spec.strokeTint),
         textColor = spec.textColor,
-        strokeWidthDp = spec.strokeWidthDp
+        strokeWidthDp = spec.strokeWidthDp,
     )
 }
 

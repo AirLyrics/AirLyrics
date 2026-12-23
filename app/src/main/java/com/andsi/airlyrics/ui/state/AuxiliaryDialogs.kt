@@ -37,21 +37,27 @@ internal fun MainUiHost.rememberReader(kind: String, title: String?, text: Strin
     if (interactions.read("aux.$kind") != null) return
     val id = UUID.randomUUID().toString()
     readerContent.save(id, text)
-    rememberAuxiliaryDialog(kind, Bundle().apply {
-        putString("file", id)
-        putString("title", title)
-        putBoolean("allowScroll", allowScroll)
-    })
+    rememberAuxiliaryDialog(
+        kind, Bundle().apply {
+            putString("file", id)
+            putString("title", title)
+            putBoolean("allowScroll", allowScroll)
+        },
+    )
 }
 
 internal fun MainUiHost.showPersistentInfo(titleRes: Int, textRes: Int) {
     if (isAuxiliaryDialogShowing("info")) return
-    rememberAuxiliaryDialog("info", Bundle().apply {
-        putInt("titleRes", titleRes)
-        putInt("textRes", textRes)
-    })
-    auxiliaryDialogs["info"] = showAirDialog(title = getString(titleRes), message = getString(textRes), scrollStateKey = "aux.info.scroll",
-        onUserDismiss = { forgetAuxiliaryDialog("info") })
+    rememberAuxiliaryDialog(
+        "info", Bundle().apply {
+            putInt("titleRes", titleRes)
+            putInt("textRes", textRes)
+        },
+    )
+    auxiliaryDialogs["info"] = showAirDialog(
+        title = getString(titleRes), message = getString(textRes), scrollStateKey = "aux.info.scroll",
+        onUserDismiss = { forgetAuxiliaryDialog("info") },
+    )
 }
 
 internal fun MainUiHost.restoreAuxiliaryDialogs() {

@@ -81,7 +81,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
     }
     val noSearchResultsHint = normalText(
         activity,
-        getString(R.string.ui_saved_lyrics_no_search_results)
+        getString(R.string.ui_saved_lyrics_no_search_results),
     ).apply {
         isVisible = false
     }
@@ -161,33 +161,37 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
             putFloat("offset", (listBody.getChildAt(0)?.top ?: 0) / resources.displayMetrics.density)
         }
     }
-    listBody.setOnScrollListener(object : AbsListView.OnScrollListener {
-        override fun onScrollStateChanged(view: AbsListView?, state: Int) {
-            listScrollState = state
-            if (state == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) restoringScroll = false
-            if (state != AbsListView.OnScrollListener.SCROLL_STATE_IDLE) {
-                deletionMotion.cancel()
-                searchResultsMotion.finish()
+    listBody.setOnScrollListener(
+        object : AbsListView.OnScrollListener {
+            override fun onScrollStateChanged(view: AbsListView?, state: Int) {
+                listScrollState = state
+                if (state == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) restoringScroll = false
+                if (state != AbsListView.OnScrollListener.SCROLL_STATE_IDLE) {
+                    deletionMotion.cancel()
+                    searchResultsMotion.finish()
+                }
             }
-        }
-        override fun onScroll(view: AbsListView?, firstVisibleItem: Int, visibleItemCount: Int, totalItemCount: Int) = captureScroll()
-    })
+            override fun onScroll(view: AbsListView?, firstVisibleItem: Int, visibleItemCount: Int, totalItemCount: Int) = captureScroll()
+        },
+    )
     interactionUi.snapshot(listBody, ::captureScroll)
     val backHandler: () -> Boolean = { endSelection() }
     activity.savedLyricsSelectionBackHandler = backHandler
-    container.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(view: View) {
-            activity.savedLyricsSelectionBackHandler = backHandler
-            interactionUi.snapshot(listBody, ::captureScroll)
-        }
-        override fun onViewDetachedFromWindow(view: View) {
-            deletionMotion.cancel()
-            searchResultsMotion.finish()
-            if (activity.savedLyricsDeletionRefresh === deletionRefresh) activity.savedLyricsDeletionRefresh = null
-            interactionUi.forgetSnapshot(listBody)
-            if (activity.savedLyricsSelectionBackHandler === backHandler) activity.savedLyricsSelectionBackHandler = null
-        }
-    })
+    container.addOnAttachStateChangeListener(
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) {
+                activity.savedLyricsSelectionBackHandler = backHandler
+                interactionUi.snapshot(listBody, ::captureScroll)
+            }
+            override fun onViewDetachedFromWindow(view: View) {
+                deletionMotion.cancel()
+                searchResultsMotion.finish()
+                if (activity.savedLyricsDeletionRefresh === deletionRefresh) activity.savedLyricsDeletionRefresh = null
+                interactionUi.forgetSnapshot(listBody)
+                if (activity.savedLyricsSelectionBackHandler === backHandler) activity.savedLyricsSelectionBackHandler = null
+            }
+        },
+    )
 
     val searchInput = CaretEditText(activity, defStyleAttr = android.R.attr.editTextStyle).apply {
         setHint(R.string.ui_search_saved_lyrics_hint)
@@ -205,7 +209,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         layoutParams = LinearLayout.LayoutParams(
             0,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            1f
+            1f,
         ).apply {
             setMargins(dp(AirUiTokens.Space.Xl), 0, 0, 0)
         }
@@ -313,16 +317,18 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         setAutoSizeTextTypeUniformWithConfiguration(8, 11, 1, TypedValue.COMPLEX_UNIT_SP)
         setAirTopIcon(activity, icon, tint, paddingDp = 3)
     }
-    fun toolbarRipple(base: GradientDrawable = GradientDrawable().apply {
-        cornerRadius = dp(AirUiTokens.Radius.Md).toFloat()
-        setColor(Color.TRANSPARENT)
-    }) = RippleDrawable(
+    fun toolbarRipple(
+        base: GradientDrawable = GradientDrawable().apply {
+            cornerRadius = dp(AirUiTokens.Radius.Md).toFloat()
+            setColor(Color.TRANSPARENT)
+        },
+    ) = RippleDrawable(
         ColorStateList.valueOf(ColorUtils.setAlphaComponent(colorAccent, 72)),
         base,
         GradientDrawable().apply {
             cornerRadius = dp(AirUiTokens.Radius.Md).toFloat()
             setColor(Color.WHITE)
-        }
+        },
     )
     fun toolbarAction(label: String, icon: Int, tint: Int, action: () -> Unit) = toolbarLabel(label, icon, tint).apply {
         isFocusable = true
@@ -403,15 +409,19 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         settleSelectAllTransition()
         if (canAnimate) {
             selectAllOutgoing.text = visualText
-            selectAllOutgoing.setAirTopIcon(activity,
+            selectAllOutgoing.setAirTopIcon(
+                activity,
                 if (visualState) R.drawable.ic_air_deselect_all else R.drawable.ic_air_select_all,
-                colorTextStrong, paddingDp = 3)
+                colorTextStrong, paddingDp = 3,
+            )
         }
         selectAllState = allSelected
         selectAll.text = getString(if (allSelected) R.string.ui_saved_lyrics_toolbar_deselect else R.string.ui_saved_lyrics_toolbar_select_all)
-        selectAll.setAirTopIcon(activity,
+        selectAll.setAirTopIcon(
+            activity,
             if (allSelected) R.drawable.ic_air_deselect_all else R.drawable.ic_air_select_all,
-            colorTextStrong, paddingDp = 3)
+            colorTextStrong, paddingDp = 3,
+        )
         selectAll.contentDescription = getString(if (allSelected) R.string.ui_deselect_all else R.string.ui_select_all)
         selectAll.isEnabled = enabled
         if (canAnimate) {
@@ -427,13 +437,15 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
                     selectAllOutgoing.alpha = 1f - fraction
                     selectAllOutgoing.translationY = -direction * distance * fraction
                 }
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        if (selectAllTransition !== animation) return
-                        settleSelectAllTransition()
-                        selectAll.alpha = 1f
-                    }
-                })
+                addListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (selectAllTransition !== animation) return
+                            settleSelectAllTransition()
+                            selectAll.alpha = 1f
+                        }
+                    },
+                )
             }
             selectAll.alpha = 0f
             selectAll.translationY = direction * distance
@@ -454,10 +466,12 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
     val deleteAction = toolbarAction(getString(R.string.ui_delete), R.drawable.ic_air_delete, colorDanger) {
             manageSavedLyrics(allLyrics.filter { itemKey(it) in selection }, delete = true)
     }.apply {
-        background = toolbarRipple(GradientDrawable().apply {
-            cornerRadius = dp(AirUiTokens.Radius.Md).toFloat()
-            setColor(ColorUtils.setAlphaComponent(colorDanger, 38))
-        })
+        background = toolbarRipple(
+            GradientDrawable().apply {
+                cornerRadius = dp(AirUiTokens.Radius.Md).toFloat()
+                setColor(ColorUtils.setAlphaComponent(colorDanger, 38))
+            },
+        )
     }
     val toolbarActions = LinearLayout(activity).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -472,11 +486,14 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         isClickable = true
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         addView(selectedInfo, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        addView(View(activity).apply {
-            setBackgroundColor(ColorUtils.setAlphaComponent(colorTextMuted, 65))
-        }, LinearLayout.LayoutParams(dp(1), dp(32)).apply {
-            gravity = Gravity.CENTER_VERTICAL
-        })
+        addView(
+            View(activity).apply {
+                setBackgroundColor(ColorUtils.setAlphaComponent(colorTextMuted, 65))
+            },
+            LinearLayout.LayoutParams(dp(1), dp(32)).apply {
+                gravity = Gravity.CENTER_VERTICAL
+            },
+        )
         addView(toolbarActions, LinearLayout.LayoutParams(dp(192), ViewGroup.LayoutParams.MATCH_PARENT))
         addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             val padding = bottom - top + dp(24)
@@ -489,7 +506,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
     val selectionToggle = airIconView(
         R.drawable.ic_air_chevron_right,
         colorTextStrong,
-        getString(R.string.ui_saved_lyrics_toolbar_collapse)
+        getString(R.string.ui_saved_lyrics_toolbar_collapse),
     ).apply {
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         isFocusable = true
@@ -505,14 +522,16 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
     updateSelectionUi = {
         selectionAction.isSelected = selecting
         selectionAction.contentDescription = getString(
-            if (selecting) R.string.ui_exit_multi_select else R.string.ui_multi_select
+            if (selecting) R.string.ui_exit_multi_select else R.string.ui_multi_select,
         )
         selectionAction.isEnabled = selecting || (lyricsLoaded && allLyrics.isNotEmpty())
         selectionAction.alpha = if (selectionAction.isEnabled) 1f else 0.5f
         if (selecting) {
             if (selectedCount.count != selection.size) {
-                selectedCount.setCount(selection.size,
-                    animate = selectionPanel.expanded && selectionPanel.isVisible)
+                selectedCount.setCount(
+                    selection.size,
+                    animate = selectionPanel.expanded && selectionPanel.isVisible,
+                )
                 selectedInfo.contentDescription = getString(R.string.ui_batch_selected, selection.size)
             }
         } else {
@@ -544,11 +563,11 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
             dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
             0,
             dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
-            0
+            0,
         )
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply {
             setMargins(0, 0, 0, searchBarBottomMargin)
         }
@@ -558,15 +577,17 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
             setStroke(dp(AirUiTokens.Stroke.Hairline), colorStroke)
         }
         clipToOutline = true
-        addView(airIconView(
-            iconRes = R.drawable.ic_air_search,
-            tint = colorTextMuted
-        ).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                dp(AirUiTokens.Layout.IconSize),
-                dp(AirUiTokens.Layout.IconSize)
-            )
-        })
+        addView(
+            airIconView(
+                iconRes = R.drawable.ic_air_search,
+                tint = colorTextMuted,
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    dp(AirUiTokens.Layout.IconSize),
+                    dp(AirUiTokens.Layout.IconSize),
+                )
+            },
+        )
         addView(searchInput)
     }
 
@@ -580,14 +601,16 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
             inputMethodManager?.showSoftInput(searchInput, 0)
         }
     }
-    searchInput.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(view: View) = Unit
+    searchInput.addOnAttachStateChangeListener(
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = Unit
 
-        override fun onViewDetachedFromWindow(view: View) {
-            searchInput.removeCallbacks(showSearchKeyboard)
-            listBody.removeCallbacks(applySearchFilter)
-        }
-    })
+            override fun onViewDetachedFromWindow(view: View) {
+                searchInput.removeCallbacks(showSearchKeyboard)
+                listBody.removeCallbacks(applySearchFilter)
+            }
+        },
+    )
 
     fun applySearchQuery(query: String) {
         if (searchInput.text?.toString() != query) searchInput.setText(query)
@@ -599,7 +622,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         searchOpen = open
         activity.uiActions.setSavedLyricsSearchOpen(open)
         searchAction.contentDescription = getString(
-            if (open) R.string.ui_close_search else R.string.ui_search
+            if (open) R.string.ui_close_search else R.string.ui_search,
         )
         searchInput.removeCallbacks(showSearchKeyboard)
         if (open) {
@@ -627,14 +650,14 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
     searchAction = SavedLyricsSearchIconView(
         context = activity,
         color = colorAccent,
-        initiallyClose = searchOpen
+        initiallyClose = searchOpen,
     ).apply {
         contentDescription = getString(
-            if (searchOpen) R.string.ui_close_search else R.string.ui_search
+            if (searchOpen) R.string.ui_close_search else R.string.ui_search,
         )
         layoutParams = LinearLayout.LayoutParams(
             dp(AirUiTokens.Layout.IconTouchSize),
-            dp(AirUiTokens.Layout.IconTouchSize)
+            dp(AirUiTokens.Layout.IconTouchSize),
         ).apply {
             setMargins(dp(AirUiTokens.Space.Xl), 0, 0, 0)
         }
@@ -678,7 +701,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
 
     selectionAction = SavedLyricsSelectionIconView(activity, colorAccent).apply {
         layoutParams = LinearLayout.LayoutParams(
-            dp(AirUiTokens.Layout.IconTouchSize), dp(AirUiTokens.Layout.IconTouchSize)
+            dp(AirUiTokens.Layout.IconTouchSize), dp(AirUiTokens.Layout.IconTouchSize),
         )
         isFocusable = true
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -697,7 +720,7 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
     val header = settingsBackHeader(
         title = getString(R.string.ui_saved_lyrics),
         titleAction = selectionAction,
-        inlineTitleAction = searchAction
+        inlineTitleAction = searchAction,
     )
     searchTransition = SavedLyricsSearchTransition(container, header, searchAction, searchBar, resultsArea, searchOpen)
     container.addView(header)
@@ -727,13 +750,14 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
         }
     }.apply { addView(container) }
 
-    SavedLyricsDragSelectionLayout(activity, listBody,
+    SavedLyricsDragSelectionLayout(
+        activity, listBody,
         isSelecting = { selecting },
         items = { adapter.attachedItems(listBody) },
         selectedKeys = { selection },
         select = ::setSelection,
         itemKeys = { adapter.keys },
-        excludeTouch = selectionPanel::containsControl
+        excludeTouch = selectionPanel::containsControl,
     ).apply {
         dragSelectionLayout = this
         searchInput.doAfterTextChanged {
@@ -743,9 +767,11 @@ internal fun createSavedLyricsPage(activity: MainUiHost): View = with(activity) 
             listBody.postDelayed(applySearchFilter, SEARCH_FILTER_DELAY_MS)
         }
         orientation = LinearLayout.VERTICAL
-        addView(content, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
+        addView(
+            content, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
+            ),
+        )
     }
 }
 
@@ -783,6 +809,6 @@ private fun LocalLyricsUiItem.savedLyricsSearchText(): String {
         typeText,
         provenance,
         providerId,
-        metaText
+        metaText,
     ).joinToString(separator = "\n").lowercase(Locale.ROOT)
 }

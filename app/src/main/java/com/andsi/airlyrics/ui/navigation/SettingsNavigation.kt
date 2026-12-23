@@ -6,7 +6,7 @@ internal data class SettingsNavigation(
     val from: SettingsSubPage,
     val to: SettingsSubPage,
     val direction: SettingsNavigationDirection,
-    val depth: Int
+    val depth: Int,
 ) {
     companion object {
         fun between(from: SettingsSubPage, to: SettingsSubPage): SettingsNavigation? = when {

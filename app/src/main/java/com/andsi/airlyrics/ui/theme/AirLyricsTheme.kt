@@ -22,7 +22,7 @@ internal object AirLyricsTheme {
         danger = Color.rgb(198, 40, 40),
         textStrong = Color.rgb(91, 67, 76),
         text = Color.rgb(122, 94, 105),
-        textMuted = Color.rgb(138, 104, 117)
+        textMuted = Color.rgb(138, 104, 117),
     )
 
     private val darkPalette = AirLyricsPalette(
@@ -42,7 +42,7 @@ internal object AirLyricsTheme {
         danger = Color.rgb(255, 107, 107),
         textStrong = Color.rgb(247, 229, 237),
         text = Color.rgb(224, 199, 211),
-        textMuted = Color.rgb(178, 148, 164)
+        textMuted = Color.rgb(178, 148, 164),
     )
 
     fun palette(isDark: Boolean, accent: ThemeAccent): AirLyricsPalette {
@@ -51,7 +51,7 @@ internal object AirLyricsTheme {
         return base.copy(
             accent = colors.accent,
             onAccent = colors.onAccent,
-            accentLight = colors.accentLight
+            accentLight = colors.accentLight,
         )
     }
 }

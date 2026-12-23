@@ -8,7 +8,7 @@ internal interface UiInvalidator {
         animateContent: Boolean = true,
         animateTabs: Boolean = true,
         reason: PageRebuildReason? = null,
-        settingsNavigation: SettingsNavigation? = null
+        settingsNavigation: SettingsNavigation? = null,
     )
 
     fun refreshMediaContent()

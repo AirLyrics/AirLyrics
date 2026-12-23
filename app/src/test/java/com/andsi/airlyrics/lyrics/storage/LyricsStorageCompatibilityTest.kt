@@ -21,7 +21,7 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
         val identity = SongIdentity(
             title = "INDIGO",
             artist = "ARTIST",
-            durationMs = 180_900L
+            durationMs = 180_900L,
         )
         val legacyKey = "2c38d002d54afdbf7ca9281fe90d7ae261cff2be"
         val legacyFileName = "2c38d002d54afdbf.lrc"
@@ -29,7 +29,7 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
 
         assertEquals(
             "a11e82c8fbfbe4a976ab8e497d003f8728ab3e98",
-            identity.storageKey()
+            identity.storageKey(),
         )
         assertFalse(identity.storageKey() == legacyKey)
         assertTrue(LyricsFileStore.writeManagedLyrics(context, legacyFileName, lineLrc))
@@ -47,10 +47,10 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
                         provenance = LyricsStorage.PROVENANCE_DOWNLOADED,
                         providerId = "legacy-locale-test",
                         createdAt = 1L,
-                        updatedAt = 2L
-                    )
-                )
-            )
+                        updatedAt = 2L,
+                    ),
+                ),
+            ),
         )
 
         assertEquals(
@@ -59,8 +59,8 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
                 context,
                 identity.title,
                 identity.artist,
-                identity.durationMs
-            )
+                identity.durationMs,
+            ),
         )
     }
 
@@ -89,8 +89,8 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
                     title = "INDIGO",
                     artist = "ARTIST",
                     durationMs = 180_000L,
-                    lineLrc = lineLrc
-                )
+                    lineLrc = lineLrc,
+                ),
             )
 
             assertEquals(
@@ -99,8 +99,8 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
                     context = context,
                     title = "indigo",
                     artist = "artist",
-                    durationMs = 180_000L
-                )
+                    durationMs = 180_000L,
+                ),
             )
         } finally {
             Locale.setDefault(originalLocale)
@@ -127,7 +127,7 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
                 "updatedAt": 20
               }
             ]
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         val entry = LyricsIndexStore.read(context).single()
@@ -153,7 +153,7 @@ class LyricsStorageCompatibilityTest : LyricsStorageTestBase() {
             providerId = "plain-provider",
             wordByWordProviderId = "current-provider",
             createdAt = 30L,
-            updatedAt = 40L
+            updatedAt = 40L,
         )
 
         assertTrue(LyricsIndexStore.write(context, listOf(entry)))

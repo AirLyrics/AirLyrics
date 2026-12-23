@@ -13,7 +13,7 @@ import com.andsi.airlyrics.media.model.CurrentMediaInfo
 internal class MediaSessionObserver(
     context: Context,
     private val handler: Handler,
-    private val listener: Listener
+    private val listener: Listener,
 ) {
     interface Listener {
         fun onCurrentMediaChanged(media: CurrentMediaInfo)
@@ -46,7 +46,7 @@ internal class MediaSessionObserver(
                 mediaSessionManager.addOnActiveSessionsChangedListener(
                     activeSessionsChangedListener,
                     notificationListenerComponent,
-                    handler
+                    handler,
                 )
                 activeSessionsListenerRegistered = true
             }.onFailure { e ->
@@ -138,7 +138,7 @@ internal class MediaSessionObserver(
 
     private fun publishBestControllers() {
         val bestControllers = CurrentMediaReader.selectedControllersByPackage(
-            observedControllers.values.map { it.controller }
+            observedControllers.values.map { it.controller },
         )
         val nextControllerTokens = mutableMapOf<String, MediaSession.Token>()
         val mediaToPublish = mutableListOf<CurrentMediaInfo>()
@@ -162,6 +162,6 @@ internal class MediaSessionObserver(
 
     private data class ObservedController(
         val controller: MediaController,
-        val callback: MediaController.Callback
+        val callback: MediaController.Callback,
     )
 }

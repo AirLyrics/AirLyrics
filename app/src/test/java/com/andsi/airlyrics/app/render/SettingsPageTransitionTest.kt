@@ -27,7 +27,7 @@ class SettingsPageTransitionTest {
         container.addView(newPage)
         container.measure(
             View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY)
+            View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
         )
         container.layout(0, 0, 300, 600)
 
@@ -38,7 +38,7 @@ class SettingsPageTransitionTest {
             newPage,
             SettingsNavigation.between(SettingsSubPage.HOME, SettingsSubPage.LYRICS)!!,
             surfaceColor = Color.BLACK,
-            dp = { it }
+            dp = { it },
         )
 
         assertSame(container, oldPage.parent)
@@ -71,7 +71,7 @@ class SettingsPageTransitionTest {
         container.addView(parentPage)
         container.measure(
             View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY)
+            View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
         )
         container.layout(0, 0, 300, 600)
 
@@ -82,7 +82,7 @@ class SettingsPageTransitionTest {
             parentPage,
             SettingsNavigation.between(SettingsSubPage.LYRICS, SettingsSubPage.HOME)!!,
             surfaceColor = Color.BLACK,
-            dp = { it }
+            dp = { it },
         )
         val startX = parentPage.translationX
         assertTrue(startX < 0f)

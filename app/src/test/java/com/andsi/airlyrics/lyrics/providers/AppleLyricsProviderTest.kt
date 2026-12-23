@@ -69,7 +69,7 @@ class AppleLyricsProviderTest {
         starts: List<Long>,
         translatedLrc: String,
         fields: List<String> = List(starts.size) { "" },
-        originalStarts: List<Long> = starts
+        originalStarts: List<Long> = starts,
     ): List<String> {
         val words = starts.mapIndexed { index, start ->
             """{"start_ms":$start,"end_ms":${start + 500},"text":"line$index",
@@ -86,25 +86,31 @@ class AppleLyricsProviderTest {
 
     @Test
     fun equalCountsDoNotPairShiftedTranslations() {
-        assertEquals(listOf("", "second"), translationsFor(
-            listOf(1000, 2000), "[00:02.00]second\n[00:03.00]third",
-            originalStarts = listOf(1000, 2000, 3000)
-        ))
+        assertEquals(
+            listOf("", "second"), translationsFor(
+                listOf(1000, 2000), "[00:02.00]second\n[00:03.00]third",
+                originalStarts = listOf(1000, 2000, 3000),
+            ),
+        )
     }
 
     @Test
     fun explicitTranslationAndNullOverrideLegacyFallback() {
-        assertEquals(listOf("", "direct"), translationsFor(
-            listOf(1000, 2000), "[00:01.00]wrong\n[00:02.00]wrong",
-            listOf(",\"translated_text\":null", ",\"translated_text\":\"direct\"")
-        ))
+        assertEquals(
+            listOf("", "direct"), translationsFor(
+                listOf(1000, 2000), "[00:01.00]wrong\n[00:02.00]wrong",
+                listOf(",\"translated_text\":null", ",\"translated_text\":\"direct\""),
+            ),
+        )
     }
 
     @Test
     fun legacyUniqueTimesAllowOnlyTenMillisecondTruncation() {
-        assertEquals(listOf("first", "second", ""), translationsFor(
-            listOf(1009, 2000, 3000), "[00:01.00]first\n[00:02.00]second\n[00:02.99]outside"
-        ))
+        assertEquals(
+            listOf("first", "second", ""), translationsFor(
+                listOf(1009, 2000, 3000), "[00:01.00]first\n[00:02.00]second\n[00:02.99]outside",
+            ),
+        )
     }
 
     @Test
@@ -113,9 +119,11 @@ class AppleLyricsProviderTest {
         for (starts in listOf(listOf(1000L, 1000L), listOf(1001L, 1009L))) {
             assertEquals(listOf("", ""), translationsFor(starts, "[00:01.00]single"))
         }
-        assertEquals(listOf(""), translationsFor(
-            listOf(1001), "[00:01.00]single", originalStarts = listOf(1001, 1009)
-        ))
+        assertEquals(
+            listOf(""), translationsFor(
+                listOf(1001), "[00:01.00]single", originalStarts = listOf(1001, 1009),
+            ),
+        )
     }
 
     @Test
@@ -219,7 +227,7 @@ class AppleLyricsProviderTest {
     @Test
     fun repeatedLineReusesTheTranslationCarriedByItsOtherOccurrence() {
         ChineseText.installTableForTest(
-            mapOf('說' to '说', '們' to '们', '賴' to '赖', '礙' to '碍')
+            mapOf('說' to '说', '們' to '们', '賴' to '赖', '礙' to '碍'),
         )
         val words = """
             [{"start_ms":1000,"end_ms":3000,"text":"妳說依賴是我們的阻礙",

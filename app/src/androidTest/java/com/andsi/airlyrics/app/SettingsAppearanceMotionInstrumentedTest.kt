@@ -28,7 +28,7 @@ class SettingsAppearanceMotionInstrumentedTest {
     @Test fun interruptedMotionKeepsMountedViewsAndLastChoice() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
-            AppNightMode.setDark(instrumentation.targetContext, true)
+            AppNightMode.setDark(instrumentation.targetContext, enabled = true)
             ThemeSettingsStore.setAccent(instrumentation.targetContext, ThemeAccent.ORANGE)
             ThemeSettingsStore.setButtonStyle(instrumentation.targetContext, ButtonStyle.SOLID)
         }
@@ -84,16 +84,19 @@ class SettingsAppearanceMotionInstrumentedTest {
                 scroll = settingsScroll.scrollY
                 a.graph.uiHost.toggleThemeMode()
                 // Sample on the UI clock. A later onActivity() may wait for the fade to finish.
-                root.postDelayed({
-                    sampledBackground = a.graph.uiHost.appearance.frame.palette.background
-                    sampleReady.countDown()
-                }, 120)
+                root.postDelayed(
+                    {
+                        sampledBackground = a.graph.uiHost.appearance.frame.palette.background
+                        sampleReady.countDown()
+                    },
+                    120,
+                )
             }
             assertTrue(sampleReady.await(5, TimeUnit.SECONDS))
             scenario.onActivity {
                 assertSame(original, it)
-                assertNotEquals(AirLyricsTheme.palette(true, ThemeAccent.BLUE).background, sampledBackground)
-                assertNotEquals(AirLyricsTheme.palette(false, ThemeAccent.BLUE).background, sampledBackground)
+                assertNotEquals(AirLyricsTheme.palette(isDark = true, ThemeAccent.BLUE).background, sampledBackground)
+                assertNotEquals(AirLyricsTheme.palette(isDark = false, ThemeAccent.BLUE).background, sampledBackground)
                 assertEquals(height, panel.height)
                 assertEquals(scroll, settingsScroll.scrollY)
             }
@@ -117,7 +120,7 @@ class SettingsAppearanceMotionInstrumentedTest {
                 assertEquals(View.VISIBLE, panel.visibility)
                 assertEquals(height, panel.height)
                 assertTrue(it.graph.uiHost.isDarkTheme())
-                assertEquals(AirLyricsTheme.palette(true, ThemeAccent.BLUE), it.graph.uiHost.appearance.frame.palette)
+                assertEquals(AirLyricsTheme.palette(isDark = true, ThemeAccent.BLUE), it.graph.uiHost.appearance.frame.palette)
                 assertEquals("ACCENT", it.graph.uiHost.interactions.read("settings.home.appearanceMenu")?.getString("menu"))
             }
             capture("app-rapid-final")

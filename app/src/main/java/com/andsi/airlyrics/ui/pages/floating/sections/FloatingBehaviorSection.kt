@@ -30,16 +30,19 @@ internal fun FloatingPageScope.addBehaviorSection(list: LinearLayout) = with(hos
                 iconRes = R.drawable.ic_air_visibility,
                 onClick = { tile ->
                     openPanel(tile, getString(R.string.ui_display_control), "") {
-                        addView(horizontalButtons(host,
-                            getString(R.string.ui_show) to {
-                                uiActions.showFloatingLyrics()
-                                refreshFloatingPreview()
-                            },
-                            getString(R.string.ui_hide) to {
-                                uiActions.hideFloatingLyrics()
-                                refreshFloatingPreview()
-                            }
-                        ))
+                        addView(
+                            horizontalButtons(
+                                host,
+                                getString(R.string.ui_show) to {
+                                    uiActions.showFloatingLyrics()
+                                    refreshFloatingPreview()
+                                },
+                                getString(R.string.ui_hide) to {
+                                    uiActions.hideFloatingLyrics()
+                                    refreshFloatingPreview()
+                                },
+                            ),
+                        )
 
                         val dragLock = panelSwitch(host, getString(R.string.ui_drag_lock), uiState.locked) { checked ->
                             if (checked != uiState.locked) {
@@ -61,7 +64,7 @@ internal fun FloatingPageScope.addBehaviorSection(list: LinearLayout) = with(hos
                         pageRefs.clickThroughSwitch = clickThrough
                         addView(clickThrough)
                     }
-                }
+                },
             ),
             trackedFloatingTile(
                 id = FloatingPanelId.AUTO_HIDE,
@@ -72,30 +75,30 @@ internal fun FloatingPageScope.addBehaviorSection(list: LinearLayout) = with(hos
                     openPanel(
                         tile,
                         getString(R.string.ui_auto_hide),
-                        ""
+                        "",
                     ) {
                         addView(
                             panelSwitch(
                                 host,
                                 getString(R.string.ui_auto_hide_when_paused),
-                                autoHideWhenPausedEnabled()
+                                autoHideWhenPausedEnabled(),
                             ) { enabled ->
                                 uiActions.setAutoHideWhenPaused(enabled)
                                 refreshFloatingSettingTiles()
-                            }
+                            },
                         )
                         addView(
                             panelSwitch(
                                 host,
                                 getString(R.string.ui_auto_hide_when_lyrics_unavailable),
-                                autoHideWhenLyricsUnavailableEnabled()
+                                autoHideWhenLyricsUnavailableEnabled(),
                             ) { enabled ->
                                 uiActions.setAutoHideWhenLyricsUnavailable(enabled)
                                 refreshFloatingSettingTiles()
-                            }
+                            },
                         )
                     }
-                }
+                },
             ),
             trackedFloatingTile(
                 id = FloatingPanelId.DISPLAY_SCOPE,
@@ -107,7 +110,7 @@ internal fun FloatingPageScope.addBehaviorSection(list: LinearLayout) = with(hos
                     activeDisplayScopePanelRefresh = openPanel(
                         tile,
                         getString(R.string.ui_display_scope),
-                        ""
+                        "",
                     ) {
                         val usageAccessGranted = hasUsageStatsAccess()
                         addView(
@@ -117,29 +120,33 @@ internal fun FloatingPageScope.addBehaviorSection(list: LinearLayout) = with(hos
                                 resources.getQuantityString(
                                     R.plurals.ui_selected_apps_count,
                                     displayScopeSelectedCount(),
-                                    displayScopeSelectedCount()
-                                )
-                            )
+                                    displayScopeSelectedCount(),
+                                ),
+                            ),
                         )
                         addView(
                             settingRow(
                                 host,
                                 getString(R.string.ui_usage_access),
-                                getString(if (usageAccessGranted) R.string.ui_on else R.string.ui_off)
-                            )
+                                getString(if (usageAccessGranted) R.string.ui_on else R.string.ui_off),
+                            ),
                         )
 
                         if (!usageAccessGranted) {
                             addView(smallHint(host, getString(R.string.ui_display_scope_usage_hint)))
-                            addView(actionButton(host, getString(R.string.ui_grant_usage_access)) {
-                                uiActions.openUsageAccessSettings()
-                            })
+                            addView(
+                                actionButton(host, getString(R.string.ui_grant_usage_access)) {
+                                    uiActions.openUsageAccessSettings()
+                                },
+                            )
                         }
 
                         if (usageAccessGranted) {
-                            addView(actionButton(host, getString(R.string.ui_choose_apps)) {
-                                uiActions.chooseDisplayScopeApps()
-                            })
+                            addView(
+                                actionButton(host, getString(R.string.ui_choose_apps)) {
+                                    uiActions.chooseDisplayScopeApps()
+                                },
+                            )
                         }
 
                         val canToggle = displayScopeEnabled() ||
@@ -152,19 +159,19 @@ internal fun FloatingPageScope.addBehaviorSection(list: LinearLayout) = with(hos
                                         displayScopeEnabled() -> R.string.ui_disable_display_scope
                                         displayScopeSelectedCount() == 0 -> R.string.ui_select_apps_first
                                         else -> R.string.ui_enable_display_scope
-                                    }
-                                )
+                                    },
+                                ),
                             ) {
                                 uiActions.toggleDisplayScope()
                             }.apply {
                                 isEnabled = canToggle
                                 alpha = if (canToggle) 1f else AirUiTokens.Button.DisabledAlpha
-                            }
+                            },
                         )
                     }
-                }
-            )
-        )
+                },
+            ),
+        ),
     )
     addSetupSummaryButton(list)
 }
@@ -174,9 +181,11 @@ private fun FloatingPageScope.addSetupSummaryButton(list: LinearLayout) = with(h
     summaryButton.setOnClickListener {
         openingPanelId = FloatingPanelId.SUMMARY
         openPanel(summaryButton, getString(R.string.ui_current_setup), "") {
-            addView(panelSectionLabel(host, getString(R.string.ui_appearance)).apply {
-                setPadding(0, 0, 0, dp(AirUiTokens.SettingsPanel.ControlGap))
-            })
+            addView(
+                panelSectionLabel(host, getString(R.string.ui_appearance)).apply {
+                    setPadding(0, 0, 0, dp(AirUiTokens.SettingsPanel.ControlGap))
+                },
+            )
             addView(settingRow(host, getString(R.string.ui_skin_preset), localizedPresetTitle(style().presetName)))
             addView(settingRow(host, getString(R.string.ui_font_size), "${style().textSizeSp.toInt()}sp"))
             addView(settingRow(host, getString(R.string.ui_font), fontFamilySubtitle(), valuePolicy = TextDisplayPolicy.SingleLineSummary))

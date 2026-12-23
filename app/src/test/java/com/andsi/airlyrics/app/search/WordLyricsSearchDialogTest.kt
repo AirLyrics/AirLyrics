@@ -119,7 +119,7 @@ class WordLyricsSearchDialogTest {
             val expectedActions = listOf(R.string.search_match_options, R.string.ui_cancel, R.string.ui_search)
             assertEquals(
                 expectedActions.map(activity::getString).sorted(),
-                actions.map { it.text.toString() }.sorted()
+                actions.map { it.text.toString() }.sorted(),
             )
             assertFalse(fields(dialog)[3].isShown)
             actions.single { it.text.toString() == activity.getString(R.string.search_match_options) }.performClick()
@@ -238,7 +238,7 @@ class WordLyricsSearchDialogTest {
                     }
                 }
             }
-        } finally { ThemeSettingsStore.setDark(app,false) }
+        } finally { ThemeSettingsStore.setDark(app, enabled = false) }
     }
     private fun show(activity:LyricsSearchActivity)=WordLyricsSearchDialog.create(song.copy(album="",durationMs=0),song.storageKey()).also {
         it.showNow(activity.supportFragmentManager,WordLyricsSearchDialog.TAG)
@@ -251,8 +251,10 @@ class WordLyricsSearchDialogTest {
         .putExtra("search.album",song.album).putExtra("search.duration",song.durationMs)
     private fun settle()=ShadowLooper.idleMainLooper(500,TimeUnit.MILLISECONDS)
     private fun layout(view:View,width:Int,height:Int) {
-        view.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY),
+        )
         view.layout(0,0,width,height)
     }
 }

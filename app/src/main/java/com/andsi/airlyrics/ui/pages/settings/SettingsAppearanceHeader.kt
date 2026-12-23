@@ -65,19 +65,19 @@ internal fun menuCrossfadeAlphas(
     accentStart: Float,
     buttonStyleStart: Float,
     target: AppearanceMenu,
-    progress: Float
+    progress: Float,
 ): Pair<Float, Float> {
     require(target != AppearanceMenu.NONE)
     val fraction = progress.coerceIn(0f, 1f)
     val accentTarget = if (target == AppearanceMenu.ACCENT) 1f else 0f
     val buttonStyleTarget = if (target == AppearanceMenu.BUTTON_STYLE) 1f else 0f
-    return (accentStart + (accentTarget - accentStart) * fraction) to
-        (buttonStyleStart + (buttonStyleTarget - buttonStyleStart) * fraction)
+    return (accentStart + ((accentTarget - accentStart) * fraction)) to
+        (buttonStyleStart + ((buttonStyleTarget - buttonStyleStart) * fraction))
 }
 
 @SuppressLint("ViewConstructor")
 private class SettingsAppearanceHeader(
-    private val host: MainUiHost
+    private val host: MainUiHost,
 ) : LinearLayout(host) {
     private val menuState = AppearanceMenuState().apply {
         val restored = host.interactions.read(APPEARANCE_MENU_KEY)?.getString("menu")
@@ -97,13 +97,13 @@ private class SettingsAppearanceHeader(
         visibility = GONE
         layoutParams = FrameLayout.LayoutParams(
             LayoutParams.MATCH_PARENT,
-            LayoutParams.MATCH_PARENT
+            LayoutParams.MATCH_PARENT,
         )
     }
     private val pickerContent = FrameLayout(host).apply {
         layoutParams = FrameLayout.LayoutParams(
             LayoutParams.MATCH_PARENT,
-            LayoutParams.WRAP_CONTENT
+            LayoutParams.WRAP_CONTENT,
         )
         addView(accentContent)
         addView(buttonStyleContent)
@@ -164,7 +164,7 @@ private class SettingsAppearanceHeader(
             contentDescription = host.getString(R.string.ui_choose_accent_color)
             layoutParams = LayoutParams(
                 host.dp(AirUiTokens.Layout.ThemeToggleSize),
-                host.dp(AirUiTokens.Layout.ThemeToggleSize)
+                host.dp(AirUiTokens.Layout.ThemeToggleSize),
             ).apply { setMargins(host.dp(AirUiTokens.Space.Xxl), 0, 0, 0) }
             elevation = host.dp(AirUiTokens.Space.Xxs).toFloat()
             isClickable = true
@@ -172,17 +172,19 @@ private class SettingsAppearanceHeader(
             enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
             background = host.appearanceControlBackground()
 
-            addView(View(host).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(host.colorAccent)
-                }
-                layoutParams = FrameLayout.LayoutParams(
-                    host.dp(AirUiTokens.Layout.ThemeAccentDotSize),
-                    host.dp(AirUiTokens.Layout.ThemeAccentDotSize),
-                    Gravity.CENTER
-                )
-            })
+            addView(
+                View(host).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(host.colorAccent)
+                    }
+                    layoutParams = FrameLayout.LayoutParams(
+                        host.dp(AirUiTokens.Layout.ThemeAccentDotSize),
+                        host.dp(AirUiTokens.Layout.ThemeAccentDotSize),
+                        Gravity.CENTER,
+                    )
+                },
+            )
 
             setOnClickListener {
                 toggleMenu(AppearanceMenu.ACCENT)
@@ -194,11 +196,11 @@ private class SettingsAppearanceHeader(
         return FrameLayout(host).apply {
             contentDescription = host.getString(
                 R.string.ui_choose_button_style,
-                host.getString(host.buttonStyle().labelRes())
+                host.getString(host.buttonStyle().labelRes()),
             )
             layoutParams = LayoutParams(
                 host.dp(AirUiTokens.Layout.ThemeToggleSize),
-                host.dp(AirUiTokens.Layout.ThemeToggleSize)
+                host.dp(AirUiTokens.Layout.ThemeToggleSize),
             )
             elevation = host.dp(AirUiTokens.Space.Xxs).toFloat()
             isClickable = true
@@ -206,19 +208,21 @@ private class SettingsAppearanceHeader(
             enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
             background = host.appearanceControlBackground()
 
-            addView(View(host).apply {
-                host.styleAirTonalButton(
-                    this,
-                    AirTonalButtonTone.PRIMARY,
-                    radiusDp = AirUiTokens.Space.Md
-                )
-                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-                layoutParams = FrameLayout.LayoutParams(
-                    host.dp(AirUiTokens.Layout.ThemeButtonStyleGlyphWidth),
-                    host.dp(AirUiTokens.Layout.ThemeButtonStyleGlyphHeight),
-                    Gravity.CENTER
-                )
-            })
+            addView(
+                View(host).apply {
+                    host.styleAirTonalButton(
+                        this,
+                        AirTonalButtonTone.PRIMARY,
+                        radiusDp = AirUiTokens.Space.Md,
+                    )
+                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                    layoutParams = FrameLayout.LayoutParams(
+                        host.dp(AirUiTokens.Layout.ThemeButtonStyleGlyphWidth),
+                        host.dp(AirUiTokens.Layout.ThemeButtonStyleGlyphHeight),
+                        Gravity.CENTER,
+                    )
+                },
+            )
             setOnClickListener { toggleMenu(AppearanceMenu.BUTTON_STYLE) }
         }
     }
@@ -247,11 +251,11 @@ private class SettingsAppearanceHeader(
                 host.dp(AirUiTokens.Space.CardH),
                 host.dp(AirUiTokens.Space.Xxl * 2),
                 host.dp(AirUiTokens.Space.CardH),
-                host.dp(AirUiTokens.Space.Xxl)
+                host.dp(AirUiTokens.Space.Xxl),
             )
             layoutParams = LayoutParams(
                 LayoutParams.MATCH_PARENT,
-                LayoutParams.WRAP_CONTENT
+                LayoutParams.WRAP_CONTENT,
             )
             clipChildren = false
             clipToPadding = false
@@ -264,14 +268,16 @@ private class SettingsAppearanceHeader(
             orientation = VERTICAL
             layoutParams = FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT,
-                LayoutParams.WRAP_CONTENT
+                LayoutParams.WRAP_CONTENT,
             )
-            addView(TextView(host).apply {
-                setText(titleRes)
-                textSize = AirUiTokens.TextSize.BodySmall
-                typeface = Typeface.DEFAULT_BOLD
-                host.bindAppearance(this) { it.setTextColor(host.colorTextMuted) }
-            })
+            addView(
+                TextView(host).apply {
+                    setText(titleRes)
+                    textSize = AirUiTokens.TextSize.BodySmall
+                    typeface = Typeface.DEFAULT_BOLD
+                    host.bindAppearance(this) { it.setTextColor(host.colorTextMuted) }
+                },
+            )
             optionRow.setPadding(0, host.dp(AirUiTokens.Space.Xl), 0, 0)
             addView(optionRow)
         }
@@ -316,7 +322,7 @@ private class SettingsAppearanceHeader(
             layoutParams = LayoutParams(
                 0,
                 host.dp(AirUiTokens.Layout.ThemeAccentTouchSize),
-                1f
+                1f,
             ).apply {
                 if (style == ButtonStyle.TRANSPARENT) marginStart = host.dp(AirUiTokens.Space.Lg)
             }
@@ -354,54 +360,58 @@ private class SettingsAppearanceHeader(
             layoutParams = LayoutParams(
                 0,
                 host.dp(AirUiTokens.Layout.ThemeAccentTouchSize),
-                1f
+                1f,
             )
             contentDescription = host.getString(
                 if (selected) R.string.ui_accent_color_selected else R.string.ui_accent_color_option,
-                colorName
+                colorName,
             )
             isClickable = true
             isFocusable = true
             enableSoftPressFeedback(AirUiTokens.Motion.OptionPressScale)
 
-            addView(FrameLayout(host).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(palette.accent)
-                    setStroke(
-                        host.dp(if (selected) AirUiTokens.Stroke.Selected else AirUiTokens.Stroke.Hairline),
-                        if (selected) host.colorTextStrong else host.colorStroke
-                    )
-                }
-                layoutParams = FrameLayout.LayoutParams(
-                    host.dp(AirUiTokens.Layout.ThemeAccentSwatchSize),
-                    host.dp(AirUiTokens.Layout.ThemeAccentSwatchSize),
-                    Gravity.CENTER
-                )
-                addView(host.airIconView(
-                    R.drawable.ic_air_check,
-                    iconColorOnAccent(palette.onAccent)
-                ).apply {
-                    visibility = if (selected) VISIBLE else INVISIBLE
+            addView(
+                FrameLayout(host).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(palette.accent)
+                        setStroke(
+                            host.dp(if (selected) AirUiTokens.Stroke.Selected else AirUiTokens.Stroke.Hairline),
+                            if (selected) host.colorTextStrong else host.colorStroke,
+                        )
+                    }
                     layoutParams = FrameLayout.LayoutParams(
-                        host.dp(AirUiTokens.Layout.IconSize),
-                        host.dp(AirUiTokens.Layout.IconSize),
-                        Gravity.CENTER
+                        host.dp(AirUiTokens.Layout.ThemeAccentSwatchSize),
+                        host.dp(AirUiTokens.Layout.ThemeAccentSwatchSize),
+                        Gravity.CENTER,
                     )
-                })
-            })
+                    addView(
+                        host.airIconView(
+                            R.drawable.ic_air_check,
+                            iconColorOnAccent(palette.onAccent),
+                        ).apply {
+                            visibility = if (selected) VISIBLE else INVISIBLE
+                            layoutParams = FrameLayout.LayoutParams(
+                                host.dp(AirUiTokens.Layout.IconSize),
+                                host.dp(AirUiTokens.Layout.IconSize),
+                                Gravity.CENTER,
+                            )
+                        },
+                    )
+                },
+            )
 
             host.bindAppearance(this) { swatch ->
                 val selectedNow = accent == host.themeAccent()
                 val frame = host.appearance.frame
                 val amount = frame.accentSelectionFraction(accent)
-                val colors = AirLyricsTheme.palette(false, accent).interpolate(
-                    AirLyricsTheme.palette(true, accent), frame.darkFraction
+                val colors = AirLyricsTheme.palette(isDark = false, accent).interpolate(
+                    AirLyricsTheme.palette(isDark = true, accent), frame.darkFraction,
                 )
                 swatch.isSelected = selectedNow
                 swatch.contentDescription = host.getString(
                     if (selectedNow) R.string.ui_accent_color_selected else R.string.ui_accent_color_option,
-                    colorName
+                    colorName,
                 )
                 val dot = swatch.getChildAt(0) as FrameLayout
                 (dot.background as GradientDrawable).apply {
@@ -529,17 +539,19 @@ private class SettingsAppearanceHeader(
             addUpdateListener { animation ->
                 val progress = animation.animatedValue as Float
                 val (accentAlpha, buttonStyleAlpha) = menuCrossfadeAlphas(
-                    accentStart, buttonStyleStart, menu, progress
+                    accentStart, buttonStyleStart, menu, progress,
                 )
                 accentContent.alpha = accentAlpha
                 buttonStyleContent.alpha = buttonStyleAlpha
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    contentAnimator = null
-                    showContent(menu)
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        contentAnimator = null
+                        showContent(menu)
+                    }
+                },
+            )
             start()
         }
     }
@@ -558,21 +570,23 @@ private class SettingsAppearanceHeader(
         // Resolve final geometry before the first animated frame, including on a cold open.
         pickerContainer.measure(
             MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
         )
         val from = pickerProgress
         pickerAnimator = ValueAnimator.ofFloat(from, target).apply {
             duration = AppearancePanelMotion.duration(
-                from, target, AirUiTokens.Motion.ThemePickerExpandMs, AirUiTokens.Motion.ThemePickerCollapseMs
+                from, target, AirUiTokens.Motion.ThemePickerExpandMs, AirUiTokens.Motion.ThemePickerCollapseMs,
             )
             interpolator = LinearInterpolator()
             addUpdateListener { applyProgress(it.animatedValue as Float) }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    pickerAnimator = null
-                    applyProgress(target)
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        pickerAnimator = null
+                        applyProgress(target)
+                    }
+                },
+            )
             start()
         }
     }
@@ -589,7 +603,7 @@ private class SettingsAppearanceHeader(
 
     private fun syncInteractiveContent() {
         setContentInteractive(
-            if (pickerProgress > 0.63f && contentAnimator == null) menuState.openMenu else AppearanceMenu.NONE
+            if (pickerProgress > 0.63f && contentAnimator == null) menuState.openMenu else AppearanceMenu.NONE,
         )
     }
 
@@ -599,7 +613,7 @@ private class SettingsAppearanceHeader(
         updateControlBackground(buttonStyleButton, menu == AppearanceMenu.BUTTON_STYLE)
         (accentButton.getChildAt(0).background as GradientDrawable).setColor(host.colorAccent)
         buttonStyleButton.contentDescription = host.getString(
-            R.string.ui_choose_button_style, host.getString(host.buttonStyle().labelRes())
+            R.string.ui_choose_button_style, host.getString(host.buttonStyle().labelRes()),
         )
     }
 
@@ -609,7 +623,7 @@ private class SettingsAppearanceHeader(
             setColor(host.colorSurfaceLight)
             setStroke(
                 host.dp(if (expanded) AirUiTokens.Stroke.Selected else AirUiTokens.Stroke.Hairline),
-                if (expanded) host.colorAccent else host.colorStroke
+                if (expanded) host.colorAccent else host.colorStroke,
             )
         }
     }
@@ -626,7 +640,7 @@ private class SettingsAppearanceHeader(
             inset, getChildAt(0).bottom + gap + inset,
             (width - inset * 2f).coerceAtLeast(0f),
             (fullPickerHeight - gap - inset * 2f).coerceAtLeast(0f),
-            host.dp(AirUiTokens.Radius.Md).toFloat()
+            host.dp(AirUiTokens.Radius.Md).toFloat(),
         )
     }
 
@@ -634,7 +648,7 @@ private class SettingsAppearanceHeader(
         super.onDraw(canvas)
         surface.draw(
             canvas, panelGeometry(), pickerProgress, host.colorCard, host.colorStroke,
-            host.dp(AirUiTokens.Stroke.Hairline).toFloat()
+            host.dp(AirUiTokens.Stroke.Hairline).toFloat(),
         )
     }
 
@@ -660,7 +674,7 @@ internal fun MainUiHost.appearanceControlBackground(expanded: Boolean = false): 
         setColor(colorSurfaceLight)
         setStroke(
             dp(if (expanded) AirUiTokens.Stroke.Selected else AirUiTokens.Stroke.Hairline),
-            if (expanded) colorAccent else colorStroke
+            if (expanded) colorAccent else colorStroke,
         )
     }
 
@@ -677,6 +691,6 @@ private fun ThemeAccent.displayName(host: MainUiHost): String {
             ThemeAccent.GREEN -> R.string.ui_green
             ThemeAccent.BLUE -> R.string.ui_blue
             ThemeAccent.PURPLE -> R.string.ui_purple
-        }
+        },
     )
 }

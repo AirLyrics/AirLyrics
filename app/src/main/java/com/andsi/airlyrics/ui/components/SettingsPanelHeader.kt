@@ -23,15 +23,17 @@ internal class SettingsPanelHeader(
     private val title: String,
     subtitle: String,
     onUndo: (() -> Unit)?,
-    onClose: () -> Unit
+    onClose: () -> Unit,
 ) : LinearLayout(host) {
     private val undo = onUndo?.let { SettingsPanelUndoButton(host, it) }
     private val undoSlot = undo?.let { button ->
         FrameLayout(host).apply {
             clipChildren = false
-            addView(button, FrameLayout.LayoutParams(
-                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP
-            ))
+            addView(
+                button, FrameLayout.LayoutParams(
+                    LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP,
+                ),
+            )
         }
     }
     val closeButton = action(R.drawable.ic_air_close, R.string.ui_close, onClose)
@@ -56,12 +58,14 @@ internal class SettingsPanelHeader(
             orientation = VERTICAL
             setPaddingRelative(0, host.dp(AirUiTokens.Space.Sm), host.dp(AirUiTokens.Space.Xl), 0)
             addView(titleView)
-            if (subtitle.isNotBlank()) addView(TextView(host).apply {
-                text = subtitle
-                textSize = AirUiTokens.TextSize.BodySmall
-                setTextColor(host.colorTextMuted)
-                setPadding(0, host.dp(AirUiTokens.Space.Sm), 0, 0)
-            })
+            if (subtitle.isNotBlank()) addView(
+                TextView(host).apply {
+                    text = subtitle
+                    textSize = AirUiTokens.TextSize.BodySmall
+                    setTextColor(host.colorTextMuted)
+                    setPadding(0, host.dp(AirUiTokens.Space.Sm), 0, 0)
+                },
+            )
         }
         addView(titleColumn, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         undoSlot?.let { addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) }
@@ -95,12 +99,14 @@ internal class SettingsPanelHeader(
             titleColumn.setPaddingRelative(0, host.dp(AirUiTokens.Space.Sm), 0, 0)
             titleColumn.measure(
                 MeasureSpec.makeMeasureSpec((measuredWidth - paddingLeft - paddingRight).coerceAtLeast(0), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
             )
-            setMeasuredDimension(measuredWidth, resolveSize(
-                paddingTop + actionRowHeight + titleColumn.measuredHeight + paddingBottom,
-                heightMeasureSpec
-            ))
+            setMeasuredDimension(
+                measuredWidth, resolveSize(
+                    paddingTop + actionRowHeight + titleColumn.measuredHeight + paddingBottom,
+                    heightMeasureSpec,
+                ),
+            )
         }
     }
 
@@ -133,12 +139,15 @@ internal class SettingsPanelHeader(
         layoutParams = LayoutParams(host.dp(AirUiTokens.Layout.IconTouchSize), host.dp(AirUiTokens.Layout.IconTouchSize))
         contentDescription = host.getString(label)
         isFocusable = true
-        addView(host.airIconView(icon, host.colorTextMuted).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(host.colorSurfaceLight)
-            }
-        }, FrameLayout.LayoutParams(host.dp(AirUiTokens.Layout.DialogCloseSize), host.dp(AirUiTokens.Layout.DialogCloseSize), Gravity.CENTER))
+        addView(
+            host.airIconView(icon, host.colorTextMuted).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(host.colorSurfaceLight)
+                }
+            },
+            FrameLayout.LayoutParams(host.dp(AirUiTokens.Layout.DialogCloseSize), host.dp(AirUiTokens.Layout.DialogCloseSize), Gravity.CENTER),
+        )
         enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
         setOnClickListener { onClick() }
     }

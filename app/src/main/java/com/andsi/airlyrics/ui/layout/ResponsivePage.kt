@@ -34,7 +34,7 @@ internal class ResponsivePage(
     internal data class Header(
         val view: View,
         val isExpanded: () -> Boolean,
-        val expansionFraction: () -> Float = { if (isExpanded()) 1f else 0f }
+        val expansionFraction: () -> Float = { if (isExpanded()) 1f else 0f },
     )
 
     private val header = pinnedHeader?.let { PinnedPageHeader(host, it) }
@@ -91,13 +91,13 @@ internal class ResponsivePage(
         val pageTop = if (header == null) host.dp(AirUiTokens.Space.PageTop) else 0
         source.setPadding(inset, pageTop, inset, host.dp(AirUiTokens.Space.PageBottom))
         header?.measure(
-            MeasureSpec.makeMeasureSpec(contentWidth - inset * 2, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST)
+            MeasureSpec.makeMeasureSpec(contentWidth - (inset * 2), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST),
         )
         scroll.setPadding(0, header?.scrollInset ?: 0, 0, 0)
         scroll.measure(
             MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
+            MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
         )
         setMeasuredDimension(width, height)
     }
@@ -128,7 +128,7 @@ internal class ResponsivePage(
 @SuppressLint("ViewConstructor")
 private class PinnedPageHeader(
     private val host: MainUiHost,
-    private val header: ResponsivePage.Header
+    private val header: ResponsivePage.Header,
 ) : LinearLayout(host) {
     private val fadeHeight = host.dp(14)
     private val scrim = ColorDrawable()

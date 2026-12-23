@@ -492,8 +492,10 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         assertTrue(mode(R.string.ui_lyrics_mode_timeline).isChecked)
         save()
         assertTrue(LyricsStorage.listAllLyrics(context).single().hasWordByWordLyrics)
-        assertEquals(2000L, WordByWordLyricsStorageOps.readWordByWordLyrics(context, "Song", "Artist", 10000)
-            .single().segments.last().startMs)
+        assertEquals(
+            2000L, WordByWordLyricsStorageOps.readWordByWordLyrics(context, "Song", "Artist", 10000)
+            .single().segments.last().startMs,
+        )
     }
 
     @Test

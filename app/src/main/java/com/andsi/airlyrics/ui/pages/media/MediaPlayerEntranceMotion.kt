@@ -11,13 +11,13 @@ import kotlin.math.cos
 import kotlin.math.exp
 
 internal class MediaPlayerEntranceMotion {
-    private val settleEnd = 1.0 - exp(-5.5) * cos(6.0)
+    private val settleEnd = 1.0 - (exp(-5.5) * cos(6.0))
 
     private data class Entrance(
         val delay: Long,
         var progress: Float = 0f,
         var view: View? = null,
-        var animator: ValueAnimator? = null
+        var animator: ValueAnimator? = null,
     )
 
     private var displayedPackages: Set<String>? = null
@@ -65,14 +65,16 @@ internal class MediaPlayerEntranceMotion {
                         applyProgress(view, entrance.progress, risePx)
                     }
                 }
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        if (entrance.animator === animation) {
-                            entrance.animator = null
-                            finish(packageName, entrance)
+                addListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (entrance.animator === animation) {
+                                entrance.animator = null
+                                finish(packageName, entrance)
+                            }
                         }
-                    }
-                })
+                    },
+                )
             }
             entrance.animator = animator
             animator.start()

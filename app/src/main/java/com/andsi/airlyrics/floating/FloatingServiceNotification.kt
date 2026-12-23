@@ -28,7 +28,7 @@ internal object FloatingServiceNotification {
         val desiredVisible: Boolean = visible,
         val locked: Boolean,
         val clickThrough: Boolean,
-        val feedback: String? = null
+        val feedback: String? = null,
     )
 
     fun create(context: Context, state: QuickControlState): Notification {
@@ -39,7 +39,7 @@ internal object FloatingServiceNotification {
         val contentText = state.feedback?.let { "$summary · $it" } ?: summary
         val accentColor = ThemeAccentPalettes.resolve(
             accent = ThemeSettingsStore.getAccent(context),
-            isDark = ThemeSettingsStore.isDark(context)
+            isDark = ThemeSettingsStore.isDark(context),
         ).accent
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -61,9 +61,9 @@ internal object FloatingServiceNotification {
                         serviceActionIntent(
                             context,
                             FloatingServiceCommand.ToggleVisibleFromNotification,
-                            1001
-                        )
-                    ).build()
+                            1001,
+                        ),
+                    ).build(),
                 )
                 builder.addAction(
                     NotificationCompat.Action.Builder(
@@ -72,9 +72,9 @@ internal object FloatingServiceNotification {
                         serviceActionIntent(
                             context,
                             FloatingServiceCommand.ToggleAdjustModeFromNotification,
-                            1002
-                        )
-                    ).build()
+                            1002,
+                        ),
+                    ).build(),
                 )
             }
 
@@ -82,8 +82,8 @@ internal object FloatingServiceNotification {
                 NotificationCompat.Action.Builder(
                     R.drawable.ic_air_visibility,
                     context.getText(R.string.ui_show),
-                    serviceActionIntent(context, FloatingServiceCommand.ToggleVisibleFromNotification, 1001)
-                ).build()
+                    serviceActionIntent(context, FloatingServiceCommand.ToggleVisibleFromNotification, 1001),
+                ).build(),
             )
 
             DisplayState.BLOCKED -> Unit
@@ -98,7 +98,7 @@ internal object FloatingServiceNotification {
         val channel = NotificationChannel(
             CHANNEL_ID,
             CHANNEL_NAME,
-            NotificationManager.IMPORTANCE_LOW
+            NotificationManager.IMPORTANCE_LOW,
         )
 
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -108,13 +108,13 @@ internal object FloatingServiceNotification {
     private fun serviceActionIntent(
         context: Context,
         command: FloatingServiceCommand,
-        requestCode: Int
+        requestCode: Int,
     ): PendingIntent {
         return PendingIntent.getService(
             context,
             requestCode,
             command.toIntent(context),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
 
@@ -127,7 +127,7 @@ internal object FloatingServiceNotification {
             context,
             1000,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
 

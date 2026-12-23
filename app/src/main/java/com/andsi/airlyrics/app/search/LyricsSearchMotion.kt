@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 
 private fun smoothStep(value: Float): Float {
     val clamped = value.coerceIn(0f, 1f)
-    return clamped * clamped * (3f - 2f * clamped)
+    return clamped * clamped * (3f - (2f * clamped))
 }
 
 private fun segment(value: Float, start: Float, end: Float) = smoothStep((value - start) / (end - start))
@@ -44,7 +44,7 @@ internal class LyricsSearchReveal(
     private val expandedBottomMargin: Int,
     private val durationMs: Long,
     private val slidePx: Float,
-    private val alphaStart: Float = 0.2f
+    private val alphaStart: Float = 0.2f,
 ) {
     private var progress = 0f
     private var expanded = false
@@ -55,10 +55,12 @@ internal class LyricsSearchReveal(
         slot.clipChildren = true
         slot.clipToPadding = true
         settle()
-        slot.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(view: View) = Unit
-            override fun onViewDetachedFromWindow(view: View) = finish()
-        })
+        slot.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = Unit
+                override fun onViewDetachedFromWindow(view: View) = finish()
+            },
+        )
     }
 
     fun setExpanded(next: Boolean, animate: Boolean) {
@@ -74,7 +76,7 @@ internal class LyricsSearchReveal(
         }
         content.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
         )
         measuredContentHeight = content.measuredHeight
         if (measuredContentHeight <= 0) {
@@ -105,14 +107,16 @@ internal class LyricsSearchReveal(
                 progress = animation.animatedValue as Float
                 applyProgress()
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator !== animation) return
-                    animator = null
-                    progress = target
-                    settle()
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (animator !== animation) return
+                        animator = null
+                        progress = target
+                        settle()
+                    }
+                },
+            )
         }
         animator = running
         applyProgress()
@@ -132,7 +136,7 @@ internal class LyricsSearchReveal(
         if (width <= 0) return
         content.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
         )
         if (measuredContentHeight != content.measuredHeight) {
             measuredContentHeight = content.measuredHeight
@@ -555,8 +559,10 @@ internal class LyricsSearchPaneMotion(
         if (alpha >= 1f) {
             draw()
         } else {
-            val save = canvas.saveLayerAlpha(0f, 0f, scene.width.toFloat(), scene.height.toFloat(),
-                (alpha * 255f).roundToInt())
+            val save = canvas.saveLayerAlpha(
+                0f, 0f, scene.width.toFloat(), scene.height.toFloat(),
+                (alpha * 255f).roundToInt(),
+            )
             draw()
             canvas.restoreToCount(save)
         }

@@ -10,12 +10,12 @@ class LyricsImportParsersTest {
         val results = listOf(
             "plain" to LyricsImportParsers.parseLyricsText(
                 format = LyricsDocumentFormat.UNKNOWN,
-                text = "[00:01.00]lyrics"
+                text = "[00:01.00]lyrics",
             ),
             "word-by-word" to LyricsImportParsers.parseWordByWord(
                 format = LyricsDocumentFormat.UNKNOWN,
-                text = "[00:01.00]<00:01.00>lyrics"
-            )
+                text = "[00:01.00]<00:01.00>lyrics",
+            ),
         )
 
         results.forEach { (name, result) ->
@@ -23,7 +23,7 @@ class LyricsImportParsersTest {
             assertEquals(
                 "$name parser reported content errors for an unsupported format",
                 emptyList<Int>(),
-                (result as LyricsTextParseResult.InvalidFormat).invalidLineNumbers
+                (result as LyricsTextParseResult.InvalidFormat).invalidLineNumbers,
             )
         }
     }

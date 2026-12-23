@@ -36,9 +36,9 @@ internal class UpdateDownloadProgressView(host: MainUiHost) :
     private val seamPaint = stroke(ColorUtils.blendARGB(host.colorAccentText, host.colorAccent, 0.28f), 2.65f)
     private val seam = Path().apply {
         repeat(STITCH_COUNT) { index ->
-            val start = SEAM_START + STITCH_PITCH * index
+            val start = SEAM_START + (STITCH_PITCH * index)
             moveTo(start, SEAM_Y)
-            quadTo(start + STITCH_LENGTH * 0.5f, SEAM_Y - 0.75f, start + STITCH_LENGTH, SEAM_Y)
+            quadTo(start + (STITCH_LENGTH * 0.5f), SEAM_Y - 0.75f, start + STITCH_LENGTH, SEAM_Y)
         }
     }
     private var aggregatedVisible = false
@@ -46,7 +46,7 @@ internal class UpdateDownloadProgressView(host: MainUiHost) :
     private var displayedStitches = 0f
     private val targetStitches: Int get() = progress * STITCH_COUNT / max
     private val sceneScale: Float get() = minOf(width / SCENE_WIDTH, height / SCENE_HEIGHT)
-    val lineCenterY: Float get() = (height - SCENE_HEIGHT * sceneScale) / 2f + SEAM_Y * sceneScale
+    val lineCenterY: Float get() = (height - (SCENE_HEIGHT * sceneScale)) / 2f + (SEAM_Y * sceneScale)
 
     init {
         isIndeterminate = false

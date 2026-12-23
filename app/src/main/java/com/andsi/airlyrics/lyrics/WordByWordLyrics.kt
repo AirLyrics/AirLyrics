@@ -14,5 +14,5 @@ data class WordByWordLine(
 data class WordByWordSegment(
     val text: String,
     val startMs: Long,
-    val endMs: Long
+    val endMs: Long,
 )

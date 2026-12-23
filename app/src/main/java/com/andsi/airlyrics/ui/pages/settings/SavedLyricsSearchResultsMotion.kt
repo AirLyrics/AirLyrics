@@ -67,7 +67,7 @@ internal class SavedLyricsSearchResultsMotion(
         area.setWillNotDraw(false)
         area.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
             val oldWidth = oldRight - oldLeft
-            if (isActive && (oldWidth > 0) && (right - left != oldWidth)) finish()
+            if (isActive && (oldWidth > 0) && ((right - left) != oldWidth)) finish()
         }
     }
 

@@ -273,7 +273,7 @@ internal class LyricsRepositoryEngine(
         title: String,
         artist: String,
         durationMs: Long,
-        enabled: Boolean
+        enabled: Boolean,
     ): LyricsProviderResult {
         if (result.isUntimed) return result
         if (!enabled) return if (result.wordByWordLines.isEmpty()) result else result.copy(wordByWordLines = emptyList())
@@ -310,7 +310,7 @@ internal fun interface LyricsLookupLogger {
         durationMs: Long,
         error: Throwable,
         elapsedMs: Long,
-        debug: Boolean
+        debug: Boolean,
     )
 
     fun logProviderProgress(
@@ -318,7 +318,7 @@ internal fun interface LyricsLookupLogger {
         priority: Int,
         total: Int,
         stage: LyricsLookupProviderStage,
-        debug: Boolean
+        debug: Boolean,
     ) = Unit
 }
 
@@ -346,7 +346,7 @@ internal object AndroidLyricsLookupLogger : LyricsLookupLogger {
         durationMs: Long,
         error: Throwable,
         elapsedMs: Long,
-        debug: Boolean
+        debug: Boolean,
     ) {
         val type = (error as? LyricsLookupException)?.errorType ?: LyricsLookupErrorType.Unknown
         val message = "source=${provider.id} lookup failed type=$type elapsedMs=$elapsedMs"
@@ -362,12 +362,12 @@ internal object AndroidLyricsLookupLogger : LyricsLookupLogger {
         priority: Int,
         total: Int,
         stage: LyricsLookupProviderStage,
-        debug: Boolean
+        debug: Boolean,
     ) {
         if (!debug) return
         Log.d(
             "AirLyricsLyrics",
-            "stage=${stage.logValue} source=${provider.id} priority=$priority/$total"
+            "stage=${stage.logValue} source=${provider.id} priority=$priority/$total",
         )
     }
 }

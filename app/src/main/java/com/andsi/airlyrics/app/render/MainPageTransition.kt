@@ -35,7 +35,7 @@ internal class MainPageTransition {
         durationMs: Long,
         reducedMotion: Boolean,
         tabs: TabSelectionMotion?,
-        triggerLabel: View?
+        triggerLabel: View?,
     ) {
         this.container = container
         this.incoming = incoming
@@ -107,11 +107,13 @@ internal class MainPageTransition {
                     duration = durationMs
                     interpolator = LinearInterpolator()
                     addUpdateListener { apply(it.animatedFraction) }
-                    addListener(object : AnimatorListenerAdapter() {
-                        override fun onAnimationEnd(animation: Animator) {
-                            if (animator === animation) finish()
-                        }
-                    })
+                    addListener(
+                        object : AnimatorListenerAdapter() {
+                            override fun onAnimationEnd(animation: Animator) {
+                                if (animator === animation) finish()
+                            }
+                        },
+                    )
                 }
                 animator = running
                 running.start()

@@ -16,7 +16,7 @@ import com.andsi.airlyrics.design.tokens.AirUiTokens
 
 internal data class RefreshableSettingsCard(
     val view: View,
-    val refreshContent: () -> Unit
+    val refreshContent: () -> Unit,
 )
 
 private fun TextView.cancelPendingRefreshFeedback() {
@@ -26,15 +26,17 @@ private fun TextView.cancelPendingRefreshFeedback() {
 }
 
 internal fun TextView.clearRefreshFeedbackOnDetach() {
-    addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(view: View) = Unit
+    addOnAttachStateChangeListener(
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = Unit
 
-        override fun onViewDetachedFromWindow(view: View) {
-            cancelPendingRefreshFeedback()
-            text = ""
-            alpha = 0f
-        }
-    })
+            override fun onViewDetachedFromWindow(view: View) {
+                cancelPendingRefreshFeedback()
+                text = ""
+                alpha = 0f
+            }
+        },
+    )
 }
 
 internal fun showCompletedRefreshFeedback(feedback: TextView?, message: String) {
@@ -90,7 +92,7 @@ internal fun playLocalRefreshFeedback(
     target: View,
     feedback: TextView?,
     message: String,
-    animateTarget: Boolean = true
+    animateTarget: Boolean = true,
 ) = with(activity) {
     showCompletedRefreshFeedback(feedback, message)
 
@@ -117,20 +119,24 @@ internal fun beginLyricsCardContentTransition(card: ViewGroup?) {
     if (card?.isAttachedToWindow != true || !ValueAnimator.areAnimatorsEnabled()) return
     TransitionManager.endTransitions(card)
     // Motion Prompt #057 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#057
-    TransitionManager.beginDelayedTransition(card, TransitionSet().apply {
-        ordering = TransitionSet.ORDERING_TOGETHER
-        duration = 180L
-        interpolator = DecelerateInterpolator()
-        addTransition(ChangeBounds())
-        addTransition(Fade())
-    })
+    TransitionManager.beginDelayedTransition(
+        card, TransitionSet().apply {
+            ordering = TransitionSet.ORDERING_TOGETHER
+            duration = 180L
+            interpolator = DecelerateInterpolator()
+            addTransition(ChangeBounds())
+            addTransition(Fade())
+        },
+    )
 }
 
 internal fun beginLyricsCardLayoutTransition(card: ViewGroup?) {
     if (card?.isAttachedToWindow != true || !ValueAnimator.areAnimatorsEnabled()) return
     TransitionManager.endTransitions(card)
-    TransitionManager.beginDelayedTransition(card, ChangeBounds().apply {
-        duration = 170L
-        interpolator = DecelerateInterpolator()
-    })
+    TransitionManager.beginDelayedTransition(
+        card, ChangeBounds().apply {
+            duration = 170L
+            interpolator = DecelerateInterpolator()
+        },
+    )
 }

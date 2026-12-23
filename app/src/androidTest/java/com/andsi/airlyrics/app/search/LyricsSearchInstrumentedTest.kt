@@ -223,9 +223,11 @@ class LyricsSearchInstrumentedTest {
                 assertEquals("Edited query", fields[0].text.toString())
                 assertEquals("Edited artist", fields[1].text.toString())
                 assertTrue(texts(activity).any { it.text.toString().contains("Original song") })
-                assertTrue(texts(activity).any {
-                    it.text == activity.getString(R.string.search_regular_search) && it.isEnabled
-                })
+                assertTrue(
+                    texts(activity).any {
+                        it.text == activity.getString(R.string.search_regular_search) && it.isEnabled
+                    },
+                )
             }
             for ((orientation, expected) in listOf(
                 ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE to Configuration.ORIENTATION_LANDSCAPE,
@@ -396,9 +398,11 @@ class LyricsSearchInstrumentedTest {
                 awaitUi("Unavailable message did not appear for $reason") { hasText(it, message) }
                 scenario.onActivity { activity ->
                     assertFalse(messages.values.filter { it != message }.any { hasText(activity, it) })
-                    assertTrue(texts(activity).any {
-                        it.isShown && it.text == activity.getString(R.string.search_apply_current) && !it.isEnabled
-                    })
+                    assertTrue(
+                        texts(activity).any {
+                            it.isShown && it.text == activity.getString(R.string.search_apply_current) && !it.isEnabled
+                        },
+                    )
                 }
             }
             scenario.recreate()

@@ -61,11 +61,13 @@ internal fun spicyTimings(
             val emphasisEndMs = endMs - EMPHASIS_END_LEAD_MS
             val emphasisDuration = emphasisEndMs - startMs
             for (i in 0 until count) {
-                result += SpicyTiming(boundaries[i], boundaries[i + 1],
+                result += SpicyTiming(
+                    boundaries[i], boundaries[i + 1],
                     startMs + emphasisDuration * i / count,
                     startMs + emphasisDuration * (i + 1) / count, emphasized = true, motion = true,
                     groupStartMs = startMs, groupEndMs = emphasisEndMs,
-                    letterIndex = i, letterCount = count)
+                    letterIndex = i, letterCount = count,
+                )
             }
         } else {
             result += SpicyTiming(start, end, startMs, endMs, emphasized = false, motion = true)

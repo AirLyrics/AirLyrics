@@ -21,7 +21,7 @@ internal class SavedLyricsDeletionMotion(
     private val host: MainUiHost,
     private val container: ViewGroup,
     private val list: ListView,
-    private val adapter: SavedLyricsListAdapter
+    private val adapter: SavedLyricsListAdapter,
 ) {
     private data class MovingRow(val view: View, val offset: Float)
     private data class Ghost(val view: ImageView, val bitmap: Bitmap)
@@ -39,7 +39,7 @@ internal class SavedLyricsDeletionMotion(
         animator?.removeAllListeners()
         animator?.cancel()
         animator = null
-        settle(false)
+        settle(completed = false)
     }
 
     fun submit(items: List<LocalLyricsUiItem>, deletedKeys: Set<String>, settled: (Boolean) -> Unit): Boolean {
@@ -85,7 +85,7 @@ internal class SavedLyricsDeletionMotion(
         val anchor = items.indexOfFirst { it.selectionKey() == firstKey }
         if (anchor >= 0) list.setSelectionFromTop(anchor, firstTop)
         if (oldTops.isEmpty()) {
-            settle(false)
+            settle(completed = false)
             return false
         }
         onSettled = settled
@@ -104,7 +104,7 @@ internal class SavedLyricsDeletionMotion(
                     }
                 }
                 if (moving.isEmpty() && ghosts.isEmpty()) {
-                    settle(true)
+                    settle(completed = true)
                 } else {
                     start()
                 }
@@ -132,14 +132,16 @@ internal class SavedLyricsDeletionMotion(
                     ghost.view.scaleY = ghost.view.scaleX
                 }
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator === animation) {
-                        animator = null
-                        settle(true)
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (animator === animation) {
+                            animator = null
+                            settle(completed = true)
+                        }
                     }
-                }
-            })
+                },
+            )
         }
         animator = animation
         animation.start()

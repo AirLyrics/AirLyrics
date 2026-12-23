@@ -4,7 +4,7 @@ internal class DisplayScopeSnapshotReader(
     private val hasUsageAccess: () -> Boolean,
     private val currentTimeMillis: () -> Long,
     private val elapsedRealtimeMillis: () -> Long,
-    private val readEvents: (Long, Long, (DisplayScopeUsageEvent) -> Unit) -> Unit
+    private val readEvents: (Long, Long, (DisplayScopeUsageEvent) -> Unit) -> Unit,
 ) {
     private val tracker = VisibleActivityTracker()
     private var lastQueryEndMs = 0L
@@ -18,7 +18,7 @@ internal class DisplayScopeSnapshotReader(
         val now = currentTimeMillis()
         if (!hasUsageAccess()) {
             reset()
-            return DisplayScopeVisibilitySnapshot(false, emptySet())
+            return DisplayScopeVisibilitySnapshot(usageAccessGranted = false, emptySet())
         }
 
         val queryStart = if (lastQueryEndMs == 0L) {
@@ -37,11 +37,11 @@ internal class DisplayScopeSnapshotReader(
             return DisplayScopeVisibilitySnapshot(
                 usageAccessGranted = hasUsageAccess(),
                 visiblePackages = emptySet(),
-                visibilitySnapshotAvailable = false
+                visibilitySnapshotAvailable = false,
             )
         }
 
-        return DisplayScopeVisibilitySnapshot(true, tracker.visiblePackages())
+        return DisplayScopeVisibilitySnapshot(usageAccessGranted = true, tracker.visiblePackages())
     }
 
     fun displayUnavailableSnapshot(): DisplayScopeVisibilitySnapshot {
@@ -49,7 +49,7 @@ internal class DisplayScopeSnapshotReader(
         lastQueryEndMs = currentTimeMillis()
         return DisplayScopeVisibilitySnapshot(
             usageAccessGranted = hasUsageAccess(),
-            visiblePackages = emptySet()
+            visiblePackages = emptySet(),
         )
     }
 

@@ -53,8 +53,10 @@ class LyricsSourcesSheet : DialogFragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         selected.addAll((savedInstanceState ?: requireArguments()).getStringArrayList(KEYS).orEmpty())
-        committed.addAll(savedInstanceState?.getStringArrayList(COMMITTED)
-            ?: requireArguments().getStringArrayList(KEYS).orEmpty())
+        committed.addAll(
+            savedInstanceState?.getStringArrayList(COMMITTED)
+            ?: requireArguments().getStringArrayList(KEYS).orEmpty(),
+        )
         closing = savedInstanceState?.getBoolean(CLOSING) == true
         val ordered = requireArguments().getStringArrayList(ORDER).orEmpty()
             .mapNotNull(LyricsSearchSource::fromKeyOrNull)
@@ -95,8 +97,10 @@ class LyricsSourcesSheet : DialogFragment() {
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         rows.clear()
         sourceOrder.forEach { source ->
-            val row = LyricsSourceSelectionRow(context, palette,
-                context.localizedLyricsProviderName(source.key), source.key in selected) {
+            val row = LyricsSourceSelectionRow(
+                context, palette,
+                context.localizedLyricsProviderName(source.key), source.key in selected,
+            ) {
                 if (closing) return@LyricsSourceSelectionRow
                 if (!selected.remove(source.key)) selected.add(source.key)
                 updateFooter()
@@ -137,9 +141,11 @@ class LyricsSourcesSheet : DialogFragment() {
                 if (selected.isEmpty() || closing) return@setOnClickListener
                 committed.clear()
                 committed.addAll(sourceOrder.map { it.key }.filter { it in selected })
-                parentFragmentManager.setFragmentResult(RESULT, Bundle().apply {
-                    putStringArrayList(KEYS, ArrayList(committed))
-                })
+                parentFragmentManager.setFragmentResult(
+                    RESULT, Bundle().apply {
+                        putStringArrayList(KEYS, ArrayList(committed))
+                    },
+                )
                 capsule.text = getString(R.string.search_sources_count, committed.size)
                 requestClose()
             }
@@ -157,7 +163,8 @@ class LyricsSourcesSheet : DialogFragment() {
             letterSpacing = trigger?.letterSpacing ?: 0f
             setPadding(dp(14), dp(8), dp(14), dp(8))
         }
-        morph = LyricsSourcesMorphView(context, palette, content, capsule,
+        morph = LyricsSourcesMorphView(
+            context, palette, content, capsule,
             anchor = { (activity as? LyricsSearchActivity)?.sourceCapsule() },
             onContentProgress = { p ->
                 fun reveal(view: View, startMs: Float, durationMs: Float) {
@@ -167,7 +174,7 @@ class LyricsSourcesSheet : DialogFragment() {
                 }
                 reveal(heading, 225f, 110f)
                 reveal(footer, 285f, 110f)
-                rows.forEachIndexed { index, row -> reveal(row, 250f + minOf(index, 3) * 30f, 90f) }
+                rows.forEachIndexed { index, row -> reveal(row, 250f + (minOf(index, 3) * 30f), 90f) }
             },
             onDim = { p -> windowDialog.window?.setDimAmount(0.6f * p) },
             onCancel = ::requestClose,
@@ -175,28 +182,33 @@ class LyricsSourcesSheet : DialogFragment() {
                 closing = false
                 selected.clear()
                 selected.addAll(committed)
-                rows.forEachIndexed { index, row -> row.setChecked(sourceOrder[index].key in selected, false) }
+                rows.forEachIndexed { index, row -> row.setChecked(sourceOrder[index].key in selected, animate = false) }
                 updateFooter()
                 morph.setOpen(true)
             },
             onClosed = ::finishDismiss,
             onOpened = {
                 close.requestFocus()
-            }
+            },
         )
         ViewCompat.setAccessibilityPaneTitle(morph, getString(R.string.search_sources))
         updateFooter()
         windowDialog.setContentView(morph)
         windowDialog.setCanceledOnTouchOutside(false)
-        windowDialog.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = requestClose()
-        })
+        windowDialog.onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = requestClose()
+            },
+        )
         windowDialog.window?.apply {
             setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             setWindowAnimations(0)
             WindowCompat.setDecorFitsSystemWindows(this, false)
-            addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or
-                WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            addFlags(
+                WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or
+                WindowManager.LayoutParams.FLAG_DIM_BEHIND,
+            )
             clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
             statusBarColor = Color.TRANSPARENT
             navigationBarColor = Color.TRANSPARENT
@@ -209,8 +221,10 @@ class LyricsSourcesSheet : DialogFragment() {
                 isAppearanceLightStatusBars = !dark
                 isAppearanceLightNavigationBars = !dark
             }
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
-                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+            setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
+            )
             setDimAmount(0f)
         }
         (activity as? LyricsSearchActivity)?.interactionUi?.register(windowDialog) {
@@ -289,7 +303,7 @@ class LyricsSourcesSheet : DialogFragment() {
         private const val CLOSING = "closing"
         internal fun create(
             sources: Set<LyricsSearchSource>,
-            order: List<LyricsSearchSource> = (sources.toList() + LyricsSearchSource.onlineSources).distinct()
+            order: List<LyricsSearchSource> = (sources.toList() + LyricsSearchSource.onlineSources).distinct(),
         ) = LyricsSourcesSheet().apply {
             arguments = Bundle().apply {
                 putStringArrayList(KEYS, ArrayList(sources.map { it.key }))

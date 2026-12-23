@@ -13,14 +13,14 @@ class DisplayScopeSnapshotReaderTest {
             events = listOf(
                 event(UsageEvents.Event.ACTIVITY_RESUMED, "player.app", "PlayerActivity"),
                 event(UsageEvents.Event.ACTIVITY_RESUMED, "lyrics.app", "LyricsActivity"),
-                event(UsageEvents.Event.ACTIVITY_STOPPED, "lyrics.app", "LyricsActivity")
-            )
+                event(UsageEvents.Event.ACTIVITY_STOPPED, "lyrics.app", "LyricsActivity"),
+            ),
         )
         val reader = reader(now = { 50_000L }, elapsed = { 8_000L }, source = source)
 
         val snapshot = reader.readSnapshot()
 
-        assertEquals(DisplayScopeVisibilitySnapshot(true, setOf("player.app")), snapshot)
+        assertEquals(DisplayScopeVisibilitySnapshot(usageAccessGranted = true, setOf("player.app")), snapshot)
         assertEquals(listOf(42_000L to 50_000L), source.queries)
     }
 
@@ -28,7 +28,7 @@ class DisplayScopeSnapshotReaderTest {
     fun subsequentRead_overlapsPreviousWindowAndRetainsActivityState() {
         var now = 50_000L
         val source = RecordingEventSource(
-            events = listOf(event(UsageEvents.Event.ACTIVITY_RESUMED, "player.app", "PlayerActivity"))
+            events = listOf(event(UsageEvents.Event.ACTIVITY_RESUMED, "player.app", "PlayerActivity")),
         )
         val reader = reader(now = { now }, elapsed = { 8_000L }, source = source)
         assertEquals(setOf("player.app"), reader.readSnapshot().visiblePackages)
@@ -45,7 +45,7 @@ class DisplayScopeSnapshotReaderTest {
     fun missingUsageAccess_clearsStateAndSkipsUsageQuery() {
         var granted = true
         val source = RecordingEventSource(
-            events = listOf(event(UsageEvents.Event.ACTIVITY_RESUMED, "player.app", "PlayerActivity"))
+            events = listOf(event(UsageEvents.Event.ACTIVITY_RESUMED, "player.app", "PlayerActivity")),
         )
         val reader = reader(hasAccess = { granted }, source = source)
         reader.readSnapshot()
@@ -53,7 +53,7 @@ class DisplayScopeSnapshotReaderTest {
         granted = false
         val snapshot = reader.readSnapshot()
 
-        assertEquals(DisplayScopeVisibilitySnapshot(false, emptySet()), snapshot)
+        assertEquals(DisplayScopeVisibilitySnapshot(usageAccessGranted = false, emptySet()), snapshot)
         assertEquals(1, source.queries.size)
     }
 
@@ -74,7 +74,7 @@ class DisplayScopeSnapshotReaderTest {
         source.events = listOf(event(UsageEvents.Event.ACTIVITY_RESUMED, "player.app", "PlayerActivity"))
         val recovered = reader.readSnapshot()
 
-        assertEquals(DisplayScopeVisibilitySnapshot(true, setOf("player.app")), recovered)
+        assertEquals(DisplayScopeVisibilitySnapshot(usageAccessGranted = true, setOf("player.app")), recovered)
         assertEquals(listOf(42_000L to 50_000L, 52_000L to 60_000L), source.queries)
     }
 
@@ -82,15 +82,15 @@ class DisplayScopeSnapshotReaderTest {
     fun unavailableDisplay_clearsVisibilityAndResumesFromAnOverlappingBoundary() {
         var now = 50_000L
         val source = RecordingEventSource(
-            events = listOf(event(UsageEvents.Event.ACTIVITY_RESUMED, "player.app", "PlayerActivity"))
+            events = listOf(event(UsageEvents.Event.ACTIVITY_RESUMED, "player.app", "PlayerActivity")),
         )
         val reader = reader(now = { now }, source = source)
         reader.readSnapshot()
 
         now = 55_000L
         assertEquals(
-            DisplayScopeVisibilitySnapshot(true, emptySet()),
-            reader.displayUnavailableSnapshot()
+            DisplayScopeVisibilitySnapshot(usageAccessGranted = true, emptySet()),
+            reader.displayUnavailableSnapshot(),
         )
 
         now = 58_000L
@@ -105,19 +105,19 @@ class DisplayScopeSnapshotReaderTest {
         hasAccess: () -> Boolean = { true },
         now: () -> Long = { 50_000L },
         elapsed: () -> Long = { 8_000L },
-        source: RecordingEventSource
+        source: RecordingEventSource,
     ): DisplayScopeSnapshotReader {
         return DisplayScopeSnapshotReader(
             hasUsageAccess = hasAccess,
             currentTimeMillis = now,
             elapsedRealtimeMillis = elapsed,
-            readEvents = source::read
+            readEvents = source::read,
         )
     }
 
     private class RecordingEventSource(
         var events: List<DisplayScopeUsageEvent> = emptyList(),
-        var failure: Throwable? = null
+        var failure: Throwable? = null,
     ) {
         val queries = mutableListOf<Pair<Long, Long>>()
 

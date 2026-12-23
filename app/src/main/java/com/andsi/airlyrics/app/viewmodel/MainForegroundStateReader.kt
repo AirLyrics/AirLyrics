@@ -18,7 +18,7 @@ internal fun interface ForegroundSnapshotReader {
 
 internal class MainForegroundStateReader(
     context: Context,
-    private val mediaPlayerOrder: MediaPlayerOrder = MediaPlayerOrder()
+    private val mediaPlayerOrder: MediaPlayerOrder = MediaPlayerOrder(),
 ) : ForegroundSnapshotReader {
     private val appContext = context.applicationContext
 
@@ -30,16 +30,16 @@ internal class MainForegroundStateReader(
                     PermissionHelper.hasPostNotificationsPermission(appContext),
                 notificationListenerGranted =
                     PermissionHelper.hasNotificationListenerAccess(appContext),
-                usageStatsGranted = PermissionHelper.hasUsageStatsAccess(appContext)
+                usageStatsGranted = PermissionHelper.hasUsageStatsAccess(appContext),
             ),
             floating = FloatingUiSnapshot(
                 visible = FloatingWindowRuntimeState.snapshot()?.visible ?: false,
                 desiredVisible = QuickFloatingStore.isDesiredVisible(appContext),
                 locked = FloatingLyricsStyleStore.isLocked(appContext),
-                clickThrough = FloatingLyricsStyleStore.isClickThrough(appContext)
+                clickThrough = FloatingLyricsStyleStore.isClickThrough(appContext),
             ),
             media = readMediaSnapshot(),
-            lyricsRevision = LyricsStorage.currentRevision()
+            lyricsRevision = LyricsStorage.currentRevision(),
         )
     }
 
@@ -51,7 +51,7 @@ internal class MainForegroundStateReader(
         return MediaUiSnapshot(
             selectedPackage = selectedPackage,
             selectedArtworkKey = CurrentMediaReader.bestController(
-                controllersByPackage.values.toList(), selectedPackage
+                controllersByPackage.values.toList(), selectedPackage,
             )
                 ?.metadata.mediaArtwork()?.refreshKey,
             players = controllers.map { controller ->
@@ -60,9 +60,9 @@ internal class MainForegroundStateReader(
                     packageName = controller.packageName,
                     title = song.title.orEmpty(),
                     artist = song.artist.orEmpty(),
-                    playbackState = controller.playbackState?.state
+                    playbackState = controller.playbackState?.state,
                 )
-            }
+            },
         )
     }
 }

@@ -56,14 +56,18 @@ class SavedLyricsSelectionCountViewTest {
             val count = countView(controller.get())
             val oldScale = ValueAnimator.getDurationScale()
             try {
-                ReflectionHelpers.callStaticMethod<Unit>(ValueAnimator::class.java, "setDurationScale",
-                    ClassParameter.from(Float::class.javaPrimitiveType, 0f))
+                ReflectionHelpers.callStaticMethod<Unit>(
+                    ValueAnimator::class.java, "setDurationScale",
+                    ClassParameter.from(Float::class.javaPrimitiveType, 0f),
+                )
                 count.setCount(10, animate = true)
                 assertEquals("10", count.text.toString())
                 assertNull(animatorOf(count))
             } finally {
-                ReflectionHelpers.callStaticMethod<Unit>(ValueAnimator::class.java, "setDurationScale",
-                    ClassParameter.from(Float::class.javaPrimitiveType, oldScale))
+                ReflectionHelpers.callStaticMethod<Unit>(
+                    ValueAnimator::class.java, "setDurationScale",
+                    ClassParameter.from(Float::class.javaPrimitiveType, oldScale),
+                )
             }
         }
     }

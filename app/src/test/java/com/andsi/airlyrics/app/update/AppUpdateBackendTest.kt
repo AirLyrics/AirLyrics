@@ -27,9 +27,11 @@ import org.robolectric.annotation.Config
 @Config(sdk = [27])
 class AppUpdateBackendTest {
     private val installedVersion = AppUpdateVersion(1, 2, 9)
-    private val release = requireNotNull(AppUpdateRelease.create(
-        AppUpdateVersion(1, 2, 10), 3, SHA256, LocalDate.of(2026, 11, 11), "### Fixed"
-    ))
+    private val release = requireNotNull(
+        AppUpdateRelease.create(
+            AppUpdateVersion(1, 2, 10), 3, SHA256, LocalDate.of(2026, 11, 11), "### Fixed",
+        ),
+    )
 
     @Test
     fun latestReleaseComparesNumericVersionsAndSelectsStandardApk() {
@@ -124,7 +126,7 @@ class AppUpdateBackendTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val installed = context.packageManager.getPackageInfo(
             context.packageName,
-            PackageManager.GET_PERMISSIONS or PackageManager.GET_RECEIVERS
+            PackageManager.GET_PERMISSIONS or PackageManager.GET_RECEIVERS,
         )
         val hasPermission = Manifest.permission.REQUEST_INSTALL_PACKAGES in installed.requestedPermissions.orEmpty()
         val receiver = installed.receivers?.singleOrNull { it.name == AppUpdateInstallReceiver::class.java.name }

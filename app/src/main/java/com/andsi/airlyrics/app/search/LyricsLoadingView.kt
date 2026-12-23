@@ -28,7 +28,7 @@ internal class LyricsLoadingView(context: Context, palette: AirLyricsPalette) : 
                 renderDots()
                 return
             }
-            dots = dots % 6 + 1
+            dots = (dots % 6) + 1
             renderDots()
             postDelayed(this, 450)
         }

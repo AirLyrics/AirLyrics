@@ -66,6 +66,6 @@ internal fun MainGraph.createMainUiActions(): MainUiActions {
             uiHost.updateMediaSourceSelectionVisualsImpl(packageName)
             scheduleMediaPageRefresh()
             playTinyPulse(sourceCard)
-        }
+        },
     )
 }

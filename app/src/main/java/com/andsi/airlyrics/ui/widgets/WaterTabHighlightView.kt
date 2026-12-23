@@ -52,9 +52,9 @@ class WaterTabHighlightView @JvmOverloads constructor(
     internal fun grabBounds(x: Float, y: Float): RectF? {
         if (!hasPosition || !drawn.contains(x, y)) return null
         val radius = minOf(drawn.width(), drawn.height()) / 2f
-        val dx = (abs(x - drawn.centerX()) - (drawn.width() / 2f - radius)).coerceAtLeast(0f)
-        val dy = (abs(y - drawn.centerY()) - (drawn.height() / 2f - radius)).coerceAtLeast(0f)
-        return if ((dx * dx) + (dy * dy) <= radius * radius) RectF(drawn) else null
+        val dx = (abs(x - drawn.centerX()) - ((drawn.width() / 2f) - radius)).coerceAtLeast(0f)
+        val dy = (abs(y - drawn.centerY()) - ((drawn.height() / 2f) - radius)).coerceAtLeast(0f)
+        return if ((dx * dx) + (dy * dy) <= (radius * radius)) RectF(drawn) else null
     }
 
     internal fun dragTo(origin: RectF, dx: Float): Float {
@@ -73,10 +73,12 @@ class WaterTabHighlightView @JvmOverloads constructor(
         targetWidth: Float,
         targetHeight: Float,
         animate: Boolean,
-        vertical: Boolean = false
+        vertical: Boolean = false,
     ) {
-        val bounds = RectF(targetCenterX - targetWidth / 2f, targetCenterY - targetHeight / 2f,
-            targetCenterX + targetWidth / 2f, targetCenterY + targetHeight / 2f)
+        val bounds = RectF(
+            targetCenterX - targetWidth / 2f, targetCenterY - targetHeight / 2f,
+            targetCenterX + targetWidth / 2f, targetCenterY + targetHeight / 2f,
+        )
         if (!prepareMove(bounds, animate, vertical, keepRunning = true)) return
         val running = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 250L
@@ -89,7 +91,7 @@ class WaterTabHighlightView @JvmOverloads constructor(
                         animator = null
                         drawProgress(1f)
                     }
-                }
+                },
             )
         }
         animator = running
@@ -100,7 +102,7 @@ class WaterTabHighlightView @JvmOverloads constructor(
         bounds: RectF,
         animate: Boolean,
         vertical: Boolean,
-        keepRunning: Boolean = false
+        keepRunning: Boolean = false,
     ): Boolean {
         if ((width <= 0 || height <= 0) || bounds.isEmpty) return false
 
@@ -208,13 +210,17 @@ internal fun interpolateTabBounds(
     if (vertical) {
         val center = interpolate(start.centerX(), target.centerX(), progress)
         val radius = interpolate(start.width(), target.width(), progress) * compression / 2f
-        drawn.set(center - radius, interpolate(start.top, target.top, near),
-            center + radius, interpolate(start.bottom, target.bottom, far))
+        drawn.set(
+            center - radius, interpolate(start.top, target.top, near),
+            center + radius, interpolate(start.bottom, target.bottom, far),
+        )
     } else {
         val center = interpolate(start.centerY(), target.centerY(), progress)
         val radius = interpolate(start.height(), target.height(), progress) * compression / 2f
-        drawn.set(interpolate(start.left, target.left, near), center - radius,
-            interpolate(start.right, target.right, far), center + radius)
+        drawn.set(
+            interpolate(start.left, target.left, near), center - radius,
+            interpolate(start.right, target.right, far), center + radius,
+        )
     }
 }
 

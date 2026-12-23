@@ -46,7 +46,7 @@ internal fun MainUiHost.applyOptionButtonStateImpl(button: TextView, title: Stri
     button.setAirStartIcon(
         host = this,
         iconRes = R.drawable.ic_air_check.takeIf { selected },
-        tint = style.textColor
+        tint = style.textColor,
     )
     styleAirTonalButton(button, tone)
 }

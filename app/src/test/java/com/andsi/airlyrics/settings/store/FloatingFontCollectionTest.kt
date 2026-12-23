@@ -45,7 +45,7 @@ class FloatingFontCollectionTest {
         val rounded = R.font.font_preview_swei_gothic_sc
         val handwriting = R.font.font_preview_wenkai
         val source = fontCollectionFixture(
-            context, temporary.newFile("Example.TTC"), rounded, handwriting, rounded
+            context, temporary.newFile("Example.TTC"), rounded, handwriting, rounded,
         )
         val result = FloatingLyricsFontStore.importFont(context, Uri.fromFile(source))
         assertTrue(result is FloatingLyricsFontStore.ImportResult.Success)
@@ -108,11 +108,15 @@ class FloatingFontCollectionTest {
         }.array()
         val file = temporary.newFile("Incomplete.ttc")
         file.writeBytes(header(2))
-        assertEquals(FloatingLyricsFontStore.ImportResult.InvalidFont,
-            FloatingLyricsFontStore.importFont(context, Uri.fromFile(file)))
+        assertEquals(
+            FloatingLyricsFontStore.ImportResult.InvalidFont,
+            FloatingLyricsFontStore.importFont(context, Uri.fromFile(file)),
+        )
         file.writeBytes(header(65))
-        assertEquals(FloatingLyricsFontStore.ImportResult.TooManyFaces,
-            FloatingLyricsFontStore.importFont(context, Uri.fromFile(file)))
+        assertEquals(
+            FloatingLyricsFontStore.ImportResult.TooManyFaces,
+            FloatingLyricsFontStore.importFont(context, Uri.fromFile(file)),
+        )
         assertEquals("serif", FloatingLyricsStyleStore.getStyle(context).fontId)
         assertTrue(FloatingLyricsFontStore.collections(context).isEmpty())
         assertTrue(fontDirectory(context).listFiles().orEmpty().isEmpty())

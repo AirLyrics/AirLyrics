@@ -15,7 +15,7 @@ internal object FloatingWindowStateBroadcast {
     data class State(
         val visible: Boolean,
         val locked: Boolean,
-        val clickThrough: Boolean
+        val clickThrough: Boolean,
     )
 
     fun windowStateFilter(): IntentFilter {
@@ -48,14 +48,14 @@ internal object FloatingWindowStateBroadcast {
         return State(
             visible = intent.getBooleanExtra(EXTRA_WINDOW_VISIBLE, false),
             locked = intent.getBooleanExtra(EXTRA_LOCKED, false),
-            clickThrough = intent.getBooleanExtra(EXTRA_CLICK_THROUGH, false)
+            clickThrough = intent.getBooleanExtra(EXTRA_CLICK_THROUGH, false),
         )
     }
 
     private fun stateIntent(
         context: Context,
         action: String,
-        state: State
+        state: State,
     ): Intent {
         return Intent(action).apply {
             setPackage(context.packageName)

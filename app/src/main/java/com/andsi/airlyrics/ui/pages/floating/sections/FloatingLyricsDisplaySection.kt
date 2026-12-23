@@ -65,7 +65,7 @@ internal fun FloatingPageScope.addLyricsDisplaySection(list: LinearLayout) = wit
                     openPanel(tile, getString(R.string.ui_content), "") {
                         addContentControls(this)
                     }
-                }
+                },
             ),
             trackedFloatingTile(
                 id = FloatingPanelId.LINE_RANGE,
@@ -74,23 +74,25 @@ internal fun FloatingPageScope.addLyricsDisplaySection(list: LinearLayout) = wit
                 iconRes = R.drawable.ic_air_line_spacing,
                 onClick = { tile ->
                     openPanel(tile, getString(R.string.ui_line_range), "") {
-                        addView(liveOptionGrid(
-                            LyricsLineDisplayMode.entries.map { mode ->
-                                KeyedOptionItem(
-                                    key = mode.key,
-                                    title = localizedLyricsLineModeTitle(mode),
-                                    selected = mode == lineDisplayMode(),
-                                    createIllustration = { button -> lineRangeIllustration(mode, button) },
-                                    action = {
-                                        setLyricsLineDisplayMode(mode)
-                                        applyLyricsDisplaySettingsChanged()
-                                    }
-                                )
-                            },
-                            comfortableLines = 3
-                        ))
+                        addView(
+                            liveOptionGrid(
+                                LyricsLineDisplayMode.entries.map { mode ->
+                                    KeyedOptionItem(
+                                        key = mode.key,
+                                        title = localizedLyricsLineModeTitle(mode),
+                                        selected = mode == lineDisplayMode(),
+                                        createIllustration = { button -> lineRangeIllustration(mode, button) },
+                                        action = {
+                                            setLyricsLineDisplayMode(mode)
+                                            applyLyricsDisplaySettingsChanged()
+                                        },
+                                    )
+                                },
+                                comfortableLines = 3,
+                            ),
+                        )
                     }
-                }
+                },
             ),
             trackedFloatingTile(
                 id = FloatingPanelId.ALIGNMENT,
@@ -99,22 +101,26 @@ internal fun FloatingPageScope.addLyricsDisplaySection(list: LinearLayout) = wit
                 iconRes = R.drawable.ic_air_align_center,
                 onClick = { tile ->
                     openPanel(tile, getString(R.string.ui_text_alignment), "") {
-                        addView(liveOptionGrid(listOf(
-                            KeyedOptionItem("left", getString(R.string.ui_left), style().gravity == (Gravity.START or Gravity.CENTER_VERTICAL)) {
-                                applyFloatingGravity(Gravity.START or Gravity.CENTER_VERTICAL)
-                                refreshFloatingPreview()
-                            },
-                            KeyedOptionItem("center", getString(R.string.ui_center), style().gravity == Gravity.CENTER) {
-                                applyFloatingGravity(Gravity.CENTER)
-                                refreshFloatingPreview()
-                            },
-                            KeyedOptionItem("right", getString(R.string.ui_right), style().gravity == (Gravity.END or Gravity.CENTER_VERTICAL)) {
-                                applyFloatingGravity(Gravity.END or Gravity.CENTER_VERTICAL)
-                                refreshFloatingPreview()
-                            }
-                        )))
+                        addView(
+                            liveOptionGrid(
+                                listOf(
+                                    KeyedOptionItem("left", getString(R.string.ui_left), style().gravity == (Gravity.START or Gravity.CENTER_VERTICAL)) {
+                                        applyFloatingGravity(Gravity.START or Gravity.CENTER_VERTICAL)
+                                        refreshFloatingPreview()
+                                    },
+                                    KeyedOptionItem("center", getString(R.string.ui_center), style().gravity == Gravity.CENTER) {
+                                        applyFloatingGravity(Gravity.CENTER)
+                                        refreshFloatingPreview()
+                                    },
+                                    KeyedOptionItem("right", getString(R.string.ui_right), style().gravity == (Gravity.END or Gravity.CENTER_VERTICAL)) {
+                                        applyFloatingGravity(Gravity.END or Gravity.CENTER_VERTICAL)
+                                        refreshFloatingPreview()
+                                    },
+                                ),
+                            ),
+                        )
                     }
-                }
+                },
             ),
             trackedFloatingTile(
                 id = FloatingPanelId.OFFSET,
@@ -125,9 +131,9 @@ internal fun FloatingPageScope.addLyricsDisplaySection(list: LinearLayout) = wit
                     openPanel(tile, getString(R.string.ui_lyrics_offset), "") {
                         addOffsetControls(this)
                     }
-                }
-            )
-        )
+                },
+            ),
+        ),
     )
 }
 
@@ -136,26 +142,32 @@ private fun FloatingPageScope.addContentControls(content: LinearLayout) = with(h
         LyricsContentDisplayMode.ORIGINAL_ONLY,
         LyricsContentDisplayMode.TRANSLATION_ONLY,
         LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
-        LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL
+        LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL,
     )
-    content.addView(liveOptionGrid(modes.map { mode ->
-        val title = when (mode) {
-            LyricsContentDisplayMode.ORIGINAL_ONLY -> R.string.ui_content_original
-            LyricsContentDisplayMode.TRANSLATION_ONLY -> R.string.ui_content_translation
-            LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
-            LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL -> R.string.ui_content_both
-        }
-        KeyedOptionItem(
-            key = mode.key,
-            title = getString(title),
-            selected = mode == contentDisplayMode(),
-            accessibilityLabel = localizedLyricsContentModeTitle(mode),
-            mirrorContent = mode == LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL
-        ) {
-            setLyricsContentDisplayMode(mode)
-            applyLyricsDisplaySettingsChanged()
-        }
-    }, comfortableLines = 2))
+    content.addView(
+        liveOptionGrid(
+            modes.map { mode ->
+                val title = when (mode) {
+                    LyricsContentDisplayMode.ORIGINAL_ONLY -> R.string.ui_content_original
+                    LyricsContentDisplayMode.TRANSLATION_ONLY -> R.string.ui_content_translation
+                    LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
+                    LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL,
+                    -> R.string.ui_content_both
+                }
+                KeyedOptionItem(
+                    key = mode.key,
+                    title = getString(title),
+                    selected = mode == contentDisplayMode(),
+                    accessibilityLabel = localizedLyricsContentModeTitle(mode),
+                    mirrorContent = mode == LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL,
+                ) {
+                    setLyricsContentDisplayMode(mode)
+                    applyLyricsDisplaySettingsChanged()
+                }
+            },
+            comfortableLines = 2,
+        ),
+    )
 
     val scriptLabel = TextView(host).apply {
         text = getString(R.string.ui_script_preference)
@@ -180,7 +192,7 @@ private fun FloatingPageScope.addContentControls(content: LinearLayout) = with(h
         trailingView = chevron,
         horizontalGapPx = dp(AirUiTokens.SettingsPanel.ControlGap),
         verticalGapPx = dp(AirUiTokens.Space.Lg),
-        trailingGapPx = dp(AirUiTokens.Space.Sm)
+        trailingGapPx = dp(AirUiTokens.Space.Sm),
     ).apply {
         minimumHeight = dp(AirUiTokens.Layout.IconTouchSize)
         setPadding(0, dp(AirUiTokens.Space.Xl), 0, dp(AirUiTokens.Space.Xl))
@@ -195,25 +207,29 @@ private fun FloatingPageScope.addContentControls(content: LinearLayout) = with(h
         scriptOptions.isVisible = expanded
         chevron.rotation = if (expanded) -90f else 90f
     }
-    scriptOptions = liveOptionGrid(LyricsScriptPreference.entries.map { preference ->
-        KeyedOptionItem(
-            preference.key, localizedScriptPreferenceTitle(preference), preference == scriptPreference()
-        ) {
-            setLyricsScriptPreference(preference)
-            scriptValue.text = localizedScriptPreferenceTitle(preference)
-            setScriptChoicesExpanded(false)
-            applyLyricsDisplaySettingsChanged()
-        }
-    }).apply {
+    scriptOptions = liveOptionGrid(
+        LyricsScriptPreference.entries.map { preference ->
+            KeyedOptionItem(
+                preference.key, localizedScriptPreferenceTitle(preference), preference == scriptPreference(),
+            ) {
+                setLyricsScriptPreference(preference)
+                scriptValue.text = localizedScriptPreferenceTitle(preference)
+                setScriptChoicesExpanded(false)
+                applyLyricsDisplaySettingsChanged()
+            }
+        },
+    ).apply {
         isVisible = false
     }
     scriptRow.setOnClickListener { setScriptChoicesExpanded(!scriptOptions.isVisible) }
-    content.addView(View(host).apply {
-        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(AirUiTokens.Stroke.Hairline)).apply {
-            topMargin = dp(AirUiTokens.Space.Xl)
-        }
-        host.bindAppearance(this) { it.setBackgroundColor(colorStroke) }
-    })
+    content.addView(
+        View(host).apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(AirUiTokens.Stroke.Hairline)).apply {
+                topMargin = dp(AirUiTokens.Space.Xl)
+            }
+            host.bindAppearance(this) { it.setBackgroundColor(colorStroke) }
+        },
+    )
     content.addView(scriptRow)
     content.addView(scriptOptions)
 }
@@ -269,10 +285,12 @@ private fun FloatingPageScope.addOffsetControls(content: LinearLayout) = with(ho
     }
     val readout = LinearLayout(host).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(FrameLayout(host).apply {
-            addView(outgoing, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            addView(statusText, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
-        })
+        addView(
+            FrameLayout(host).apply {
+                addView(outgoing, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                addView(statusText, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+            },
+        )
         addView(unit, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(AirUiTokens.Space.Sm) })
     }
     lateinit var slider: OffsetSlider
@@ -298,42 +316,46 @@ private fun FloatingPageScope.addOffsetControls(content: LinearLayout) = with(ho
         gravity = Gravity.CENTER
         setPaddingRelative(dp(AirUiTokens.Space.Xxs), 0, dp(AirUiTokens.Space.Xxs), 0)
         host.bindAppearance(this) {
-            it.setTextColor(ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
-                intArrayOf(colorAccentText, colorTextMuted),
-            ))
+            it.setTextColor(
+                ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+                    intArrayOf(colorAccentText, colorTextMuted),
+                ),
+            )
         }
         setOnClickListener { scopeSwitch.isChecked = player }
     }
-    val songButton = scopeLabel(R.string.ui_offset_scope_song, false)
-    val playerButton = scopeLabel(R.string.ui_offset_scope_player, true)
+    val songButton = scopeLabel(R.string.ui_offset_scope_song, player = false)
+    val playerButton = scopeLabel(R.string.ui_offset_scope_player, player = true)
     val selector = LinearLayout(host).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(songButton, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, 1f))
         addView(scopeSwitch)
         addView(playerButton, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, 1f))
     }
-    content.addView(object : LinearLayout(host) {
-        init {
-            setPadding(0, 0, 0, controlGap)
-            addView(readout, LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
-            addView(selector, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.END })
-        }
+    content.addView(
+        object : LinearLayout(host) {
+            init {
+                setPadding(0, 0, 0, controlGap)
+                addView(readout, LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
+                addView(selector, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.END })
+            }
 
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val width = MeasureSpec.getSize(widthMeasureSpec)
-            selector.measure(MeasureSpec.UNSPECIFIED, heightMeasureSpec)
-            val statusWidth = width - selector.measuredWidth - controlGap
-            val readoutWidth = statusText.minimumWidth + unit.paint.measureText(unit.text.toString()) + dp(AirUiTokens.Space.Sm)
-            val stacked = statusWidth < readoutWidth
-            orientation = if (stacked) VERTICAL else HORIZONTAL
-            val params = readout.layoutParams as LayoutParams
-            params.width = if (stacked) MATCH_PARENT else 0
-            params.weight = if (stacked) 0f else 1f
-            params.marginEnd = if (stacked) 0 else controlGap
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        }
-    })
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val width = MeasureSpec.getSize(widthMeasureSpec)
+                selector.measure(MeasureSpec.UNSPECIFIED, heightMeasureSpec)
+                val statusWidth = width - selector.measuredWidth - controlGap
+                val readoutWidth = statusText.minimumWidth + unit.paint.measureText(unit.text.toString()) + dp(AirUiTokens.Space.Sm)
+                val stacked = statusWidth < readoutWidth
+                orientation = if (stacked) VERTICAL else HORIZONTAL
+                val params = readout.layoutParams as LayoutParams
+                params.width = if (stacked) MATCH_PARENT else 0
+                params.weight = if (stacked) 0f else 1f
+                params.marginEnd = if (stacked) 0 else controlGap
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
+        },
+    )
 
     fun directionLabel(@StringRes title: Int, direction: Long) = TextView(host).apply {
         text = getString(title)
@@ -343,24 +365,29 @@ private fun FloatingPageScope.addOffsetControls(content: LinearLayout) = with(ho
         gravity = if (direction < 0) Gravity.START else Gravity.END
         host.bindAppearance(this) { it.setTextColor(timingColor(direction)) }
     }
-    content.addView(LinearLayout(host).apply {
-        layoutDirection = View.LAYOUT_DIRECTION_LTR
-        addView(directionLabel(R.string.ui_offset_late, -1), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        addView(directionLabel(R.string.ui_offset_fast, 1), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-    })
+    content.addView(
+        LinearLayout(host).apply {
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            addView(directionLabel(R.string.ui_offset_late, -1), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(directionLabel(R.string.ui_offset_fast, 1), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        },
+    )
 
-    slider = OffsetSlider(host, preview = { ms ->
-        previewMs = ms
-        outgoing.animate().cancel()
-        outgoing.alpha = 0f
-        statusText.animate().cancel()
-        statusText.alpha = 1f
-        statusText.translationY = 0f
-        statusText.text = currentLyricsOffsetSummary(ms)
-        statusText.contentDescription = statusText.text
-        statusText.setTextColor(timingColor(ms))
-        ViewCompat.setStateDescription(slider, statusText.text)
-    }, refresh = ::refreshLyricsOffset)
+    slider = OffsetSlider(
+        host, preview = { ms ->
+            previewMs = ms
+            outgoing.animate().cancel()
+            outgoing.alpha = 0f
+            statusText.animate().cancel()
+            statusText.alpha = 1f
+            statusText.translationY = 0f
+            statusText.text = currentLyricsOffsetSummary(ms)
+            statusText.contentDescription = statusText.text
+            statusText.setTextColor(timingColor(ms))
+            ViewCompat.setStateDescription(slider, statusText.text)
+        },
+        refresh = ::refreshLyricsOffset,
+    )
     content.addView(slider, LinearLayout.LayoutParams(MATCH_PARENT, touchSize))
 
     val resetButton = panelResetButton(host, R.string.ui_reset_current_song_offset) {

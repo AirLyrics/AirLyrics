@@ -20,7 +20,7 @@ internal data class BatchLyricsDocument(
     val title: String = "",
     val artist: String = "",
     val targetKey: String = "",
-    val isUntimed: Boolean = false
+    val isUntimed: Boolean = false,
 ) {
     val matchInfo get() = BatchLyricsMatcher.Document(name, title, artist, targetKey)
 }
@@ -40,7 +40,7 @@ internal object BatchLyricsDocumentReader {
                 LyricsFileStore.ReadTextResult.TooLarge -> Result(name, failure = Failure.TOO_LARGE)
                 LyricsFileStore.ReadTextResult.Failed -> Result(name, failure = Failure.READ)
                 is LyricsFileStore.ReadTextResult.Success -> parse(name, read.text, LyricsFormatDetector.detect(context, uri, read.text)).copy(
-                    fingerprint = java.security.MessageDigest.getInstance("SHA-256").digest(read.text.toByteArray()).joinToString("") { "%02x".format(it) }
+                    fingerprint = java.security.MessageDigest.getInstance("SHA-256").digest(read.text.toByteArray()).joinToString("") { "%02x".format(it) },
                 )
             }
         }.getOrElse { Result(name, failure = Failure.READ) }

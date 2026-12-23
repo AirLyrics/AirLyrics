@@ -33,7 +33,7 @@ class LyricsSettingsRefreshIconTest {
             ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
             try {
                 icon.start()
-                icon.complete(true)
+                icon.complete(readSucceeded = true)
                 advance(419)
                 assertEquals(0f, check.alpha, 0f)
 
@@ -66,7 +66,7 @@ class LyricsSettingsRefreshIconTest {
                 assertEquals(0f, check.alpha, 0f)
                 assertEquals(1f, refresh.alpha, 0f)
 
-                icon.complete(true)
+                icon.complete(readSucceeded = true)
                 advance(200)
                 assertTrue(check.alpha > 0.9f)
             } finally {
@@ -78,13 +78,13 @@ class LyricsSettingsRefreshIconTest {
     @Test fun anotherRefreshDuringCheckHoldCancelsOldRestore() = withAnimationScale(0f) {
         withIcon { icon, refresh, check, _ ->
             icon.start()
-            icon.complete(true)
+            icon.complete(readSucceeded = true)
             assertEquals(1f, check.alpha, 0f)
 
             advance(200)
             icon.start()
             assertEquals(1f, refresh.alpha, 0f)
-            icon.complete(true)
+            icon.complete(readSucceeded = true)
             advance(500)
             assertEquals(1f, check.alpha, 0f)
             advance(250)
@@ -96,13 +96,13 @@ class LyricsSettingsRefreshIconTest {
     @Test fun failureAndDetachNeverLeaveCheckOrPendingAnimation() = withAnimationScale(0f) {
         withIcon { icon, refresh, check, root ->
             icon.start()
-            icon.complete(false)
+            icon.complete(readSucceeded = false)
             assertEquals(0f, check.alpha, 0f)
             assertEquals(1f, refresh.alpha, 0f)
             assertNull(ViewCompat.getStateDescription(icon.view))
 
             icon.start()
-            icon.complete(true)
+            icon.complete(readSucceeded = true)
             root.removeView(icon.view)
             advance(800)
             root.addView(icon.view)
@@ -124,20 +124,28 @@ class LyricsSettingsRefreshIconTest {
             root.addView(button)
             activity.setContentView(root)
             assertTrue(button.isAttachedToWindow)
-            block(LyricsSettingsRefreshIcon(button, refresh, check, normalColor, successColor,
-                "Refreshing", "Refreshed"), refresh, check, root)
+            block(
+                LyricsSettingsRefreshIcon(
+                    button, refresh, check, normalColor, successColor,
+                    "Refreshing", "Refreshed",
+                ), refresh, check, root,
+            )
         }
     }
 
     private fun withAnimationScale(scale: Float, block: () -> Unit) {
         val oldScale = ValueAnimator.getDurationScale()
         try {
-            ReflectionHelpers.callStaticMethod<Unit>(ValueAnimator::class.java, "setDurationScale",
-                ClassParameter.from(Float::class.javaPrimitiveType, scale))
+            ReflectionHelpers.callStaticMethod<Unit>(
+                ValueAnimator::class.java, "setDurationScale",
+                ClassParameter.from(Float::class.javaPrimitiveType, scale),
+            )
             block()
         } finally {
-            ReflectionHelpers.callStaticMethod<Unit>(ValueAnimator::class.java, "setDurationScale",
-                ClassParameter.from(Float::class.javaPrimitiveType, oldScale))
+            ReflectionHelpers.callStaticMethod<Unit>(
+                ValueAnimator::class.java, "setDurationScale",
+                ClassParameter.from(Float::class.javaPrimitiveType, oldScale),
+            )
         }
     }
 

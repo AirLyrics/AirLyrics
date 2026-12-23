@@ -31,7 +31,7 @@ internal object AppUpdateApk {
         release: AppUpdateRelease,
         onProgress: (Int) -> Unit = {},
         allowDownload: Boolean = true,
-        useApk: suspend (File) -> Unit
+        useApk: suspend (File) -> Unit,
     ) = withContext(Dispatchers.IO) {
         apkLock.withLock {
             val directory = File(context.cacheDir, "app-updates")
@@ -55,7 +55,7 @@ internal object AppUpdateApk {
                         verified.toPath(),
                         apk.toPath(),
                         StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING
+                        StandardCopyOption.REPLACE_EXISTING,
                     )
                 }
             } finally {
@@ -88,7 +88,7 @@ internal object AppUpdateApk {
 private suspend fun downloadVerifiedApkContents(
     release: AppUpdateRelease,
     output: OutputStream? = null,
-    onProgress: (Int) -> Unit
+    onProgress: (Int) -> Unit,
 ) {
     GitHubAppUpdateSource.download(release) { connection ->
         val length = connection.contentLengthLong
@@ -103,7 +103,7 @@ internal suspend fun verifyApkContents(
     input: InputStream,
     release: AppUpdateRelease,
     output: OutputStream? = null,
-    onProgress: (Int) -> Unit = {}
+    onProgress: (Int) -> Unit = {},
 ): Boolean {
     val digest = MessageDigest.getInstance("SHA-256")
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)

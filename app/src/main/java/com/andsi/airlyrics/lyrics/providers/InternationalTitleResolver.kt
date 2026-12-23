@@ -30,9 +30,11 @@ internal object InternationalTitleResolver {
                 val artist = result.optString("artist").takeIf { it.isNotBlank() && it != "null" } ?: request.artist
                 val album = result.optString("album").takeIf { it != "null" }.orEmpty()
                 log("method=${result.optString("method")} appleId=${result.optLong("appleId")} title=$title artist=$artist")
-                request.copy(title = title, artist = artist, album = album,
+                request.copy(
+                    title = title, artist = artist, album = album,
                     searchMode = LyricsSearchMode.International,
-                    originalSong = SongIdentity(request.title, request.artist, request.album, request.durationMs))
+                    originalSong = SongIdentity(request.title, request.artist, request.album, request.durationMs),
+                )
             }
         } catch (error: CancellationException) {
             throw error

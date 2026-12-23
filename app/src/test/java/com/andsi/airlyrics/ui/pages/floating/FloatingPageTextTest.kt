@@ -25,7 +25,7 @@ class FloatingPageTextTest {
             LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION to
                 "Previous original\nPrevious translation\nCurrent original\nCurrent translation",
             LyricsContentDisplayMode.fromKey("translation_with_original") to
-                "Previous translation\nPrevious original\nCurrent translation\nCurrent original"
+                "Previous translation\nPrevious original\nCurrent translation\nCurrent original",
         )
         for ((mode, expected) in orders) {
             val rendered = formattedPreviewLyrics(mode, lines, Color.WHITE)
@@ -39,7 +39,7 @@ class FloatingPageTextTest {
             val currentBoldSpan = spanned.getSpans(
                 currentStart,
                 currentStart + "Current original".length,
-                StyleSpan::class.java
+                StyleSpan::class.java,
             )
             assertTrue(currentBoldSpan.any { it.style == Typeface.BOLD })
         }
@@ -51,11 +51,11 @@ class FloatingPageTextTest {
 
         assertEquals(
             "Original",
-            formattedPreviewLyrics(LyricsContentDisplayMode.ORIGINAL_ONLY, listOf(line), Color.WHITE).toString()
+            formattedPreviewLyrics(LyricsContentDisplayMode.ORIGINAL_ONLY, listOf(line), Color.WHITE).toString(),
         )
         assertEquals(
             "Translation",
-            formattedPreviewLyrics(LyricsContentDisplayMode.TRANSLATION_ONLY, listOf(line), Color.WHITE).toString()
+            formattedPreviewLyrics(LyricsContentDisplayMode.TRANSLATION_ONLY, listOf(line), Color.WHITE).toString(),
         )
     }
 

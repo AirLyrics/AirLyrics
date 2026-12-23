@@ -61,12 +61,12 @@ class MainMediaUiHostImplTest {
                         assertEquals(enabled, button.isEnabled)
                         assertTrue(ColorUtils.calculateContrast(label.currentTextColor, expected.fillColor) >= 4.5)
                     }
-                    check(AirTonalButtonTone.PRIMARY, true)
+                    check(AirTonalButtonTone.PRIMARY, enabled = true)
                     button.performClick()
-                    check(AirTonalButtonTone.DEFAULT, false)
+                    check(AirTonalButtonTone.DEFAULT, enabled = false)
                     assertEquals(2, button.childCount)
                     ShadowLooper.idleMainLooper(AirUiTokens.Layout.MediaRefreshingMs, TimeUnit.MILLISECONDS)
-                    check(AirTonalButtonTone.SUCCESS, true)
+                    check(AirTonalButtonTone.SUCCESS, enabled = true)
                     assertEquals(1, button.childCount)
                     host.mediaRefreshHandler.removeCallbacksAndMessages(null)
                 }
@@ -77,7 +77,7 @@ class MainMediaUiHostImplTest {
     @Test
     fun completedRefreshUsesContrastingForegroundInLightTheme() {
         val app = RuntimeEnvironment.getApplication()
-        ThemeSettingsStore.setDark(app, false)
+        ThemeSettingsStore.setDark(app, enabled = false)
         ThemeSettingsStore.setButtonStyle(app, ButtonStyle.SOLID)
         val activity = Robolectric.buildActivity(MainActivity::class.java)
             .setup()
@@ -91,7 +91,7 @@ class MainMediaUiHostImplTest {
 
         assertEquals(host.colorOnAccent, label.currentTextColor)
         assertTrue(
-            ColorUtils.calculateContrast(label.currentTextColor, host.colorAccentSoft) >= 4.5
+            ColorUtils.calculateContrast(label.currentTextColor, host.colorAccentSoft) >= 4.5,
         )
     }
 }

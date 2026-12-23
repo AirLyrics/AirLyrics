@@ -88,13 +88,15 @@ private fun MainUiHost.revealAboutContent(page: View, title: View, details: View
                 title.clipBounds = Rect(0, 0, title.width, (title.height * progress).toInt())
                 title.translationY = titleOffset * (1f - progress)
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    title.clipBounds = null
-                    title.translationY = 0f
-                    titleAnimator = null
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        title.clipBounds = null
+                        title.translationY = 0f
+                        titleAnimator = null
+                    }
+                },
+            )
             start()
         }
         details.animate()
@@ -103,7 +105,7 @@ private fun MainUiHost.revealAboutContent(page: View, title: View, details: View
             .setStartDelay(60L)
             .setDuration(165L)
             .setInterpolator(DecelerateInterpolator(1.2f))
-            .withEndAction { details.animate().setStartDelay(0L) }
+            .withEndAction { details.animate().startDelay = 0L }
             .start()
     }
 }
@@ -115,7 +117,7 @@ private fun MainUiHost.aboutLogoHeader(dragOverlay: MascotDragOverlay): LinearLa
         gravity = Gravity.CENTER_HORIZONTAL
         val params = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         params.setMargins(0, 0, 0, dp(AboutTokens.HEADER_BOTTOM_MARGIN_DP))
         layoutParams = params
@@ -123,50 +125,62 @@ private fun MainUiHost.aboutLogoHeader(dragOverlay: MascotDragOverlay): LinearLa
 
         val easterEggOverlay = EasterEggOverlay(activity)
 
-        addView(FrameLayout(activity).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            minimumHeight = dp(AboutTokens.HEADER_MIN_HEIGHT_DP)
-
-            addView(InteractiveLogoView(activity, dragOverlay) {
-                easterEggOverlay.onLogoClicked()
-            }.apply {
-                layoutParams = FrameLayout.LayoutParams(dp(AboutTokens.LOGO_SIZE_DP), dp(AboutTokens.LOGO_SIZE_DP), Gravity.CENTER)
-            })
-
-            addView(easterEggOverlay.apply {
-                layoutParams = FrameLayout.LayoutParams(
+        addView(
+            FrameLayout(activity).apply {
+                layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
                 )
-            })
-        })
+                minimumHeight = dp(AboutTokens.HEADER_MIN_HEIGHT_DP)
 
-        addView(bigText(activity, "AirLyrics").apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(AirUiTokens.Space.Xl), 0, 0)
-        })
+                addView(
+                    InteractiveLogoView(activity, dragOverlay) {
+                        easterEggOverlay.onLogoClicked()
+                    }.apply {
+                        layoutParams = FrameLayout.LayoutParams(dp(AboutTokens.LOGO_SIZE_DP), dp(AboutTokens.LOGO_SIZE_DP), Gravity.CENTER)
+                    },
+                )
 
-        addView(LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(AirUiTokens.Space.Xxl), 0, 0)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+                addView(
+                    easterEggOverlay.apply {
+                        layoutParams = FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
+                    },
+                )
+            },
+        )
 
-            addView(aboutVersionEntry(), LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                marginEnd = dp(AirUiTokens.Space.Xl)
-            })
+        addView(
+            bigText(activity, "AirLyrics").apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(0, dp(AirUiTokens.Space.Xl), 0, 0)
+            },
+        )
 
-            addView(githubIconButton(activity, dragOverlay))
-        })
+        addView(
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(AirUiTokens.Space.Xxl), 0, 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+
+                addView(
+                    aboutVersionEntry(), LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply {
+                        marginEnd = dp(AirUiTokens.Space.Xl)
+                    },
+                )
+
+                addView(githubIconButton(activity, dragOverlay))
+            },
+        )
     }
 }
 
@@ -187,12 +201,14 @@ private fun MainUiHost.githubIconButton(activity: MainUiHost, dragOverlay: Masco
             openUrl("https://github.com/AirLyrics/AirLyrics")
         }
 
-        addView(ImageView(activity).apply {
-            setImageResource(R.drawable.ic_air_github)
-            setColorFilter(colorAccentText)
-            scaleType = ImageView.ScaleType.CENTER
-            layoutParams = FrameLayout.LayoutParams(dp(AboutTokens.GITHUB_ICON_SIZE_DP), dp(AboutTokens.GITHUB_ICON_SIZE_DP), Gravity.CENTER)
-            contentDescription = "GitHub"
-        })
+        addView(
+            ImageView(activity).apply {
+                setImageResource(R.drawable.ic_air_github)
+                setColorFilter(colorAccentText)
+                scaleType = ImageView.ScaleType.CENTER
+                layoutParams = FrameLayout.LayoutParams(dp(AboutTokens.GITHUB_ICON_SIZE_DP), dp(AboutTokens.GITHUB_ICON_SIZE_DP), Gravity.CENTER)
+                contentDescription = "GitHub"
+            },
+        )
     }
 }

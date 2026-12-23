@@ -23,7 +23,7 @@ object ChineseText {
         val phrases: Map<String, String> = emptyMap(),
         // Values are strings: a few rare characters map to a supplementary code point (𫇭) which
         // does not fit in a single Char.
-        val chars: Map<Char, String> = emptyMap()
+        val chars: Map<Char, String> = emptyMap(),
     ) {
         val maxKey: Int = phrases.keys.maxOfOrNull { it.length } ?: 0
     }
@@ -84,7 +84,7 @@ object ChineseText {
                 phrases = tsPhrases,
                 chars = tsCharacterPairs
                     .filter { it.first.length == 1 }
-                    .associate { it.first[0] to it.second }
+                    .associateBy(keySelector = { it.first[0] }) { it.second },
             )
             loaded = true
         }
@@ -94,7 +94,7 @@ object ChineseText {
         entries: Map<Char, Char>,
         variants: Map<Char, Char> = emptyMap(),
         variantPhrases: Map<String, String> = emptyMap(),
-        phrases: Map<String, String> = emptyMap()
+        phrases: Map<String, String> = emptyMap(),
     ) {
         synchronized(this) {
             tsStage = Stage(chars = entries.mapValues { it.value.toString() }, phrases = phrases)
@@ -258,8 +258,10 @@ object ChineseText {
                 // one is the documented default and must win over the plain character table.
                 val single = stage.phrases[character.toString()]
                 val width = Character.charCount(text.codePointAt(index))
-                appendMapped(index, index + width,
-                    single ?: stage.chars[character] ?: text.substring(index, index + width))
+                appendMapped(
+                    index, index + width,
+                    single ?: stage.chars[character] ?: text.substring(index, index + width),
+                )
                 index += width
             }
         }

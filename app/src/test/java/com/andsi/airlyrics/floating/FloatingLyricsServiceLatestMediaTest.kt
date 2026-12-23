@@ -103,18 +103,22 @@ class FloatingLyricsServiceLatestMediaTest {
         MediaSourceStore.saveSelectedPackage(context, source)
         LyricsSettingsStore.setWordByWordLyricsEnabled(context, true)
         saveLocalPlainLyrics(OLD_TITLE, "[00:00.00]local words")
-        assertTrue(seedLegacyWordLyrics(
-            context = context,
-            title = OLD_TITLE,
-            artist = ARTIST,
-            durationMs = DURATION_MS,
-            wordByWordLines = listOf(WordByWordLine(
-                startMs = 0L,
-                endMs = 10_000L,
-                text = "local words",
-                segments = listOf(WordByWordSegment("local words", 0L, 10_000L))
-            ))
-        ))
+        assertTrue(
+            seedLegacyWordLyrics(
+                context = context,
+                title = OLD_TITLE,
+                artist = ARTIST,
+                durationMs = DURATION_MS,
+                wordByWordLines = listOf(
+                    WordByWordLine(
+                        startMs = 0L,
+                        endMs = 10_000L,
+                        text = "local words",
+                        segments = listOf(WordByWordSegment("local words", 0L, 10_000L)),
+                    ),
+                ),
+            ),
+        )
         val controller = Robolectric.buildService(QueuedLookupFloatingLyricsService::class.java)
             .create().also { serviceController = it }
         val service = controller.get()
@@ -122,13 +126,15 @@ class FloatingLyricsServiceLatestMediaTest {
         val mediaController = MediaController(context, session.sessionToken)
         shadowOf(mediaController).setPackageName(source)
         fun read(lyric: String): CurrentMediaInfo {
-            shadowOf(mediaController).setMetadata(MediaMetadata.Builder()
+            shadowOf(mediaController).setMetadata(
+                MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, lyric)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, "$OLD_TITLE - $ARTIST")
                 .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, OLD_TITLE)
                 .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, ARTIST)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, DURATION_MS)
-                .build())
+                .build(),
+            )
             return requireNotNull(CurrentMediaReader.currentMediaFromController(mediaController))
         }
         try {
@@ -269,7 +275,7 @@ class FloatingLyricsServiceLatestMediaTest {
         assertEquals(
             "A queued callback must not change the TextView after service destruction",
             textAtDestroy,
-            lyricsView.text.toString()
+            lyricsView.text.toString(),
         )
     }
 
@@ -289,7 +295,7 @@ class FloatingLyricsServiceLatestMediaTest {
         assertNull(service.activeLyricsLookupRequestKey)
         assertEquals(
             "${rejectedMedia.displayText}\n${context.getString(R.string.ui_lyrics_not_found)}",
-            lyricsView.text.toString()
+            lyricsView.text.toString(),
         )
     }
 
@@ -297,7 +303,7 @@ class FloatingLyricsServiceLatestMediaTest {
     fun notFoundTextOmitsProviderPriorityAndSearchOrder() {
         LyricsSettingsStore.setLyricsSearchSources(
             context,
-            LyricsSearchSource.onlineSources
+            LyricsSearchSource.onlineSources,
         )
         val controller = Robolectric.buildService(FloatingLyricsService::class.java)
             .create()
@@ -309,7 +315,7 @@ class FloatingLyricsServiceLatestMediaTest {
 
         assertEquals(
             "${media.displayText}\n${service.getString(R.string.ui_lyrics_not_found)}",
-            text
+            text,
         )
         assertFalse(text.contains("→"))
         LyricsSearchSource.onlineSources.forEach { source ->
@@ -332,7 +338,7 @@ class FloatingLyricsServiceLatestMediaTest {
             .create()
             .also { serviceController = it }
             .get()
-        LyricsOffsetStore.setUsePlayerOffset(context, SOURCE_PACKAGE, true)
+        LyricsOffsetStore.setUsePlayerOffset(context, SOURCE_PACKAGE, enabled = true)
         try {
             LyricsOffsetStore.adjustOffsetMs(context, first.toSongIdentity(), -500L, first.sourcePackage)
             assertTrue(service.showLyrics(manual = true))
@@ -344,7 +350,7 @@ class FloatingLyricsServiceLatestMediaTest {
             assertEquals("early", requireNotNull(service.lyricsView).text.toString())
         } finally {
             LyricsOffsetStore.resetOffset(context, first.toSongIdentity(), first.sourcePackage)
-            LyricsOffsetStore.setUsePlayerOffset(context, SOURCE_PACKAGE, false)
+            LyricsOffsetStore.setUsePlayerOffset(context, SOURCE_PACKAGE, enabled = false)
         }
     }
 
@@ -402,10 +408,10 @@ class FloatingLyricsServiceLatestMediaTest {
                 .putString(MediaMetadata.METADATA_KEY_TITLE, OLD_TITLE)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, ARTIST)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, DURATION_MS)
-                .build()
+                .build(),
         )
         mediaShadow.setPlaybackState(
-            PlaybackState.Builder().setState(PlaybackState.STATE_PAUSED, 1_000L, 0f).build()
+            PlaybackState.Builder().setState(PlaybackState.STATE_PAUSED, 1_000L, 0f).build(),
         )
         manager.addController(mediaController)
         try {
@@ -420,11 +426,11 @@ class FloatingLyricsServiceLatestMediaTest {
             assertTrue(QuickFloatingStore.isDesiredVisible(context))
 
             mediaShadow.setPlaybackState(
-                PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 1_000L, 1f).build()
+                PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 1_000L, 1f).build(),
             )
             ShadowLooper.idleMainLooper(
                 FloatingLyricsService.CURRENT_MEDIA_REFRESH_INTERVAL_MS,
-                TimeUnit.MILLISECONDS
+                TimeUnit.MILLISECONDS,
             )
 
             assertTrue(service.currentMedia.isPlaying)
@@ -455,8 +461,8 @@ class FloatingLyricsServiceLatestMediaTest {
                 title = OLD_TITLE.lowercase(),
                 artist = "  $ARTIST ",
                 album = "Different album is ignored by production matching",
-                durationMs = DURATION_MS + 3_000L
-            )
+                durationMs = DURATION_MS + 3_000L,
+            ),
         )
         val firstChangedDelivery = callbackDispatcher.takeDelivery()
 
@@ -518,7 +524,7 @@ class FloatingLyricsServiceLatestMediaTest {
             .create().also { serviceController = it }.get()
         service.showLyrics(manual = true)
         service.lookupResult = Result.failure(
-            LyricsLookupException("test", "Test", LyricsLookupErrorType.NetworkError, "offline")
+            LyricsLookupException("test", "Test", LyricsLookupErrorType.NetworkError, "offline"),
         )
         service.applyCurrentMediaInfo(media(OLD_TITLE, sequence = 1, isPlaying = true))
         assertTrue(service.takeLookupSettings().autoSearchOnline)
@@ -653,16 +659,16 @@ class FloatingLyricsServiceLatestMediaTest {
         assertEquals(song(OLD_TITLE), service.automaticOnlineLookupSuppressedSong)
         assertTrue(
             lyricsView.text.toString().contains(
-                context.getString(R.string.ui_lyrics_removed_auto_search_paused)
-            )
+                context.getString(R.string.ui_lyrics_removed_auto_search_paused),
+            ),
         )
 
         service.lookupResult = Result.success(
             LyricsProviderResult(
                 providerId = "manual-test",
                 providerName = "Manual Test",
-                lineLrc = "[00:01.00]manual lyrics"
-            )
+                lineLrc = "[00:01.00]manual lyrics",
+            ),
         )
         publishLyricsChanged(song(OLD_TITLE), LyricsChangeKind.UPDATED)
         assertTrue(service.takeLookupSettings().autoSearchOnline)
@@ -679,7 +685,7 @@ class FloatingLyricsServiceLatestMediaTest {
         val enrichedCurrentMedia = firstMedia.copy(
             album = "Updated metadata album",
             durationMs = DURATION_MS + 3_000L,
-            snapshotSequence = 2L
+            snapshotSequence = 2L,
         )
         assertTrue(service.applyCurrentMediaInfo(enrichedCurrentMedia))
         assertFalse(service.takeLookupSettings().autoSearchOnline)
@@ -691,8 +697,8 @@ class FloatingLyricsServiceLatestMediaTest {
             LyricsProviderResult(
                 providerId = "automatic-test",
                 providerName = "Automatic Test",
-                lineLrc = "[00:01.00]next song lyrics"
-            )
+                lineLrc = "[00:01.00]next song lyrics",
+            ),
         )
         assertTrue(service.applyCurrentMediaInfo(media(NEW_TITLE, sequence = 3L, isPlaying = true)))
         assertTrue(service.takeLookupSettings().autoSearchOnline)
@@ -769,15 +775,15 @@ class FloatingLyricsServiceLatestMediaTest {
                 artist = ARTIST,
                 durationMs = DURATION_MS,
                 lineLrc = lineLrc,
-                providerId = "service-test"
-            )
+                providerId = "service-test",
+            ),
         )
     }
 
     private fun media(
         title: String,
         sequence: Long,
-        isPlaying: Boolean = false
+        isPlaying: Boolean = false,
     ): CurrentMediaInfo {
         return CurrentMediaInfo(
             sourcePackage = SOURCE_PACKAGE,
@@ -787,7 +793,7 @@ class FloatingLyricsServiceLatestMediaTest {
             durationMs = DURATION_MS,
             isPlaying = isPlaying,
             positionMs = 1_000L,
-            snapshotSequence = sequence
+            snapshotSequence = sequence,
         )
     }
 
@@ -796,13 +802,13 @@ class FloatingLyricsServiceLatestMediaTest {
             title = title,
             artist = ARTIST,
             album = ALBUM,
-            durationMs = DURATION_MS
+            durationMs = DURATION_MS,
         )
     }
 
     private fun publishLyricsChanged(
         target: SongIdentity,
-        kind: LyricsChangeKind = LyricsChangeKind.UPDATED
+        kind: LyricsChangeKind = LyricsChangeKind.UPDATED,
     ) {
         BroadcastLyricsChangedPublisher(context).publish(LyricsChange(target, kind))
         ShadowLooper.idleMainLooper()
@@ -842,7 +848,7 @@ class FloatingLyricsServiceLatestMediaTest {
         override fun lookupLyricsForMedia(
             media: CurrentMediaInfo,
             settings: LyricsSettings,
-            cancellationToken: LyricsLookupCancellationToken
+            cancellationToken: LyricsLookupCancellationToken,
         ): Result<LyricsProviderResult?> {
             val provider = onlineProvider ?: return super.lookupLyricsForMedia(media, settings, cancellationToken)
             return LyricsRepository.lookupLyricsWithProviders(
@@ -853,7 +859,7 @@ class FloatingLyricsServiceLatestMediaTest {
                 artist = media.artist,
                 album = media.album,
                 durationMs = media.durationMs,
-                cancellationToken = cancellationToken
+                cancellationToken = cancellationToken,
             )
         }
 
@@ -861,7 +867,7 @@ class FloatingLyricsServiceLatestMediaTest {
             return LyricsLookupRunner(
                 threadNamePrefix = "FloatingLyricsServiceLatestMediaTest",
                 callbackDispatcher = callbackDispatcher,
-                executor = lookupExecutor
+                executor = lookupExecutor,
             )
         }
 
@@ -874,7 +880,7 @@ class FloatingLyricsServiceLatestMediaTest {
 
     class RejectedLookupFloatingLyricsService : FloatingLyricsService() {
         private val rejectedExecutor = createLyricsLookupExecutor(
-            "FloatingLyricsRejectedLookup"
+            "FloatingLyricsRejectedLookup",
         ).apply {
             shutdown()
         }
@@ -883,7 +889,7 @@ class FloatingLyricsServiceLatestMediaTest {
             return LyricsLookupRunner(
                 threadNamePrefix = "unused-by-injected-executor",
                 callbackDispatcher = { block -> block() },
-                executor = rejectedExecutor
+                executor = rejectedExecutor,
             )
         }
     }
@@ -903,14 +909,14 @@ class FloatingLyricsServiceLatestMediaTest {
             return LyricsLookupRunner(
                 threadNamePrefix = "FloatingLyricsRecordingLookupTest",
                 callbackDispatcher = callbackDispatcher,
-                executor = lookupExecutor
+                executor = lookupExecutor,
             )
         }
 
         override fun lookupLyricsForMedia(
             media: CurrentMediaInfo,
             settings: LyricsSettings,
-            cancellationToken: LyricsLookupCancellationToken
+            cancellationToken: LyricsLookupCancellationToken,
         ): Result<LyricsProviderResult?> {
             cancellationToken.throwIfCancellationRequested()
             lastLookupMedia = media

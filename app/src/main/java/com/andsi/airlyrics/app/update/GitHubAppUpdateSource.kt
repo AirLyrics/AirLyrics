@@ -28,7 +28,7 @@ internal object GitHubAppUpdateSource {
                     currentCoroutineContext().ensureActive()
                     val count = input.read(buffer)
                     if (count < 0) break
-                    if (output.size() + count > METADATA_LIMIT) throw IOException("Release metadata is too large")
+                    if ((output.size() + count) > METADATA_LIMIT) throw IOException("Release metadata is too large")
                     output.write(buffer, 0, count)
                 }
                 output.toString(Charsets.UTF_8.name())
@@ -67,7 +67,7 @@ internal object GitHubAppUpdateSource {
                     asset.getLong("size"),
                     digest.removePrefix("sha256:"),
                     runCatching { LocalDate.parse(json.optString("published_at").take(10)) }.getOrNull(),
-                    json.optString("body", "")
+                    json.optString("body", ""),
                 ) ?: throw IOException("Invalid APK size or SHA-256 digest")
             }
         } catch (failure: JSONException) {
@@ -78,7 +78,7 @@ internal object GitHubAppUpdateSource {
         url: String,
         allowedHosts: Set<String>,
         accept: String,
-        read: suspend (HttpsURLConnection) -> T
+        read: suspend (HttpsURLConnection) -> T,
     ): T {
         var next = URL(url)
         repeat(MAX_REDIRECTS + 1) {

@@ -10,10 +10,10 @@ import java.util.Locale
 internal data class EditableWordByWordDocument(
     val lines: List<WordByWordLine>,
     val metadata: List<String> = emptyList(),
-    val translatedLrc: String? = null
+    val translatedLrc: String? = null,
 ) {
     val originalLrc: String get() = WordByWordLrcParser.wordByWordLinesToLineLrc(
-        lines.filterNot { it.isBackground }, metadata
+        lines.filterNot { it.isBackground }, metadata,
     )
 
     fun invalidLines(): List<Int> = lines.mapIndexedNotNull { index, line ->
@@ -43,7 +43,7 @@ internal data class EditableWordByWordDocument(
             val trimmed = text.trimStart()
             val arrayContent = trimmed.removePrefix("[").trimStart()
             val structured = trimmed.startsWith("{") ||
-                trimmed.startsWith("[") && (arrayContent.startsWith("{") || arrayContent.startsWith("]"))
+                (trimmed.startsWith("[") && (arrayContent.startsWith("{") || arrayContent.startsWith("]")))
             if (structured) {
                 val parsed = WordByWordLyricsJsonCodec.parseWordByWordDocumentJson(text)
                 val root = if (trimmed.startsWith("{")) JSONObject(text) else null
@@ -52,16 +52,20 @@ internal data class EditableWordByWordDocument(
                 require(rawLines.length() == parsed.wordByWordLines.size) { "Invalid word lyric rows" }
                 val ordered = (0 until rawLines.length()).map { rawLines.getJSONObject(it) }.sortedBy { it.getLong("startMs") }
                 ordered.zip(parsed.wordByWordLines).forEach { (raw, line) ->
-                    require(raw.getJSONArray("tokens").length() == line.segments.size &&
-                        (raw.optJSONArray("translatedTokens")?.length() ?: 0) == line.translatedSegments.size) {
+                    require(
+                        raw.getJSONArray("tokens").length() == line.segments.size &&
+                        (raw.optJSONArray("translatedTokens")?.length() ?: 0) == line.translatedSegments.size,
+                    ) {
                         "Invalid word lyric tokens"
                     }
                 }
                 val exactLines = ordered.zip(parsed.wordByWordLines).map { (raw, line) ->
                     line.copy(text = raw.getString("text"))
                 }
-                return EditableWordByWordDocument(exactLines, parsed.metadataLines,
-                    root?.optString("translatedLrc")?.takeIf { it.isNotEmpty() })
+                return EditableWordByWordDocument(
+                    exactLines, parsed.metadataLines,
+                    root?.optString("translatedLrc")?.takeIf { it.isNotEmpty() },
+                )
             }
             // Drafts written by the previous text editor are still restorable.
             val legacy = WordByWordLrcParser.parseImport(text)

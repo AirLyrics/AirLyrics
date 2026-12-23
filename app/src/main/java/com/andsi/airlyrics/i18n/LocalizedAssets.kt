@@ -6,7 +6,7 @@ import java.util.Locale
 internal fun Context.localizedAssetText(
     baseName: String,
     extension: String = "md",
-    fallback: String = ""
+    fallback: String = "",
 ): String {
     val tag = resources.configuration.locales[0]?.toLanguageTag()
         ?: Locale.getDefault().toLanguageTag()
@@ -20,7 +20,7 @@ internal fun Context.localizedAssetText(
         "$baseName.$tag.$extension",
         chineseFallbackTag?.let { "$baseName.$it.$extension" },
         "$baseName.${tag.substringBefore('-')}.$extension",
-        "$baseName.en.$extension"
+        "$baseName.en.$extension",
     ).distinct()
 
     for (candidate in candidates) {

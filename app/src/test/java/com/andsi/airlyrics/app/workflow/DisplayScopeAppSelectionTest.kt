@@ -29,14 +29,14 @@ class DisplayScopeAppSelectionTest {
         selection.submitChoices(
             choices = listOf(
                 choice("com.example.music", "Music"),
-                choice("com.example.podcast", "Music podcasts")
+                choice("com.example.podcast", "Music podcasts"),
             ),
-            pruneMissingSelections = true
+            pruneMissingSelections = true,
         )
 
         assertEquals(
             listOf("com.example.music", "com.example.podcast"),
-            selection.visiblePackageNames()
+            selection.visiblePackageNames(),
         )
         assertEquals(setOf("com.example.music"), selected)
     }
@@ -90,9 +90,9 @@ class DisplayScopeAppSelectionTest {
         return DisplayScopeAppSelection(
             choices = listOf(
                 choice("com.example.music", "Music Box"),
-                choice("com.example.video", "Video Player")
+                choice("com.example.video", "Video Player"),
             ),
-            selectedPackages = selected
+            selectedPackages = selected,
         )
     }
 

@@ -13,7 +13,7 @@ internal class DisplayScopePolicyTest(
     private val visibilitySnapshotAvailable: Boolean,
     private val selectedPackages: Set<String>,
     private val visiblePackages: Set<String>,
-    private val expected: DisplayScopeDecision
+    private val expected: DisplayScopeDecision,
 ) {
     @Test
     fun decide_returnsExpectedDecision() {
@@ -25,8 +25,8 @@ internal class DisplayScopePolicyTest(
                 usageAccessGranted = usageAccessGranted,
                 visibilitySnapshotAvailable = visibilitySnapshotAvailable,
                 selectedPackages = selectedPackages,
-                visiblePackages = visiblePackages
-            )
+                visiblePackages = visiblePackages,
+            ),
         )
     }
 
@@ -41,7 +41,7 @@ internal class DisplayScopePolicyTest(
                 false,
                 emptySet<String>(),
                 emptySet<String>(),
-                DisplayScopeDecision(allowsDisplay = true)
+                DisplayScopeDecision(allowsDisplay = true),
             ),
             arrayOf(
                 "missing usage access fails closed",
@@ -52,8 +52,8 @@ internal class DisplayScopePolicyTest(
                 setOf("player.app"),
                 DisplayScopeDecision(
                     allowsDisplay = false,
-                    blockReason = DisplayScopeBlockReason.USAGE_ACCESS_REQUIRED
-                )
+                    blockReason = DisplayScopeBlockReason.USAGE_ACCESS_REQUIRED,
+                ),
             ),
             arrayOf(
                 "first visibility snapshot is required",
@@ -64,8 +64,8 @@ internal class DisplayScopePolicyTest(
                 emptySet<String>(),
                 DisplayScopeDecision(
                     allowsDisplay = false,
-                    blockReason = DisplayScopeBlockReason.CHECKING_SELECTED_APPS
-                )
+                    blockReason = DisplayScopeBlockReason.CHECKING_SELECTED_APPS,
+                ),
             ),
             arrayOf(
                 "any visible selected app allows display",
@@ -74,7 +74,7 @@ internal class DisplayScopePolicyTest(
                 true,
                 setOf("lyrics.app", "player.app"),
                 setOf("launcher.app", "player.app"),
-                DisplayScopeDecision(allowsDisplay = true)
+                DisplayScopeDecision(allowsDisplay = true),
             ),
             arrayOf(
                 "known visibility waits for a selected app",
@@ -85,9 +85,9 @@ internal class DisplayScopePolicyTest(
                 setOf("launcher.app"),
                 DisplayScopeDecision(
                     allowsDisplay = false,
-                    blockReason = DisplayScopeBlockReason.WAITING_FOR_SELECTED_APP
-                )
-            )
+                    blockReason = DisplayScopeBlockReason.WAITING_FOR_SELECTED_APP,
+                ),
+            ),
         )
     }
 }

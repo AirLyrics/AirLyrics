@@ -47,7 +47,7 @@ private fun statusPopupsMuteCard(activity: MainUiHost): View = with(activity) st
         contentDescription = getString(R.string.ui_status_popups_mute)
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
     }
 
@@ -58,13 +58,15 @@ private fun statusPopupsMuteCard(activity: MainUiHost): View = with(activity) st
         isFocusable = true
         enableSoftPressFeedback(AirUiTokens.Motion.DefaultPressScale)
 
-        addView(LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(0, 0, dp(AirUiTokens.Space.Xl + AirUiTokens.Space.Lg), 0)
-            }
-            addView(bigText(activity, getString(R.string.ui_status_popups_mute)))
-        })
+        addView(
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    setMargins(0, 0, dp(AirUiTokens.Space.Xl + AirUiTokens.Space.Lg), 0)
+                }
+                addView(bigText(activity, getString(R.string.ui_status_popups_mute)))
+            },
+        )
 
         addView(statusPopupsSwitch)
 
@@ -105,24 +107,26 @@ private fun languageChoiceCard(activity: MainUiHost): View = with(activity) lang
         val chevron = airIconView(R.drawable.ic_air_chevron_right, colorAccentText).apply {
             layoutParams = ViewGroup.LayoutParams(
                 dp(AirUiTokens.Layout.IconSize),
-                dp(AirUiTokens.Layout.IconSize)
+                dp(AirUiTokens.Layout.IconSize),
             )
         }
 
-        addView(AdaptiveLabelValueLayout(
-            context = activity,
-            labelView = labelView,
-            valueView = valueView,
-            trailingView = chevron,
-            horizontalGapPx = dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
-            verticalGapPx = dp(AirUiTokens.Space.Sm),
-            trailingGapPx = dp(AirUiTokens.Space.Lg)
-        ).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        })
+        addView(
+            AdaptiveLabelValueLayout(
+                context = activity,
+                labelView = labelView,
+                valueView = valueView,
+                trailingView = chevron,
+                horizontalGapPx = dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
+                verticalGapPx = dp(AirUiTokens.Space.Sm),
+                trailingGapPx = dp(AirUiTokens.Space.Lg),
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+            },
+        )
     }
 }
 
@@ -158,7 +162,7 @@ internal fun showLanguageDialog(activity: MainUiHost, anchor: View? = null) = wi
             languageState.options.forEach { option ->
                 addLanguageOption(activity, option, option.mode == languageState.currentMode, selectMode)
             }
-        }
+        },
     )
     auxiliaryDialogs["language"] = dialog
 }
@@ -167,53 +171,69 @@ private fun LinearLayout.addLanguageOption(
     activity: MainUiHost,
     option: LanguageOptionUiItem,
     selected: Boolean,
-    onSelect: (String) -> Unit
+    onSelect: (String) -> Unit,
 ) = with(activity) {
     val vertical = dp(AirUiTokens.Space.Xl)
-    addView(LinearLayout(activity).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(AirUiTokens.SettingsPanel.OptionMinHeight)
-        setPadding(0, vertical, 0, vertical)
-        isSelected = selected
-        isFocusable = true
-        val mask = GradientDrawable().apply {
-            cornerRadius = dp(AirUiTokens.Radius.Sm).toFloat()
-            setColor(Color.WHITE)
-        }
-        background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(colorAccentText, 32)), null, mask)
-        addView(LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(activity).apply {
-                text = option.title
-                textSize = 16f
-                setTextColor(if (selected) colorAccentText else colorText)
-                if (selected) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            })
-            option.subtitle?.let { subtitle ->
-                addView(TextView(activity).apply {
-                    text = subtitle
-                    textSize = AirUiTokens.TextSize.BodySmall
-                    setTextColor(colorTextMuted)
-                })
+    addView(
+        LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(AirUiTokens.SettingsPanel.OptionMinHeight)
+            setPadding(0, vertical, 0, vertical)
+            isSelected = selected
+            isFocusable = true
+            val mask = GradientDrawable().apply {
+                cornerRadius = dp(AirUiTokens.Radius.Sm).toFloat()
+                setColor(Color.WHITE)
             }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        if (selected) {
-            addView(airIconView(R.drawable.ic_air_check, colorAccentText).apply {
-                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            }, LinearLayout.LayoutParams(dp(20), dp(20)).apply {
-                marginStart = dp(AirUiTokens.Space.Xl)
-            })
-        }
-        enableSoftPressFeedback()
-        setOnClickListener { onSelect(option.mode) }
-    }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(colorAccentText, 32)), null, mask)
+            addView(
+                LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(
+                        TextView(activity).apply {
+                            text = option.title
+                            textSize = 16f
+                            setTextColor(if (selected) colorAccentText else colorText)
+                            if (selected) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        },
+                    )
+                    option.subtitle?.let { subtitle ->
+                        addView(
+                            TextView(activity).apply {
+                                text = subtitle
+                                textSize = AirUiTokens.TextSize.BodySmall
+                                setTextColor(colorTextMuted)
+                            },
+                        )
+                    }
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            if (selected) {
+                addView(
+                    airIconView(R.drawable.ic_air_check, colorAccentText).apply {
+                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                    },
+                    LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+                        marginStart = dp(AirUiTokens.Space.Xl)
+                    },
+                )
+            }
+            enableSoftPressFeedback()
+            setOnClickListener { onSelect(option.mode) }
+        },
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+    )
     if (option.subtitle != null) {
-        addView(View(activity).apply {
-            setBackgroundColor(colorStroke)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(AirUiTokens.Stroke.Hairline)).apply {
-            bottomMargin = dp(AirUiTokens.Space.Sm)
-        })
+        addView(
+            View(activity).apply {
+                setBackgroundColor(colorStroke)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(AirUiTokens.Stroke.Hairline)).apply {
+                bottomMargin = dp(AirUiTokens.Space.Sm)
+            },
+        )
     }
 }

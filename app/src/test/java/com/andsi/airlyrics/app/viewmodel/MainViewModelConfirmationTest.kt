@@ -73,8 +73,10 @@ class MainViewModelConfirmationTest : MainViewModelTestBase() {
         val operations = FakeLyricsOperations().apply { currentMedia = media(songA) }
         val model = viewModel(lyrics = operations)
         val controller = confirmations(model)
-        controller.request(ConfirmationAction.DeleteCurrent(media(songA).toOperationTarget(), LyricsDeleteMode.PLAIN),
-            "Delete", "Song A", "Delete")
+        controller.request(
+            ConfirmationAction.DeleteCurrent(media(songA).toOperationTarget(), LyricsDeleteMode.PLAIN),
+            "Delete", "Song A", "Delete",
+        )
         operations.currentMedia = media(songB)
         controller.confirm(requireNotNull(controller.pending).id)
         advanceUntilIdle()
@@ -86,7 +88,7 @@ class MainViewModelConfirmationTest : MainViewModelTestBase() {
         editorSessionId = { null },
         deleteAll = model::deleteAllSavedLyricsIfUnchanged,
         deleteCurrent = model::deleteLyricsForTarget,
-        deleteEditor = { error("No editor in this test") }
+        deleteEditor = { error("No editor in this test") },
     )
 
 }

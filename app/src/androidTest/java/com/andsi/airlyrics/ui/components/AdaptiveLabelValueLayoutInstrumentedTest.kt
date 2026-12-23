@@ -36,7 +36,7 @@ class AdaptiveLabelValueLayoutInstrumentedTest {
                 val infoButton = host.airIconView(
                     iconRes = R.drawable.ic_air_info,
                     tint = host.colorTextMuted,
-                    contentDescription = host.getString(R.string.ui_local_word_by_word_lyrics_title)
+                    contentDescription = host.getString(R.string.ui_local_word_by_word_lyrics_title),
                 ).apply {
                     layoutParams = ViewGroup.LayoutParams(iconSize, iconSize)
                 }
@@ -44,7 +44,7 @@ class AdaptiveLabelValueLayoutInstrumentedTest {
                     activity = host,
                     name = "Word-by-word lyrics",
                     value = "Available · local word-by-word lyrics",
-                    trailingView = infoButton
+                    trailingView = infoButton,
                 ) as AdaptiveLabelValueLayout
 
                 measureAndLayout(statusRow, rowWidth)
@@ -59,7 +59,7 @@ class AdaptiveLabelValueLayoutInstrumentedTest {
                 val shortRow = settingRow(
                     host,
                     host.getString(R.string.ui_current_offset),
-                    host.getString(R.string.ui_no_offset)
+                    host.getString(R.string.ui_no_offset),
                 ) as AdaptiveLabelValueLayout
 
                 measureAndLayout(shortRow, rowWidth)
@@ -83,7 +83,7 @@ class AdaptiveLabelValueLayoutInstrumentedTest {
     private fun measureAndLayout(view: View, width: Int) {
         view.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
         )
         view.layout(0, 0, width, view.measuredHeight)
     }

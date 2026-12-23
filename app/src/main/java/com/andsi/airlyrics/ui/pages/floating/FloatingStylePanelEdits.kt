@@ -26,7 +26,7 @@ internal class FloatingStylePanelEdits(
     private class Control(
         val target: (FloatingLyricsStyle, FloatingLyricsStyle) -> SettingsUndoTarget?,
         val capture: (FloatingLyricsStyle) -> (FloatingLyricsStyle, Boolean) -> Unit,
-        val finishMotion: () -> Unit
+        val finishMotion: () -> Unit,
     )
 
     fun bindBubble(handle: FloatingFocusBubbleHandle) {
@@ -48,24 +48,26 @@ internal class FloatingStylePanelEdits(
         read: (FloatingLyricsStyle) -> T,
         target: (T) -> SettingsUndoTarget,
         finishMotion: () -> Unit = {},
-        capture: () -> (T, Boolean) -> Unit
+        capture: () -> (T, Boolean) -> Unit,
     ) {
-        controls.add(Control(
-            target = { from, to ->
-                val value = read(to)
-                if (read(from) == value) null else target(value)
-            },
-            capture = { before ->
-                val initial = read(before)
-                val render = capture()
-                val apply: (FloatingLyricsStyle, Boolean) -> Unit = { after, isUndo ->
-                    val value = read(after)
-                    if (initial != value) render(value, isUndo)
-                }
-                apply
-            },
-            finishMotion = finishMotion
-        ))
+        controls.add(
+            Control(
+                target = { from, to ->
+                    val value = read(to)
+                    if (read(from) == value) null else target(value)
+                },
+                capture = { before ->
+                    val initial = read(before)
+                    val render = capture()
+                    val apply: (FloatingLyricsStyle, Boolean) -> Unit = { after, isUndo ->
+                        val value = read(after)
+                        if (initial != value) render(value, isUndo)
+                    }
+                    apply
+                },
+                finishMotion = finishMotion,
+            ),
+        )
     }
 
     fun <T> edit(write: () -> T): T {
@@ -185,7 +187,7 @@ internal class FloatingStylePanelEdits(
         step: Int = 1,
         compact: Boolean = false,
         write: (FloatingLyricsStyle) -> Unit = host::applyFloatingStyle,
-        withValue: (FloatingLyricsStyle, Int) -> FloatingLyricsStyle
+        withValue: (FloatingLyricsStyle, Int) -> FloatingLyricsStyle,
     ): SettingsSliderRow {
         fun format(value: Int) = String.format(host.resources.configuration.locales[0], "%d%s", value, suffix)
         val value = read(page.style())
@@ -204,7 +206,7 @@ internal class FloatingStylePanelEdits(
                 if (next != read(current)) edit { write(withValue(current, next)) }
                 finishPreview()
             },
-            onCancel = ::finishPreview
+            onCancel = ::finishPreview,
         )
         bindControl(read, { SettingsUndoTarget(title, format(it)) }, row::finishRangeAnimation) {
             val apply = row.captureRestore()
@@ -218,7 +220,7 @@ internal class FloatingStylePanelEdits(
         title: String,
         read: (FloatingLyricsStyle) -> Boolean,
         write: (Boolean) -> Unit,
-        showDependents: (Boolean, Boolean) -> Unit = { _, _ -> }
+        showDependents: (Boolean, Boolean) -> Unit = { _, _ -> },
     ): androidx.appcompat.widget.SwitchCompat {
         var restoring = false
         val view = panelSwitch(host, title, read(page.style())) { checked ->

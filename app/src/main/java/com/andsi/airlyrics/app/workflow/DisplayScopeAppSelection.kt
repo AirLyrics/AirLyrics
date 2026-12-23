@@ -6,14 +6,14 @@ import java.util.Locale
 internal data class DisplayScopeAppChoice(
     val packageName: String,
     val label: String,
-    val icon: Drawable?
+    val icon: Drawable?,
 ) {
     val searchText: String = "$label\n$packageName".lowercase(Locale.ROOT)
 }
 
 internal class DisplayScopeAppSelection(
     private var choices: List<DisplayScopeAppChoice>,
-    private val selectedPackages: MutableSet<String>
+    private val selectedPackages: MutableSet<String>,
 ) {
     private var normalizedQuery = ""
 
@@ -27,7 +27,7 @@ internal class DisplayScopeAppSelection(
 
     fun submitChoices(
         choices: List<DisplayScopeAppChoice>,
-        pruneMissingSelections: Boolean
+        pruneMissingSelections: Boolean,
     ) {
         this.choices = choices
         if (pruneMissingSelections) {

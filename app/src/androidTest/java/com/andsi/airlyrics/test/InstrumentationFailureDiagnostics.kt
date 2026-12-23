@@ -65,7 +65,7 @@ class InstrumentationFailureDiagnostics : TestWatcher() {
                 "cmd window user-rotation",
                 "settings get secure show_ime_with_hard_keyboard", "dumpsys window windows",
                 "dumpsys activity activities", "dumpsys activity lastanr",
-                "dumpsys input_method", "dumpsys power"
+                "dumpsys input_method", "dumpsys power",
             )) {
                 appendLine("\n$ $command")
                 appendLine(runCatching { shell(command) }.getOrElse { "Command failed: $it" })
@@ -101,13 +101,13 @@ class InstrumentationFailureDiagnostics : TestWatcher() {
                             "$stage ${activity.javaClass.name}@${System.identityHashCode(activity)} " +
                                 "task=${activity.taskId} finishing=${activity.isFinishing} " +
                                 "destroyed=${activity.isDestroyed} orientation=${activity.resources.configuration.orientation} " +
-                                "requested=${activity.requestedOrientation}"
+                                "requested=${activity.requestedOrientation}",
                         )
                         if (decor != null) {
                             appendLine(
                                 "  decor: focus=${decor.hasWindowFocus()} attached=${decor.isAttachedToWindow} " +
                                     "shown=${decor.isShown} visibility=${decor.visibility == View.VISIBLE} " +
-                                    "size=${decor.width}x${decor.height} layoutRequested=${decor.isLayoutRequested}"
+                                    "size=${decor.width}x${decor.height} layoutRequested=${decor.isLayoutRequested}",
                             )
                         }
                     }
@@ -118,6 +118,6 @@ class InstrumentationFailureDiagnostics : TestWatcher() {
     }
 
     private fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command),
     ).bufferedReader().use { it.readText() }
 }

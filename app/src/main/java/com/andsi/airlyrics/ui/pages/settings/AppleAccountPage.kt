@@ -88,7 +88,7 @@ private fun createAppleAccountCard(activity: MainUiHost): View = with(activity) 
         setPadding(dp(AirUiTokens.Space.Lg), 0, dp(AirUiTokens.Space.Lg), 0)
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { marginStart = dp(AirUiTokens.Space.Xl) }
         isFocusable = true
         enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
@@ -103,7 +103,7 @@ private fun createAppleAccountCard(activity: MainUiHost): View = with(activity) 
                         verification?.cancel()
                         AppleMusicAccount.logout(activity)
                         renderStatus()
-                    }
+                    },
                 )
             }
         }
@@ -153,9 +153,9 @@ private fun createAppleAccountCard(activity: MainUiHost): View = with(activity) 
             loginContainer.measure(
                 View.MeasureSpec.makeMeasureSpec(
                     loginContainer.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels,
-                    View.MeasureSpec.EXACTLY
+                    View.MeasureSpec.EXACTLY,
                 ),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
             )
             loginContainer.measuredHeight
         } else 0
@@ -186,53 +186,59 @@ private fun createAppleAccountCard(activity: MainUiHost): View = with(activity) 
                 panel?.captureButton?.alpha =
                     startCaptureAlpha + ((if (open) 1f else 0f) - startCaptureAlpha) * captureProgress
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    animator = null
-                    panel?.captureButton?.alpha = if (open) 1f else 0f
-                    loginContainer.isVisible = open
-                    loginContainer.layoutParams = loginContainer.layoutParams.apply {
-                        height = if (open) ViewGroup.LayoutParams.WRAP_CONTENT else 0
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        animator = null
+                        panel?.captureButton?.alpha = if (open) 1f else 0f
+                        loginContainer.isVisible = open
+                        loginContainer.layoutParams = loginContainer.layoutParams.apply {
+                            height = if (open) ViewGroup.LayoutParams.WRAP_CONTENT else 0
+                        }
+                        if (!open) {
+                            disposePanel()
+                            renderStatus()
+                        }
                     }
-                    if (!open) {
-                        disposePanel()
-                        renderStatus()
-                    }
-                }
-            })
+                },
+            )
             start()
         }
     }
     renderStatus()
     card(activity) {
-        addView(LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(status)
-            addView(logout)
-        })
+        addView(
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(status)
+                addView(logout)
+            },
+        )
         addView(login)
         addView(loginContainer)
         addView(verify)
-        addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {
-                activity.activity.onBackPressedDispatcher.addCallback(activity.activity, backCallback)
-            }
-            override fun onViewDetachedFromWindow(v: View) {
-                backCallback.remove()
-                // Wait until detachment completes before disposing the login view.
-                activity.activity.window.decorView.post {
-                    if (!isAttachedToWindow) {
-                        animator?.removeAllListeners()
-                        animator?.cancel()
-                        verification?.cancel()
-                        logoutDialog?.dismissAirDialogImmediately()
-                        logoutDialog = null
-                        disposePanel()
+        addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    activity.activity.onBackPressedDispatcher.addCallback(activity.activity, backCallback)
+                }
+                override fun onViewDetachedFromWindow(v: View) {
+                    backCallback.remove()
+                    // Wait until detachment completes before disposing the login view.
+                    activity.activity.window.decorView.post {
+                        if (!isAttachedToWindow) {
+                            animator?.removeAllListeners()
+                            animator?.cancel()
+                            verification?.cancel()
+                            logoutDialog?.dismissAirDialogImmediately()
+                            logoutDialog = null
+                            disposePanel()
+                        }
                     }
                 }
-            }
-        })
+            },
+        )
     }
 }
 
@@ -266,7 +272,7 @@ private fun createAppleLoginPanel(activity: MainUiHost, onSignedIn: () -> Unit):
                 onFailure = {
                     captured = false
                     showStatus(getString(R.string.ui_apple_failed, it.message.orEmpty()))
-                }
+                },
             )
         }
     }
@@ -274,7 +280,7 @@ private fun createAppleLoginPanel(activity: MainUiHost, onSignedIn: () -> Unit):
     val webView = WebView(activity).apply {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            dp((resources.configuration.screenHeightDp * 0.6f).toInt().coerceIn(320, 560))
+            dp((resources.configuration.screenHeightDp * 0.6f).toInt().coerceIn(320, 560)),
         )
         settings.apply {
             javaScriptEnabled = true
@@ -287,7 +293,7 @@ private fun createAppleLoginPanel(activity: MainUiHost, onSignedIn: () -> Unit):
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         setOnTouchListener { view, event ->
             view.parent.requestDisallowInterceptTouchEvent(
-                event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
+                event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL,
             )
             false
         }
@@ -295,7 +301,7 @@ private fun createAppleLoginPanel(activity: MainUiHost, onSignedIn: () -> Unit):
             override fun onReceivedError(
                 view: WebView,
                 request: android.webkit.WebResourceRequest,
-                error: android.webkit.WebResourceError
+                error: android.webkit.WebResourceError,
             ) {
                 if (!destroyed && request.isForMainFrame) {
                     showStatus(getString(R.string.ui_apple_failed, error.description))

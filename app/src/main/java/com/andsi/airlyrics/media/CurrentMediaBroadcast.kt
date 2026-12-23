@@ -80,8 +80,8 @@ object CurrentMediaBroadcast {
             positionMs = intent.getLongExtra(EXTRA_POSITION_MS, 0L),
             snapshotSequence = intent.getLongExtra(
                 EXTRA_SNAPSHOT_SEQUENCE,
-                CurrentMediaInfo.UNSPECIFIED_SNAPSHOT_SEQUENCE
-            )
+                CurrentMediaInfo.UNSPECIFIED_SNAPSHOT_SEQUENCE,
+            ),
         )
     }
 

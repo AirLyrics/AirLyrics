@@ -15,7 +15,7 @@ class WordByWordHighlightProgressTest {
             positionMs = 1_100L,
             lineStartMs = 1_000L,
             lineEndMs = 1_400L,
-            segments = listOf(WordByWordSegment("你", 1_000L, 1_400L))
+            segments = listOf(WordByWordSegment("你", 1_000L, 1_400L)),
         )
 
         assertEquals(0, progress.completedEnd)
@@ -32,7 +32,7 @@ class WordByWordHighlightProgressTest {
             positionMs = 500L,
             lineStartMs = 0L,
             lineEndMs = 1_000L,
-            segments = listOf(WordByWordSegment("Hello", 0L, 1_000L))
+            segments = listOf(WordByWordSegment("Hello", 0L, 1_000L)),
         )
 
         assertEquals(2, progress.completedEnd)
@@ -48,7 +48,7 @@ class WordByWordHighlightProgressTest {
             positionMs = 450L,
             lineStartMs = 0L,
             lineEndMs = 900L,
-            segments = listOf(WordByWordSegment("A😀B", 0L, 900L))
+            segments = listOf(WordByWordSegment("A😀B", 0L, 900L)),
         )
 
         assertEquals(1, progress.completedEnd)
@@ -61,7 +61,7 @@ class WordByWordHighlightProgressTest {
     fun pauseBetweenSegments_keepsOnlyCompletedPrefixHighlighted() {
         val segments = listOf(
             WordByWordSegment("你", 0L, 100L),
-            WordByWordSegment("好", 200L, 300L)
+            WordByWordSegment("好", 200L, 300L),
         )
 
         val betweenSegments = progressAt("你 好", 150L, 0L, 400L, segments)
@@ -82,7 +82,7 @@ class WordByWordHighlightProgressTest {
             positionMs = 500L,
             lineStartMs = 0L,
             lineEndMs = 1_000L,
-            segments = emptyList()
+            segments = emptyList(),
         )
 
         assertEquals(2, progress.completedEnd)
@@ -93,16 +93,18 @@ class WordByWordHighlightProgressTest {
 
     @Test
     fun mappedSegments_preserveWaitsGapsAndLineEnd() {
-        val line = WordByWordLine(1_000L, 12_000L, "愛說", listOf(
-            WordByWordSegment("愛", 8_000L, 9_000L),
-            WordByWordSegment("說", 10_000L, 11_000L)
-        ))
+        val line = WordByWordLine(
+            1_000L, 12_000L, "愛說", listOf(
+                WordByWordSegment("愛", 8_000L, 9_000L),
+                WordByWordSegment("說", 10_000L, 11_000L),
+            ),
+        )
         val mapped = line.segments.mapIndexed { index, segment ->
             segment.copy(text = "爱说"[index].toString())
         }
         for (position in listOf(3_000L, 7_999L, 8_000L, 12_000L, 13_000L)) {
             val waiting = wordByWordHighlightProgress(
-                line, "爱说", position, mapped, clearAtLineEnd = true
+                line, "爱说", position, mapped, clearAtLineEnd = true,
             )
             assertEquals(0, waiting.completedEnd)
             assertFalse(waiting.hasActiveCharacter)
@@ -119,17 +121,17 @@ class WordByWordHighlightProgressTest {
         positionMs: Long,
         lineStartMs: Long,
         lineEndMs: Long,
-        segments: List<WordByWordSegment>
+        segments: List<WordByWordSegment>,
     ): WordByWordHighlightProgress {
         return wordByWordHighlightProgress(
             line = WordByWordLine(
                 startMs = lineStartMs,
                 endMs = lineEndMs,
                 text = text,
-                segments = segments
+                segments = segments,
             ),
             displayText = text,
-            positionMs = positionMs
+            positionMs = positionMs,
         )
     }
 }

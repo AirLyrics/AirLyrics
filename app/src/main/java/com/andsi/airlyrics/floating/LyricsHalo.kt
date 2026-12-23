@@ -24,7 +24,7 @@ internal class LyricsHalo(private val view: TextView, paint: TextPaint, private 
     fun draw(
         canvas: Canvas, text: CharSequence, start: Int, end: Int, contextStart: Int, contextEnd: Int,
         x: Float, baseline: Float, rtl: Boolean, width: Float, envelope: Float,
-        style: LyricsGlowStyle, includeUserShadow: Boolean = true
+        style: LyricsGlowStyle, includeUserShadow: Boolean = true,
     ) {
         val strength = if (style.enabled) (envelope * style.strengthPercent / 100f).coerceIn(0f, 2f) else 0f
         val alpha = (Color.alpha(highlight) * strength * .8f).toInt().coerceIn(0, 255)
@@ -33,8 +33,10 @@ internal class LyricsHalo(private val view: TextView, paint: TextPaint, private 
         val radius = radius(fontSize, style)
         val margin = maxOf(radius, view.shadowRadius) * 3f + fontSize * .15f +
             maxOf(abs(view.shadowDx), abs(view.shadowDy))
-        val save = canvas.saveLayer(x - margin, baseline + inkTop - margin,
-            x + width + margin, baseline + inkBottom + margin, null)
+        val save = canvas.saveLayer(
+            x - margin, baseline + inkTop - margin,
+            x + width + margin, baseline + inkBottom + margin, null,
+        )
         if (userShadow) {
             shadowPaint.setShadowLayer(view.shadowRadius, view.shadowDx, view.shadowDy, view.shadowColor)
             canvas.drawTextRun(text, start, end, contextStart, contextEnd, x, baseline, rtl, shadowPaint)

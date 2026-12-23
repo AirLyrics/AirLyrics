@@ -13,12 +13,12 @@ internal data class MediaPageState(
     val selectedTitle: String?,
     val selectedArtist: String?,
     val selectedArtworkBitmap: Bitmap?,
-    val selectedArtworkUri: Uri?
+    val selectedArtworkUri: Uri?,
 )
 
 internal data class CurrentMediaUiInfo(
     val displayText: String,
-    val isEmpty: Boolean = false
+    val isEmpty: Boolean = false,
 )
 
 internal enum class LyricsDeleteMode { PLAIN, WORD_BY_WORD, ALL }
@@ -36,7 +36,7 @@ internal data class CurrentLyricsUiState(
     val operationTarget: LyricsOperationTarget? = null,
     val canRemovePlainLyrics: Boolean = false,
     val canRemoveWordByWordLyrics: Boolean = false,
-    val usesPlayerOffset: Boolean = false
+    val usesPlayerOffset: Boolean = false,
 )
 
 internal data class LocalLyricsUiItem(
@@ -57,17 +57,17 @@ internal data class LocalLyricsUiItem(
     val subtitle: String = "",
     val typeText: String = "",
     val metaText: String = "",
-    val isUntimed: Boolean = name.endsWith(".txt", ignoreCase = true)
+    val isUntimed: Boolean = name.endsWith(".txt", ignoreCase = true),
 )
 
 internal data class RecentLyricsUiState(
     val currentItem: LocalLyricsUiItem?,
     val recentLyrics: List<LocalLyricsUiItem>,
-    val media: CurrentMediaUiInfo?
+    val media: CurrentMediaUiInfo?,
 )
 
 internal data class SavedLyricsUiState(
-    val lyrics: List<LocalLyricsUiItem>
+    val lyrics: List<LocalLyricsUiItem>,
 )
 
 internal data class LyricsSettingsUiState(
@@ -82,11 +82,11 @@ internal data class LyricsSettingsUiState(
 internal data class LanguageOptionUiItem(
     val mode: String,
     val title: String,
-    val subtitle: String? = null
+    val subtitle: String? = null,
 )
 
 internal data class LanguageSettingsUiState(
     val displayName: String,
     val currentMode: String,
-    val options: List<LanguageOptionUiItem>
+    val options: List<LanguageOptionUiItem>,
 )

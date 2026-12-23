@@ -134,7 +134,7 @@ internal class AnchoredMenuPopup(
         val bounds = Rect()
         fun draw(fraction: Float) {
             val travel = if (opening) EntranceMotion.menu.getInterpolation(fraction) else fraction * fraction
-            val amount = if (opening && fraction > 0.9f) 1f else from + (target - from) * travel
+            val amount = if (opening && fraction > 0.9f) 1f else from + ((target - from) * travel)
             val hidden = (1f - amount).coerceIn(0f, 1f)
             val dx = (view.width * 0.14f * hidden).roundToInt()
             val dy = (view.height * 0.32f * hidden).roundToInt()

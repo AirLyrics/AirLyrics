@@ -14,7 +14,7 @@ internal object PermissionHelper {
     fun requestOverlayPermission(activity: AppCompatActivity) {
         val intent = Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            "package:${activity.packageName}".toUri()
+            "package:${activity.packageName}".toUri(),
         )
         activity.startActivity(intent)
     }
@@ -27,7 +27,7 @@ internal object PermissionHelper {
     fun hasNotificationListenerAccess(context: Context): Boolean {
         val enabledListeners = Settings.Secure.getString(
             context.contentResolver,
-            "enabled_notification_listeners"
+            "enabled_notification_listeners",
         ).orEmpty()
 
         return enabledListeners.split(':').any { item ->
@@ -42,7 +42,7 @@ internal object PermissionHelper {
     fun openUsageAccessSettings(activity: AppCompatActivity) {
         val appDetailsIntent = Intent(
             Settings.ACTION_USAGE_ACCESS_SETTINGS,
-            "package:${activity.packageName}".toUri()
+            "package:${activity.packageName}".toUri(),
         )
         runCatching { activity.startActivity(appDetailsIntent) }
             .onFailure {
@@ -52,7 +52,7 @@ internal object PermissionHelper {
 
     fun requestNotificationPermissionIfNeeded(
         activity: AppCompatActivity,
-        requestPermission: (String) -> Unit
+        requestPermission: (String) -> Unit,
     ) {
         if (needsPostNotificationsPermission(activity)) {
             requestPermission(android.Manifest.permission.POST_NOTIFICATIONS)

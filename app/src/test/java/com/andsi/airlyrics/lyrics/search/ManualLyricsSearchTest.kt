@@ -27,8 +27,12 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
     private fun token()=LyricsLookupCancellationToken(target.storageKey(),1)
     private fun lyrics()=LyricsProviderResult("netease","NetEase","[00:01.00]Chosen lyrics",matchedTitle="Alias")
     private fun saveLocal(source:String=LyricsStorage.PROVENANCE_MANUAL_IMPORT) {
-        assertTrue(seedPlainLyrics(context,target.title,target.artist,target.durationMs,
-            "[00:01.00]Existing lyrics",target.album,source,"local"))
+        assertTrue(
+            seedPlainLyrics(
+                context,target.title,target.artist,target.durationMs,
+                "[00:01.00]Existing lyrics",target.album,source,"local",
+            ),
+        )
     }
     @Test fun pastedSpotifyIdFetchesOnlyLyricsWithoutInventingMetadataOrWriting() {
         val id="5l94Up12BJSjhH7Mhr2ji4"
@@ -143,9 +147,11 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         assertEquals(listOf(LyricsChange.updated(target) to selectedLyrics), changes)
         assertEquals(listOf("search", "fetch"), requests.map { it.getString("operation") })
 
-        val attribution = requireNotNull(lyricsAttribution(reloaded.unisonOrigin, reloaded.access) {
-            context.localizedUnisonAttributionTitle()
-        })
+        val attribution = requireNotNull(
+            lyricsAttribution(reloaded.unisonOrigin, reloaded.access) {
+                context.localizedUnisonAttributionTitle()
+            },
+        )
         val credits = attribution.displayText() as Spanned
         assertEquals(
             setOf(
@@ -169,22 +175,32 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         val chosen = unisonOrigin(42L, "Later contributor")
         val word = WordByWordLine(1_000L, 2_000L, "Earlier", listOf(WordByWordSegment("Earlier", 1_000L, 2_000L)))
         val service = ManualLyricsSearch(context)
-        assertTrue(service.apply(target, LyricsProviderResult(
-            "unison", "Unison", "[00:01.00]Earlier", wordByWordLines = listOf(word), unisonOrigin = earlier,
-        ), token(), null))
-        assertTrue(service.apply(target, LyricsProviderResult(
-            "unison", "Unison", "[00:01.00]Later", unisonOrigin = chosen,
-        ), token(), service.protectedRevision(target)))
+        assertTrue(
+            service.apply(
+                target, LyricsProviderResult(
+                    "unison", "Unison", "[00:01.00]Earlier", wordByWordLines = listOf(word), unisonOrigin = earlier,
+                ), token(), null,
+            ),
+        )
+        assertTrue(
+            service.apply(
+                target, LyricsProviderResult(
+                    "unison", "Unison", "[00:01.00]Later", unisonOrigin = chosen,
+                ), token(), service.protectedRevision(target),
+            ),
+        )
 
         val item = LyricsStorage.listAllLyrics(context).single()
         assertEquals(earlier, LyricsStorage.unisonOriginForItem(context, item.indexKey, LyricsStorage.LocalLyricsEditTarget.WORD_BY_WORD))
         ManualLyricsSelectionStore.forget(context, target)
 
-        val playback = requireNotNull(LyricsRepository.lookupLyricsForPlayback(
-            context,
-            LyricsSettings(emptyList(), autoSearchOnline = false, autoSaveLocal = false, wordByWordLyricsEnabled = true),
-            target.title, target.artist, target.album, target.durationMs,
-        ).getOrThrow())
+        val playback = requireNotNull(
+            LyricsRepository.lookupLyricsForPlayback(
+                context,
+                LyricsSettings(emptyList(), autoSearchOnline = false, autoSaveLocal = false, wordByWordLyricsEnabled = true),
+                target.title, target.artist, target.album, target.durationMs,
+            ).getOrThrow(),
+        )
         assertEquals("[00:01.00]Later", playback.lineLrc)
         assertEquals(chosen, playback.unisonOrigin)
         assertTrue(playback.wordByWordLines.isEmpty())
@@ -221,8 +237,10 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         assertNull(ManualLyricsSelectionStore.read(context,candidate.song))
     }
     @Test fun selectingPlainLyricsPreservesWordFileAndAvoidsMixing() {
-        val imported=LyricsStorage.importWordByWordLyricsFromUriWithResult(context,
-            writeImportFile("words.lrc","[00:01.00]<00:01.00>Old <00:02.00>words"),target.title,target.artist,target.durationMs)
+        val imported=LyricsStorage.importWordByWordLyricsFromUriWithResult(
+            context,
+            writeImportFile("words.lrc","[00:01.00]<00:01.00>Old <00:02.00>words"),target.title,target.artist,target.durationMs,
+        )
         assertTrue(imported is LyricsStorage.ImportLyricsResult.Saved)
         val service=ManualLyricsSearch(context)
         assertTrue(service.apply(target,lyrics(),token(),service.protectedRevision(target)))
@@ -251,8 +269,10 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         assertTrue(service.apply(target, lyrics(), token(), null))
         ShadowLooper.idleMainLooper()
         val previous = LyricsStorage.readLyricsText(context, target.title, target.artist, target.durationMs)
-        val blocker = java.io.File(context.noBackupFilesDir,
-            "lyrics-selections/" + target.copy(durationMs = 0).storageKey() + ".json.new")
+        val blocker = java.io.File(
+            context.noBackupFilesDir,
+            "lyrics-selections/" + target.copy(durationMs = 0).storageKey() + ".json.new",
+        )
         assertTrue(blocker.mkdirs())
         java.io.File(blocker, "block").writeText("force AtomicFile.startWrite failure")
         try {
@@ -274,7 +294,7 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         saveLocal()
         for (response in listOf(
             """{"ok":true,"content_state":"empty"}""",
-            """{"ok":false,"error_type":"NotFound"}"""
+            """{"ok":false,"error_type":"NotFound"}""",
         )) {
             val service=ManualLyricsSearch(context) { _,_ -> response }
             assertTrue(service.fetchCandidateLyrics(candidate,target,token()) is ManualLyricsFetchResult.Unavailable)
@@ -292,11 +312,13 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
             assertNull(ManualLyricsSelectionStore.read(context, song))
             assertEquals(LyricsPrecision.WORD, preview.lyrics.precision)
             assertTrue(service.apply(song, preview.lyrics, token(), service.protectedRevision(song)))
-            val offline = requireNotNull(LyricsRepository.lookupLyricsForPlayback(
-                context,
-                LyricsSettings(emptyList(), autoSearchOnline = false, autoSaveLocal = false, wordByWordLyricsEnabled = true),
-                song.title, song.artist, song.album, song.durationMs,
-            ).getOrThrow())
+            val offline = requireNotNull(
+                LyricsRepository.lookupLyricsForPlayback(
+                    context,
+                    LyricsSettings(emptyList(), autoSearchOnline = false, autoSaveLocal = false, wordByWordLyricsEnabled = true),
+                    song.title, song.artist, song.album, song.durationMs,
+                ).getOrThrow(),
+            )
             assertEquals(preview.lyrics.wordByWordLines, offline.wordByWordLines)
             assertEquals(listOf("Go now", "Wait"), offline.wordByWordLines.map { it.text })
             assertEquals("等一下", offline.wordByWordLines.last().translatedText)
@@ -306,8 +328,10 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
 
     @Test fun musixmatchMissingSubtitleAppliesEmptyLyricsToOriginalSong() {
         saveLocal()
-        val selected=candidate.copy(source=LyricsSearchSource.MUSIXMATCH,
-            song=target.copy(title="Last Dance"))
+        val selected=candidate.copy(
+            source=LyricsSearchSource.MUSIXMATCH,
+            song=target.copy(title="Last Dance"),
+        )
         val service=ManualLyricsSearch(context) { request,_ ->
             val json=JSONObject(request)
             assertEquals("musixmatch",json.getString("provider"))
@@ -350,7 +374,7 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         for (response in listOf(
             """{"ok":true,"content_state":"empty","reason":"source_empty"}""",
             """{"ok":true,"id":"123","lrc":""}""",
-            """{"ok":true,"id":"123","lrc":"   "}"""
+            """{"ok":true,"id":"123","lrc":"   "}""",
         )) {
             val service=ManualLyricsSearch(context) { _,_ -> response }
             val fetched=service.fetchCandidateLyrics(candidate,target,token()) as ManualLyricsFetchResult.Available
@@ -365,9 +389,11 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
                 JSONObject().put("ok",true).put("id","123").put("lrc",content).toString()
             }
             assertTrue(service.fetchCandidateLyrics(candidate,target,token()) is ManualLyricsFetchResult.Unavailable)
-            assertTrue(runCatching {
-                service.apply(target,lyrics().copy(lineLrc=content),token(),service.protectedRevision(target))
-            }.isFailure)
+            assertTrue(
+                runCatching {
+                    service.apply(target,lyrics().copy(lineLrc=content),token(),service.protectedRevision(target))
+                }.isFailure,
+            )
             assertTrue(LyricsStorage.readLyricsText(context,target.title,target.artist,target.durationMs)!!.contains("Existing lyrics"))
             assertNull(ManualLyricsSelectionStore.read(context,target))
         }
@@ -377,7 +403,7 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         for (result in listOf(
             lyrics().copy(lineLrc="[00:01.00]暂无歌词\n[00:02.00]Actual lyric"),
             lyrics().copy(lineLrc="[00:01.00]纯音乐，请欣赏"),
-            lyrics().copy(lineLrc="",translatedLrc="[00:01.00]Translated lyric")
+            lyrics().copy(lineLrc="",translatedLrc="[00:01.00]Translated lyric"),
         )) {
             assertTrue(service.apply(target,result,token(),null))
             assertNotNull(ManualLyricsSelectionStore.read(context,target))
@@ -403,11 +429,13 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         fun fetch(body:String)=ManualLyricsSearch(context) { _,_ ->
             """{"ok":true,"track":{"id":"123"},"response":{"Status":200,"Body":$body}}"""
         }.fetchCandidateLyrics(spicy,target,token())
-        assertEquals(ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.UNSUPPORTED_FORMAT),
-            fetch("""{"id":"123","Type":"Future"}"""))
+        assertEquals(
+            ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.UNSUPPORTED_FORMAT),
+            fetch("""{"id":"123","Type":"Future"}"""),
+        )
         for (body in listOf(
             """{"id":"123","Type":"Line","Content":[]}""",
-            """{"id":"123","Type":"Line","Content":[{"Type":"Instrumental"}]}"""
+            """{"id":"123","Type":"Line","Content":[{"Type":"Instrumental"}]}""",
         )) assertEquals("",(fetch(body) as ManualLyricsFetchResult.Available).lyrics.lineLrc)
         for (content in listOf("{}", "[42]", "[{}]", "[{\"Type\":\"Vocal\"}]")) {
             val error=runCatching { fetch("""{"id":"123","Type":"Line","Content":$content}""") }.exceptionOrNull()
@@ -419,8 +447,12 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         val blossom = SongIdentity("Blossom", "PIKASONIC", "Blossom", 180000)
         val songToken = LyricsLookupCancellationToken(blossom.storageKey(), 1)
         val trackId = "2OgQsOSI0UJKhAktzQ95MP"
-        assertTrue(seedPlainLyrics(context, blossom.title, blossom.artist, blossom.durationMs,
-            "[00:01.00]Old lyrics", blossom.album, LyricsStorage.PROVENANCE_DOWNLOADED, "old"))
+        assertTrue(
+            seedPlainLyrics(
+                context, blossom.title, blossom.artist, blossom.durationMs,
+                "[00:01.00]Old lyrics", blossom.album, LyricsStorage.PROVENANCE_DOWNLOADED, "old",
+            ),
+        )
         val service = ManualLyricsSearch(context) { raw, _ ->
             val request = JSONObject(raw)
             assertEquals("spicy", request.getString("provider"))
@@ -445,8 +477,12 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
 
         assertTrue(service.apply(blossom, preview, songToken, null))
         assertEquals("", LyricsStorage.readLyricsText(context, blossom.title, blossom.artist, blossom.durationMs))
-        val current = LocalLyricsProvider.fetch(LyricsLookupRequest(context,
-            blossom.title, blossom.artist, blossom.album, blossom.durationMs)).getOrThrow()!!
+        val current = LocalLyricsProvider.fetch(
+            LyricsLookupRequest(
+                context,
+                blossom.title, blossom.artist, blossom.album, blossom.durationMs,
+            ),
+        ).getOrThrow()!!
         assertEquals("", current.lineLrc)
         assertTrue(current.wordByWordLines.isEmpty())
         assertTrue(current.selectedManually)
@@ -460,12 +496,14 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         val unavailable = ManualLyricsSearch(context) { _, _ ->
             """{"ok":true,"content_state":"empty","reason":"unknown"}"""
         }
-        assertEquals(ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.UNKNOWN),
-            unavailable.fetchCandidateLyrics(spicy, target, token()))
+        assertEquals(
+            ManualLyricsFetchResult.Unavailable(LyricsUnavailableReason.UNKNOWN),
+            unavailable.fetchCandidateLyrics(spicy, target, token()),
+        )
         for ((type, expected) in listOf(
             "NetworkError" to LyricsLookupErrorType.NetworkError,
             "RateLimited" to LyricsLookupErrorType.RateLimited,
-            "ParseError" to LyricsLookupErrorType.ParseError
+            "ParseError" to LyricsLookupErrorType.ParseError,
         )) {
             val response = """{"ok":false,"error_type":"$type"}"""
             val service = ManualLyricsSearch(context) { _, _ -> response }
@@ -486,7 +524,7 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
             }
         }
         ContextCompat.registerReceiver(
-            context, receiver, LyricsChangedBroadcast.lyricsChangedFilter(), ContextCompat.RECEIVER_NOT_EXPORTED
+            context, receiver, LyricsChangedBroadcast.lyricsChangedFilter(), ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         try {
             block(changes)
@@ -513,12 +551,18 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         assertTrue(service.apply(target, preview, token(), null))
 
         val live = target.copy(album = "Live", durationMs = 320_000L)
-        assertNull(LocalLyricsProvider.fetch(LyricsLookupRequest(
-            context, live.title, live.artist, live.album, live.durationMs
-        )).getOrThrow())
-        val selected = LocalLyricsProvider.fetch(LyricsLookupRequest(
-            context, target.title, target.artist, target.album, target.durationMs
-        )).getOrThrow()
+        assertNull(
+            LocalLyricsProvider.fetch(
+                LyricsLookupRequest(
+                    context, live.title, live.artist, live.album, live.durationMs,
+                ),
+            ).getOrThrow(),
+        )
+        val selected = LocalLyricsProvider.fetch(
+            LyricsLookupRequest(
+                context, target.title, target.artist, target.album, target.durationMs,
+            ),
+        ).getOrThrow()
         assertEquals(preview.lineLrc, selected?.lineLrc)
         assertTrue(selected?.selectedManually == true)
     }
@@ -530,9 +574,11 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         val liveLyrics = lyrics().copy(lineLrc = "[00:02.00]Live lyrics")
         assertTrue(service.apply(live, liveLyrics, LyricsLookupCancellationToken(live.storageKey(), 1L), null))
 
-        fun read(song: SongIdentity) = LocalLyricsProvider.fetch(LyricsLookupRequest(
-            context, song.title, song.artist, song.album, song.durationMs
-        )).getOrThrow()
+        fun read(song: SongIdentity) = LocalLyricsProvider.fetch(
+            LyricsLookupRequest(
+                context, song.title, song.artist, song.album, song.durationMs,
+            ),
+        ).getOrThrow()
 
         assertEquals(lyrics().lineLrc, read(target)?.lineLrc)
         assertTrue(read(target)?.selectedManually == true)

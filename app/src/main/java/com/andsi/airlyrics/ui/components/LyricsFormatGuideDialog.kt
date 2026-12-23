@@ -56,8 +56,8 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
                 MeasureSpec.makeMeasureSpec(
                     if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) dp(MAX_PAGE_HEIGHT_DP)
                     else MeasureSpec.getSize(heightMeasureSpec).coerceAtMost(dp(MAX_PAGE_HEIGHT_DP)),
-                    MeasureSpec.AT_MOST
-                )
+                    MeasureSpec.AT_MOST,
+                ),
             )
         }
     }.apply {
@@ -68,7 +68,7 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
             dp(AirUiTokens.Space.ButtonH),
             dp(AirUiTokens.Space.CardV),
             dp(AirUiTokens.Space.ButtonH),
-            dp(AirUiTokens.Space.CardV)
+            dp(AirUiTokens.Space.CardV),
         )
         background = GradientDrawable().apply {
             cornerRadius = dp(AirUiTokens.Radius.Sm).toFloat()
@@ -77,7 +77,7 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
         }
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(MAX_PAGE_HEIGHT_DP), 1f
+            dp(MAX_PAGE_HEIGHT_DP), 1f,
         ).apply {
             setMargins(0, dp(AirUiTokens.Space.Xl), 0, 0)
         }
@@ -85,8 +85,8 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
             pageText,
             ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
         )
     }
 
@@ -106,7 +106,7 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
             layoutParams = LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f
+                1f,
             )
             enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
             isSelected = page == selectedPage
@@ -134,7 +134,7 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
                 dp(AirUiTokens.Space.Xs),
                 dp(AirUiTokens.Space.Xs),
                 dp(AirUiTokens.Space.Xs),
-                dp(AirUiTokens.Space.Xs)
+                dp(AirUiTokens.Space.Xs),
             )
             background = GradientDrawable().apply {
                 cornerRadius = dp(AirUiTokens.Radius.Md).toFloat()
@@ -143,7 +143,7 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
             }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.WRAP_CONTENT,
             )
             addView(lrcTab)
             addView(ttmlTab)
@@ -208,7 +208,7 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
 
         private fun updateLabels() {
             fun tint(tab: TextView) {
-                val center = tab.left + tab.width / 2f
+                val center = tab.left + (tab.width / 2f)
                 val covered = if (capsule.isEmpty) tab.isSelected else center in capsule.left..capsule.right
                 val amount = if (covered) active.alpha / 255f else 0f
                 val color = ColorUtils.blendARGB(idleText, activeText, amount)
@@ -337,6 +337,6 @@ internal fun MainUiHost.showLyricsFormatGuideDialog(
         body = {
             addView(tabs)
             addView(pageScroll)
-        }
+        },
     )
 }

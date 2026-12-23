@@ -41,7 +41,7 @@ internal class LyricsSearchInputDialog(
     isDark: Boolean,
     content: View,
     private val backgroundDimAmount: Float,
-    animateEntry: Boolean
+    animateEntry: Boolean,
 ) : Dialog(context, android.R.style.Theme_Translucent_NoTitleBar) {
     private val useEntryMotion = animateEntry && ValueAnimator.areAnimatorsEnabled()
     private val targetDimAmount = maxOf(AirUiTokens.Layout.DialogDimAmount, backgroundDimAmount)
@@ -73,7 +73,7 @@ internal class LyricsSearchInputDialog(
             stiffness = AirUiTokens.Motion.InputDialogStiffness
             dampingRatio = AirUiTokens.Motion.InputDialogOpenDamping
         }
-        setMinimumVisibleChange(0.001f)
+        minimumVisibleChange = 0.001f
         addUpdateListener { _, value, _ -> renderTransform(value) }
     }
     private val easeOut = EntranceMotion.ease
@@ -106,14 +106,19 @@ internal class LyricsSearchInputDialog(
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             if (!isLeaving) {
-                val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
-                    WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-                view.setPadding(safe.left + dp(20), safe.top + dp(24),
-                    safe.right + dp(20), safe.bottom + dp(24))
+                val safe = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime(),
+                )
+                view.setPadding(
+                    safe.left + dp(20), safe.top + dp(24),
+                    safe.right + dp(20), safe.bottom + dp(24),
+                )
             }
             insets
         }
-        ViewCompat.setWindowInsetsAnimationCallback(root,
+        ViewCompat.setWindowInsetsAnimationCallback(
+            root,
             object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
                 override fun onPrepare(animation: WindowInsetsAnimationCompat) {
                     if (animation.typeMask and WindowInsetsCompat.Type.ime() == 0 || isLeaving) return
@@ -122,8 +127,10 @@ internal class LyricsSearchInputDialog(
                     imeStartTop = positioner.top + positioner.translationY
                 }
 
-                override fun onStart(animation: WindowInsetsAnimationCompat,
-                    bounds: WindowInsetsAnimationCompat.BoundsCompat): WindowInsetsAnimationCompat.BoundsCompat {
+                override fun onStart(
+                    animation: WindowInsetsAnimationCompat,
+                    bounds: WindowInsetsAnimationCompat.BoundsCompat,
+                ): WindowInsetsAnimationCompat.BoundsCompat {
                     if (animation === imeAnimation && !isLeaving) {
                         imeDelta = imeStartTop - positioner.top
                         positioner.translationY = imeDelta
@@ -131,8 +138,10 @@ internal class LyricsSearchInputDialog(
                     return bounds
                 }
 
-                override fun onProgress(insets: WindowInsetsCompat,
-                    runningAnimations: MutableList<WindowInsetsAnimationCompat>): WindowInsetsCompat {
+                override fun onProgress(
+                    insets: WindowInsetsCompat,
+                    runningAnimations: MutableList<WindowInsetsAnimationCompat>,
+                ): WindowInsetsCompat {
                     if (!isLeaving) {
                         runningAnimations.firstOrNull { it === imeAnimation }?.let {
                             positioner.translationY = if (ValueAnimator.areAnimatorsEnabled())
@@ -148,16 +157,21 @@ internal class LyricsSearchInputDialog(
                         if (!isLeaving) positioner.translationY = 0f
                     }
                 }
-            })
+            },
+        )
         setContentView(root)
         window?.apply {
             setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             setWindowAnimations(0)
             WindowCompat.setDecorFitsSystemWindows(this, false)
-            clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
-                WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
-            addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or
-                WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            clearFlags(
+                WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
+                WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION,
+            )
+            addFlags(
+                WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or
+                WindowManager.LayoutParams.FLAG_DIM_BEHIND,
+            )
             statusBarColor = Color.TRANSPARENT
             navigationBarColor = Color.TRANSPARENT
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -217,13 +231,15 @@ internal class LyricsSearchInputDialog(
                     (dp(AirUiTokens.Motion.InputDialogTravelDp) - startTranslation) * progress
                 renderOpacity(startOpacity * (1f - progress))
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (fade !== animation) return
-                    fade = null
-                    dismissImmediately()
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (fade !== animation) return
+                        fade = null
+                        dismissImmediately()
+                    }
+                },
+            )
             start()
         }
     }
@@ -261,12 +277,14 @@ internal class LyricsSearchInputDialog(
             duration = AirUiTokens.Motion.InputDialogFadeInMs
             interpolator = easeOut
             addUpdateListener { renderOpacity(it.animatedValue as Float) }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (fade !== animation) return
-                    fade = null
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (fade !== animation) return
+                        fade = null
+                    }
+                },
+            )
             start()
         }
     }

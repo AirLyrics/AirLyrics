@@ -28,8 +28,10 @@ class MainSliderGestureTest {
                 }
             }.apply { addView(row) }
             activity.setContentView(scroll)
-            scroll.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY))
+            scroll.measure(
+                View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+            )
             scroll.layout(0, 0, 400, 300)
             val slider = row.seekBar
             fun touch(action: Int, x: Float, time: Long) {

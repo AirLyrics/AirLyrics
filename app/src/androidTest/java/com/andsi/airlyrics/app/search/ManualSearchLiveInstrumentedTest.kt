@@ -61,9 +61,11 @@ class ManualSearchLiveInstrumentedTest {
         val result = requireNotNull(MusixmatchLyricsProvider.fetch(request).getOrThrow())
         assertEquals("musixmatch", result.providerId)
         assertTrue(result.lineLrc.isNotBlank())
-        assertTrue(result.wordByWordLines.any { line ->
-            line.segments.size > 1 && line.segments.joinToString("") { it.text } == line.text
-        })
+        assertTrue(
+            result.wordByWordLines.any { line ->
+                line.segments.size > 1 && line.segments.joinToString("") { it.text } == line.text
+            },
+        )
     }
 
     @Test fun reportLiveSearchAndExactCandidateFetch() {
@@ -96,8 +98,12 @@ class ManualSearchLiveInstrumentedTest {
                     else -> null
                 }
                 baselineProvider?.let { provider ->
-                    val baseline = provider.fetch(LyricsLookupRequest(context, query.title, query.artist,
-                        query.album, query.durationMs, LyricsLookupCancellationToken(query.storageKey(), 2)))
+                    val baseline = provider.fetch(
+                        LyricsLookupRequest(
+                            context, query.title, query.artist,
+                            query.album, query.durationMs, LyricsLookupCancellationToken(query.storageKey(), 2),
+                        ),
+                    )
                     val failure = baseline.exceptionOrNull()
                     lines += "${source.key}: existing automatic interface = " + when {
                         failure is LyricsLookupException -> failure.errorType.name

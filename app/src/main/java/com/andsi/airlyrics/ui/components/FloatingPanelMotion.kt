@@ -46,11 +46,13 @@ internal fun View.canAnimateFloatingControl(): Boolean =
 
 internal fun View.beginFloatingPanelChange() {
     val root = floatingPanelMotionRoot() ?: return
-    root.beginPanelTransition(TransitionSet().apply {
-        ordering = TransitionSet.ORDERING_TOGETHER
-        addTransition(ChangeBounds())
-        addTransition(FloatingPanelFade())
-    })
+    root.beginPanelTransition(
+        TransitionSet().apply {
+            ordering = TransitionSet.ORDERING_TOGETHER
+            addTransition(ChangeBounds())
+            addTransition(FloatingPanelFade())
+        },
+    )
 }
 
 internal fun View.beginFloatingPanelContentReplacement() {
@@ -118,7 +120,7 @@ internal class FloatingPanelFade : Fade() {
     override fun createAnimator(
         sceneRoot: ViewGroup,
         startValues: TransitionValues?,
-        endValues: TransitionValues?
+        endValues: TransitionValues?,
     ): Animator? {
         if (startValues?.values?.get(SHOWN) != true && endValues?.values?.get(SHOWN) != true) return null
         return super.createAnimator(sceneRoot, startValues, endValues)
@@ -337,8 +339,10 @@ internal class FloatingPanelContainerMotion(
         paint.color = ColorUtils.blendARGB(sourceSurface.stroke, panelSurface.stroke, progress)
         val edge = paint.strokeWidth / 2f
         val strokeRadius = (radius - edge).coerceAtLeast(0f)
-        canvas.drawRoundRect(frame.left + edge, frame.top + edge, frame.right - edge, frame.bottom - edge,
-            strokeRadius, strokeRadius, paint)
+        canvas.drawRoundRect(
+            frame.left + edge, frame.top + edge, frame.right - edge, frame.bottom - edge,
+            strokeRadius, strokeRadius, paint,
+        )
 
         outline.rewind()
         outline.addRoundRect(frame, radius, radius, Path.Direction.CW)

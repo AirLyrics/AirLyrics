@@ -87,8 +87,12 @@ internal class SavedLyricsListAdapter(
         }
         val slot = FrameLayout(host).apply {
             clipChildren = true
-            addView(checkbox, FrameLayout.LayoutParams(host.dp(AirUiTokens.Layout.IconTouchSize),
-                host.dp(AirUiTokens.Layout.IconTouchSize), Gravity.CENTER))
+            addView(
+                checkbox, FrameLayout.LayoutParams(
+                    host.dp(AirUiTokens.Layout.IconTouchSize),
+                    host.dp(AirUiTokens.Layout.IconTouchSize), Gravity.CENTER,
+                ),
+            )
         }
         val wrapper = LinearLayout(host).apply {
             orientation = LinearLayout.HORIZONTAL

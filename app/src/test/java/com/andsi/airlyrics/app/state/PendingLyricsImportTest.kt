@@ -27,7 +27,7 @@ class PendingLyricsImportTest {
             Bundle(),
             Bundle(persistedImportBundle()).apply { putInt("version", 2) },
             Bundle(persistedImportBundle()).apply { putString("title", "  ") },
-            Bundle(persistedImportBundle()).apply { putString("type", "UNKNOWN") }
+            Bundle(persistedImportBundle()).apply { putString("type", "UNKNOWN") },
         )
 
         malformedBundles.forEachIndexed { index, malformed ->
@@ -53,7 +53,7 @@ class PendingLyricsImportTest {
             Bundle(persistedOverwriteBundle()).apply { putInt("version", 2) },
             Bundle(persistedOverwriteBundle()).apply { putString("uri", "") },
             Bundle(persistedOverwriteBundle()).apply { putString("title", "") },
-            Bundle(persistedOverwriteBundle()).apply { putString("type", "UNKNOWN") }
+            Bundle(persistedOverwriteBundle()).apply { putString("type", "UNKNOWN") },
         )
 
         malformedBundles.forEachIndexed { index, malformed ->
@@ -67,9 +67,9 @@ class PendingLyricsImportTest {
                 title = "Original song",
                 artist = "Original artist",
                 album = "Original album",
-                durationMs = 185_000L
+                durationMs = 185_000L,
             ),
-            type = LyricsImportType.WORD_BY_WORD
+            type = LyricsImportType.WORD_BY_WORD,
         )
     }
 
@@ -91,9 +91,9 @@ class PendingLyricsImportTest {
                 title = "Original overwrite song",
                 artist = "Original overwrite artist",
                 album = "Original overwrite album",
-                durationMs = 245_000L
+                durationMs = 245_000L,
             ),
-            type = LyricsImportType.WORD_BY_WORD
+            type = LyricsImportType.WORD_BY_WORD,
         )
     }
 

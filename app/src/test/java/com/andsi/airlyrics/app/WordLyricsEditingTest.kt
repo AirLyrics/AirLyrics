@@ -37,9 +37,11 @@ import org.robolectric.shadows.ShadowSettings
 class WordLyricsEditingTest : LyricsStorageTestBase() {
     private lateinit var controller: ActivityController<MainActivity>
     private val activity get() = controller.get()
-    private val line = WordByWordLine(1001, 3789, "Hello world", listOf(
-        WordByWordSegment("Hello ", 1001, 2111), WordByWordSegment("world", 2444, 3789)
-    ), translatedText = "你好")
+    private val line = WordByWordLine(
+        1001, 3789, "Hello world", listOf(
+            WordByWordSegment("Hello ", 1001, 2111), WordByWordSegment("world", 2444, 3789),
+        ), translatedText = "你好",
+    )
     private val originalRaw = "<00:01.001>Hello <00:02.111><00:02.444>world<00:03.789>"
 
     @Before fun open() {
@@ -83,9 +85,11 @@ class WordLyricsEditingTest : LyricsStorageTestBase() {
         await { inputs().size == 7 }
         val raw = inputs().single { it.text.toString() == originalRaw }
         assertFalse(raw.isShown)
-        assertFalse(views().filterIsInstance<TextView>().any {
-            it.isShown && it.text.toString() == activity.getString(R.string.ui_lyrics_show_times)
-        })
+        assertFalse(
+            views().filterIsInstance<TextView>().any {
+                it.isShown && it.text.toString() == activity.getString(R.string.ui_lyrics_show_times)
+            },
+        )
         assertTrue(views().filterIsInstance<TextView>().any { it.isShown && it.text.toString() == line.text })
         button(R.string.ui_lyrics_line_text).performClick()
         assertTrue(raw.isShown)
@@ -194,7 +198,7 @@ class WordLyricsEditingTest : LyricsStorageTestBase() {
         val scale = ValueAnimator.getDurationScale()
         fun setScale(value: Float) = ReflectionHelpers.callStaticMethod<Unit>(
             ValueAnimator::class.java, "setDurationScale",
-            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, value)
+            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, value),
         )
         try {
             ShadowChoreographer.setPaused(true)
@@ -427,7 +431,7 @@ class WordLyricsEditingTest : LyricsStorageTestBase() {
         await { activity.graph.uiHost.editorSession.state.value == null }
         assertEquals(
             line.copy(text = "Hello everyone", segments = listOf(line.segments.first(), line.segments.last().copy(text = "everyone"))),
-            WordByWordLyricsStorageOps.readWordByWordLyrics(context, "Song", "Artist", 10000).single()
+            WordByWordLyricsStorageOps.readWordByWordLyrics(context, "Song", "Artist", 10000).single(),
         )
     }
 
@@ -437,9 +441,11 @@ class WordLyricsEditingTest : LyricsStorageTestBase() {
         input.setText("Hello\nworld")
         button(R.string.ui_lyrics_show_times).performClick()
         assertEquals("Hello\nworld", input.text.toString())
-        assertTrue(views().filterIsInstance<TextView>().any {
-            it.isShown && it.text.toString() == activity.getString(R.string.ui_lyrics_word_structure, 1)
-        })
+        assertTrue(
+            views().filterIsInstance<TextView>().any {
+                it.isShown && it.text.toString() == activity.getString(R.string.ui_lyrics_word_structure, 1)
+            },
+        )
         input.setText("Hello friend")
         button(R.string.ui_lyrics_show_times).performClick()
         assertTrue(input.text.toString().contains("<00:02.444-00:03.789>friend"))

@@ -97,7 +97,7 @@ class FloatingLyricsTextViewTest {
                 text = SpannableString("Lyrics").apply {
                     setSpan(span, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
-                updateSpicyPlayback({ 0L }, false)
+                updateSpicyPlayback({ 0L }, playing = false)
                 measure(exactly(240), exactly(96))
                 layout(0, 0, measuredWidth, measuredHeight)
             }
@@ -105,8 +105,10 @@ class FloatingLyricsTextViewTest {
             view.setTextColor(Color.BLUE)
             assertTrue("Color changes should preserve the layout", !view.isLayoutRequested)
             val updated = renderPixels(view).filter { Color.alpha(it) > 32 }
-            assertTrue("The new frame must contain visible blue lyrics",
-                updated.isNotEmpty() && updated.all { Color.blue(it) > Color.red(it) })
+            assertTrue(
+                "The new frame must contain visible blue lyrics",
+                updated.isNotEmpty() && updated.all { Color.blue(it) > Color.red(it) },
+            )
         }
     }
 
@@ -126,10 +128,12 @@ class FloatingLyricsTextViewTest {
             wordByWordLyricsEnabledProvider = { true },
             wordByWordHighlightColorProvider = { Color.RED },
         )
-        val line = WordByWordLine(1_000L, 3_000L, "Sing again", listOf(
-            WordByWordSegment("Sing", 1_000L, 2_000L),
-            WordByWordSegment("again", 2_000L, 3_000L),
-        ))
+        val line = WordByWordLine(
+            1_000L, 3_000L, "Sing again", listOf(
+                WordByWordSegment("Sing", 1_000L, 2_000L),
+                WordByWordSegment("again", 2_000L, 3_000L),
+            ),
+        )
         clock.update(positionMs = 1_500L, isPlaying = false)
         renderer.parseAndShow(
             lineLrc = "[00:01.00]Sing again\n[00:04.00]Next line",
@@ -157,8 +161,10 @@ class FloatingLyricsTextViewTest {
         assertSame(layout, view.layout)
         assertFalse(view.isLayoutRequested)
         val soughtPixels = renderPixels(view)
-        assertTrue(soughtPixels.count { Color.red(it) > Color.green(it) } >
-            pausedPixels.count { Color.red(it) > Color.green(it) })
+        assertTrue(
+            soughtPixels.count { Color.red(it) > Color.green(it) } >
+            pausedPixels.count { Color.red(it) > Color.green(it) },
+        )
 
         clock.update(positionMs = 4_000L, isPlaying = false)
         renderer.tick()
@@ -200,8 +206,10 @@ class FloatingLyricsTextViewTest {
         assertSame(text, view.text)
         assertEquals("Sing\nUnison", text.toString())
         assertEquals(url, text.getSpans(5, text.length, URLSpan::class.java).single().url)
-        assertTrue(renderPixels(view).count { Color.red(it) > Color.green(it) } >
-            before.count { Color.red(it) > Color.green(it) })
+        assertTrue(
+            renderPixels(view).count { Color.red(it) > Color.green(it) } >
+            before.count { Color.red(it) > Color.green(it) },
+        )
     }
 
     @Test
@@ -231,7 +239,7 @@ class FloatingLyricsTextViewTest {
 
         for ((dot, startMs) in listOf(5_000L, 6_000L, 7_000L).withIndex()) {
             assertDotBrightensDuringItsTurn(
-                dot, brightnessAt(startMs), brightnessAt(startMs + 250L), brightnessAt(startMs + 999L)
+                dot, brightnessAt(startMs), brightnessAt(startMs + 250L), brightnessAt(startMs + 999L),
             )
             assertSame(layout, view.layout)
             assertFalse(view.isLayoutRequested)
@@ -274,7 +282,7 @@ class FloatingLyricsTextViewTest {
 
         for ((dot, startMs) in listOf(0L, 3_000L, 6_000L).withIndex()) {
             assertDotBrightensDuringItsTurn(
-                dot, brightnessAt(startMs), brightnessAt(startMs + 250L), brightnessAt(startMs + 2_999L)
+                dot, brightnessAt(startMs), brightnessAt(startMs + 250L), brightnessAt(startMs + 2_999L),
             )
             assertEquals(1L, renderer.nextSyncDelayMs(300L))
             assertSame(layout, view.layout)

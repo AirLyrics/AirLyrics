@@ -18,7 +18,7 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
             uri = Uri.fromFile(File(context.cacheDir, "missing-plain.lrc")),
             title = "Plain Missing",
             artist = "AndSi",
-            durationMs = 1_000L
+            durationMs = 1_000L,
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.ReadFailed)
@@ -33,11 +33,11 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
             context = context,
             uri = writeImportFile(
                 name = "plain-save-failed.lrc",
-                text = "[00:01.00]valid"
+                text = "[00:01.00]valid",
             ),
             title = "Plain Save Failed",
             artist = "AndSi",
-            durationMs = 1_000L
+            durationMs = 1_000L,
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.SaveFailed)
@@ -53,17 +53,17 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
                     [ar:Artist]
                     not timed
                     [00:01.00]valid
-                """.trimIndent()
+                """.trimIndent(),
             ),
             title = "Plain Invalid",
             artist = "AndSi",
-            durationMs = 1_000L
+            durationMs = 1_000L,
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.InvalidFormat)
         assertEquals(
             listOf(2),
-            (result as LyricsStorage.ImportLyricsResult.InvalidFormat).invalidLineNumbers
+            (result as LyricsStorage.ImportLyricsResult.InvalidFormat).invalidLineNumbers,
         )
     }
 
@@ -77,17 +77,17 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
                     [ar:Artist]
                     [ti:Title]
                     [00:01.00]valid
-                """.trimIndent()
+                """.trimIndent(),
             ),
             title = "Plain Valid",
             artist = "AndSi",
-            durationMs = 2_000L
+            durationMs = 2_000L,
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.Saved)
         assertEquals(
             "[ar:Artist]\n[ti:Title]\n[00:01.00]valid",
-            LyricsStorage.readLyricsText(context, "Plain Valid", "AndSi", 2_000L)
+            LyricsStorage.readLyricsText(context, "Plain Valid", "AndSi", 2_000L),
         )
     }
 
@@ -97,11 +97,11 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
             context = context,
             uri = writeImportFile(
                 name = "plain-timed-empty-line.lrc",
-                text = "[04:45.03]final lyric\n[04:48.92] "
+                text = "[04:45.03]final lyric\n[04:48.92] ",
             ),
             title = "Plain Timed Empty Line",
             artist = "AndSi",
-            durationMs = 300_000L
+            durationMs = 300_000L,
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.Saved)
@@ -111,8 +111,8 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
                 context,
                 "Plain Timed Empty Line",
                 "AndSi",
-                300_000L
-            )
+                300_000L,
+            ),
         )
     }
 
@@ -123,13 +123,13 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
             uri = writeImportFile("plain-line-timed.ttml", lineTimedTtml),
             title = "Plain Line TTML",
             artist = "AndSi",
-            durationMs = 6_000L
+            durationMs = 6_000L,
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.Saved)
         assertEquals(
             "[00:01.20]First line / 第一行\n[00:03.50]Second line",
-            LyricsStorage.readLyricsText(context, "Plain Line TTML", "AndSi", 6_000L)
+            LyricsStorage.readLyricsText(context, "Plain Line TTML", "AndSi", 6_000L),
         )
     }
 
@@ -140,13 +140,13 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
             uri = writeImportFile("plain-word-timed.ttml", wordTimedTtml),
             title = "Plain Word TTML",
             artist = "AndSi",
-            durationMs = 13_000L
+            durationMs = 13_000L,
         )
 
         assertTrue(result is LyricsStorage.ImportLyricsResult.Saved)
         assertEquals(
             "[00:10.00]hello world / 你好，世界",
-            LyricsStorage.readLyricsText(context, "Plain Word TTML", "AndSi", 13_000L)
+            LyricsStorage.readLyricsText(context, "Plain Word TTML", "AndSi", 13_000L),
         )
         assertFalse(LyricsStorage.hasWordByWordLyrics(context, "Plain Word TTML", "AndSi", 13_000L))
         assertTrue(LyricsStorage.readWordByWordLyrics(context, "Plain Word TTML", "AndSi", 13_000L).isEmpty())
@@ -156,7 +156,7 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
     fun importPlainLyrics_decodesUtf16TtmlWithBom() {
         val encodings = listOf(
             "LE" to (byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + lineTimedTtml.toByteArray(Charsets.UTF_16LE)),
-            "BE" to (byteArrayOf(0xFE.toByte(), 0xFF.toByte()) + lineTimedTtml.toByteArray(Charsets.UTF_16BE))
+            "BE" to (byteArrayOf(0xFE.toByte(), 0xFF.toByte()) + lineTimedTtml.toByteArray(Charsets.UTF_16BE)),
         )
 
         encodings.forEachIndexed { index, (label, bytes) ->
@@ -166,13 +166,13 @@ class LyricsStoragePlainImportTest : LyricsStorageTestBase() {
                 uri = writeImportBytes("plain-utf16-${label.lowercase()}.ttml", bytes),
                 title = title,
                 artist = "AndSi",
-                durationMs = 7_000L + index
+                durationMs = 7_000L + index,
             )
 
             assertTrue(result is LyricsStorage.ImportLyricsResult.Saved)
             assertEquals(
                 "[00:01.20]First line / 第一行\n[00:03.50]Second line",
-                LyricsStorage.readLyricsText(context, title, "AndSi", 7_000L + index)
+                LyricsStorage.readLyricsText(context, title, "AndSi", 7_000L + index),
             )
         }
     }

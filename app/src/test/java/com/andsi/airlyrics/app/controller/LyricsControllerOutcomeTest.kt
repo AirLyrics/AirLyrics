@@ -49,13 +49,13 @@ class LyricsControllerOutcomeTest {
             ImportCase(
                 wordByWord = false,
                 target = target("Plain success"),
-                source = "[00:10.00]plain success"
+                source = "[00:10.00]plain success",
             ),
             ImportCase(
                 wordByWord = true,
                 target = target("Word-by-word success"),
-                source = "[00:10.00]<00:10.00>word-by-word success"
-            )
+                source = "[00:10.00]<00:10.00>word-by-word success",
+            ),
         )
 
         cases.forEachIndexed { index, case ->
@@ -64,15 +64,15 @@ class LyricsControllerOutcomeTest {
                 uri = writeImportFile("success-$index.lrc", case.source),
                 target = case.target,
                 overwrite = false,
-                importAsWordByWord = case.wordByWord
+                importAsWordByWord = case.wordByWord,
             )
 
             assertEquals(
                 LyricsImportOutcome.Finished(
                     LyricsStorage.ImportLyricsResult.Saved,
-                    case.wordByWord
+                    case.wordByWord,
                 ),
-                outcome
+                outcome,
             )
             assertEquals(listOf(LyricsChange.updated(case.target)), publisher.changes)
             if (case.wordByWord) {
@@ -81,8 +81,8 @@ class LyricsControllerOutcomeTest {
                         context,
                         case.target.title,
                         case.target.artist,
-                        case.target.durationMs
-                    )
+                        case.target.durationMs,
+                    ),
                 )
             } else {
                 assertTrue(
@@ -90,8 +90,8 @@ class LyricsControllerOutcomeTest {
                         context,
                         case.target.title,
                         case.target.artist,
-                        case.target.durationMs
-                    )
+                        case.target.durationMs,
+                    ),
                 )
             }
         }
@@ -107,8 +107,8 @@ class LyricsControllerOutcomeTest {
                 artist = target.artist,
                 album = target.album,
                 durationMs = target.durationMs,
-                lineLrc = "[00:01.00]existing"
-            )
+                lineLrc = "[00:01.00]existing",
+            ),
         )
         val uri = Uri.parse("content://lyrics/new-file.lrc")
 
@@ -116,7 +116,7 @@ class LyricsControllerOutcomeTest {
             uri = uri,
             target = target,
             overwrite = false,
-            importAsWordByWord = false
+            importAsWordByWord = false,
         )
 
         assertTrue(outcome is LyricsImportOutcome.ConfirmationRequired)
@@ -137,21 +137,21 @@ class LyricsControllerOutcomeTest {
             LyricsStorage.ImportLyricsResult.ReadFailed,
             LyricsStorage.ImportLyricsResult.SaveFailed,
             LyricsStorage.ImportLyricsResult.SnapshotFailed,
-            rollbackFailed
+            rollbackFailed,
         )
 
         results.forEachIndexed { index, expected ->
             val publisher = RecordingLyricsChangedPublisher()
             val outcome = controller(
                 publisher = publisher,
-                importGateway = FixedResultLyricsImportGateway(expected)
+                importGateway = FixedResultLyricsImportGateway(expected),
             ).importLyricsForTarget(
                 uri = Uri.parse("content://lyrics/failure-$index.lrc"),
                 target = target("Failure $index"),
-                overwrite = true
+                overwrite = true,
             )
 
-            assertEquals(LyricsImportOutcome.Finished(expected, false), outcome)
+            assertEquals(LyricsImportOutcome.Finished(expected, importAsWordByWord = false), outcome)
             assertTrue(publisher.changes.isEmpty())
         }
         assertRollbackDiagnosticLog()
@@ -167,22 +167,22 @@ class LyricsControllerOutcomeTest {
                 artist = media.artist,
                 durationMs = media.durationMs,
                 album = media.album,
-                lineLrc = "[00:01.00]delete me"
-            )
+                lineLrc = "[00:01.00]delete me",
+            ),
         )
         val publisher = RecordingLyricsChangedPublisher()
 
         val outcome = controller(publisher = publisher).deleteLyricsForCurrentMedia(
             media,
-            LyricsStorage.DeleteMode.PLAIN
+            LyricsStorage.DeleteMode.PLAIN,
         )
 
         assertEquals(
             LyricsStorage.DeleteLocalLyricsItemResult.Deleted(media.toSongIdentity()),
-            outcome
+            outcome,
         )
         assertFalse(
-            LyricsStorage.hasLyricsText(context, media.title, media.artist, media.durationMs)
+            LyricsStorage.hasLyricsText(context, media.title, media.artist, media.durationMs),
         )
         assertEquals(listOf(LyricsChange.deleted(media.toSongIdentity())), publisher.changes)
     }
@@ -197,7 +197,7 @@ class LyricsControllerOutcomeTest {
 
         val outcome = controller(publisher = publisher).deleteLyricsForCurrentMedia(
             live,
-            LyricsStorage.DeleteMode.PLAIN
+            LyricsStorage.DeleteMode.PLAIN,
         )
 
         assertEquals(studioLyrics, LyricsStorage.readLyricsText(context, studio.title, studio.artist, studio.durationMs))
@@ -215,8 +215,8 @@ class LyricsControllerOutcomeTest {
                 artist = media.artist,
                 durationMs = media.durationMs,
                 album = media.album,
-                lineLrc = "[00:01.00]delete everything"
-            )
+                lineLrc = "[00:01.00]delete everything",
+            ),
         )
         val publisher = RecordingLyricsChangedPublisher()
 
@@ -229,7 +229,7 @@ class LyricsControllerOutcomeTest {
     private fun controller(
         publisher: LyricsChangedPublisher = RecordingLyricsChangedPublisher(),
         importGateway: LyricsImportGateway = StorageLyricsImportGateway(),
-        mediaControllerProvider: MediaControllerProvider = EmptyMediaControllerProvider
+        mediaControllerProvider: MediaControllerProvider = EmptyMediaControllerProvider,
     ): LyricsController {
         return LyricsController(
             context = context,
@@ -256,8 +256,8 @@ class LyricsControllerOutcomeTest {
                 LyricsStorage.WordByWordImportFailureCause.IO_OPERATION_RETURNED_FALSE,
             failedRollbackSteps = listOf(
                 LyricsStorage.WordByWordRollbackFailureStep.RESTORE_INDEX,
-                LyricsStorage.WordByWordRollbackFailureStep.RESTORE_WORD_BY_WORD_FILE
-            )
+                LyricsStorage.WordByWordRollbackFailureStep.RESTORE_WORD_BY_WORD_FILE,
+            ),
         )
     }
 
@@ -266,7 +266,7 @@ class LyricsControllerOutcomeTest {
             title = name,
             artist = "Outcome artist",
             album = "Outcome album",
-            durationMs = 180_000L
+            durationMs = 180_000L,
         )
     }
 
@@ -278,7 +278,7 @@ class LyricsControllerOutcomeTest {
             album = "Outcome album",
             durationMs = 180_000L,
             isPlaying = true,
-            positionMs = 1_000L
+            positionMs = 1_000L,
         )
     }
 
@@ -289,24 +289,24 @@ class LyricsControllerOutcomeTest {
     private data class ImportCase(
         val wordByWord: Boolean,
         val target: SongIdentity,
-        val source: String
+        val source: String,
     )
 
     private class FixedResultLyricsImportGateway(
-        private val result: LyricsStorage.ImportLyricsResult
+        private val result: LyricsStorage.ImportLyricsResult,
     ) : LyricsImportGateway {
         override fun importPlainLyrics(
             context: Context,
             uri: Uri,
             target: SongIdentity,
-            overwrite: Boolean
+            overwrite: Boolean,
         ): LyricsStorage.ImportLyricsResult = result
 
         override fun importWordByWordLyrics(
             context: Context,
             uri: Uri,
             target: SongIdentity,
-            overwrite: Boolean
+            overwrite: Boolean,
         ): LyricsStorage.ImportLyricsResult = result
     }
 

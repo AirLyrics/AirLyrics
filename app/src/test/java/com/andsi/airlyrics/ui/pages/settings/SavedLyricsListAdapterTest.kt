@@ -41,13 +41,17 @@ class SavedLyricsListAdapterTest {
             if (!selected.add(it.selectionKey())) selected.remove(it.selectionKey())
             adapter.refresh(list)
         }.apply { progress = 1f }
-        adapter.submit((0 until 2000).map {
-            LocalLyricsUiItem("$it.lrc", 0L, 32L, title = "Song $it", indexKey = "$it", displayTitle = "Song $it")
-        })
+        adapter.submit(
+            (0 until 2000).map {
+                LocalLyricsUiItem("$it.lrc", 0L, 32L, title = "Song $it", indexKey = it.toString(), displayTitle = "Song $it")
+            },
+        )
         list.adapter = adapter
-        root = SavedLyricsDragSelectionLayout(host, list, { true }, { adapter.attachedItems(list) },
+        root = SavedLyricsDragSelectionLayout(
+            host, list, { true }, { adapter.attachedItems(list) },
             { selected.toSet() }, { selected.clear(); selected.addAll(it); adapter.refresh(list) },
-            { adapter.items.map { it.selectionKey() } }).apply {
+            { adapter.items.map { it.selectionKey() } },
+        ).apply {
             orientation = LinearLayout.VERTICAL
             addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
@@ -58,8 +62,10 @@ class SavedLyricsListAdapterTest {
     @After fun cleanup() { controller.close(); ShadowChoreographer.setPaused(false) }
 
     private fun layout() {
-        root.measure(View.MeasureSpec.makeMeasureSpec(700, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY))
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(700, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+        )
         root.layout(0, 0, 700, 1000)
         repeat(2) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
     }

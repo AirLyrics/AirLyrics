@@ -52,7 +52,7 @@ class MediaSongMetadataTest {
         val metadata = metadata("再见太难", "利得汇")
         assertEquals(
             MediaSongMetadata("再见太难", "利得汇"),
-            resolveMediaSongMetadata("com.netease.cloudmusic", metadata)
+            resolveMediaSongMetadata("com.netease.cloudmusic", metadata),
         )
     }
 
@@ -62,7 +62,7 @@ class MediaSongMetadataTest {
             listOf(metadata(missing, "利得汇"), metadata("再见太难", missing)).forEach {
                 assertEquals(
                     MediaSongMetadata("说再见太难", "再见太难 - 利得汇"),
-                    resolveMediaSongMetadata("com.netease.cloudmusic", it)
+                    resolveMediaSongMetadata("com.netease.cloudmusic", it),
                 )
             }
         }
@@ -72,7 +72,7 @@ class MediaSongMetadataTest {
     fun otherPlayersKeepStandardFieldsEvenWithDisplayPair() {
         assertEquals(
             MediaSongMetadata("说再见太难", "再见太难 - 利得汇"),
-            resolveMediaSongMetadata("other.player", metadata("再见太难", "利得汇"))
+            resolveMediaSongMetadata("other.player", metadata("再见太难", "利得汇")),
         )
     }
 
@@ -85,8 +85,10 @@ class MediaSongMetadataTest {
             assertEquals(MediaSongMetadata("偿还", "王菲"), resolveMediaSongMetadata(pkg, base.build()))
             assertEquals(
                 MediaSongMetadata("偿还", ""),
-                resolveMediaSongMetadata(pkg, MediaMetadata.Builder(base.build())
-                    .putString(MediaMetadata.METADATA_KEY_ARTIST, "").build())
+                resolveMediaSongMetadata(
+                    pkg, MediaMetadata.Builder(base.build())
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, "").build(),
+                ),
             )
             assertEquals(MediaSongMetadata(null, null), resolveMediaSongMetadata(pkg, null))
         }

@@ -40,10 +40,10 @@ internal fun createSettingsHomePage(activity: MainUiHost, animateChildren: Boole
                     "$sources · $save"
                 }
             },
-            iconRes = R.drawable.ic_air_music_note
+            iconRes = R.drawable.ic_air_music_note,
         ) {
             uiActions.openSettingsSubPage(SettingsSubPage.LYRICS)
-        }.apply { transitionName = SettingsSubPage.LYRICS.name }
+        }.apply { transitionName = SettingsSubPage.LYRICS.name },
     )
 
     categories.addView(
@@ -51,10 +51,10 @@ internal fun createSettingsHomePage(activity: MainUiHost, animateChildren: Boole
             title = getString(R.string.ui_system),
             subtitle = getString(R.string.ui_overlay_and_notification_permissions),
             status = permissionSummary(),
-            iconRes = R.drawable.ic_air_shield
+            iconRes = R.drawable.ic_air_shield,
         ) {
             uiActions.openSettingsSubPage(SettingsSubPage.SYSTEM)
-        }.apply { transitionName = SettingsSubPage.SYSTEM.name }
+        }.apply { transitionName = SettingsSubPage.SYSTEM.name },
     )
 
     categories.addLeading(aboutSettingsCard())
@@ -69,7 +69,7 @@ private fun MainUiHost.aboutSettingsCard(): View {
         title = getString(R.string.ui_about),
         subtitle = getString(R.string.ui_version_project_link_and_changelog),
         status = "AirLyrics ${getAppVersionName()}",
-        iconRes = R.drawable.ic_air_info
+        iconRes = R.drawable.ic_air_info,
     ) { uiActions.openSettingsSubPage(SettingsSubPage.ABOUT) }
     card.transitionName = SettingsSubPage.ABOUT.name
     val updates = appUpdates ?: return card

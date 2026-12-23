@@ -19,7 +19,7 @@ internal object LyricsSearchCoordinator {
         val song: SongIdentity,
         val token: LyricsLookupCancellationToken,
         val origin: LyricsSearchOrigin,
-        val mode: LyricsSearchMode
+        val mode: LyricsSearchMode,
     ) : AutoCloseable {
         internal var active = true
         internal var cancellation: LyricsLookupCancellationRegistration? = null

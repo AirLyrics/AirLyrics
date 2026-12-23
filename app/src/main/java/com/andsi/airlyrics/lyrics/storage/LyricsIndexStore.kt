@@ -82,27 +82,29 @@ internal object LyricsIndexStore {
     fun write(context: Context, entries: List<LyricsIndexEntry>): Boolean {
         val array = JSONArray()
         entries.sortedByDescending { it.updatedAt }.forEach { entry ->
-            array.put(JSONObject().apply {
-                put("key", entry.key)
-                put("title", entry.title)
-                put("artist", entry.artist)
-                put("album", entry.album)
-                put("durationMs", entry.durationMs)
-                put("file", entry.lyricsTextFile)
-                if (entry.isUntimed) put("plainType", "text")
-                entry.untimedTranslation?.let { put("untimedTranslation", it) }
-                entry.unisonOrigin?.let { put("unison", it.toJson()) }
-                entry.wordByWordUnisonOrigin?.let { put("wordByWordUnison", it.toJson()) }
-                put(WORD_BY_WORD_FILE_JSON_FIELD, entry.wordByWordFile)
-                put("source", entry.provenance)
-                put("provider", entry.providerId)
-                put(WORD_BY_WORD_PROVIDER_JSON_FIELD, entry.wordByWordProviderId)
-                put("createdAt", entry.createdAt)
-                put("updatedAt", entry.updatedAt)
-                if (entry.matchedTitle.isNotBlank()) put("matchedTitle", entry.matchedTitle)
-                if (entry.matchedArtist.isNotBlank()) put("matchedArtist", entry.matchedArtist)
-                if (entry.matchedDurationMs > 0L) put("matchedDurationMs", entry.matchedDurationMs)
-            })
+            array.put(
+                JSONObject().apply {
+                    put("key", entry.key)
+                    put("title", entry.title)
+                    put("artist", entry.artist)
+                    put("album", entry.album)
+                    put("durationMs", entry.durationMs)
+                    put("file", entry.lyricsTextFile)
+                    if (entry.isUntimed) put("plainType", "text")
+                    entry.untimedTranslation?.let { put("untimedTranslation", it) }
+                    entry.unisonOrigin?.let { put("unison", it.toJson()) }
+                    entry.wordByWordUnisonOrigin?.let { put("wordByWordUnison", it.toJson()) }
+                    put(WORD_BY_WORD_FILE_JSON_FIELD, entry.wordByWordFile)
+                    put("source", entry.provenance)
+                    put("provider", entry.providerId)
+                    put(WORD_BY_WORD_PROVIDER_JSON_FIELD, entry.wordByWordProviderId)
+                    put("createdAt", entry.createdAt)
+                    put("updatedAt", entry.updatedAt)
+                    if (entry.matchedTitle.isNotBlank()) put("matchedTitle", entry.matchedTitle)
+                    if (entry.matchedArtist.isNotBlank()) put("matchedArtist", entry.matchedArtist)
+                    if (entry.matchedDurationMs > 0L) put("matchedDurationMs", entry.matchedDurationMs)
+                },
+            )
         }
 
         val text = array.toString(2)
@@ -191,7 +193,7 @@ internal interface LyricsIndexIo {
         context: Context,
         title: String,
         artist: String,
-        durationMs: Long
+        durationMs: Long,
     ): LyricsIndexEntry?
     fun write(context: Context, entries: List<LyricsIndexEntry>): Boolean
     fun captureRaw(context: Context): LyricsIndexStore.RawSnapshot
@@ -207,7 +209,7 @@ internal object AndroidLyricsIndexIo : LyricsIndexIo {
         context: Context,
         title: String,
         artist: String,
-        durationMs: Long
+        durationMs: Long,
     ): LyricsIndexEntry? {
         return LyricsIndexStore.find(context, title, artist, durationMs)
     }
@@ -222,7 +224,7 @@ internal object AndroidLyricsIndexIo : LyricsIndexIo {
 
     override fun restoreRaw(
         context: Context,
-        snapshot: LyricsIndexStore.RawSnapshot
+        snapshot: LyricsIndexStore.RawSnapshot,
     ): Boolean {
         return LyricsIndexStore.restoreRaw(context, snapshot)
     }

@@ -26,7 +26,7 @@ internal data class FloatingFocusBubbleHandle(
     val animateUndo: () -> Unit,
     val finishUndoAnimation: () -> Unit,
     val updateNavigation: (String?, (() -> Unit)?) -> Unit = { _, _ -> },
-    val updateHeaderAction: (View?, Boolean) -> Unit = { _, _ -> }
+    val updateHeaderAction: (View?, Boolean) -> Unit = { _, _ -> },
 )
 
 internal data class FloatingPreviewHighlightProgress(
@@ -34,7 +34,7 @@ internal data class FloatingPreviewHighlightProgress(
     val activeStart: Int,
     val activeEnd: Int,
     val activeFraction: Float,
-    val hasActiveCharacter: Boolean
+    val hasActiveCharacter: Boolean,
 )
 
 internal interface FloatingPreviewPlayback {
@@ -55,7 +55,7 @@ internal interface FloatingUiHost {
         onClose: () -> Unit,
         onUndo: (() -> Unit)? = null,
         onInteraction: (() -> Unit)? = null,
-        content: LinearLayout.() -> Unit
+        content: LinearLayout.() -> Unit,
     ): FloatingFocusBubbleHandle
 
     fun floatingStyle(): FloatingLyricsStyle
@@ -83,7 +83,7 @@ internal interface FloatingUiHost {
     fun createFloatingPreviewPlayback(
         text: CharSequence,
         style: FloatingLyricsStyle,
-        onPlaybackChanged: () -> Unit
+        onPlaybackChanged: () -> Unit,
     ): FloatingPreviewPlayback
     fun hasAnimatedFloatingPreviewHighlight(view: TextView): Boolean
     fun animateFloatingPreviewText(view: TextView, durationMs: Long)
@@ -97,7 +97,7 @@ internal interface FloatingUiHost {
     )
     fun applyAnimatedFloatingPreviewLine(
         text: android.text.SpannableStringBuilder,
-        start: Int, end: Int, lineOffset: Int, partIndex: Int, color: Int, animated: Boolean = true
+        start: Int, end: Int, lineOffset: Int, partIndex: Int, color: Int, animated: Boolean = true,
     )
     fun updateFloatingPreviewPlayback(view: TextView, positionMs: Long)
     fun TextView.applyFloatingPreviewStyle(style: FloatingLyricsStyle)

@@ -89,7 +89,7 @@ internal sealed class FloatingServiceCommand {
                 ACTION_REFRESH_TEXT -> RefreshText
                 ACTION_RELOAD_LYRICS -> ReloadLyrics
                 ACTION_APPLY_LYRICS_OFFSET -> ApplyLyricsOffset(
-                    intent.getLongExtra(EXTRA_LYRICS_OFFSET_MS, 0L)
+                    intent.getLongExtra(EXTRA_LYRICS_OFFSET_MS, 0L),
                 )
                 ACTION_SELECT_MEDIA_SOURCE -> SyncMediaSource
                 else -> null

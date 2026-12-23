@@ -19,7 +19,7 @@ internal sealed interface MediaArtwork {
 
 /** MediaSession may parcel the same image into a new Bitmap on every read. */
 internal fun Bitmap.mediaArtworkRefreshKey(contentKey: String = ""): String {
-    val size = "${width}x${height}"
+    val size = "${width}x$height"
     if (config == Bitmap.Config.HARDWARE) return "bitmap:hardware:$size:$contentKey"
 
     var hash = -3750763034362895579L

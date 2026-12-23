@@ -21,7 +21,7 @@ data class NeteaseLyricsResult(
     val album: String,
     val durationMs: Long,
     val lrc: String,
-    val translatedLrc: String?
+    val translatedLrc: String?,
 )
 
 internal class NeteasePlaybackProvider(
@@ -63,7 +63,7 @@ object NeteaseLyricsProvider : LyricsProvider by NeteasePlaybackProvider() {
         artist: String,
         album: String = "",
         durationMs: Long,
-        cancellationToken: LyricsLookupCancellationToken? = null
+        cancellationToken: LyricsLookupCancellationToken? = null,
     ): Result<NeteaseLyricsResult?> {
         return runCatching {
             cancellationToken?.throwIfCancellationRequested()
@@ -76,14 +76,14 @@ object NeteaseLyricsProvider : LyricsProvider by NeteasePlaybackProvider() {
                 )
             }
             val jsonText = withNativeLyricsCancellation(
-                token = cancellationToken
+                token = cancellationToken,
             ) { lookupId ->
                 NeteaseLyricsNative.fetchBestLyricsJson(
                     title = title,
                     artist = artist,
                     album = album,
                     durationMs = durationMs,
-                    lookupId = lookupId
+                    lookupId = lookupId,
                 )
             }
             cancellationToken?.throwIfCancellationRequested()
@@ -96,7 +96,7 @@ object NeteaseLyricsProvider : LyricsProvider by NeteasePlaybackProvider() {
             )
         }.recoverNativeLoadFailure(
             providerId = id,
-            providerName = name
+            providerName = name,
         )
     }
 

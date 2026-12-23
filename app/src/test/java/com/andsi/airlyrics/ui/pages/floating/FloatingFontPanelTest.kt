@@ -75,8 +75,10 @@ class FloatingFontPanelTest {
     private var originalDurationScale = 1f
 
     @Before fun setup() {
-        listOf("floating_lyrics_style", "floating_lyrics_font", "floating_quick_control",
-            "app_theme", "airlyrics_language_settings").forEach {
+        listOf(
+            "floating_lyrics_style", "floating_lyrics_font", "floating_quick_control",
+            "app_theme", "airlyrics_language_settings",
+        ).forEach {
             app.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit()
         }
         File(app.filesDir, "floating_fonts").deleteRecursively()
@@ -205,7 +207,7 @@ class FloatingFontPanelTest {
             val manager = control("floating.font.manager")
             val source = fontCollectionFixture(
                 activity, File(activity.cacheDir, "Imported typefaces.ttc"),
-                R.font.font_preview_swei_gothic_sc, R.font.font_preview_wenkai, version = 1
+                R.font.font_preview_swei_gothic_sc, R.font.font_preview_wenkai, version = 1,
             )
             assertTrue(control("floating.font.import").performClick())
             scheduler.runCurrent()
@@ -233,7 +235,7 @@ class FloatingFontPanelTest {
                 val f = fixture(locale, width, if (narrow) 2f else 1f, dark = narrow)
                 val source = fontCollectionFixture(
                     f.host, File(f.host.cacheDir, "我的圆体与手写字型 Mixed typefaces.ttc"),
-                    R.font.font_preview_swei_gothic_sc, R.font.font_preview_wenkai, version = 1
+                    R.font.font_preview_swei_gothic_sc, R.font.font_preview_wenkai, version = 1,
                 )
                 f.click("floating.font.import")
                 val activity = shadowOf(f.controller.get())
@@ -262,7 +264,7 @@ class FloatingFontPanelTest {
                 for ((language, expected) in listOf(
                     "ja" to "これは歌詞プレビューの一行です",
                     "zh" to "这是一行歌词预览",
-                    "en" to "This is a lyric preview"
+                    "en" to "This is a lyric preview",
                 )) {
                     f.click("floating.font.language.$language")
                     assertEquals(expected, f.text("floating.font.sample"))
@@ -276,8 +278,10 @@ class FloatingFontPanelTest {
                 assertEquals(handwriting.id, f.host.floatingStyle().fontId)
                 assertTrue(f.tag(collectionRow).isSelected)
                 assertNull(f.find(handwritingRow))
-                assertEquals(f.host.localizedFloatingFontSize(source.length()),
-                    f.text("floating.font.size.${collection.id}"))
+                assertEquals(
+                    f.host.localizedFloatingFontSize(source.length()),
+                    f.text("floating.font.size.${collection.id}"),
+                )
                 all(f.bubble).filterIsInstance<ScrollView>().single().fullScroll(View.FOCUS_DOWN)
                 f.settle()
                 capture(f, "ttc-$locale-list")
@@ -304,8 +308,10 @@ class FloatingFontPanelTest {
                     assertEquals(collection, FloatingLyricsFontStore.collections(f.host).single())
                     f.click(roundedRow)
                     f.back()
-                    assertEquals(f.host.getString(R.string.ui_delete_font_collection),
-                        f.tag("floating.font.delete").contentDescription)
+                    assertEquals(
+                        f.host.getString(R.string.ui_delete_font_collection),
+                        f.tag("floating.font.delete").contentDescription,
+                    )
                     confirmDelete(f)
                 }
                 await { f.find("floating.font.row.system_default") != null && f.find(collectionRow) == null }
@@ -318,9 +324,11 @@ class FloatingFontPanelTest {
 
     @Test fun deletingDownloadedFontReturnsItsDetailToDownloadAndApply() = runTest(mainDispatcherRule.dispatcher) {
         val f = fixture()
-        assertTrue(FloatingLyricsFontStore.installDownloadedFont(
-            f.host, "swei_gothic_sc", fontFixture(f, "Downloaded.ttf", R.font.font_preview_swei_gothic_sc)
-        ))
+        assertTrue(
+            FloatingLyricsFontStore.installDownloadedFont(
+                f.host, "swei_gothic_sc", fontFixture(f, "Downloaded.ttf", R.font.font_preview_swei_gothic_sc),
+            ),
+        )
         f.settle()
         f.click("floating.font.row.swei_gothic_sc")
         f.click("floating.font.apply")
@@ -406,9 +414,11 @@ class FloatingFontPanelTest {
         scheduler.runCurrent()
         assertTrue(f.tag("floating.font.apply").isEnabled)
         assertEquals(f.host.getString(R.string.ui_font_download_apply), f.text("floating.font.apply"))
-        assertTrue(all(f.manager).filterIsInstance<TextView>().any {
-            it.visibility == View.VISIBLE && it.text == f.host.getString(R.string.ui_font_download_failed)
-        })
+        assertTrue(
+            all(f.manager).filterIsInstance<TextView>().any {
+                it.visibility == View.VISIBLE && it.text == f.host.getString(R.string.ui_font_download_failed)
+            },
+        )
         assertTrue(operations.selections.isEmpty())
         f.click("floating.font.apply")
         scheduler.runCurrent()
@@ -429,7 +439,7 @@ class FloatingFontPanelTest {
                 f.click("floating.font.row.swei_gothic_sc")
                 f.click("floating.font.apply")
                 operations.requests.single().result.completeExceptionally(
-                    FloatingFontNetworkException(SocketTimeoutException())
+                    FloatingFontNetworkException(SocketTimeoutException()),
                 )
                 f.settle()
 
@@ -449,13 +459,15 @@ class FloatingFontPanelTest {
 
     @Test fun fullFileSizesAndImportedNamesRemainReadableAcrossWidthsAndFontScales() =
         runTest(mainDispatcherRule.dispatcher) {
-            data class Case(val locale: String, val width: Int, val scale: Float,
-                val dark: Boolean, val name: String)
+            data class Case(
+                val locale: String, val width: Int, val scale: Float,
+                val dark: Boolean, val name: String,
+            )
             val cases = listOf(
-                Case("en-rUS", 360, 1f, false, "en-normal-imports"),
-                Case("en-rUS", 320, 2f, false, "en-narrow-imports"),
-                Case("zh-rCN", 360, 1f, true, "zh-normal-imports"),
-                Case("zh-rTW", 320, 2f, true, "zh-narrow-imports")
+                Case("en-rUS", 360, 1f, dark = false, "en-normal-imports"),
+                Case("en-rUS", 320, 2f, dark = false, "en-narrow-imports"),
+                Case("zh-rCN", 360, 1f, dark = true, "zh-normal-imports"),
+                Case("zh-rTW", 320, 2f, dark = true, "zh-narrow-imports"),
             )
             for ((locale, width, scale, dark, name) in cases) {
                 val f = fixture(locale, width, scale, dark)
@@ -555,16 +567,18 @@ class FloatingFontPanelTest {
 
     @Test fun nativeScreensShowListAndThreeSpecimenLanguagesAcrossWidthsLocalesAndThemes() =
         runTest(mainDispatcherRule.dispatcher) {
-            data class Case(val locale: String, val width: Int, val scale: Float,
+            data class Case(
+                val locale: String, val width: Int, val scale: Float,
                 val dark: Boolean, val language: String, val name: String,
-                val fontId: String = "swei_gothic_sc")
+                val fontId: String = "swei_gothic_sc",
+            )
             val cases = listOf(
-                Case("en-rUS", 360, 1f, true, "ja", "en-dark-wenkai-ja", "wenkai"),
-                Case("en-rUS", 360, 1f, false, "ja", "en-light-normal-ja"),
-                Case("en-rUS", 360, 1f, false, "en", "en-light-normal-en"),
-                Case("en-rUS", 320, 2f, false, "en", "en-light-narrow-en"),
-                Case("zh-rCN", 360, 1f, true, "zh", "zh-cn-dark-normal-zh"),
-                Case("zh-rTW", 320, 2f, true, "ja", "zh-tw-dark-narrow-ja")
+                Case("en-rUS", 360, 1f, dark = true, "ja", "en-dark-wenkai-ja", "wenkai"),
+                Case("en-rUS", 360, 1f, dark = false, "ja", "en-light-normal-ja"),
+                Case("en-rUS", 360, 1f, dark = false, "en", "en-light-normal-en"),
+                Case("en-rUS", 320, 2f, dark = false, "en", "en-light-narrow-en"),
+                Case("zh-rCN", 360, 1f, dark = true, "zh", "zh-cn-dark-normal-zh"),
+                Case("zh-rTW", 320, 2f, dark = true, "ja", "zh-tw-dark-narrow-ja"),
             )
             for ((locale, width, scale, dark, language, name, fontId) in cases) {
                 val f = fixture(locale, width, scale, dark)
@@ -577,8 +591,10 @@ class FloatingFontPanelTest {
                     capture(f, "$name-confirm")
                     f.back()
                     f.click("floating.font.row.serif")
-                    assertEquals(f.host.getString(R.string.ui_delete),
-                        f.tag("floating.font.delete").contentDescription)
+                    assertEquals(
+                        f.host.getString(R.string.ui_delete),
+                        f.tag("floating.font.delete").contentDescription,
+                    )
                     f.back()
                 }
                 f.click("floating.font.row.$fontId")
@@ -606,7 +622,7 @@ class FloatingFontPanelTest {
         val host: MainUiHost,
         val scope: FloatingPageScope,
         val page: View,
-        val width: Int
+        val width: Int,
     ) {
         val bubble get() = requireNotNull(scope.activeBubble)
         val manager get() = all(bubble).filterIsInstance<FloatingFontPanelContent>().single()
@@ -642,21 +658,29 @@ class FloatingFontPanelTest {
             val previous = manager
             val parent = previous.parent as LinearLayout
             parent.removeView(previous)
-            parent.addView(FloatingFontPanelContent(host, requireNotNull(scope.activePanelNavigation),
-                onChanged = {}, operations = operations))
+            parent.addView(
+                FloatingFontPanelContent(
+                    host, requireNotNull(scope.activePanelNavigation),
+                    onChanged = {}, operations = operations,
+                ),
+            )
             settle()
         }
     }
 
-    private fun fixture(locale: String = "en-rUS", width: Int = 360, scale: Float = 1f,
-        dark: Boolean = false): Fixture {
+    private fun fixture(
+        locale: String = "en-rUS", width: Int = 360, scale: Float = 1f,
+        dark: Boolean = false,
+    ): Fixture {
         RuntimeEnvironment.setQualifiers("$locale-w${width}dp-h740dp-mdpi")
         RuntimeEnvironment.setFontScale(scale)
-        LanguageSettingsStore.setMode(app, when (locale) {
-            "zh-rCN" -> LanguageSettingsStore.MODE_ZH_CN
-            "zh-rTW" -> LanguageSettingsStore.MODE_ZH_TW
-            else -> LanguageSettingsStore.MODE_EN
-        })
+        LanguageSettingsStore.setMode(
+            app, when (locale) {
+                "zh-rCN" -> LanguageSettingsStore.MODE_ZH_CN
+                "zh-rTW" -> LanguageSettingsStore.MODE_ZH_TW
+                else -> LanguageSettingsStore.MODE_EN
+            },
+        )
         ThemeSettingsStore.setDark(app, dark)
         ThemeSettingsStore.setAccent(app, ThemeAccent.ORANGE)
         ThemeSettingsStore.setButtonStyle(app, ButtonStyle.SOLID)
@@ -714,12 +738,16 @@ class FloatingFontPanelTest {
         assertTrue(f.bubble.width <= f.width)
         for (view in all(f.bubble).filterIsInstance<TextView>().filter { it.isShown && it.width > 0 }) {
             val text = view.layout ?: continue
-            assertTrue("Text was ellipsized: ${view.text}",
-                (0 until text.lineCount).all { text.getEllipsisCount(it) == 0 })
-            assertTrue("Text overflows its bounds: ${view.text}",
+            assertTrue(
+                "Text was ellipsized: ${view.text}",
+                (0 until text.lineCount).all { text.getEllipsisCount(it) == 0 },
+            )
+            assertTrue(
+                "Text overflows its bounds: ${view.text}",
                 (0 until text.lineCount).all {
                     text.getLineMax(it) <= view.width - view.compoundPaddingLeft - view.compoundPaddingRight + 1
-                })
+                },
+            )
         }
         for (view in all(f.bubble).filter { it.isShown && it.isClickable &&
             it.getTag(R.id.interaction_anchor)?.toString()?.startsWith("floating.font.") == true }) {
@@ -740,8 +768,10 @@ class FloatingFontPanelTest {
 
     private fun layout(view: View, width: Int) {
         all(view).forEach { it.layoutDirection = View.LAYOUT_DIRECTION_LTR }
-        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(740, View.MeasureSpec.EXACTLY))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(740, View.MeasureSpec.EXACTLY),
+        )
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
         view.viewTreeObserver.dispatchOnPreDraw()
     }
@@ -750,8 +780,10 @@ class FloatingFontPanelTest {
         if (view is ViewGroup) (0 until view.childCount).flatMap { all(view.getChildAt(it)) } else emptyList()
 
     private fun setDurationScale(value: Float) {
-        ReflectionHelpers.callStaticMethod<Any?>(ValueAnimator::class.java, "setDurationScale",
-            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, value))
+        ReflectionHelpers.callStaticMethod<Any?>(
+            ValueAnimator::class.java, "setDurationScale",
+            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, value),
+        )
     }
 
     private class FakeOperations(private val ignoreCancellation: Boolean = false) : FontPanelOperations {
@@ -762,8 +794,8 @@ class FloatingFontPanelTest {
         private var available = false
 
         override fun fonts() = listOf(
-            FloatingFont("system_default", FloatingLyricsFontFamily.SYSTEM_DEFAULT, null, FloatingFontSource.SYSTEM, true),
-            FloatingFont("swei_gothic_sc", FloatingLyricsFontFamily.ROUNDED, null, FloatingFontSource.DOWNLOAD, available)
+            FloatingFont("system_default", FloatingLyricsFontFamily.SYSTEM_DEFAULT, null, FloatingFontSource.SYSTEM, available = true),
+            FloatingFont("swei_gothic_sc", FloatingLyricsFontFamily.ROUNDED, null, FloatingFontSource.DOWNLOAD, available),
         )
         override fun selectedId() = selected
         override fun previewTypeface(id: String): Typeface = Typeface.DEFAULT

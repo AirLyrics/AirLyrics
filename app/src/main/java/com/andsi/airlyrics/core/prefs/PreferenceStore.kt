@@ -10,7 +10,7 @@ internal fun prefs(context: Context, name: String): PreferenceStore {
 
 internal class PreferenceStore internal constructor(
     context: Context,
-    name: String
+    name: String,
 ) {
     private val preferences: SharedPreferences =
         (context.applicationContext ?: context).getSharedPreferences(name, Context.MODE_PRIVATE)

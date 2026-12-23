@@ -21,17 +21,17 @@ class ChineseTextTest {
         '賴' to '赖',
         '礙' to '碍',
         '見' to '见',
-        '覺' to '觉'
+        '覺' to '觉',
     )
     private val variants = mapOf('著' to '着')
     private val variantPhrases = mapOf(
         "著名" to "著名",
-        "著作" to "著作"
+        "著作" to "著作",
     )
     private val phrases = mapOf(
         "乾隆" to "乾隆",
         "瞭解" to "了解",
-        "藉口" to "借口"
+        "藉口" to "借口",
     )
 
     private fun install() = ChineseText.installTableForTest(chars, variants, variantPhrases, phrases)
@@ -61,7 +61,7 @@ class ChineseTextTest {
         install()
         assertEquals(
             "姑苏盛产的丝绣盖着我消瘦",
-            ChineseText.toSimplified("姑蘇盛產的絲繡蓋著我消瘦")
+            ChineseText.toSimplified("姑蘇盛產的絲繡蓋著我消瘦"),
         )
     }
 
@@ -90,7 +90,7 @@ class ChineseTextTest {
     fun scriptConversion_rejectsVariantsWithoutDictionarySupport() {
         install()
         assertFalse(
-            ChineseText.isScriptConversion("但缺乏你我又擁有甚麼", "但缺乏你我又拥有什么")
+            ChineseText.isScriptConversion("但缺乏你我又擁有甚麼", "但缺乏你我又拥有什么"),
         )
     }
 
@@ -129,8 +129,8 @@ class ChineseTextTest {
         assertTrue(
             ChineseText.isScriptConversion(
                 "看不見妳的笑 我怎麼睡得著著)",
-                "看不见你的笑 我怎么睡得着（睡得着）"
-            )
+                "看不见你的笑 我怎么睡得着（睡得着）",
+            ),
         )
     }
 
@@ -141,8 +141,8 @@ class ChineseTextTest {
         assertTrue(
             ChineseText.isScriptConversion(
                 "妳說依賴是我們的阻礙的阻礙)",
-                "你说依赖是我们的阻碍"
-            )
+                "你说依赖是我们的阻碍",
+            ),
         )
     }
 
@@ -153,7 +153,7 @@ class ChineseTextTest {
         assertTrue(ChineseText.isScriptConversion("蘇產繡蓋著蓋著)", "苏产绣盖着（盖着）"))
         assertEquals(
             ChineseText.normalizedForm("蓋著)"),
-            ChineseText.normalizedForm("盖着")
+            ChineseText.normalizedForm("盖着"),
         )
     }
 
@@ -161,7 +161,7 @@ class ChineseTextTest {
     fun stripPerformanceRepeat_handlesAnUnbalancedEchoBracket() {
         assertEquals(
             "妳說依賴是我們的阻礙",
-            ChineseText.stripPerformanceRepeat("妳說依賴是我們的阻礙的阻礙)")
+            ChineseText.stripPerformanceRepeat("妳說依賴是我們的阻礙的阻礙)"),
         )
     }
 

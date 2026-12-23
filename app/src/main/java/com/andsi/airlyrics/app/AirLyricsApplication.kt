@@ -12,7 +12,7 @@ internal class AirLyricsApplication : Application(), AppearancePreferencesProvid
     override fun appearancePreferences(context: Context) = AppearancePreferences(
         isDark = ThemeSettingsStore.isDark(context),
         accent = ThemeSettingsStore.getAccent(context),
-        buttonStyle = ThemeSettingsStore.getButtonStyle(context)
+        buttonStyle = ThemeSettingsStore.getButtonStyle(context),
     )
 
     override fun onCreate() {

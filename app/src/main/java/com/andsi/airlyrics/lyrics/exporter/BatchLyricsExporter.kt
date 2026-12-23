@@ -45,7 +45,8 @@ internal object BatchLyricsExporter {
                                 else LyricsStorage.LocalLyricsEditTarget.PLAIN
                             val raw = requireNotNull(LyricsStorage.readLocalLyricsItemText(context, item, target))
                             val content = if (item.isUntimed) com.andsi.airlyrics.lyrics.UntimedLyrics(
-                                raw, LyricsStorage.untimedTranslation(context, item)).readableText else raw
+                                raw, LyricsStorage.untimedTranslation(context, item),
+                            ).readableText else raw
                             requireNotNull(content.takeIf { it.isNotBlank() })
                         }
                     }.getOrElse {

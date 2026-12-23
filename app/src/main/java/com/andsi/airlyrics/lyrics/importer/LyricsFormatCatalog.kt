@@ -9,7 +9,7 @@ internal object LyricsFormatCatalog {
         val format: LyricsDocumentFormat,
         val extensions: Set<String>,
         val mimeTypes: Set<String>,
-        val matchesContent: (String) -> Boolean
+        val matchesContent: (String) -> Boolean,
     )
 
     private val definitions = listOf(
@@ -17,7 +17,7 @@ internal object LyricsFormatCatalog {
             format = LyricsDocumentFormat.TTML,
             extensions = setOf("ttml"),
             mimeTypes = setOf("application/ttml+xml"),
-            matchesContent = { content -> ttmlRootRegex.containsMatchIn(content) }
+            matchesContent = { content -> ttmlRootRegex.containsMatchIn(content) },
         ),
         FormatDefinition(
             format = LyricsDocumentFormat.LRC,
@@ -25,16 +25,16 @@ internal object LyricsFormatCatalog {
             mimeTypes = setOf(
                 "application/x-lrc",
                 "application/lrc",
-                "text/lrc"
+                "text/lrc",
             ),
-            matchesContent = { content -> lrcTimedLineRegex.containsMatchIn(content) }
+            matchesContent = { content -> lrcTimedLineRegex.containsMatchIn(content) },
         ),
         FormatDefinition(
             format = LyricsDocumentFormat.TXT,
             extensions = setOf("txt"),
             mimeTypes = emptySet(),
-            matchesContent = { false }
-        )
+            matchesContent = { false },
+        ),
     )
 
     private val ambiguousLyricsMimeTypes = listOf(
@@ -42,7 +42,7 @@ internal object LyricsFormatCatalog {
         "text/*",
         "application/xml",
         "text/xml",
-        "application/octet-stream"
+        "application/octet-stream",
     )
 
     fun formatFromFileName(fileName: String?): LyricsDocumentFormat? {
@@ -103,11 +103,11 @@ internal object LyricsFormatCatalog {
     }
 
     private val lrcTimedLineRegex = Regex(
-        pattern = """(?m)^[\t \uFEFF]*\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?]"""
+        pattern = """(?m)^[\t \uFEFF]*\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?]""",
     )
 
     private val ttmlRootRegex = Regex(
         pattern = """^(?:[\s\uFEFF]|<\?.*?\?>|<!--.*?-->)*<(?:[A-Za-z_][\w.-]*:)?tt(?:\s|/?>)""",
-        options = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        options = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
     )
 }

@@ -23,7 +23,7 @@ class TtmlParserTest {
                     </div>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(TtmlTimingMode.LINE, document.timingMode)
@@ -48,7 +48,7 @@ class TtmlParserTest {
                     </p>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals("Hello formatted world", document.lines.single().text)
@@ -70,7 +70,7 @@ class TtmlParserTest {
                         </p>
                     </body>
                 </tt>
-                """.trimIndent()
+                """.trimIndent(),
         )
 
         val line = document.lines.single()
@@ -101,16 +101,16 @@ class TtmlParserTest {
                     <p begin="100s" dur="0.1255s">suffix</p>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(
             listOf(3_723_004L, 123_450L, 95_500L, 100_000L),
-            document.lines.map { it.startMs }
+            document.lines.map { it.startMs },
         )
         assertEquals(
             listOf(3_724_504L, 124_500L, 96_000L, 100_126L),
-            document.lines.map { it.endMs }
+            document.lines.map { it.endMs },
         )
     }
 
@@ -144,18 +144,18 @@ class TtmlParserTest {
                     <p begin="12s" end="14s" itunes:key="L2">Second line</p>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(
             listOf("黄金首饰 闪亮耀眼", "Gold jewelry shining bright"),
-            document.lines[0].translations
+            document.lines[0].translations,
         )
         assertEquals(listOf("第二 行"), document.lines[1].translations)
         assertEquals(
             "[00:10.00]第一行 / 黄金首饰 闪亮耀眼 / Gold jewelry shining bright\n" +
                 "[00:12.00]Second line / 第二 行",
-            document.toLineLrc()
+            document.toLineLrc(),
         )
     }
 
@@ -175,7 +175,7 @@ class TtmlParserTest {
                     </p>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         val line = document.lines.single()
@@ -194,7 +194,7 @@ class TtmlParserTest {
                     <p begin="1s" end="3s"><span begin="bad" end="also-bad">line text</span></p>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals("line text", document.lines.single().text)
@@ -211,7 +211,7 @@ class TtmlParserTest {
                     <p begin="1s" end="2s"><span ttm:role="x-bg" begin="1s" end="2s">background only</span></p>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals("", document.toLineLrc())
@@ -228,12 +228,12 @@ class TtmlParserTest {
                     <p begin="2s" end="3s">line timed</p>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(
             "[00:01.00]word timed\n[00:02.00]line timed",
-            document.toLineLrc()
+            document.toLineLrc(),
         )
         assertTrue(document.toParsedWordByWordLyrics().wordByWordLines.isEmpty())
     }
@@ -250,7 +250,7 @@ class TtmlParserTest {
                     <p begin="3s" end="4s"><span ttm:role="x-bg" begin="3s" end="4s">background span</span></p>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals("[00:01.00]main", document.toLineLrc())
@@ -266,7 +266,7 @@ class TtmlParserTest {
                     <p begin="00:75.000" end="00:76.000">bad</p>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         val failure = result as TtmlParseResult.Failure
@@ -284,7 +284,7 @@ class TtmlParserTest {
                     <p begin="1s" end="2s">broken</div>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         val failure = result as TtmlParseResult.Failure
@@ -301,7 +301,7 @@ class TtmlParserTest {
             <tt xmlns="http://www.w3.org/ns/ttml">
                 <body><p begin="1s" end="2s">&secret;</p></body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         val failure = result as TtmlParseResult.Failure
@@ -318,7 +318,7 @@ class TtmlParserTest {
                     <p begin="1s" end="3s">too late</p>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         ) as TtmlParseResult.Failure
         val spanFailure = TtmlParser.parse(
             """
@@ -327,7 +327,7 @@ class TtmlParserTest {
                     <p begin="1s" end="3s"><span begin="0.5s" end="2s">too early</span></p>
                 </body>
             </tt>
-            """.trimIndent()
+            """.trimIndent(),
         ) as TtmlParseResult.Failure
 
         assertEquals(TtmlParseFailureReason.INVALID_TIMING, bodyFailure.reason)
@@ -340,7 +340,7 @@ class TtmlParserTest {
         return when (val result = TtmlParser.parse(ttml)) {
             is TtmlParseResult.Success -> result.document
             is TtmlParseResult.Failure -> error(
-                "Unexpected TTML parse failure at ${result.lineNumber}:${result.columnNumber}: ${result.message}"
+                "Unexpected TTML parse failure at ${result.lineNumber}:${result.columnNumber}: ${result.message}",
             )
         }
     }

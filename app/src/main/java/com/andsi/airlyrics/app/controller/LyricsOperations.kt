@@ -14,12 +14,12 @@ internal interface LyricsOperations {
         uri: Uri,
         target: SongIdentity,
         overwrite: Boolean,
-        importAsWordByWord: Boolean = false
+        importAsWordByWord: Boolean = false,
     ): LyricsImportOutcome
 
     fun deleteLyricsForCurrentMedia(
         media: CurrentMediaInfo,
-        mode: LyricsStorage.DeleteMode
+        mode: LyricsStorage.DeleteMode,
     ): LyricsStorage.DeleteLocalLyricsItemResult
 
     fun deleteAllSavedLyrics(): LyricsStorage.DeleteAllSavedLyricsResult

@@ -46,7 +46,7 @@ internal object WordByWordBulkText {
         val right = previous.indexOf('\n', start).let { if (it == -1) previous.length else it }
         val end = start + removed
         if (end > right) {
-            if (previous.length - removed == text.length) {
+            if ((previous.length - removed) == text.length) {
                 val first = previous.subSequence(0, start).count { it == '\n' }
                 val count = previous.subSequence(start, end).count { it == '\n' }
                 val from = when {
@@ -198,8 +198,10 @@ internal object WordByWordBulkText {
                 val lines = LrcParser.parse(text).filterNot { it.isMetadata || it.text.isBlank() }
                 val rows = lines.mapIndexed { index, line ->
                     val end = lines.getOrNull(index + 1)?.timeMs ?: (line.timeMs + 1)
-                    WordByWordLine(line.timeMs, end.coerceAtLeast(line.timeMs + 1), line.text,
-                        isLineOnly = true, translatedText = line.translation.orEmpty())
+                    WordByWordLine(
+                        line.timeMs, end.coerceAtLeast(line.timeMs + 1), line.text,
+                        isLineOnly = true, translatedText = line.translation.orEmpty(),
+                    )
                 }
                 return Result(EditableWordByWordDocument(rows, text.lines().filter { metadataTag.matches(it.trim()) }))
             }

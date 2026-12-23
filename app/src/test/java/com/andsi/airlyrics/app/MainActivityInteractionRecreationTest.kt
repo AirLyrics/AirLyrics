@@ -132,7 +132,7 @@ class MainActivityInteractionRecreationTest {
         activity.graph.lyricsWorkflow.showImportLyricsDialog(
             SongIdentity("Song", "Artist", "", 0),
             plainImportEnabled = true,
-            wordByWordImportEnabled = true
+            wordByWordImportEnabled = true,
         )
         settle()
         button(latestDialog(), R.string.ui_lyrics_format_guide).performClick(); settle()
@@ -193,10 +193,12 @@ class MainActivityInteractionRecreationTest {
         val restoredScroll = descendants(restored).filterIsInstance<ScrollView>().single()
         assertEquals(offset, offsetWithin(restoredRow, restoredScroll))
         assertNull(activity.graph.uiHost.editorSession.state.value)
-        assertTrue(LyricsStorage.listAllLyrics(activity).all { item ->
-            LyricsStorage.readLocalLyricsItemText(activity, item, LyricsStorage.LocalLyricsEditTarget.PLAIN)
-                ?.contains("original") == true
-        })
+        assertTrue(
+            LyricsStorage.listAllLyrics(activity).all { item ->
+                LyricsStorage.readLocalLyricsItemText(activity, item, LyricsStorage.LocalLyricsEditTarget.PLAIN)
+                    ?.contains("original") == true
+            },
+        )
     }
 
     @Config(qualifiers = "en-rUS-w550dp-h720dp-port-mdpi")
@@ -226,13 +228,15 @@ class MainActivityInteractionRecreationTest {
 
     private fun openLyricsSettingsWithSongs(count: Int): View {
         repeat(count) { index ->
-            assertTrue(seedPlainLyrics(
-                context = context,
-                title = "Song ${index + 1}",
-                artist = "Artist",
-                durationMs = 180_000L,
-                lineLrc = "[00:01.00]original"
-            ))
+            assertTrue(
+                seedPlainLyrics(
+                    context = context,
+                    title = "Song ${index + 1}",
+                    artist = "Artist",
+                    durationMs = 180_000L,
+                    lineLrc = "[00:01.00]original",
+                ),
+            )
         }
         val graph = activity.graph
         val host = graph.uiHost
@@ -274,7 +278,7 @@ class MainActivityInteractionRecreationTest {
                 .filter { it.text.toString() in listOf(
                     activity.getString(R.string.ui_edit_line),
                     activity.getString(R.string.ui_delete),
-                    activity.getString(R.string.ui_add_next_line)
+                    activity.getString(R.string.ui_add_next_line),
                 ) }
             assertEquals(3, actionButtons.size)
             val actions = actionButtons.first().parent as LinearLayout
@@ -386,8 +390,10 @@ class MainActivityInteractionRecreationTest {
 
     @Test fun rgbEditorSurvivesRecreationAndBackReturnsToEachColorPanel() {
         floatingPage()
-        listOf(FloatingPanelId.TEXT_COLOR, FloatingPanelId.HIGHLIGHT_COLOR,
-            FloatingPanelId.BACKGROUND, FloatingPanelId.SHADOW).forEach { id ->
+        listOf(
+            FloatingPanelId.TEXT_COLOR, FloatingPanelId.HIGHLIGHT_COLOR,
+            FloatingPanelId.BACKGROUND, FloatingPanelId.SHADOW,
+        ).forEach { id ->
             descendants(activity.window.decorView).single {
                 it.getTag(R.id.interaction_anchor) == "panel:${id.name}"
             }.performClick()
@@ -398,14 +404,18 @@ class MainActivityInteractionRecreationTest {
             controller.recreate(); settle()
             assertEquals(id, activity.graph.viewModel.interactions.panel)
             assertTrue(action(R.string.ui_back).isShown)
-            assertEquals(3, descendants(activity.window.decorView).filterIsInstance<android.widget.SeekBar>()
-                .count { it.isShown && it.getTag(R.id.interaction_anchor)?.toString()?.startsWith("floating.color.rgb.") == true })
+            assertEquals(
+                3, descendants(activity.window.decorView).filterIsInstance<android.widget.SeekBar>()
+                .count { it.isShown && it.getTag(R.id.interaction_anchor)?.toString()?.startsWith("floating.color.rgb.") == true },
+            )
             activity.onBackPressedDispatcher.onBackPressed()
             settle()
             assertEquals(id, activity.graph.viewModel.interactions.panel)
-            assertTrue(descendants(activity.window.decorView).any {
-                it.getTag(R.id.interaction_anchor) == "floating.color.custom" && it.isShown && it.isClickable
-            })
+            assertTrue(
+                descendants(activity.window.decorView).any {
+                    it.getTag(R.id.interaction_anchor) == "floating.color.custom" && it.isShown && it.isClickable
+                },
+            )
             activity.onBackPressedDispatcher.onBackPressed()
             settle()
             assertNull(activity.graph.viewModel.interactions.panel)
@@ -424,7 +434,8 @@ class MainActivityInteractionRecreationTest {
             nonLocalizedLabel = "Music player"
         }
         shadowOf(context.packageManager).addResolveInfoForIntent(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), info)
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), info,
+        )
         activity.graph.displayScopeWorkflow.showAppPicker()
         await { latestDialogOrNull()?.let { dialog ->
             descendants(dialog.window!!.decorView).filterIsInstance<ListView>().any { it.count > 0 }
@@ -492,7 +503,7 @@ class MainActivityInteractionRecreationTest {
         settle()
     }
     private fun storedLyrics(): String? = LyricsStorage.readLocalLyricsItemText(
-        activity, LyricsStorage.listAllLyrics(activity).single(), LyricsStorage.LocalLyricsEditTarget.PLAIN
+        activity, LyricsStorage.listAllLyrics(activity).single(), LyricsStorage.LocalLyricsEditTarget.PLAIN,
     )
     private fun floatingPage() {
         activity.graph.viewModel.selectPage(Page.FLOATING)

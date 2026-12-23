@@ -53,7 +53,7 @@ class NativeLyricsResultContractTest {
                 fallbackTitle = "Fallback Title",
                 fallbackArtist = "Fallback Artist",
                 fallbackDurationMs = 60_000L,
-            )
+            ),
         )
         val domainResult = requireNotNull(NeteaseLyricsProvider.toProviderResult(nativeResult))
 
@@ -138,10 +138,10 @@ class NativeLyricsResultContractTest {
     fun wordTimingsAndSparseTranslationsSurviveBothProviderBoundaries() {
         val payload = fixtureCase("word_success")
         val musixmatch = MusixmatchLyricsProvider.toProviderResult(
-            MusixmatchLyricsProvider.mapNativeLyricsResultJson(payload, "Song", "Artist", "", 0, "zh")
+            MusixmatchLyricsProvider.mapNativeLyricsResultJson(payload, "Song", "Artist", "", 0, "zh"),
         )
         val lrclib = LrclibLyricsProvider.toProviderResult(
-            LrclibLyricsProvider.mapNativeLyricsResultJson(payload.replace("musixmatch-rust", "lrclib-rust"), "Song", "Artist", "", 0)
+            LrclibLyricsProvider.mapNativeLyricsResultJson(payload.replace("musixmatch-rust", "lrclib-rust"), "Song", "Artist", "", 0),
         )
         for (result in listOf(requireNotNull(musixmatch), requireNotNull(lrclib))) {
             assertEquals(listOf("Go now", "Wait"), result.wordByWordLines.map { it.text })

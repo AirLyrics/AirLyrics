@@ -22,7 +22,7 @@ internal fun MaterialButton.styleAirTextButton() {
 private fun MaterialButton.applyAirButtonColors(style: AirTonalButtonStyle) {
     fun colors(enabled: Int, disabled: Int) = ColorStateList(
         arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-        intArrayOf(disabled, enabled)
+        intArrayOf(disabled, enabled),
     )
     fun subdued(color: Int, alpha: Float) =
         ColorUtils.setAlphaComponent(color, (Color.alpha(color) * alpha).roundToInt())

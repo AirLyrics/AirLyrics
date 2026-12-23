@@ -95,7 +95,7 @@ class SpicyLyricsCacheTest {
         assertEquals("[00:01.001]Edited", restored.lineLrc)
         assertEquals(
             WordByWordSegment("Edited", 1001L, 3789L),
-            restored.wordByWordLines.single().segments.single()
+            restored.wordByWordLines.single().segments.single(),
         )
         assertEquals(original.access, restored.access)
     }
@@ -122,8 +122,8 @@ class SpicyLyricsCacheTest {
             assertEquals(
                 LyricsStorage.ImportLyricsResult.Saved,
                 LyricsStorage.importLyricsTextFromUriWithResult(
-                    context, android.net.Uri.fromFile(imported), "Test", "Artist", 10000
-                )
+                    context, android.net.Uri.fromFile(imported), "Test", "Artist", 10000,
+                ),
             )
             assertEquals(LyricsStorage.PROVENANCE_MANUAL_IMPORT, LyricsStorage.readLyricsTextInfo(context, "Test", "Artist", 10000)!!.provenance)
             assertFalse(LyricsStorage.hasWordByWordLyrics(context, "Test", "Artist", 10000))

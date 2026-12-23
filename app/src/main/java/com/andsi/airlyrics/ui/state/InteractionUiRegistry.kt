@@ -18,7 +18,7 @@ internal class InteractionUiRegistry {
 
     fun register(dialog: Dialog, closeImmediately: () -> Unit) {
         dialog.window?.let { window ->
-            if (window.attributes.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0) {
+            if ((window.attributes.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0) {
                 window.setDimAmount(maxOf(window.attributes.dimAmount, maxShowingDimAmount()))
             }
         }
@@ -59,8 +59,10 @@ internal class InteractionUiRegistry {
                     if (radius != previousRadius) {
                         previousRadius = radius
                         val blur = radius.toFloat()
-                        page.setRenderEffect(if (radius <= 0) null else
-                            RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP))
+                        page.setRenderEffect(
+                            if (radius <= 0) null else
+                            RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP),
+                        )
                     }
                 }
             }

@@ -49,9 +49,9 @@ internal fun ParsedTtmlDocument.toParsedWordByWordLyrics(): ParsedWordByWordLyri
                         WordByWordSegment(
                             text = segment.text,
                             startMs = segment.startMs,
-                            endMs = segment.endMs
+                            endMs = segment.endMs,
                         )
-                    }
+                    },
                 )
             }
     } else {
@@ -67,7 +67,7 @@ internal fun ParsedTtmlDocument.toParsedWordByWordLyrics(): ParsedWordByWordLyri
     return ParsedWordByWordLyrics(
         wordByWordLines = wordByWordLines,
         lineLrc = toLineLrc(),
-        hasTranslation = hasTranslation
+        hasTranslation = hasTranslation,
     )
 }
 

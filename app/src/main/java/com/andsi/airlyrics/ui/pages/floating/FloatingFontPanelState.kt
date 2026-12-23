@@ -14,7 +14,7 @@ internal class FontDeleteConfirmation {
             armedAt = now
             return Click.ARMED
         }
-        if (now - started < CONFIRM_DELAY_MS) return Click.WAIT
+        if ((now - started) < CONFIRM_DELAY_MS) return Click.WAIT
         cancel()
         return Click.DELETE
     }

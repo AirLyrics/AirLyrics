@@ -18,7 +18,7 @@ internal class AdaptiveLabelValueLayout(
     private val horizontalGapPx: Int,
     private val verticalGapPx: Int,
     private val trailingGapPx: Int,
-    private val trailingAtTop: Boolean = false
+    private val trailingAtTop: Boolean = false,
 ) : ViewGroup(context) {
     internal var isStacked: Boolean = false
         private set
@@ -59,7 +59,7 @@ internal class AdaptiveLabelValueLayout(
             val trailingRowWidth = valueView.measuredWidth + trailingContentWidth()
             val trailingRowHeight = max(
                 valueView.measuredHeight,
-                if (trailingAtTop) 0 else trailingView?.measuredHeight ?: 0
+                if (trailingAtTop) 0 else trailingView?.measuredHeight ?: 0,
             )
             desiredContentWidth = max(labelView.measuredWidth + if (trailingAtTop) trailingContentWidth() else 0, trailingRowWidth).coerceAtMost(availableWidth)
             desiredContentHeight = max(labelView.measuredHeight, if (trailingAtTop) trailingView?.measuredHeight ?: 0 else 0) + verticalGapPx + trailingRowHeight
@@ -68,7 +68,7 @@ internal class AdaptiveLabelValueLayout(
             desiredContentHeight = maxOf(
                 labelView.measuredHeight,
                 valueView.measuredHeight,
-                trailingView?.measuredHeight ?: 0
+                trailingView?.measuredHeight ?: 0,
             )
         }
 
@@ -76,7 +76,7 @@ internal class AdaptiveLabelValueLayout(
         val desiredHeight = (desiredContentHeight + paddingTop + paddingBottom).coerceAtLeast(minimumHeight)
         setMeasuredDimension(
             resolveSizeAndState(desiredWidth, widthMeasureSpec, 0),
-            resolveSizeAndState(desiredHeight, heightMeasureSpec, 0)
+            resolveSizeAndState(desiredHeight, heightMeasureSpec, 0),
         )
     }
 
@@ -119,7 +119,7 @@ internal class AdaptiveLabelValueLayout(
                 labelView,
                 measuredWidth - paddingRight,
                 labelTop,
-                labelView.measuredHeight
+                labelView.measuredHeight,
             )
         } else {
             layoutAtLeft(labelView, paddingLeft, labelTop, labelView.measuredHeight)
@@ -128,7 +128,7 @@ internal class AdaptiveLabelValueLayout(
         val trailingRowTop = labelTop + max(labelView.measuredHeight, if (trailingAtTop) trailingView?.measuredHeight ?: 0 else 0) + verticalGapPx
         val trailingRowHeight = max(
             valueView.measuredHeight,
-            if (trailingAtTop) 0 else trailingView?.measuredHeight ?: 0
+            if (trailingAtTop) 0 else trailingView?.measuredHeight ?: 0,
         )
         if (layoutDirection == LAYOUT_DIRECTION_RTL) {
             trailingView?.let { trailing ->
@@ -149,7 +149,7 @@ internal class AdaptiveLabelValueLayout(
             left,
             childTop,
             left + view.measuredWidth,
-            childTop + view.measuredHeight
+            childTop + view.measuredHeight,
         )
     }
 
@@ -159,7 +159,7 @@ internal class AdaptiveLabelValueLayout(
             right - view.measuredWidth,
             childTop,
             right,
-            childTop + view.measuredHeight
+            childTop + view.measuredHeight,
         )
     }
 
@@ -187,14 +187,14 @@ internal class AdaptiveLabelValueLayout(
     private fun measureWithinWidth(
         view: View,
         availableWidth: Int,
-        parentHeightMeasureSpec: Int
+        parentHeightMeasureSpec: Int,
     ) {
         val params = view.layoutParams
         val width = availableWidth.coerceAtLeast(0)
         val widthSpec = when {
             params.width >= 0 -> MeasureSpec.makeMeasureSpec(
                 params.width.coerceAtMost(width),
-                MeasureSpec.EXACTLY
+                MeasureSpec.EXACTLY,
             )
             params.width == LayoutParams.MATCH_PARENT ->
                 MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
@@ -207,7 +207,7 @@ internal class AdaptiveLabelValueLayout(
         return getChildMeasureSpec(
             parentHeightMeasureSpec,
             paddingTop + paddingBottom,
-            view.layoutParams.height
+            view.layoutParams.height,
         )
     }
 

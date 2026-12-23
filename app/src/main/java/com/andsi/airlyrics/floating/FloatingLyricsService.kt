@@ -43,7 +43,7 @@ open class FloatingLyricsService : Service() {
     private val feedbackDelegate = lazy(LazyThreadSafetyMode.NONE) {
         ToastAirFeedback(
             context = this,
-            canShow = { !AppSettingsStore.areStatusPopupsMuted(this) }
+            canShow = { !AppSettingsStore.areStatusPopupsMuted(this) },
         )
     }
     internal val feedback: AirFeedback by feedbackDelegate
@@ -70,14 +70,14 @@ open class FloatingLyricsService : Service() {
             val style = renderedStyle ?: FloatingLyricsStyleStore.getStyle(this)
             AirColorUtils.multiplyAlpha(
                 style.wordByWordHighlightColor,
-                Color.alpha(style.textColor)
+                Color.alpha(style.textColor),
             )
         },
         noTranslationTextProvider = { getString(R.string.ui_no_translation_for_this_lyric) },
         durationMsProvider = { currentMedia.durationMs },
         glowStyleProvider = { renderedStyle?.glow ?: FloatingLyricsStyleStore.getGlowStyle(this) },
         hideUnsungWordsProvider = { LyricsSettingsStore.hideUnsungWords(this) },
-        interludeSettingsProvider = { LyricsSettingsStore.getInterludeSettings(this) }
+        interludeSettingsProvider = { LyricsSettingsStore.getInterludeSettings(this) },
     )
     internal val syncHandler = Handler(Looper.getMainLooper())
     internal val lyricsLookupRunner: LyricsLookupRunner by lazy(LazyThreadSafetyMode.NONE) {
@@ -91,7 +91,7 @@ open class FloatingLyricsService : Service() {
     internal open fun lookupLyricsForMedia(
         media: CurrentMediaInfo,
         settings: LyricsSettings,
-        cancellationToken: LyricsLookupCancellationToken
+        cancellationToken: LyricsLookupCancellationToken,
     ): Result<LyricsProviderResult?> {
         return LyricsRepository.lookupLyricsForPlayback(
             context = this,
@@ -229,7 +229,7 @@ open class FloatingLyricsService : Service() {
             this,
             languageChangedReceiver,
             LanguageChangedBroadcast.filter(),
-            ContextCompat.RECEIVER_NOT_EXPORTED
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
     }
 
@@ -250,7 +250,7 @@ open class FloatingLyricsService : Service() {
             this,
             mediaReceiver,
             CurrentMediaBroadcast.mediaStatusFilter(),
-            ContextCompat.RECEIVER_NOT_EXPORTED
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
     }
 
@@ -269,7 +269,7 @@ open class FloatingLyricsService : Service() {
             this,
             lyricsChangedReceiver,
             LyricsChangedBroadcast.lyricsChangedFilter(),
-            ContextCompat.RECEIVER_NOT_EXPORTED
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
     }
 
@@ -315,7 +315,7 @@ open class FloatingLyricsService : Service() {
             250L,
             750L,
             2_000L,
-            5_000L
+            5_000L,
         )
     }
 }

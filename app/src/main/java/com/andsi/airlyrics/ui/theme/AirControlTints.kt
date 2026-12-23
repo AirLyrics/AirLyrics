@@ -8,17 +8,17 @@ import com.andsi.airlyrics.ui.model.MainUiHost
 internal fun SwitchCompat.applyAirThemeTint(host: MainUiHost) {
     val states = arrayOf(
         intArrayOf(android.R.attr.state_checked),
-        intArrayOf()
+        intArrayOf(),
     )
     thumbTintList = ColorStateList(
         states,
-        intArrayOf(host.colorAccent, host.colorTextMuted)
+        intArrayOf(host.colorAccent, host.colorTextMuted),
     )
     trackTintList = ColorStateList(
         states,
         intArrayOf(
             AirColorUtils.withAlpha(host.colorAccentLight, 170),
-            AirColorUtils.withAlpha(host.colorStroke, 150)
-        )
+            AirColorUtils.withAlpha(host.colorStroke, 150),
+        ),
     )
 }

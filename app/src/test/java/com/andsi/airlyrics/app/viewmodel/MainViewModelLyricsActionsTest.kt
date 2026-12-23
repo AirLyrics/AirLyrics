@@ -18,12 +18,12 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
     fun currentLyricsDeletion_mapsEveryModeAndEmptyOutcome() =
         runTest(mainDispatcherRule.dispatcher) {
             val cases = listOf(
-                DeleteCase(true, LyricsStorage.DeleteMode.PLAIN, R.string.ui_plain_lrc_removed_for_this_song),
-                DeleteCase(false, LyricsStorage.DeleteMode.PLAIN, R.string.ui_no_plain_lrc_to_remove_for_this_song),
-                DeleteCase(true, LyricsStorage.DeleteMode.WORD_BY_WORD, R.string.ui_word_by_word_lyrics_removed),
-                DeleteCase(false, LyricsStorage.DeleteMode.WORD_BY_WORD, R.string.ui_no_word_by_word_lyrics_to_remove),
-                DeleteCase(true, LyricsStorage.DeleteMode.ALL, R.string.ui_all_local_lyrics_removed),
-                DeleteCase(false, LyricsStorage.DeleteMode.ALL, R.string.ui_no_local_lyrics_to_remove)
+                DeleteCase(deleted = true, LyricsStorage.DeleteMode.PLAIN, R.string.ui_plain_lrc_removed_for_this_song),
+                DeleteCase(deleted = false, LyricsStorage.DeleteMode.PLAIN, R.string.ui_no_plain_lrc_to_remove_for_this_song),
+                DeleteCase(deleted = true, LyricsStorage.DeleteMode.WORD_BY_WORD, R.string.ui_word_by_word_lyrics_removed),
+                DeleteCase(deleted = false, LyricsStorage.DeleteMode.WORD_BY_WORD, R.string.ui_no_word_by_word_lyrics_to_remove),
+                DeleteCase(deleted = true, LyricsStorage.DeleteMode.ALL, R.string.ui_all_local_lyrics_removed),
+                DeleteCase(deleted = false, LyricsStorage.DeleteMode.ALL, R.string.ui_no_local_lyrics_to_remove),
             )
 
             cases.forEach { case ->
@@ -52,7 +52,7 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
                 LyricsStorage.DeleteAllSavedLyricsResult.NOTHING_TO_DELETE to
                     MainUiEffect.ShowMessage(R.string.ui_no_saved_lyrics_to_delete),
                 LyricsStorage.DeleteAllSavedLyricsResult.FAILED to
-                    MainUiEffect.RetryLyricsDeletion(ConfirmationAction.DeleteAll)
+                    MainUiEffect.RetryLyricsDeletion(ConfirmationAction.DeleteAll),
             )
 
             cases.forEach { (outcome, expected) ->
@@ -60,10 +60,12 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
                 val viewModel = viewModel(lyrics = lyrics)
                 val effects = recordEffects(viewModel)
 
-                viewModel.deleteAllSavedLyricsIfUnchanged(android.os.Bundle().apply {
-                    putString("process", LyricsStorage.processGeneration)
-                    putLong("revision", LyricsStorage.currentRevision())
-                })
+                viewModel.deleteAllSavedLyricsIfUnchanged(
+                    android.os.Bundle().apply {
+                        putString("process", LyricsStorage.processGeneration)
+                        putLong("revision", LyricsStorage.currentRevision())
+                    },
+                )
                 advanceUntilIdle()
 
                 assertEquals(listOf(expected), effects)
@@ -87,7 +89,7 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
             assertEquals(0L, viewModel.uiState.value.lyricsDirectoryRevision)
             assertEquals(
                 listOf(MainUiEffect.ShowMessage(R.string.ui_lyrics_folder_write_failed, error = true)),
-                effects
+                effects,
             )
 
             effects.clear()
@@ -98,7 +100,7 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
             assertEquals(0L, viewModel.uiState.value.lyricsDirectoryRevision)
             assertEquals(
                 listOf(MainUiEffect.ShowMessage(R.string.ui_lyrics_migration_needs_empty_folder, error = true)),
-                effects
+                effects,
             )
 
             effects.clear()
@@ -109,7 +111,7 @@ class MainViewModelLyricsActionsTest : MainViewModelTestBase() {
             assertEquals(1L, viewModel.uiState.value.lyricsDirectoryRevision)
             assertEquals(
                 listOf(MainUiEffect.ShowMessage(R.string.ui_lyrics_save_folder_set)),
-                effects
+                effects,
             )
             assertEquals(listOf(uriA, uriB, uriB), lyrics.directoryRequests)
         }

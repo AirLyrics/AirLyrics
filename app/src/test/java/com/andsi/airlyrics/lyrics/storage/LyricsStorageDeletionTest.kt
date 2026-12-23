@@ -22,13 +22,13 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
             title = "Same title",
             artist = "Same artist",
             album = "Selected album",
-            durationMs = 180_000L
+            durationMs = 180_000L,
         )
         val retainedIdentity = SongIdentity(
             title = "Same title",
             artist = "Same artist",
             album = "Retained album",
-            durationMs = 300_000L
+            durationMs = 300_000L,
         )
         val selectedEntry = createIndexedLyricsEntry(selectedIdentity, updatedAt = 2_000L)
         val retainedEntry = createIndexedLyricsEntry(retainedIdentity, updatedAt = 1_000L)
@@ -47,7 +47,7 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
         assertEquals(listOf(retainedEntry.key), LyricsIndexStore.read(context).map { it.key })
         assertEquals(
             listOf(retainedEntry.key),
-            LyricsStorage.listAllLyrics(context).map { it.indexKey }
+            LyricsStorage.listAllLyrics(context).map { it.indexKey },
         )
     }
 
@@ -72,10 +72,14 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
     fun exactDurationWinsOverNearbyVersionsAndAmbiguousDurationsDoNotResolve() {
         val studio = SongIdentity("Same title", "Same artist", durationMs = 180_000L)
         val other = studio.copy(durationMs = 184_000L)
-        assertTrue(LyricsIndexStore.write(context, listOf(
-            createIndexedLyricsEntry(studio, updatedAt = 1_000L),
-            createIndexedLyricsEntry(other, updatedAt = 2_000L),
-        )))
+        assertTrue(
+            LyricsIndexStore.write(
+                context, listOf(
+                    createIndexedLyricsEntry(studio, updatedAt = 1_000L),
+                    createIndexedLyricsEntry(other, updatedAt = 2_000L),
+                ),
+            ),
+        )
 
         assertEquals("[00:01.00]180000", LyricsStorage.readLyricsText(context, studio.title, studio.artist, studio.durationMs))
         for (durationMs in listOf(0L, 182_000L)) {
@@ -93,7 +97,7 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
     fun deleteLocalLyricsItem_deletesOrdinaryRootLrcByExactBaseName() {
         val rootLyrics = File(
             LyricsStoragePaths.fallbackLyricsDir(context),
-            "personal-reference.lrc"
+            "personal-reference.lrc",
         ).apply { writeText("[00:01.00]personal") }
         val item = LyricsStorage.listAllLyrics(context).single()
         assertTrue(item.canDelete)
@@ -114,22 +118,22 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
                 title = "Indexed song",
                 artist = "AirLyrics",
                 durationMs = 240_000L,
-                lineLrc = "[00:01.00]indexed"
-            )
+                lineLrc = "[00:01.00]indexed",
+            ),
         )
         val indexedItem = LyricsStorage.listAllLyrics(context).single()
         val indexedEntry = LyricsIndexStore.read(context).single()
         val rootLyrics = File(
             LyricsStoragePaths.fallbackLyricsDir(context),
-            "personal-reference.lrc"
+            "personal-reference.lrc",
         ).apply { writeText("[00:01.00]personal") }
 
         assertEquals(
             LyricsStorage.DeleteLocalLyricsItemResult.NotFound,
             LyricsStorage.deleteLocalLyricsItem(
                 context,
-                indexedItem.copy(indexKey = "stale-index-key")
-            )
+                indexedItem.copy(indexKey = "stale-index-key"),
+            ),
         )
         assertEquals(
             LyricsStorage.DeleteLocalLyricsItemResult.NotFound,
@@ -138,9 +142,9 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
                 LyricsStorage.LocalLyricsItem(
                     name = "nested/${rootLyrics.name}",
                     modifiedTimeMillis = rootLyrics.lastModified(),
-                    sizeBytes = rootLyrics.length()
-                )
-            )
+                    sizeBytes = rootLyrics.length(),
+                ),
+            ),
         )
 
         assertTrue(LyricsFileStore.managedLyricsExists(context, indexedEntry.lyricsTextFile))
@@ -156,8 +160,8 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
                 title = "Plain song",
                 artist = "AirLyrics",
                 durationMs = 180_000L,
-                lineLrc = "[00:01.00]plain"
-            )
+                lineLrc = "[00:01.00]plain",
+            ),
         )
         assertTrue(
             seedLegacyWordLyrics(
@@ -170,17 +174,17 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
                         startMs = 1_000L,
                         endMs = 2_000L,
                         text = "word",
-                        segments = listOf(WordByWordSegment("word", 1_000L, 2_000L))
-                    )
-                )
-            )
+                        segments = listOf(WordByWordSegment("word", 1_000L, 2_000L)),
+                    ),
+                ),
+            ),
         )
 
         val root = LyricsStoragePaths.fallbackLyricsDir(context)
         val managedDir = LyricsStoragePaths.fallbackManagedLyricsDir(context)
         val legacyLyrics = File(
             root,
-            LyricsFileNaming.legacyPlainFileName("Legacy song", "AirLyrics", 220_000L)
+            LyricsFileNaming.legacyPlainFileName("Legacy song", "AirLyrics", 220_000L),
         ).apply { writeText("[00:01.00]legacy") }
         val orphanManagedLyrics = File(managedDir, "orphan.lrc").apply {
             writeText("[00:01.00]orphan")
@@ -194,27 +198,29 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
 
         assertEquals(
             LyricsStorage.DeleteAllSavedLyricsResult.DELETED,
-            LyricsStorage.deleteAllSavedLyrics(context)
+            LyricsStorage.deleteAllSavedLyrics(context),
         )
 
         assertTrue(LyricsIndexStore.read(context).isEmpty())
         assertFalse(legacyLyrics.exists())
         assertFalse(orphanManagedLyrics.exists())
-        assertFalse(managedDir.listFiles().orEmpty().any { file ->
-            LyricsFileNaming.isLineLrcFile(file.name) ||
-                LyricsFileNaming.isWordByWordLyricsFile(file.name)
-        })
+        assertFalse(
+            managedDir.listFiles().orEmpty().any { file ->
+                LyricsFileNaming.isLineLrcFile(file.name) ||
+                    LyricsFileNaming.isWordByWordLyricsFile(file.name)
+            },
+        )
         assertTrue(unrelatedRootLyrics.exists())
         assertTrue(unrelatedManagedFile.exists())
         assertEquals(
             LyricsStorage.DeleteAllSavedLyricsResult.NOTHING_TO_DELETE,
-            LyricsStorage.deleteAllSavedLyrics(context)
+            LyricsStorage.deleteAllSavedLyrics(context),
         )
     }
 
     private fun createIndexedLyricsEntry(
         identity: SongIdentity,
-        updatedAt: Long
+        updatedAt: Long,
     ): LyricsIndexEntry {
         val lyricsTextFileName = LyricsFileNaming.managedLyricsTextFileName(identity)
         val wordByWordFileName = LyricsFileNaming.managedWordByWordFileName(identity)
@@ -222,15 +228,15 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
             LyricsFileStore.writeManagedLyrics(
                 context,
                 lyricsTextFileName,
-                "[00:01.00]${identity.durationMs}"
-            )
+                "[00:01.00]${identity.durationMs}",
+            ),
         )
         assertTrue(
             LyricsFileStore.writeManagedLyrics(
                 context,
                 wordByWordFileName,
-                "[]"
-            )
+                "[]",
+            ),
         )
         return LyricsIndexEntry(
             key = identity.storageKey(),
@@ -244,7 +250,7 @@ class LyricsStorageDeletionTest : LyricsStorageTestBase() {
             providerId = "plain-provider",
             wordByWordProviderId = "word-provider",
             createdAt = updatedAt,
-            updatedAt = updatedAt
+            updatedAt = updatedAt,
         )
     }
 

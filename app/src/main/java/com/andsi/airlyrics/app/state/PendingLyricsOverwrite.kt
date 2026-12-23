@@ -7,7 +7,7 @@ import com.andsi.airlyrics.core.model.SongIdentity
 internal data class PendingLyricsOverwrite(
     val uri: Uri,
     val target: SongIdentity,
-    val type: LyricsImportType
+    val type: LyricsImportType,
 )
 
 internal fun PendingLyricsOverwrite.toBundle(): Bundle {
@@ -41,9 +41,9 @@ internal fun Bundle.toPendingLyricsOverwrite(): PendingLyricsOverwrite? {
             title = title,
             artist = getString(KEY_ARTIST).orEmpty(),
             album = getString(KEY_ALBUM).orEmpty(),
-            durationMs = getLong(KEY_DURATION_MS, 0L)
+            durationMs = getLong(KEY_DURATION_MS, 0L),
         ),
-        type = type
+        type = type,
     )
 }
 

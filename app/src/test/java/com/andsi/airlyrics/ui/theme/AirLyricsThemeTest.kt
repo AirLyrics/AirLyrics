@@ -33,7 +33,7 @@ class AirLyricsThemeTest {
         ThemeAccent.entries.forEach { accent ->
             assertNotEquals(
                 AirLyricsTheme.palette(isDark = false, accent).accent,
-                AirLyricsTheme.palette(isDark = true, accent).accent
+                AirLyricsTheme.palette(isDark = true, accent).accent,
             )
         }
     }
@@ -58,7 +58,7 @@ class AirLyricsThemeTest {
                 val palette = AirLyricsTheme.palette(isDark, accent)
                 assertTrue(
                     "$accent foreground contrast was below 4.5 in isDark=$isDark",
-                    ColorUtils.calculateContrast(palette.onAccent, palette.accent) >= 4.5
+                    ColorUtils.calculateContrast(palette.onAccent, palette.accent) >= 4.5,
                 )
             }
         }
@@ -71,7 +71,7 @@ class AirLyricsThemeTest {
                 val palette = AirLyricsTheme.palette(isDark, accent)
                 assertTrue(
                     "$accent soft foreground contrast was below 4.5 in isDark=$isDark",
-                    ColorUtils.calculateContrast(palette.onAccent, palette.accentSoft) >= 4.5
+                    ColorUtils.calculateContrast(palette.onAccent, palette.accentSoft) >= 4.5,
                 )
             }
         }

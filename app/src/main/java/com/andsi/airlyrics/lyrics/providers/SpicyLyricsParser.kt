@@ -46,7 +46,7 @@ internal object SpicyLyricsParser {
                 voices.forEachIndexed { voiceIndex, voice ->
                     val start = time(voice, "StartTime")
                     val end = time(voice, "EndTime")
-                    require(end > start && (duration <= 0 || end <= duration + 2000))
+                    require(end > start && (duration <= 0 || end <= (duration + 2000)))
                     val syllables = voice.getJSONArray("Syllables")
                     val segments = mutableListOf<WordByWordSegment>()
                     for (j in 0 until syllables.length()) {
@@ -69,7 +69,7 @@ internal object SpicyLyricsParser {
             } else {
                 val start = time(line, "StartTime")
                 val end = time(line, "EndTime")
-                require(end > start && (duration <= 0 || end <= duration + 2000))
+                require(end > start && (duration <= 0 || end <= (duration + 2000)))
                 line.getString("Text").takeIf { it.isNotBlank() }?.let { plain += start to it }
                 line.optString("TranslatedText").takeIf { it.isNotBlank() }?.let { translated += start to it }
             }
@@ -91,12 +91,16 @@ internal object SpicyLyricsParser {
                 }
             }.distinct()
         } else emptyList()
-        return LyricsProviderResult("spicy", "Spicy Lyrics", lrc(plain),
+        return LyricsProviderResult(
+            "spicy", "Spicy Lyrics", lrc(plain),
             translated.takeIf { it.isNotEmpty() }?.let(::lrc), lines.sortedBy { it.startMs },
             track.optString("title"), track.optString("artist"), track.optString("album"), duration,
             LyricsAccess(fetchedAt, fetchedAt + RETENTION_MS, cacheKey, LyricsAttribution(provider, credits)),
-            untimedLyrics = if (type == "Static") UntimedLyrics(textLines.joinToString("\n"),
-                textTranslations.takeIf { it.any(String::isNotBlank) }?.joinToString("\n")) else null)
+            untimedLyrics = if (type == "Static") UntimedLyrics(
+                textLines.joinToString("\n"),
+                textTranslations.takeIf { it.any(String::isNotBlank) }?.joinToString("\n"),
+            ) else null,
+        )
     }
 
     private fun time(json: JSONObject, key: String): Long {

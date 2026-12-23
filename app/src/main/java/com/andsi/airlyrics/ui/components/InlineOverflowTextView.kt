@@ -21,7 +21,7 @@ internal class InlineOverflowTextView(context: Context) : AppCompatTextView(cont
     internal var onReadingInvalidated: (() -> Unit)? = null
 
     init {
-        setSingleLine(true)
+        isSingleLine = true
         minLines = 1
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         ellipsize = TextUtils.TruncateAt.END
@@ -63,8 +63,10 @@ internal class InlineOverflowTextView(context: Context) : AppCompatTextView(cont
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val metrics = paint.fontMetricsInt
-        val lineHeight = maxOf(metrics.bottom - metrics.top,
-            ceil(textSize * AirUiTokens.Layout.SettingTextLineHeightMultiplier).toInt())
+        val lineHeight = maxOf(
+            metrics.bottom - metrics.top,
+            ceil(textSize * AirUiTokens.Layout.SettingTextLineHeightMultiplier).toInt(),
+        )
         val height = resolveSize(lineHeight + compoundPaddingTop + compoundPaddingBottom, heightMeasureSpec)
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
     }

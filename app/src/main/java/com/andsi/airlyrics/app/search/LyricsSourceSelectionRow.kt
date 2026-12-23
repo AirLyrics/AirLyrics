@@ -37,7 +37,7 @@ internal class LyricsSourceSelectionRow(
     private val palette: AirLyricsPalette,
     title: String,
     private var checked: Boolean,
-    private val onToggle: () -> Unit
+    private val onToggle: () -> Unit,
 ) : LinearLayout(context) {
     private val wash = SelectionWash()
     private var fill = if (checked) 1f else 0f
@@ -67,30 +67,38 @@ internal class LyricsSourceSelectionRow(
         isClickable = true
         isFocusable = true
         background = wash
-        foreground = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.accent, 35)),
-            null, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() })
+        foreground = RippleDrawable(
+            ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.accent, 35)),
+            null, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() },
+        )
         contentDescription = title
-        addView(TextView(context).apply {
-            text = title
-            textSize = 16f
-            setTextColor(palette.textStrong)
-            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LayoutParams(0, -2, 1f))
+        addView(
+            TextView(context).apply {
+                text = title
+                textSize = 16f
+                setTextColor(palette.textStrong)
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LayoutParams(0, -2, 1f),
+        )
         addView(mark, LayoutParams(dp(26), dp(26)).apply { marginStart = dp(12) })
-        ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = "android.widget.CheckBox"
-                info.isCheckable = true
-                info.checked = if (this@LyricsSourceSelectionRow.checked)
-                    AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE else AccessibilityNodeInfoCompat.CHECKED_STATE_FALSE
-            }
-        })
+        ViewCompat.setAccessibilityDelegate(
+            this,
+            object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = "android.widget.CheckBox"
+                    info.isCheckable = true
+                    info.checked = if (this@LyricsSourceSelectionRow.checked)
+                        AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE else AccessibilityNodeInfoCompat.CHECKED_STATE_FALSE
+                }
+            },
+        )
         setOnClickListener {
-            setChecked(!this.checked, true)
+            setChecked(!this.checked, animate = true)
             onToggle()
         }
-        setChecked(checked, false)
+        setChecked(checked, animate = false)
     }
 
     fun setChecked(next: Boolean, animate: Boolean) {
@@ -156,7 +164,7 @@ internal class LyricsSourceSelectionRow(
             canvas.withClip(clip) {
                 paint.color = ColorUtils.blendARGB(palette.surface, palette.accent, 0.14f)
                 paint.alpha = (255 * fill).toInt()
-                drawRect(rect.right - rect.width() * fill, rect.top, rect.right, rect.bottom, paint)
+                drawRect(rect.right - (rect.width() * fill), rect.top, rect.right, rect.bottom, paint)
             }
             paint.alpha = 255
         }

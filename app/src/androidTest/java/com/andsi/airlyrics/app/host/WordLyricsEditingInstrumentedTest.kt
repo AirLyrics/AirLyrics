@@ -81,8 +81,10 @@ class WordLyricsEditingInstrumentedTest {
                         val tabBounds = android.graphics.Rect().also(selected::getBoundsInScreen)
                         val clockBounds = android.graphics.Rect().also(clock::getBoundsInScreen)
                         assertTrue(clockBounds.left >= tabBounds.right)
-                        assertTrue("Clock $clockBounds, tab $tabBounds",
-                            kotlin.math.abs(clockBounds.centerY() - tabBounds.centerY()) <= 1)
+                        assertTrue(
+                            "Clock $clockBounds, tab $tabBounds",
+                            kotlin.math.abs(clockBounds.centerY() - tabBounds.centerY()) <= 1,
+                        )
                     } else if (label == line) {
                         val hide = awaitNode { it.contentDescription == hideTimes }
                         assertTrue(hide.performAction(AccessibilityNodeInfo.ACTION_CLICK))
@@ -311,8 +313,10 @@ class WordLyricsEditingInstrumentedTest {
                 }
                 val saved = LyricsStorage.readWordByWordLyrics(context, song.title, song.artist, song.durationMs)
                 assertEquals(lines.first().segments.first().copy(text = "顺"), saved.first().segments.first())
-                assertEquals(lines.first().segments.filterIndexed { index, _ -> index != 2 }.drop(1),
-                    saved.first().segments.drop(1))
+                assertEquals(
+                    lines.first().segments.filterIndexed { index, _ -> index != 2 }.drop(1),
+                    saved.first().segments.drop(1),
+                )
                 assertEquals(lines.drop(1), saved.drop(1))
             }
         } finally {
@@ -324,8 +328,10 @@ class WordLyricsEditingInstrumentedTest {
     private fun holdClock(clockBounds: android.graphics.Rect, actionName: String, name: String) {
         val down = SystemClock.uptimeMillis()
         fun touch(action: Int) {
-            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
-                clockBounds.exactCenterX(), clockBounds.exactCenterY(), 0)
+            val event = MotionEvent.obtain(
+                down, SystemClock.uptimeMillis(), action,
+                clockBounds.exactCenterX(), clockBounds.exactCenterY(), 0,
+            )
             try {
                 instrumentation.sendPointerSync(event)
             } finally {

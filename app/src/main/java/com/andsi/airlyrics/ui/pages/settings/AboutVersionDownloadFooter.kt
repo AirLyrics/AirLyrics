@@ -53,8 +53,10 @@ internal class AboutVersionDownloadFooter(
         textSize = AirUiTokens.TextSize.Button
         minimumHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
         host.styleAirTonalButton(this, AirTonalButtonTone.PRIMARY)
-        setPaddingRelative(host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.Xl),
-            host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.Xl))
+        setPaddingRelative(
+            host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.Xl),
+            host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.Xl),
+        )
         setOnClickListener {
             if (isEnabled && !showingDownload && !isClosing()) update.onUpdate()
         }
@@ -77,7 +79,7 @@ internal class AboutVersionDownloadFooter(
             GradientDrawable().apply {
                 cornerRadius = host.dp(AirUiTokens.Radius.Pill).toFloat()
                 setColor(Color.WHITE)
-            }
+            },
         )
         gravity = Gravity.END or Gravity.CENTER_VERTICAL
         setPaddingRelative(host.dp(AirUiTokens.Space.Xs), 0, 0, 0)
@@ -107,17 +109,21 @@ internal class AboutVersionDownloadFooter(
         val actions = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.END
-            addView(progressAction, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                progressAction.minHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
-                progressAction.minimumHeight = progressAction.minHeight
-            })
+            addView(
+                progressAction, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                    progressAction.minHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
+                    progressAction.minimumHeight = progressAction.minHeight
+                },
+            )
             addView(percent, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
         addView(bar, LinearLayout.LayoutParams(0, host.dp(60), 1f))
-        addView(actions, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-            marginStart = host.dp(AirUiTokens.Space.Xl)
-            bottomMargin = host.dp(AirUiTokens.Space.Xxl)
-        })
+        addView(
+            actions, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                marginStart = host.dp(AirUiTokens.Space.Xl)
+                bottomMargin = host.dp(AirUiTokens.Space.Xxl)
+            },
+        )
     }
 
     init {
@@ -169,11 +175,13 @@ internal class AboutVersionDownloadFooter(
         progressAction.isFocusable = actionable
         if (value == null) {
             updateButton.isEnabled = state != AppUpdateDownloadState.Incompatible
-            updateButton.setText(when (state) {
-                AppUpdateDownloadState.Failed -> R.string.ui_app_update_retry_download
-                AppUpdateDownloadState.Incompatible -> R.string.ui_app_update_incompatible
-                else -> R.string.ui_app_update_install
-            })
+            updateButton.setText(
+                when (state) {
+                    AppUpdateDownloadState.Failed -> R.string.ui_app_update_retry_download
+                    AppUpdateDownloadState.Incompatible -> R.string.ui_app_update_incompatible
+                    else -> R.string.ui_app_update_install
+                },
+            )
         } else {
             if (!showingDownload) bar.showProgress(0, animate = false)
             percent.text = percentFormat.format(value / 100.0)
@@ -219,7 +227,7 @@ internal class AboutVersionDownloadFooter(
         val collapse = aboutVersionMotionEase.getInterpolation((fraction / UPDATE_COLLAPSE_END).coerceIn(0f, 1f))
         val fade = ((fraction - UPDATE_FADE_START) / (UPDATE_COLLAPSE_END - UPDATE_FADE_START)).coerceIn(0f, 1f)
         val reveal = aboutVersionMotionEase.getInterpolation(
-            ((fraction - PROGRESS_REVEAL_START) / (1f - PROGRESS_REVEAL_START)).coerceIn(0f, 1f)
+            ((fraction - PROGRESS_REVEAL_START) / (1f - PROGRESS_REVEAL_START)).coerceIn(0f, 1f),
         )
 
         val trackY = progressRow.top + bar.top + bar.lineCenterY

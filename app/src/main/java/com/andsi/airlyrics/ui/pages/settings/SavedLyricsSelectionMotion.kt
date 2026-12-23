@@ -31,7 +31,7 @@ internal class SavedLyricsSelectionMotion(
     private val owner: View,
     initial: Float,
     private val durationMs: Long = 280L,
-    private val render: (Float) -> Unit
+    private val render: (Float) -> Unit,
 ) {
     var progress: Float = initial
         private set
@@ -39,14 +39,16 @@ internal class SavedLyricsSelectionMotion(
     private var animator: ValueAnimator? = null
 
     init {
-        owner.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(view: View) = Unit
-            override fun onViewDetachedFromWindow(view: View) {
-                cancel()
-                progress = target
-                render(progress)
-            }
-        })
+        owner.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = Unit
+                override fun onViewDetachedFromWindow(view: View) {
+                    cancel()
+                    progress = target
+                    render(progress)
+                }
+            },
+        )
     }
 
     fun moveTo(value: Float, animate: Boolean = true) {
@@ -66,14 +68,16 @@ internal class SavedLyricsSelectionMotion(
                 progress = it.animatedValue as Float
                 render(progress)
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator !== animation) return
-                    animator = null
-                    progress = target
-                    render(progress)
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (animator !== animation) return
+                        animator = null
+                        progress = target
+                        render(progress)
+                    }
+                },
+            )
         }
         animator = next
         next.start()
@@ -125,7 +129,7 @@ internal class SavedLyricsSelectionPanel(
     private val content: View,
     private val toggle: ImageView,
     private val actionGroup: View,
-    private val onCollapse: () -> Unit = {}
+    private val onCollapse: () -> Unit = {},
 ) : FrameLayout(host) {
     var progress = 0f
         private set
@@ -165,18 +169,22 @@ internal class SavedLyricsSelectionPanel(
                 outline.setRoundRect(
                     capsuleBounds.left.roundToInt(), capsuleBounds.top.roundToInt(),
                     capsuleBounds.right.roundToInt(), capsuleBounds.bottom.roundToInt(),
-                    capsuleBounds.height() / 2f
+                    capsuleBounds.height() / 2f,
                 )
             }
         }
-        addView(content, LayoutParams(WRAP_CONTENT, host.dp(56), android.view.Gravity.END or android.view.Gravity.BOTTOM).apply {
-            marginEnd = host.dp(52)
-            bottomMargin = host.dp(24)
-        })
-        addView(toggle, LayoutParams(host.dp(48), host.dp(56), android.view.Gravity.END or android.view.Gravity.BOTTOM).apply {
-            marginEnd = host.dp(4)
-            bottomMargin = host.dp(24)
-        })
+        addView(
+            content, LayoutParams(WRAP_CONTENT, host.dp(56), android.view.Gravity.END or android.view.Gravity.BOTTOM).apply {
+                marginEnd = host.dp(52)
+                bottomMargin = host.dp(24)
+            },
+        )
+        addView(
+            toggle, LayoutParams(host.dp(48), host.dp(56), android.view.Gravity.END or android.view.Gravity.BOTTOM).apply {
+                marginEnd = host.dp(4)
+                bottomMargin = host.dp(24)
+            },
+        )
         toggle.setOnClickListener { setExpanded(!expanded) }
         updateToggleDescription()
         renderExpansion(1f)
@@ -206,7 +214,7 @@ internal class SavedLyricsSelectionPanel(
         getLocationOnScreen(screenLocation)
         updateCapsuleBounds()
         return activeCapsuleBounds().contains(
-            screenX - screenLocation[0].toFloat(), screenY - screenLocation[1].toFloat()
+            screenX - screenLocation[0].toFloat(), screenY - screenLocation[1].toFloat(),
         )
     }
 
@@ -242,7 +250,7 @@ internal class SavedLyricsSelectionPanel(
         drawCapsule(canvas, collapsedCapsuleBounds, progress * (1f - expansion.progress))
         handleBounds.set(
             toggle.left + host.dp(2).toFloat(), toggle.top + host.dp(2).toFloat(),
-            toggle.right - host.dp(2).toFloat(), toggle.bottom - host.dp(2).toFloat()
+            toggle.right - host.dp(2).toFloat(), toggle.bottom - host.dp(2).toFloat(),
         )
         val handleRadius = handleBounds.height() / 2f
         handleFill.alpha = (255f * progress).roundToInt()
@@ -277,7 +285,7 @@ internal class SavedLyricsSelectionPanel(
         capsuleBounds.set(
             collapsedCapsuleBounds.left +
                 (expandedCapsuleBounds.left - collapsedCapsuleBounds.left) * expansion.progress,
-            top, right, bottom
+            top, right, bottom,
         )
     }
 
@@ -297,11 +305,13 @@ internal class SavedLyricsSelectionPanel(
     }
 
     private fun updateToggleDescription() {
-        toggle.contentDescription = host.getString(if (expanded) {
-            R.string.ui_saved_lyrics_toolbar_collapse
-        } else {
-            R.string.ui_saved_lyrics_toolbar_expand
-        })
+        toggle.contentDescription = host.getString(
+            if (expanded) {
+                R.string.ui_saved_lyrics_toolbar_collapse
+            } else {
+                R.string.ui_saved_lyrics_toolbar_expand
+            },
+        )
     }
 
     private fun renderExpansion(value: Float) {

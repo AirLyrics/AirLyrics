@@ -90,9 +90,9 @@ class FloatingLyricsStyleStoreTest : SettingsStoreTestBase() {
         assertEquals(
             bubbleStyle.copy(
                 presetName = FloatingLyricsStyleStore.PRESET_SUBTITLE,
-                backgroundEnabled = false
+                backgroundEnabled = false,
             ),
-            cleanLettersStyle
+            cleanLettersStyle,
         )
     }
 
@@ -124,7 +124,7 @@ class FloatingLyricsStyleStoreTest : SettingsStoreTestBase() {
             backgroundBlurPercent = 61, cornerRadiusDp = 12, paddingHorizontalDp = 7,
             paddingVerticalDp = 5, maxWidthPercent = 64, rotationDegrees = -36,
             gravity = Gravity.END or Gravity.CENTER_VERTICAL, fontFamily = FloatingLyricsFontFamily.SERIF,
-            fontWeight = 600, glow = LyricsGlowStyle(false, 75, 160)
+            fontWeight = 600, glow = LyricsGlowStyle(enabled = false, 75, 160),
         )
         setStyle(context, custom)
         val first = savePreset(context)
@@ -164,8 +164,8 @@ class FloatingLyricsStyleStoreTest : SettingsStoreTestBase() {
             context,
             FloatingLyricsStyleStore.getStyle(context).copy(
                 fontFamily = FloatingLyricsFontFamily.SERIF,
-                fontWeight = 555
-            )
+                fontWeight = 555,
+            ),
         )
 
         var style = FloatingLyricsStyleStore.getStyle(context)
@@ -212,7 +212,7 @@ class FloatingLyricsStyleStoreTest : SettingsStoreTestBase() {
         assertEquals(96, Color.alpha(style.textColor))
         assertEquals(
             Color.WHITE,
-            Color.rgb(Color.red(style.textColor), Color.green(style.textColor), Color.blue(style.textColor))
+            Color.rgb(Color.red(style.textColor), Color.green(style.textColor), Color.blue(style.textColor)),
         )
 
         FloatingLyricsStyleStore.setTextAlpha(context, 300)

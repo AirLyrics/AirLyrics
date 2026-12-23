@@ -34,7 +34,7 @@ internal class SnackbarAirFeedback(
     private val manualMotionProvider: () -> Boolean = {
         needsManualSnackbarMotion(activity)
     },
-    private val showLongMessage: ((CharSequence) -> Unit)? = null
+    private val showLongMessage: ((CharSequence) -> Unit)? = null,
 ) : AirFeedback {
     private data class ActiveSnackbar(
         val snackbar: Snackbar,
@@ -43,17 +43,17 @@ internal class SnackbarAirFeedback(
         var entrance: ValueAnimator? = null,
         var timeoutTask: Runnable? = null,
         var dismissing: Boolean = false,
-        var timeoutPaused: Boolean = false
+        var timeoutPaused: Boolean = false,
     )
 
     private class FeedbackBehavior(
         private val onInteractionStarted: () -> Unit,
-        private val onInteractionEnded: () -> Unit
+        private val onInteractionEnded: () -> Unit,
     ) : BaseTransientBottomBar.Behavior() {
         override fun onInterceptTouchEvent(
             parent: CoordinatorLayout,
             child: View,
-            event: MotionEvent
+            event: MotionEvent,
         ): Boolean {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -81,7 +81,7 @@ internal class SnackbarAirFeedback(
         showTransient(
             message = message,
             duration = Snackbar.LENGTH_SHORT,
-            fallbackAction = { fallback.showMessage(message) }
+            fallbackAction = { fallback.showMessage(message) },
         )
     }
 
@@ -93,7 +93,7 @@ internal class SnackbarAirFeedback(
         showTransient(
             message = message,
             duration = Snackbar.LENGTH_LONG,
-            fallbackAction = { fallback.showError(message) }
+            fallbackAction = { fallback.showError(message) },
         )
     }
 
@@ -107,7 +107,7 @@ internal class SnackbarAirFeedback(
     private fun showTransient(
         message: CharSequence,
         duration: Int,
-        fallbackAction: () -> Unit
+        fallbackAction: () -> Unit,
     ) {
         if (!canShow()) return
 
@@ -135,7 +135,7 @@ internal class SnackbarAirFeedback(
     private fun showSnackbar(
         anchor: View,
         message: CharSequence,
-        duration: Int
+        duration: Int,
     ) {
         dismissCurrentImmediately()
         val palette = paletteProvider()
@@ -147,14 +147,14 @@ internal class SnackbarAirFeedback(
             },
             onInteractionEnded = {
                 motionState?.takeIf { it.manualMotion }?.let(::resumeManualDismiss)
-            }
+            },
         ).apply {
             setSwipeDirection(SwipeDismissBehavior.SWIPE_DIRECTION_ANY)
         }
         val snackbar = Snackbar.make(
             anchor,
             message,
-            if (manualMotion) Snackbar.LENGTH_INDEFINITE else duration
+            if (manualMotion) Snackbar.LENGTH_INDEFINITE else duration,
         )
             .setAnchorView(anchor)
             .setAnimationMode(BaseTransientBottomBar.ANIMATION_MODE_SLIDE)
@@ -172,35 +172,37 @@ internal class SnackbarAirFeedback(
             showLongMessage.invoke(message)
             return
         }
-        if (manualMotion) prepareEnter(snackbar.view, true)
+        if (manualMotion) prepareEnter(snackbar.view, manual = true)
 
         val activeSnackbar = ActiveSnackbar(
             snackbar = snackbar,
             requestedDuration = duration,
-            manualMotion = manualMotion
+            manualMotion = manualMotion,
         )
         motionState = activeSnackbar
-        snackbar.addCallback(object : Snackbar.Callback() {
-            override fun onShown(transientBottomBar: Snackbar) {
-                if (active !== activeSnackbar || !activeSnackbar.manualMotion) return
-                playEnter(activeSnackbar)
-            }
-
-            override fun onDismissed(transientBottomBar: Snackbar, event: Int) {
-                activeSnackbar.entrance?.cancel()
-                if (active === activeSnackbar) {
-                    cancelTimeout(activeSnackbar)
-                    active = null
+        snackbar.addCallback(
+            object : Snackbar.Callback() {
+                override fun onShown(transientBottomBar: Snackbar) {
+                    if (active !== activeSnackbar || !activeSnackbar.manualMotion) return
+                    playEnter(activeSnackbar)
                 }
-            }
-        })
+
+                override fun onDismissed(transientBottomBar: Snackbar, event: Int) {
+                    activeSnackbar.entrance?.cancel()
+                    if (active === activeSnackbar) {
+                        cancelTimeout(activeSnackbar)
+                        active = null
+                    }
+                }
+            },
+        )
         active = activeSnackbar
         if (!manualMotion && ValueAnimator.areAnimatorsEnabled() &&
             activity.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled != true
         ) {
             snackbar.view.doOnPreDraw {
                 if (active === activeSnackbar) {
-                    prepareEnter(it, false)
+                    prepareEnter(it, manual = false)
                     playEnter(activeSnackbar)
                 }
             }
@@ -317,7 +319,7 @@ internal class SnackbarAirFeedback(
             ?: return baseTimeoutMs
         return accessibilityManager.getRecommendedTimeoutMillis(
             baseTimeoutMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-            AccessibilityManager.FLAG_CONTENT_TEXT
+            AccessibilityManager.FLAG_CONTENT_TEXT,
         ).toLong()
     }
 
@@ -349,6 +351,6 @@ private fun needsManualSnackbarMotion(activity: AppCompatActivity): Boolean {
     // assistants advertise that capability without acting as a screen reader, so cover only that
     // false-positive case while still respecting disabled animators and touch exploration.
     return accessibilityManager.getEnabledAccessibilityServiceList(
-        AccessibilityServiceInfo.FEEDBACK_SPOKEN
+        AccessibilityServiceInfo.FEEDBACK_SPOKEN,
     ).isNotEmpty()
 }

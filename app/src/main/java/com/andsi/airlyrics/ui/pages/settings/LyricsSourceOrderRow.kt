@@ -31,7 +31,7 @@ import com.andsi.airlyrics.ui.theme.colorTextStrong
 
 internal fun orderedLyricsSourceOptions(
     selectedSources: List<LyricsSearchSource>,
-    sourceOptions: List<LyricsSearchSource>
+    sourceOptions: List<LyricsSearchSource>,
 ): List<LyricsSearchSource> {
     val options = sourceOptions.distinct()
     val selected = selectedSources.distinct().filter { it in options }
@@ -43,7 +43,7 @@ internal class LyricsSourceOptionButton(
     private val host: MainUiHost,
     val source: LyricsSearchSource,
     compactTitle: String,
-    private val spicyConfigured: () -> Boolean = { com.andsi.airlyrics.core.model.LyricsSourceCapability.spicyConfigured(com.andsi.airlyrics.BuildConfig.SPICY_CLIENT_KEY) }
+    private val spicyConfigured: () -> Boolean = { com.andsi.airlyrics.core.model.LyricsSourceCapability.spicyConfigured(com.andsi.airlyrics.BuildConfig.SPICY_CLIENT_KEY) },
 ) : FrameLayout(host) {
     private var selectedPriority: Int? = null
     private var rankMotion: RankMotion? = null
@@ -65,7 +65,7 @@ internal class LyricsSourceOptionButton(
         textSize = AirUiTokens.TextSize.BodySmall
         typeface = Typeface.DEFAULT_BOLD
         includeFontPadding = false
-        setSingleLine(true)
+        isSingleLine = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val priorityLabel = TextView(host).apply {
@@ -97,23 +97,23 @@ internal class LyricsSourceOptionButton(
             priorityLabel,
             LinearLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT,
-                LayoutParams.WRAP_CONTENT
-            )
+                LayoutParams.WRAP_CONTENT,
+            ),
         )
         contentRow.addView(
             titleView,
             LinearLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT,
-                LayoutParams.WRAP_CONTENT
-            )
+                LayoutParams.WRAP_CONTENT,
+            ),
         )
         addView(
             contentRow,
             LayoutParams(
                 LayoutParams.WRAP_CONTENT,
                 LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
-            )
+                Gravity.CENTER,
+            ),
         )
     }
 
@@ -122,7 +122,7 @@ internal class LyricsSourceOptionButton(
     fun render(
         selectedPriority: Int?,
         fullTitle: String,
-        deferHighlight: Boolean = false
+        deferHighlight: Boolean = false,
     ) {
         val target = selectedPriority?.let {
             String.format(resources.configuration.locales[0], "%d", it)
@@ -166,7 +166,7 @@ internal class LyricsSourceOptionButton(
                 host.getString(R.string.ui_lyrics_source_selected_priority_state, selectedPriority)
             } else {
                 host.getString(R.string.ui_lyrics_source_not_selected_state)
-            }
+            },
         )
         applySelectionHighlight(selected && (!deferHighlight || isSelected))
     }
@@ -245,7 +245,7 @@ internal class LyricsSourceOptionButton(
 
 @SuppressLint("ViewConstructor")
 internal class LyricsSourceOrderRow(
-    private val host: MainUiHost
+    private val host: MainUiHost,
 ) : HorizontalScrollView(host) {
     private val sourceStrip = LinearLayout(host).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -265,7 +265,7 @@ internal class LyricsSourceOrderRow(
         clipToPadding = false
         layoutParams = LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT,
-            LayoutParams.WRAP_CONTENT
+            LayoutParams.WRAP_CONTENT,
         ).apply {
             topMargin = host.dp(AirUiTokens.Space.Xl)
         }
@@ -273,7 +273,7 @@ internal class LyricsSourceOrderRow(
 
     fun setSourceOrder(
         orderedButtons: List<LyricsSourceOptionButton>,
-        animate: Boolean
+        animate: Boolean,
     ) {
         require(orderedButtons.distinct().size == orderedButtons.size) {
             "Lyrics source buttons must be unique"
@@ -356,7 +356,7 @@ internal class LyricsSourceOrderRow(
         buttons.forEachIndexed { index, button ->
             button.layoutParams = LinearLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT,
-                LayoutParams.WRAP_CONTENT
+                LayoutParams.WRAP_CONTENT,
             ).apply { marginEnd = if (index < buttons.lastIndex) host.dp(AirUiTokens.Space.Lg) else 0 }
             button.minimumWidth = host.dp(76)
             button.minimumHeight = host.dp(AirUiTokens.Layout.LyricsSourceButtonHeight)
@@ -367,7 +367,7 @@ internal class LyricsSourceOrderRow(
     private fun startReorderAnimation(
         buttons: List<LyricsSourceOptionButton>,
         oldVisualPositions: Map<LyricsSourceOptionButton, PointF>,
-        generation: Long
+        generation: Long,
     ) {
         val offsets = buttons.map { button ->
             val old = oldVisualPositions.getValue(button)
@@ -389,13 +389,15 @@ internal class LyricsSourceOrderRow(
         reorderAnimator = AnimatorSet().apply {
             duration = AirUiTokens.Motion.LyricsSourceReorderMs
             playTogether(clock)
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (reorderAnimator !== animation || generation != reorderGeneration) return
-                    reorderAnimator = null
-                    settleButtons()
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (reorderAnimator !== animation || generation != reorderGeneration) return
+                        reorderAnimator = null
+                        settleButtons()
+                    }
+                },
+            )
             start()
         }
     }

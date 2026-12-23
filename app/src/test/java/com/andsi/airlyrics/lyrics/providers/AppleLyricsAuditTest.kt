@@ -17,9 +17,11 @@ class AppleLyricsAuditTest {
     fun audit() {
         val input = System.getenv("AIRLYRICS_AUDIT_INPUT")
         assumeTrue("Set AIRLYRICS_AUDIT_INPUT to audit a native payload", !input.isNullOrBlank())
-        val output = File(requireNotNull(System.getenv("AIRLYRICS_AUDIT_OUTPUT")) {
-            "AIRLYRICS_AUDIT_OUTPUT is required"
-        })
+        val output = File(
+            requireNotNull(System.getenv("AIRLYRICS_AUDIT_OUTPUT")) {
+                "AIRLYRICS_AUDIT_OUTPUT is required"
+            },
+        )
         val nativeInput = requireNotNull(input)
         withDictionaries {
             auditPayload(File(nativeInput), traceOf(nativeInput), output)
@@ -31,9 +33,11 @@ class AppleLyricsAuditTest {
         val directory = System.getenv("AIRLYRICS_AUDIT_DIR")
         assumeTrue("Set AIRLYRICS_AUDIT_DIR to audit a batch", !directory.isNullOrBlank())
         val root = File(requireNotNull(directory))
-        val output = File(requireNotNull(System.getenv("AIRLYRICS_AUDIT_OUTPUT")) {
-            "AIRLYRICS_AUDIT_OUTPUT is required"
-        })
+        val output = File(
+            requireNotNull(System.getenv("AIRLYRICS_AUDIT_OUTPUT")) {
+                "AIRLYRICS_AUDIT_OUTPUT is required"
+            },
+        )
         val songs = root.listFiles()?.filter { File(it, "native.json").isFile }?.sortedBy { it.name }.orEmpty()
         check(songs.isNotEmpty()) { "No native.json under $root" }
 
@@ -108,7 +112,7 @@ class AppleLyricsAuditTest {
             val conversion = ChineseText.isScriptConversion(line.text, translation)
             fun render(preference: LyricsScriptPreference): JSONObject {
                 val rendered = LyricsDisplayPolicy.render(
-                    LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION, line.text, translation, preference
+                    LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION, line.text, translation, preference,
                 )
                 return JSONObject().put("primary", rendered.primary)
                     .put("secondary", rendered.secondary ?: JSONObject.NULL)
@@ -122,16 +126,20 @@ class AppleLyricsAuditTest {
             }
             JSONObject().put("lineIndex", index + 1)
                 .put("key", side?.opt("key") ?: JSONObject.NULL).put("startMs", start)
-                .put("text", line.text).put("translatedText", JSONObject()
-                    .put("state", state).put("value", native?.opt("translated_text") ?: JSONObject.NULL))
+                .put("text", line.text).put(
+                    "translatedText", JSONObject()
+                    .put("state", state).put("value", native?.opt("translated_text") ?: JSONObject.NULL),
+                )
                 .put("effectiveTranslatedText", translation)
-                .put("comparisonForm", JSONObject().put("text", ChineseText.comparisonForm(line.text))
-                    .put("translation", ChineseText.comparisonForm(translation)))
+                .put(
+                    "comparisonForm", JSONObject().put("text", ChineseText.comparisonForm(line.text))
+                    .put("translation", ChineseText.comparisonForm(translation)),
+                )
                 .put("isScriptConversion", conversion)
                 .put("hasWordTiming", word != null)
                 .put("segmentCount", word?.segments?.size ?: 0)
                 .put("translatedSegments", word?.translatedSegments?.size ?: 0)
-                .put("primary", simplified.get("primary")).put("secondary", simplified.get("secondary"))
+                .put("primary", simplified["primary"]).put("secondary", simplified["secondary"])
                 .put("NONE", render(LyricsScriptPreference.NONE))
                 .put("TRADITIONAL", render(LyricsScriptPreference.TRADITIONAL))
                 .put("reason", reason).put("traceReason", side?.opt("reason") ?: JSONObject.NULL)
@@ -145,13 +153,15 @@ class AppleLyricsAuditTest {
                 "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n" +
                 rows.joinToString("\n", postfix = "\n") { row ->
                     val comparison = row.getJSONObject("comparisonForm")
-                    listOf(row.get("lineIndex"), row.get("key"), row.get("startMs"), row.get("text"),
-                        row.getJSONObject("translatedText").get("state"), row.get("effectiveTranslatedText"),
+                    listOf(
+                        row["lineIndex"], row["key"], row["startMs"], row["text"],
+                        row.getJSONObject("translatedText")["state"], row["effectiveTranslatedText"],
                         comparison.getString("text") + " / " + comparison.getString("translation"),
-                        row.get("isScriptConversion"), row.get("translatedSegments"), row.get("primary"),
-                        row.get("secondary"), row.get("NONE"), row.get("TRADITIONAL"),
-                        row.get("reason"), row.get("traceReason")).joinToString(" | ", "| ", " |", transform = ::cell)
-                }
+                        row["isScriptConversion"], row["translatedSegments"], row["primary"],
+                        row["secondary"], row["NONE"], row["TRADITIONAL"],
+                        row["reason"], row["traceReason"],
+                    ).joinToString(" | ", "| ", " |", transform = ::cell)
+                },
         )
         return rows
     }

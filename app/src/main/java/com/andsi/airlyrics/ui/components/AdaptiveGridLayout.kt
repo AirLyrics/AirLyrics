@@ -15,7 +15,7 @@ internal sealed interface GridColumnPolicy {
     data class Width(
         val minCellDp: Int,
         val scaleWithFont: Boolean = true,
-        val preserveColumns: Boolean = false
+        val preserveColumns: Boolean = false,
     ) : GridColumnPolicy
 }
 
@@ -28,7 +28,7 @@ internal open class AdaptiveGridLayout(
     private val comfortableLines: Int = 1,
     private val fillCells: Boolean = true,
     private val columnPolicy: GridColumnPolicy = GridColumnPolicy.Content,
-    private val rowGravity: Int = Gravity.END
+    private val rowGravity: Int = Gravity.END,
 ) : LinearLayout(context) {
     internal var columns: Int = 1
         private set
@@ -44,7 +44,7 @@ internal open class AdaptiveGridLayout(
             children.sumOf { child ->
                 child.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
                 child.measuredWidth
-            } + horizontalGap * (children.size - 1).coerceAtLeast(0) + paddingLeft + paddingRight
+            } + (horizontalGap * (children.size - 1).coerceAtLeast(0)) + paddingLeft + paddingRight
         } else MeasureSpec.getSize(widthMeasureSpec)
         val available = (width - paddingLeft - paddingRight).coerceAtLeast(0)
         columns = maxColumns.coerceAtLeast(1)
@@ -92,7 +92,7 @@ internal open class AdaptiveGridLayout(
             row.forEach {
                 it.measure(
                     MeasureSpec.makeMeasureSpec(it.measuredWidth, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY)
+                    MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY),
                 )
             }
             height += rowHeight

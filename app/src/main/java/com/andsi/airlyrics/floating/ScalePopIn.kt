@@ -12,10 +12,10 @@ internal object ScalePopIn {
             val start = if (hideUnsungWords) HIDDEN_START_SCALE else 1f
             val progress = elapsedMs.toFloat() / PEAK_MS
             val easeOut = progress * (2f - progress)
-            return start + (peak - start) * easeOut
+            return start + ((peak - start) * easeOut)
         }
         val progress = (elapsedMs - PEAK_MS).toFloat() / (DURATION_MS - PEAK_MS)
-        val settle = progress * progress * (3f - 2f * progress)
-        return peak + (1f - peak) * settle
+        val settle = progress * progress * (3f - (2f * progress))
+        return peak + ((1f - peak) * settle)
     }
 }

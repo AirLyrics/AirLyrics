@@ -24,9 +24,9 @@ class FloatingPreviewAnimationTest {
     fun `classic preview advances through every character and leaves other lines untouched`() {
         val line = "歌词😀演示"
         val start = "上一行\n".length
-        val text = SpannableStringBuilder("上一行\n${line}\n译文")
+        val text = SpannableStringBuilder("上一行\n$line\n译文")
         val highlighter = ClassicPreviewHighlighter(
-            text, start, Color.RED, Color.WHITE, createClassicPreviewProgress(line)
+            text, start, Color.RED, Color.WHITE, createClassicPreviewProgress(line),
         )
 
         highlighter.renderAt(0L)
@@ -50,7 +50,7 @@ class FloatingPreviewAnimationTest {
 
         highlighter.renderAt(0L)
         assertTrue(text.getSpans(0, text.length, ForegroundColorSpan::class.java).isEmpty())
-        assertEquals("上一行\n${line}\n译文", text.toString())
+        assertEquals("上一行\n$line\n译文", text.toString())
     }
 
     @Test
@@ -62,7 +62,7 @@ class FloatingPreviewAnimationTest {
             view = lyric, sampleLine = { "Current lyric" }, highlightColor = { Color.RED },
             progressForLine = ::createClassicPreviewProgress,
             onPositionChanged = { reported = it },
-            isVisible = { true }
+            isVisible = { true },
         )
         loop.sync()
         assertEquals(0L, reported)
@@ -87,7 +87,7 @@ class FloatingPreviewAnimationTest {
             sampleLine = { line },
             highlightColor = { Color.RED },
             progressForLine = ::createClassicPreviewProgress,
-            isVisible = { true }
+            isVisible = { true },
         )
 
         loop.sync()
@@ -110,7 +110,7 @@ class FloatingPreviewAnimationTest {
             var position = -1L
             val loop = FloatingPreviewClassicLoop(
                 lyric, { "Current lyric" }, { Color.RED }, ::createClassicPreviewProgress,
-                onPositionChanged = { position = it }, isVisible = { visible }
+                onPositionChanged = { position = it }, isVisible = { visible },
             )
             loop.sync()
             val looper = shadowOf(android.os.Looper.getMainLooper())
@@ -151,8 +151,10 @@ class FloatingPreviewAnimationTest {
             val scroll = android.widget.ScrollView(activity).apply { addView(content) }
             activity.setContentView(scroll)
             val decor = activity.window.decorView
-            decor.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY))
+            decor.measure(
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+            )
             decor.layout(0, 0, 300, 400)
             assertTrue(lyric.isPreviewFullyVisible())
             scroll.scrollTo(0, 20)
@@ -188,7 +190,7 @@ class FloatingPreviewAnimationTest {
                 view = lyric,
                 shouldAnimate = { enabled },
                 play = { plays++ },
-                isVisible = { lyric.isAttachedToWindow && lyric.isShown }
+                isVisible = { lyric.isAttachedToWindow && lyric.isShown },
             )
             val mainLooper = shadowOf(android.os.Looper.getMainLooper())
 

@@ -58,7 +58,7 @@ internal class FloatingColorPanelContent(
     private val withColor: (FloatingLyricsStyle, Int) -> FloatingLyricsStyle,
     private val onColorChanged: (Int) -> Unit,
     additionalControls: View? = null,
-    leadingControls: View? = null
+    leadingControls: View? = null,
 ) : LinearLayout(host) {
     private val pageStateKey = "panel.color"
     private var editingRgb = host.interactions.read(pageStateKey)?.getBoolean("rgb") ?: false
@@ -66,7 +66,7 @@ internal class FloatingColorPanelContent(
     private val editor = ColorPanelPage(host).apply { setTag(R.id.interaction_anchor, "floating.color.editor") }
     private val ownerPanel = host.interactions.panel
     private val hexEditor = FloatingHexColorEditor(
-        host, { editingRgb && host.interactions.panel == ownerPanel }, ::currentColor, { applyRgb(it, animateSample = true) }
+        host, { editingRgb && host.interactions.panel == ownerPanel }, ::currentColor, { applyRgb(it, animateSample = true) },
     )
     private val editorSample = FloatingColorSample(host)
     private val editorHex = hexText(AirUiTokens.TextSize.Title)
@@ -92,13 +92,16 @@ internal class FloatingColorPanelContent(
     private fun currentColor(): Int = readColor(host.floatingStyle())
 
     private fun addOverviewDivider() {
-        overview.addView(View(host).apply {
-            setBackgroundColor(ColorUtils.setAlphaComponent(host.colorStroke, 128))
-            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LayoutParams(LayoutParams.MATCH_PARENT, host.dp(AirUiTokens.Stroke.Hairline)).apply {
-            topMargin = host.dp(AirUiTokens.Space.Xl)
-            bottomMargin = host.dp(AirUiTokens.Space.Xl)
-        })
+        overview.addView(
+            View(host).apply {
+                setBackgroundColor(ColorUtils.setAlphaComponent(host.colorStroke, 128))
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LayoutParams(LayoutParams.MATCH_PARENT, host.dp(AirUiTokens.Stroke.Hairline)).apply {
+                topMargin = host.dp(AirUiTokens.Space.Xl)
+                bottomMargin = host.dp(AirUiTokens.Space.Xl)
+            },
+        )
     }
 
     private fun newSaveState(): FloatingColorSaveState {
@@ -142,7 +145,7 @@ internal class FloatingColorPanelContent(
             R.string.ui_green to Color.rgb(102, 187, 106),
             R.string.ui_orange to Color.rgb(255, 167, 38),
             R.string.ui_red to Color.rgb(239, 83, 80),
-            R.string.ui_white to Color.WHITE
+            R.string.ui_white to Color.WHITE,
         )
         val presetsGrid = swatchGrid("floating.color.presets")
         presets.forEach { (label, color) ->
@@ -153,14 +156,16 @@ internal class FloatingColorPanelContent(
         overview.addView(centeredPalette(presetsGrid))
 
         val savedColumn = PaletteColumn(host).apply {
-            addView(TextView(host).apply {
-                setText(R.string.ui_saved_color_swatches)
-                textSize = AirUiTokens.TextSize.BodySmall
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(host.colorTextMuted)
-                setPadding(0, host.dp(AirUiTokens.Space.Xl), 0, host.dp(AirUiTokens.Space.Sm))
-                ViewCompat.setAccessibilityHeading(this, true)
-            })
+            addView(
+                TextView(host).apply {
+                    setText(R.string.ui_saved_color_swatches)
+                    textSize = AirUiTokens.TextSize.BodySmall
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(host.colorTextMuted)
+                    setPadding(0, host.dp(AirUiTokens.Space.Xl), 0, host.dp(AirUiTokens.Space.Sm))
+                    ViewCompat.setAccessibilityHeading(this, true)
+                },
+            )
             addView(savedGrid)
         }
         savedSection = centeredPalette(savedColumn)
@@ -171,12 +176,16 @@ internal class FloatingColorPanelContent(
             customSample.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             addView(customSample, LayoutParams(host.dp(16), host.dp(16)))
             customHex.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            addView(customHex, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                marginStart = host.dp(AirUiTokens.Space.Xl)
-                marginEnd = host.dp(AirUiTokens.Space.Xl)
-            })
-            addView(host.airIconView(R.drawable.ic_air_chevron_right, host.colorTextStrong),
-                LayoutParams(host.dp(AirUiTokens.Layout.IconSize), host.dp(AirUiTokens.Layout.IconSize)))
+            addView(
+                customHex, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                    marginStart = host.dp(AirUiTokens.Space.Xl)
+                    marginEnd = host.dp(AirUiTokens.Space.Xl)
+                },
+            )
+            addView(
+                host.airIconView(R.drawable.ic_air_chevron_right, host.colorTextStrong),
+                LayoutParams(host.dp(AirUiTokens.Layout.IconSize), host.dp(AirUiTokens.Layout.IconSize)),
+            )
         }
         customRow = AdaptiveLabelValueLayout(
             host,
@@ -189,17 +198,20 @@ internal class FloatingColorPanelContent(
             value,
             horizontalGapPx = host.dp(AirUiTokens.Space.Xl),
             verticalGapPx = host.dp(AirUiTokens.Space.Sm),
-            trailingGapPx = 0
+            trailingGapPx = 0,
         ).apply {
             minimumHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
             setPadding(0, host.dp(AirUiTokens.Space.Xl), 0, host.dp(AirUiTokens.Space.Xl))
             isFocusable = true
             setTag(R.id.interaction_anchor, "floating.color.custom")
-            background = RippleDrawable(ColorStateList.valueOf(
-                ColorUtils.setAlphaComponent(host.colorAccentText, 32)), null,
-                GradientDrawable().apply { setColor(Color.WHITE) })
+            background = RippleDrawable(
+                ColorStateList.valueOf(
+                    ColorUtils.setAlphaComponent(host.colorAccentText, 32),
+                ), null,
+                GradientDrawable().apply { setColor(Color.WHITE) },
+            )
             enableSoftPressFeedback()
-            setOnClickListener { showEditor(true) }
+            setOnClickListener { showEditor(editing = true) }
         }
         overview.addView(customRow)
         additionalControls?.let { controls ->
@@ -207,24 +219,28 @@ internal class FloatingColorPanelContent(
             overview.addView(controls)
         }
 
-        editor.addView(LinearLayout(host).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, host.dp(AirUiTokens.Space.Xl), 0, host.dp(AirUiTokens.Space.ButtonH))
-            editorSample.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            editorHex.apply {
-                minimumHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
-                paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
-                setTextColor(host.colorAccentText)
-                setTag(R.id.interaction_anchor, "floating.color.hex")
-                isFocusable = true
-                enableSoftPressFeedback()
-                setOnClickListener { hexEditor.show() }
-            }
-            addView(editorSample, LayoutParams(host.dp(36), host.dp(36)))
-            addView(editorHex, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                marginStart = host.dp(AirUiTokens.SettingsPanel.ControlGap)
-            })
-        })
+        editor.addView(
+            LinearLayout(host).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, host.dp(AirUiTokens.Space.Xl), 0, host.dp(AirUiTokens.Space.ButtonH))
+                editorSample.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                editorHex.apply {
+                    minimumHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
+                    paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
+                    setTextColor(host.colorAccentText)
+                    setTag(R.id.interaction_anchor, "floating.color.hex")
+                    isFocusable = true
+                    enableSoftPressFeedback()
+                    setOnClickListener { hexEditor.show() }
+                }
+                addView(editorSample, LayoutParams(host.dp(36), host.dp(36)))
+                addView(
+                    editorHex, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                        marginStart = host.dp(AirUiTokens.SettingsPanel.ControlGap)
+                    },
+                )
+            },
+        )
         listOf("R", "G", "B").forEachIndexed { channel, name ->
             val initial = channelValue(currentColor(), channel)
             val row = SettingsSliderRow(host, name, initial.toString(), compact = true)
@@ -247,7 +263,7 @@ internal class FloatingColorPanelContent(
                     draftRgb = null
                     preview.finish()
                     renderColor()
-                }
+                },
             )
             rgbRows += row
             editor.addView(row)
@@ -261,7 +277,7 @@ internal class FloatingColorPanelContent(
         edits.bindControl(
             read = { AirColorUtils.opaqueRgb(readColor(it)) },
             target = { SettingsUndoTarget(host.getString(colorLabel), compactColorSummary(it), color = it) },
-            finishMotion = ::finishColorMotion
+            finishMotion = ::finishColorMotion,
         ) {
             val previousSample = sampleTargetColor
             val applyToChannels = rgbRows.map(SettingsSliderRow::captureRestore)
@@ -285,8 +301,8 @@ internal class FloatingColorPanelContent(
     private fun swatchGrid(anchor: String) = AdaptiveGridLayout(
         host, 4, 0, 0,
         columnPolicy = GridColumnPolicy.Width(
-            AirUiTokens.Layout.IconTouchSize, scaleWithFont = false, preserveColumns = true
-        )
+            AirUiTokens.Layout.IconTouchSize, scaleWithFont = false, preserveColumns = true,
+        ),
     ).apply { setTag(R.id.interaction_anchor, anchor) }
 
     private fun centeredPalette(content: View): View = FrameLayout(host).apply {
@@ -357,7 +373,7 @@ internal class FloatingColorPanelContent(
 
     private fun renderSwatchState(
         rgb: Int = AirColorUtils.opaqueRgb(currentColor()),
-        returning: Boolean = false
+        returning: Boolean = false,
     ) {
         presetSwatches.forEach { (color, view) -> view.showSelection(color == rgb, animate = true, returning = returning) }
         savedSwatches.forEach { (color, view) ->
@@ -394,7 +410,7 @@ internal class FloatingColorPanelContent(
 
     private fun renderColor(
         previousSample: Int? = null,
-        change: ColorChange = ColorChange.SELECTION
+        change: ColorChange = ColorChange.SELECTION,
     ) {
         val rgb = draftRgb ?: AirColorUtils.opaqueRgb(currentColor())
         val code = compactColorSummary(rgb)
@@ -537,7 +553,7 @@ internal class FloatingColorPanelContent(
         overview.visibility = if (editingRgb) GONE else VISIBLE
         editor.visibility = if (editingRgb) VISIBLE else GONE
         if (editingRgb) {
-            navigation.showPage(host.getString(R.string.ui_rgb_editor_title)) { showEditor(false) }
+            navigation.showPage(host.getString(R.string.ui_rgb_editor_title)) { showEditor(editing = false) }
         } else {
             navigation.showPage()
         }

@@ -85,11 +85,13 @@ private class AirAnimatedDialog(
             duration = durationMs
             interpolator = if (amount > startAmount) DecelerateInterpolator() else AccelerateInterpolator()
             addUpdateListener { dialogWindow.setDimAmount(it.animatedValue as Float) }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (dimAnimator === animation) dimAnimator = null
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (dimAnimator === animation) dimAnimator = null
+                    }
+                },
+            )
             start()
         }
     }
@@ -162,12 +164,12 @@ internal fun Dialog.dismissAirDialogImmediately() {
 internal fun MainUiHost.showAirInfoDialog(
     title: String,
     message: String,
-    buttonText: String? = null
+    buttonText: String? = null,
 ): Dialog {
     return showAirDialog(
         title = title,
         message = message,
-        positiveText = buttonText ?: getString(R.string.ui_ok)
+        positiveText = buttonText ?: getString(R.string.ui_ok),
     )
 }
 
@@ -177,7 +179,7 @@ internal fun MainUiHost.showAirConfirmDialog(
     positiveText: String,
     negativeText: String? = null,
     onNegative: () -> Unit = {},
-    onPositive: () -> Unit
+    onPositive: () -> Unit,
 ): Dialog {
     return showAirDialog(
         title = title,
@@ -185,7 +187,7 @@ internal fun MainUiHost.showAirConfirmDialog(
         positiveText = positiveText,
         negativeText = negativeText ?: getString(R.string.ui_cancel),
         onPositive = onPositive,
-        onNegative = onNegative
+        onNegative = onNegative,
     )
 }
 
@@ -304,7 +306,7 @@ private fun Context.presentAirDialog(
         this,
         android.R.style.Theme_Translucent_NoTitleBar,
         interactionUi.maxShowingDimAmount(),
-        exitScale = if (popIn) DIALOG_POP_SCALE else DIALOG_EXIT_END_SCALE
+        exitScale = if (popIn) DIALOG_POP_SCALE else DIALOG_EXIT_END_SCALE,
     )
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
     dialog.coordinatedDim = synchronizeDim
@@ -340,36 +342,44 @@ private fun Context.presentAirDialog(
         }
 
         if (!message.isNullOrBlank()) {
-            addView(TextView(this@presentAirDialog).apply {
-                text = message
-                textSize = AirUiTokens.TextSize.Body
-                setTextColor(palette.textMuted)
-                setLineSpacing(dp(AirUiTokens.Space.Xs).toFloat(), 1f)
-                setPadding(0, dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), 0, dp(AirUiTokens.Space.Sm))
-            })
+            addView(
+                TextView(this@presentAirDialog).apply {
+                    text = message
+                    textSize = AirUiTokens.TextSize.Body
+                    setTextColor(palette.textMuted)
+                    setLineSpacing(dp(AirUiTokens.Space.Xs).toFloat(), 1f)
+                    setPadding(0, dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), 0, dp(AirUiTokens.Space.Sm))
+                },
+            )
         }
 
         body?.invoke(this)
 
         val resolvedPositiveText = if (positiveText == DEFAULT_POSITIVE_TEXT) getString(R.string.ui_ok) else positiveText
         if (!resolvedPositiveText.isNullOrBlank() || !negativeText.isNullOrBlank()) {
-            addView(AdaptiveGridLayout(this@presentAirDialog, 2, dp(AirUiTokens.Space.Xl), dp(AirUiTokens.Space.Xl), fillCells = false).apply {
-                setPadding(0, dp(AirUiTokens.Space.CardV), 0, 0)
+            addView(
+                AdaptiveGridLayout(this@presentAirDialog, 2, dp(AirUiTokens.Space.Xl), dp(AirUiTokens.Space.Xl), fillCells = false).apply {
+                    setPadding(0, dp(AirUiTokens.Space.CardV), 0, 0)
 
-                if (!negativeText.isNullOrBlank()) {
-                    addView(dialogButton(negativeText, AirTonalButtonTone.DEFAULT, styleButton) {
-                        onNegative()
-                        dialog.dismiss()
-                    })
-                }
+                    if (!negativeText.isNullOrBlank()) {
+                        addView(
+                            dialogButton(negativeText, AirTonalButtonTone.DEFAULT, styleButton) {
+                                onNegative()
+                                dialog.dismiss()
+                            },
+                        )
+                    }
 
-                if (!resolvedPositiveText.isNullOrBlank()) {
-                    addView(dialogButton(resolvedPositiveText, AirTonalButtonTone.SELECTED, styleButton) {
-                        onPositive()
-                        dialog.dismiss()
-                    })
-                }
-            })
+                    if (!resolvedPositiveText.isNullOrBlank()) {
+                        addView(
+                            dialogButton(resolvedPositiveText, AirTonalButtonTone.SELECTED, styleButton) {
+                                onPositive()
+                                dialog.dismiss()
+                            },
+                        )
+                    }
+                },
+            )
         }
     }
 
@@ -401,7 +411,7 @@ private fun Context.presentAirDialog(
         layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER
+            Gravity.CENTER,
         )
         addView(panel)
     }
@@ -439,7 +449,7 @@ private fun Context.presentAirDialog(
         ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
             if (revealFrom != null && dialog.isLeaving) return@setOnApplyWindowInsetsListener insets
             val safeInsets = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime(),
             )
             safeLeft = safeInsets.left
             safeTop = view.remainingTopSystemInset(safeInsets.top)
@@ -513,7 +523,7 @@ private fun Context.presentAirDialog(
                     val time = fraction * enterMs
                     val remaining = 1f - curve.getInterpolation(fraction)
                     animatedContent.alpha = EntranceMotion.ease.getInterpolation(
-                        (time / AirUiTokens.Motion.InputDialogFadeInMs).coerceAtMost(1f)
+                        (time / AirUiTokens.Motion.InputDialogFadeInMs).coerceAtMost(1f),
                     )
                     animatedContent.scaleX = 1f - (1f - startScale) * remaining
                     animatedContent.scaleY = animatedContent.scaleX
@@ -568,10 +578,13 @@ private fun Context.dialogCloseButton(palette: AirLyricsPalette, onClick: () -> 
     val inset = (size - dp(AirUiTokens.Layout.DialogCloseSize)) / 2
     return ImageButton(this).apply {
         layoutParams = ViewGroup.LayoutParams(size, size)
-        background = InsetDrawable(GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(palette.surfaceLight)
-        }, inset)
+        background = InsetDrawable(
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(palette.surfaceLight)
+            },
+            inset,
+        )
         setPadding(0, 0, 0, 0)
         setImageResource(R.drawable.ic_air_close)
         imageTintList = ColorStateList.valueOf(palette.textMuted)
@@ -587,7 +600,7 @@ private fun Context.dialogButton(
     text: String,
     tone: AirTonalButtonTone,
     styleButton: (TextView, AirTonalButtonTone) -> Unit,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ): TextView {
     return TextView(this).apply {
         this.text = text
@@ -597,7 +610,7 @@ private fun Context.dialogButton(
         setPadding(dp(AirUiTokens.Space.CardV), dp(AirUiTokens.Space.Xxl), dp(AirUiTokens.Space.CardV), dp(AirUiTokens.Space.Xxl))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply {
             setMargins(dp(AirUiTokens.Space.Xl), 0, 0, 0)
         }

@@ -18,7 +18,7 @@ object CurrentMediaReader {
         val hasMetadata: Boolean,
         val hasPlaybackState: Boolean,
         val hasMediaTitle: Boolean,
-        val isPlaying: Boolean
+        val isPlaying: Boolean,
     )
 
     fun getActiveControllers(context: Context): List<MediaController> {
@@ -41,13 +41,13 @@ object CurrentMediaReader {
 
     fun selectedController(
         controllers: List<MediaController>,
-        selectedPackage: String?
+        selectedPackage: String?,
     ): MediaController? {
         return selectedCandidate(controllers.map { it.toCandidate() }, selectedPackage)?.value
     }
 
     fun selectedControllersByPackage(
-        controllers: List<MediaController>
+        controllers: List<MediaController>,
     ): Map<String, MediaController> {
         return controllers
             .filter { it.packageName.isNotBlank() }
@@ -60,7 +60,7 @@ object CurrentMediaReader {
 
     fun bestController(
         controllers: List<MediaController>,
-        selectedPackage: String?
+        selectedPackage: String?,
     ): MediaController? {
         return bestCandidate(controllers.map { it.toCandidate() }, selectedPackage)?.value
     }
@@ -80,13 +80,13 @@ object CurrentMediaReader {
             hasMetadata = metadata != null,
             hasPlaybackState = playbackState != null,
             hasMediaTitle = hasMediaTitle(),
-            isPlaying = playbackState?.state == PlaybackState.STATE_PLAYING
+            isPlaying = playbackState?.state == PlaybackState.STATE_PLAYING,
         )
     }
 
     internal fun <T> selectedCandidate(
         candidates: List<ControllerCandidate<T>>,
-        selectedPackage: String?
+        selectedPackage: String?,
     ): ControllerCandidate<T>? {
         if (selectedPackage.isNullOrBlank()) return null
 
@@ -104,7 +104,7 @@ object CurrentMediaReader {
 
     internal fun <T> bestCandidate(
         candidates: List<ControllerCandidate<T>>,
-        selectedPackage: String?
+        selectedPackage: String?,
     ): ControllerCandidate<T>? {
         val usableCandidates = candidates.filter { it.hasMetadata || it.hasPlaybackState }
         return selectedCandidate(usableCandidates, selectedPackage)
@@ -138,8 +138,8 @@ object CurrentMediaReader {
             spotifyTrackId = SpotifyTrackId.fromMediaSession(
                 packageName,
                 metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID),
-                metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_URI)
-            )
+                metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_URI),
+            ),
         )
     }
 

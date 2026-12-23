@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
  */
 internal class FloatingLyricsTextView @JvmOverloads constructor(
     context: Context,
-    private val preview: Boolean = false
+    private val preview: Boolean = false,
 ) : AppCompatTextView(context),
     LyricsTextAnimationTarget {
 
@@ -129,7 +129,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
 
     private fun spicyInset(): Int = if (preview || spicyEffectsActive) maxOf(
         kotlin.math.ceil(textSize * .24f).toInt(),
-        LyricsHalo.outset(textSize, if (preview) PREVIEW_GLOW_SPACE else lyricsGlowStyle)
+        LyricsHalo.outset(textSize, if (preview) PREVIEW_GLOW_SPACE else lyricsGlowStyle),
     ) else 0
     override fun getCompoundPaddingLeft() = super.getCompoundPaddingLeft() + spicyInset() + if (spicyLineActive) lineScaleInset else 0
     override fun getCompoundPaddingRight() = super.getCompoundPaddingRight() + spicyInset() + if (spicyLineActive) lineScaleInset else 0
@@ -137,7 +137,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         lineScaleInset = if (spicyLineActive) kotlin.math.ceil(
             (MeasureSpec.getSize(widthMeasureSpec) - super.getCompoundPaddingLeft() - super.getCompoundPaddingRight())
-                .coerceAtLeast(0) * .05f
+                .coerceAtLeast(0) * .05f,
         ).toInt() else 0
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
@@ -234,7 +234,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
 
     override fun animateLyricsTextToRest(
         durationMs: Long,
-        interpolator: TimeInterpolator
+        interpolator: TimeInterpolator,
     ) {
         cancelLyricsTextAnimation()
 
@@ -246,13 +246,15 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
             addUpdateListener { animation ->
                 setLyricsTextAlpha(animation.animatedValue as Float)
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (lyricAnimator !== animation) return
-                    lyricAnimator = null
-                    setLyricsTextAlpha(REST_ALPHA)
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (lyricAnimator !== animation) return
+                        lyricAnimator = null
+                        setLyricsTextAlpha(REST_ALPHA)
+                    }
+                },
+            )
         }
         lyricAnimator = animator
         animator.start()
@@ -267,7 +269,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
             .setIncludePad(includeFontPadding)
             .setTextDirection(
                 if (lyricLayout.getParagraphDirection(0) < 0) TextDirectionHeuristics.RTL
-                else TextDirectionHeuristics.LTR
+                else TextDirectionHeuristics.LTR,
             )
             .build()
             .also { previewInterludeLayout = it }
@@ -299,7 +301,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
                     0f,
                     width.toFloat(),
                     height.toFloat(),
-                    (lyricContentAlpha * 255f).roundToInt()
+                    (lyricContentAlpha * 255f).roundToInt(),
                 )
                 drawLyrics(this)
                 restoreToCount(layerSaveCount)

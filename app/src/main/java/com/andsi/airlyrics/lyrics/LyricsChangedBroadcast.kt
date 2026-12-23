@@ -13,7 +13,7 @@ internal enum class LyricsChangeKind {
 
 internal data class LyricsChange(
     val target: SongIdentity?,
-    val kind: LyricsChangeKind
+    val kind: LyricsChangeKind,
 ) {
     init {
         when (kind) {
@@ -58,7 +58,7 @@ internal object LyricsChangedBroadcast {
     fun lyricsChangedIntent(
         context: Context,
         target: SongIdentity,
-        kind: LyricsChangeKind = LyricsChangeKind.UPDATED
+        kind: LyricsChangeKind = LyricsChangeKind.UPDATED,
     ): Intent? {
         return lyricsChangedIntent(context, LyricsChange(target = target, kind = kind))
     }
@@ -92,7 +92,7 @@ internal object LyricsChangedBroadcast {
             EXTRA_TITLE,
             EXTRA_ARTIST,
             EXTRA_ALBUM,
-            EXTRA_DURATION_MS
+            EXTRA_DURATION_MS,
         )
         val presentIdentityExtras = identityExtras.count(intent::hasExtra)
         if (presentIdentityExtras == 0) {
@@ -109,7 +109,7 @@ internal object LyricsChangedBroadcast {
                 title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
                 artist = intent.getStringExtra(EXTRA_ARTIST).orEmpty(),
                 album = intent.getStringExtra(EXTRA_ALBUM).orEmpty(),
-                durationMs = intent.getLongExtra(EXTRA_DURATION_MS, -1L)
+                durationMs = intent.getLongExtra(EXTRA_DURATION_MS, -1L),
             )
         }.getOrNull()?.takeIf { target ->
             target.title.isNotBlank() && target.durationMs >= 0L

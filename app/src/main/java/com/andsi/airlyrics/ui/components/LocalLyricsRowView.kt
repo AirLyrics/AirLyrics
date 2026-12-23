@@ -18,7 +18,7 @@ internal class LocalLyricsRowView(
     private val host: MainUiHost,
     private val onOpen: (LocalLyricsRowView, LocalLyricsUiItem) -> Unit,
     private val onClickIntercept: (() -> Boolean)? = null,
-    badgeText: CharSequence? = null
+    badgeText: CharSequence? = null,
 ) : LinearLayout(host) {
     private lateinit var item: LocalLyricsUiItem
     private val title = TextView(host)
@@ -63,13 +63,15 @@ internal class LocalLyricsRowView(
             setStroke(host.dp(AirUiTokens.Stroke.Hairline), host.colorStroke)
         }
         enableSoftPressFeedback(AirUiTokens.Motion.DefaultPressScale + 0.01f)
-        if (!badgeText.isNullOrBlank()) addView(TextView(host).apply {
-            text = badgeText
-            textSize = AirUiTokens.TextSize.Tiny
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(host.colorAccentText)
-            setPadding(0, 0, 0, host.dp(AirUiTokens.Space.Sm))
-        })
+        if (!badgeText.isNullOrBlank()) addView(
+            TextView(host).apply {
+                text = badgeText
+                textSize = AirUiTokens.TextSize.Tiny
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(host.colorAccentText)
+                setPadding(0, 0, 0, host.dp(AirUiTokens.Space.Sm))
+            },
+        )
         title.textSize = AirUiTokens.TextSize.Body
         title.typeface = Typeface.DEFAULT_BOLD
         title.setTextColor(host.colorTextStrong)

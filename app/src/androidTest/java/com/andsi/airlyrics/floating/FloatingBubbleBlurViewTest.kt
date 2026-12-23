@@ -20,7 +20,7 @@ class FloatingBubbleBlurViewTest {
     fun blurRegionsFollowTheBubbleWithoutCoveringOuterCorners() {
         assumeTrue(
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) &&
-                (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN + 2),
+                (Build.VERSION.SDK_INT_FULL >= (Build.VERSION_CODES_FULL.CINNAMON_BUN + 2)),
         )
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val check = FutureTask {

@@ -32,7 +32,7 @@ internal class MainOperationConfirmations(
                 id = request.getString("id") ?: return null,
                 title = request.getString("title").orEmpty(),
                 message = request.getString("message").orEmpty(),
-                positiveText = request.getString("positive").orEmpty()
+                positiveText = request.getString("positive").orEmpty(),
             )
         }
 
@@ -97,8 +97,10 @@ internal class MainOperationConfirmations(
     private fun Bundle.target(): LyricsOperationTarget? = getBundle("media")?.let {
         LyricsOperationTarget(
             it.getString("source").orEmpty(),
-            SongIdentity(it.getString("title").orEmpty(), it.getString("artist").orEmpty(),
-                it.getString("album").orEmpty(), it.getLong("duration"))
+            SongIdentity(
+                it.getString("title").orEmpty(), it.getString("artist").orEmpty(),
+                it.getString("album").orEmpty(), it.getLong("duration"),
+            ),
         )
     }
 
@@ -111,7 +113,7 @@ internal class MainOperationConfirmations(
     }
 
     private fun LyricsOperationTarget.toMedia() = CurrentMediaInfo(
-        sourcePackage, song.title, song.artist, song.album, song.durationMs, false, 0L
+        sourcePackage, song.title, song.artist, song.album, song.durationMs, isPlaying = false, 0L,
     )
 
     private fun LyricsDeleteMode.toStorageMode() = when (this) {
@@ -124,5 +126,5 @@ internal class MainOperationConfirmations(
 }
 
 internal fun CurrentMediaInfo.toOperationTarget() = LyricsOperationTarget(
-    sourcePackage, SongIdentity(title, artist, album, durationMs)
+    sourcePackage, SongIdentity(title, artist, album, durationMs),
 )

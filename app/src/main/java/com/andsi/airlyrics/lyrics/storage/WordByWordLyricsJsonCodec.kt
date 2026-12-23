@@ -19,12 +19,12 @@ internal object WordByWordLyricsJsonCodec {
 
     data class WordByWordLyricsDocument(
         val wordByWordLines: List<WordByWordLine>,
-        val metadataLines: List<String> = emptyList()
+        val metadataLines: List<String> = emptyList(),
     )
 
     fun wordByWordLinesToJson(
         wordByWordLines: List<WordByWordLine>,
-        metadataLines: List<String> = emptyList()
+        metadataLines: List<String> = emptyList(),
     ): String {
         return wordByWordDocumentToJson(WordByWordLyricsDocument(wordByWordLines, metadataLines))
     }
@@ -36,11 +36,13 @@ internal object WordByWordLyricsJsonCodec {
         }
 
         return JSONObject().apply {
-            put(KEY_METADATA, JSONArray().apply {
-                document.metadataLines.forEach { metadataLine ->
-                    put(metadataLine)
-                }
-            })
+            put(
+                KEY_METADATA, JSONArray().apply {
+                    document.metadataLines.forEach { metadataLine ->
+                        put(metadataLine)
+                    }
+                },
+            )
             put(KEY_LINES, linesArray)
         }.toString(2)
     }
@@ -60,7 +62,7 @@ internal object WordByWordLyricsJsonCodec {
                 val root = JSONObject(trimmed)
                 WordByWordLyricsDocument(
                     wordByWordLines = parseWordByWordLinesArray(root.optJSONArray(KEY_LINES) ?: JSONArray()),
-                    metadataLines = parseMetadataArray(root.optJSONArray(KEY_METADATA))
+                    metadataLines = parseMetadataArray(root.optJSONArray(KEY_METADATA)),
                 )
             }
         }.getOrDefault(WordByWordLyricsDocument(emptyList()))
@@ -69,26 +71,32 @@ internal object WordByWordLyricsJsonCodec {
     private fun wordByWordLinesToJsonArray(wordByWordLines: List<WordByWordLine>): JSONArray {
         val array = JSONArray()
         wordByWordLines.sortedBy { it.startMs }.forEach { line ->
-            array.put(JSONObject().apply {
-                put(KEY_START_MS, line.startMs)
-                put(KEY_END_MS, line.endMs)
-                put(KEY_TEXT, line.text)
-                if (line.translatedText.isNotBlank()) put(KEY_TRANSLATED_TEXT, line.translatedText)
-                if (line.isBackground) put("background", true)
-                if (line.isLineOnly) put(KEY_LINE_ONLY, true)
-                put(KEY_SEGMENTS, JSONArray().apply {
-                    line.segments.forEach { segment ->
-                        put(JSONObject().apply {
-                            put(KEY_TEXT, segment.text)
-                            put(KEY_START_MS, segment.startMs)
-                            put(KEY_END_MS, segment.endMs)
-                        })
+            array.put(
+                JSONObject().apply {
+                    put(KEY_START_MS, line.startMs)
+                    put(KEY_END_MS, line.endMs)
+                    put(KEY_TEXT, line.text)
+                    if (line.translatedText.isNotBlank()) put(KEY_TRANSLATED_TEXT, line.translatedText)
+                    if (line.isBackground) put("background", true)
+                    if (line.isLineOnly) put(KEY_LINE_ONLY, true)
+                    put(
+                        KEY_SEGMENTS, JSONArray().apply {
+                            line.segments.forEach { segment ->
+                                put(
+                                    JSONObject().apply {
+                                        put(KEY_TEXT, segment.text)
+                                        put(KEY_START_MS, segment.startMs)
+                                        put(KEY_END_MS, segment.endMs)
+                                    },
+                                )
+                            }
+                        },
+                    )
+                    if (line.translatedSegments.isNotEmpty()) {
+                        put(KEY_TRANSLATED_SEGMENTS, segmentsToJson(line.translatedSegments))
                     }
-                })
-                if (line.translatedSegments.isNotEmpty()) {
-                    put(KEY_TRANSLATED_SEGMENTS, segmentsToJson(line.translatedSegments))
-                }
-            })
+                },
+            )
         }
         return array
     }
@@ -119,16 +127,18 @@ internal object WordByWordLyricsJsonCodec {
                     }
                 }
 
-                if (isLineOnly || segments.isNotEmpty()) add(WordByWordLine(
-                    startMs = startMs,
-                    endMs = endMs,
-                    text = text,
-                    segments = segments,
-                    translatedText = line.optString(KEY_TRANSLATED_TEXT, ""),
-                    translatedSegments = parseSegments(line.optJSONArray(KEY_TRANSLATED_SEGMENTS), startMs, endMs),
-                    isBackground = line.optBoolean("background"),
-                    isLineOnly = isLineOnly
-                ))
+                if (isLineOnly || segments.isNotEmpty()) add(
+                    WordByWordLine(
+                        startMs = startMs,
+                        endMs = endMs,
+                        text = text,
+                        segments = segments,
+                        translatedText = line.optString(KEY_TRANSLATED_TEXT, ""),
+                        translatedSegments = parseSegments(line.optJSONArray(KEY_TRANSLATED_SEGMENTS), startMs, endMs),
+                        isBackground = line.optBoolean("background"),
+                        isLineOnly = isLineOnly,
+                    ),
+                )
             }
         }.sortedBy { it.startMs }
     }
@@ -146,11 +156,13 @@ internal object WordByWordLyricsJsonCodec {
 
     private fun segmentsToJson(segments: List<WordByWordSegment>): JSONArray = JSONArray().apply {
         segments.forEach { segment ->
-            put(JSONObject().apply {
-                put(KEY_TEXT, segment.text)
-                put(KEY_START_MS, segment.startMs)
-                put(KEY_END_MS, segment.endMs)
-            })
+            put(
+                JSONObject().apply {
+                    put(KEY_TEXT, segment.text)
+                    put(KEY_START_MS, segment.startMs)
+                    put(KEY_END_MS, segment.endMs)
+                },
+            )
         }
     }
 

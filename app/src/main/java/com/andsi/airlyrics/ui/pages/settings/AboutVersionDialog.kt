@@ -53,7 +53,7 @@ internal data class AboutVersionUpdate(
     val download: StateFlow<AppUpdateDownloadState>,
     val onCancel: (() -> Unit)? = null,
     val onInstall: (() -> Unit)? = null,
-    val onUpdate: () -> Unit
+    val onUpdate: () -> Unit,
 )
 
 private fun versionUpdate(updates: AppUpdateUi, release: AppUpdateReleaseInfo) = AboutVersionUpdate(
@@ -61,7 +61,7 @@ private fun versionUpdate(updates: AppUpdateUi, release: AppUpdateReleaseInfo) =
     download = updates.state,
     onCancel = updates::reset,
     onInstall = { updates.install(release) },
-    onUpdate = { updates.download(release) }
+    onUpdate = { updates.download(release) },
 )
 
 internal fun MainUiHost.showAppUpdateDialog(update: AboutVersionUpdate? = null) {
@@ -155,10 +155,12 @@ internal fun MainUiHost.showAppUpdateDialog(update: AboutVersionUpdate? = null) 
             forgetAuxiliaryDialog(APP_UPDATE_DIALOG)
         },
         body = {
-            addView(notesPager, LinearLayout.LayoutParams(MATCH_PARENT, dp(VERSION_DIALOG_HEIGHT_DP), 1f).apply {
-                topMargin = dp(AirUiTokens.Space.Xl)
-            })
-        }
+            addView(
+                notesPager, LinearLayout.LayoutParams(MATCH_PARENT, dp(VERSION_DIALOG_HEIGHT_DP), 1f).apply {
+                    topMargin = dp(AirUiTokens.Space.Xl)
+                },
+            )
+        },
     )
 }
 
@@ -207,9 +209,11 @@ private fun MainUiHost.availableUpdateShortcut(version: String, onJump: () -> Un
         isFocusable = true
         contentDescription = getString(R.string.ui_app_update_available, version)
         addView(label, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        addView(plane, LinearLayout.LayoutParams(iconSize, iconSize).apply {
-            marginStart = dp(AirUiTokens.Space.Lg)
-        })
+        addView(
+            plane, LinearLayout.LayoutParams(iconSize, iconSize).apply {
+                marginStart = dp(AirUiTokens.Space.Lg)
+            },
+        )
         setOnClickListener {
             if (ValueAnimator.areAnimatorsEnabled() && lift?.isStarted != true) {
                 val direction = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) -1f else 1f
@@ -217,7 +221,7 @@ private fun MainUiHost.availableUpdateShortcut(version: String, onJump: () -> Un
                     plane,
                     PropertyValuesHolder.ofFloat(View.TRANSLATION_X, 0f, travel * direction, 0f),
                     PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -travel, 0f),
-                    PropertyValuesHolder.ofFloat(View.ROTATION, 0f, -12f * direction, 0f)
+                    PropertyValuesHolder.ofFloat(View.ROTATION, 0f, -12f * direction, 0f),
                 ).apply {
                     duration = PLANE_LIFT_MS
                     interpolator = aboutVersionMotionEase
@@ -233,7 +237,7 @@ private fun MainUiHost.availableUpdateShortcut(version: String, onJump: () -> Un
 private class ReleaseNotesAdapter(
     private val host: MainUiHost,
     private val releases: List<AppReleaseNotes>,
-    private val footerFor: (AppReleaseNotes) -> View?
+    private val footerFor: (AppReleaseNotes) -> View?,
 ) : RecyclerView.Adapter<ReleaseNotesAdapter.Page>() {
     override fun getItemCount(): Int = releases.size
 
@@ -264,9 +268,11 @@ private class ReleaseNotesAdapter(
         holder.scroll.scrollTo(0, 0)
         holder.footer?.let(holder.content::removeView)
         holder.footer = footerFor(release)?.also { footer ->
-            holder.content.addView(footer, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-                topMargin = host.dp(AirUiTokens.Space.Xl)
-            })
+            holder.content.addView(
+                footer, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                    topMargin = host.dp(AirUiTokens.Space.Xl)
+                },
+            )
         }
     }
 

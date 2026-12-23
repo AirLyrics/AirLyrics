@@ -28,7 +28,7 @@ internal class AppUpdateChecker(
     context: Context,
     versionName: String = BuildConfig.VERSION_NAME,
     private val now: () -> Long = System::currentTimeMillis,
-    private val latestRelease: suspend (AppUpdateVersion) -> AppUpdateRelease? = GitHubAppUpdateSource::latestRelease
+    private val latestRelease: suspend (AppUpdateVersion) -> AppUpdateRelease? = GitHubAppUpdateSource::latestRelease,
 ) {
     private val installedVersion = AppUpdateVersion.parse(versionName)
     private val app = context.applicationContext
@@ -72,7 +72,7 @@ internal class AppUpdateChecker(
                 preferences.getString(PUBLISHED_ON, null)?.let { publishedOn ->
                     runCatching { LocalDate.parse(publishedOn) }.getOrNull()
                 },
-                preferences.getString(NOTES, null).orEmpty()
+                preferences.getString(NOTES, null).orEmpty(),
             )
         }
         if (mutableCheckStatus.value == AppUpdateCheckStatus.Unchecked && preferences.contains(NEXT_CHECK)) {

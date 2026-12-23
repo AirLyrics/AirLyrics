@@ -62,7 +62,7 @@ class SnackbarAirFeedbackTest {
 
         activity.graph.uiHost.showAirDialog(
             title = "Lyrics editor",
-            positiveText = "OK"
+            positiveText = "OK",
         )
 
         assertNull(feedback.activeSnackbar)
@@ -84,7 +84,7 @@ class SnackbarAirFeedbackTest {
             paletteProvider = {
                 AirLyricsTheme.palette(isDark = false, accent = ThemeAccent.DEFAULT)
             },
-            manualMotionProvider = { true }
+            manualMotionProvider = { true },
         )
 
         feedback.showMessage("Animated feedback")

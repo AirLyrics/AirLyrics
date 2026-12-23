@@ -41,9 +41,11 @@ class MainActivityRotationInstrumentedTest {
             val taskId = scenarioTaskId(scenario)
             var initialOrientation = Configuration.ORIENTATION_UNDEFINED
             awaitActivity(scenario, taskId) { initialOrientation = it.resources.configuration.orientation }
-            for (orientation in listOf(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+            for (orientation in listOf(
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
                 ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
-                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)) {
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+            )) {
                 awaitActivity(scenario, taskId) { it.requestedOrientation = orientation }
                 val expected = if (orientation == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) Configuration.ORIENTATION_PORTRAIT else Configuration.ORIENTATION_LANDSCAPE
                 awaitActivity(
@@ -59,7 +61,7 @@ class MainActivityRotationInstrumentedTest {
                             } else {
                                 root.height > root.width
                             })
-                    }
+                    },
                 ) { activity ->
                     activity.graph.viewModel.selectPage(Page.MEDIA)
                     activity.graph.uiInvalidator.rebuildCurrentPage(animateContent = false, animateTabs = false)
@@ -71,16 +73,20 @@ class MainActivityRotationInstrumentedTest {
                     assertEquals(Page.SETTINGS, activity.graph.state.currentPage)
                 }
                 instrumentation.waitForIdleSync()
-                awaitActivity(scenario, taskId, "Settings page content did not become usable", ready = { activity ->
-                    descendants(activity.window.decorView).filterIsInstance<TextView>().any {
-                        it.isShown && it.text.toString() == activity.getString(R.string.ui_lyrics_settings_summary)
-                    }
-                }) {}
+                awaitActivity(
+                    scenario, taskId, "Settings page content did not become usable", ready = { activity ->
+                        descendants(activity.window.decorView).filterIsInstance<TextView>().any {
+                            it.isShown && it.text.toString() == activity.getString(R.string.ui_lyrics_settings_summary)
+                        }
+                    },
+                ) {}
             }
             awaitActivity(scenario, taskId) { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
-            awaitActivity(scenario, taskId, "Initial orientation was not restored", ready = {
-                it.resources.configuration.orientation == initialOrientation && it.window.decorView.hasWindowFocus()
-            }) {}
+            awaitActivity(
+                scenario, taskId, "Initial orientation was not restored", ready = {
+                    it.resources.configuration.orientation == initialOrientation && it.window.decorView.hasWindowFocus()
+                },
+            ) {}
         }
     }
 
@@ -108,7 +114,7 @@ class MainActivityRotationInstrumentedTest {
                 val cases = listOf(Triple(320, 640, 1f), Triple(640, 360, 1f), Triple(1200, 800, 1f), Triple(800, 600, 2f), Triple(360, 640, 1.3f))
                 for ((index, dimensions) in cases.withIndex()) {
                     val (width, height, scale) = dimensions
-                    shell("wm size ${width}x${height}")
+                    shell("wm size ${width}x$height")
                     shell("settings put system font_scale $scale")
                     awaitLayout(scenario, taskId, width, height, scale)
                     awaitActivity(scenario, taskId) { activity ->
@@ -117,11 +123,13 @@ class MainActivityRotationInstrumentedTest {
                         if (index == 3) activity.findViewById<View>(android.R.id.content).layoutDirection = View.LAYOUT_DIRECTION_RTL
                     }
                     instrumentation.waitForIdleSync()
-                    awaitActivity(scenario, taskId, "Navigation did not finish layout", ready = { activity ->
-                        activity.graph.uiHost.tabViews.values.all { tab ->
-                            tab.isAttachedToWindow && tab.width > 0 && tab.height > 0 && !tab.isLayoutRequested
-                        }
-                    }) { activity ->
+                    awaitActivity(
+                        scenario, taskId, "Navigation did not finish layout", ready = { activity ->
+                            activity.graph.uiHost.tabViews.values.all { tab ->
+                                tab.isAttachedToWindow && tab.width > 0 && tab.height > 0 && !tab.isLayoutRequested
+                            }
+                        },
+                    ) { activity ->
                         val host = activity.graph.uiHost
                         val root = activity.findViewById<View>(android.R.id.content)
                         host.tabViews.values.forEach { tab ->
@@ -135,41 +143,51 @@ class MainActivityRotationInstrumentedTest {
                 lateinit var editorDialog: Dialog
                 awaitActivity(scenario, taskId) { activity ->
                     val host = activity.graph.uiHost
-                    editorDialog = host.showAirDialog("Editor", positiveText = "Save", onPositive = { savedText = editor.text.toString() }, body = {
-                        addView(EditText(activity).apply {
-                            editor = this
-                            setText("Long text for keyboard layout ".repeat(15))
-                            minLines = 6
+                    editorDialog = host.showAirDialog(
+                        "Editor", positiveText = "Save", onPositive = { savedText = editor.text.toString() }, body = {
+                            addView(
+                                EditText(activity).apply {
+                                    editor = this
+                                    setText("Long text for keyboard layout ".repeat(15))
+                                    minLines = 6
 
-                        })
-                    })
+                                },
+                            )
+                        },
+                    )
                 }
                 // A resumed Activity does not imply that the dialog owns window focus yet.
-                awaitActivity(scenario, taskId, "Editor dialog did not gain window focus", ready = {
-                    editor.isAttachedToWindow && editor.isShown && editor.hasWindowFocus() &&
-                        editor.width > 0 && editor.height > 0 && !editor.isLayoutRequested
-                }) {
+                awaitActivity(
+                    scenario, taskId, "Editor dialog did not gain window focus", ready = {
+                        editor.isAttachedToWindow && editor.isShown && editor.hasWindowFocus() &&
+                            editor.width > 0 && editor.height > 0 && !editor.isLayoutRequested
+                    },
+                ) {
                     assertTrue("Editor must accept focus", editor.requestFocus())
                 }
-                awaitActivity(scenario, taskId, "Editor did not establish an input connection", ready = {
-                    editor.hasFocus() && editor.hasWindowFocus() &&
-                        it.getSystemService(android.view.inputmethod.InputMethodManager::class.java).isActive(editor)
-                }) {
+                awaitActivity(
+                    scenario, taskId, "Editor did not establish an input connection", ready = {
+                        editor.hasFocus() && editor.hasWindowFocus() &&
+                            it.getSystemService(android.view.inputmethod.InputMethodManager::class.java).isActive(editor)
+                    },
+                ) {
                     WindowCompat.getInsetsController(editorDialog.window!!, editor).show(WindowInsetsCompat.Type.ime())
                 }
                 var lastImeBottom = -1
                 var stableSince = 0L
-                awaitActivity(scenario, taskId, "Keyboard insets did not become visible and settle", ready = {
-                    val insets = ViewCompat.getRootWindowInsets(editor)
-                    val bottom = insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
-                    val now = SystemClock.uptimeMillis()
-                    if (bottom != lastImeBottom || editorDialog.window!!.decorView.isLayoutRequested) {
-                        lastImeBottom = bottom
-                        stableSince = now
-                    }
-                    insets?.isVisible(WindowInsetsCompat.Type.ime()) == true && bottom > 0 &&
-                        now - stableSince >= 300
-                }) {}
+                awaitActivity(
+                    scenario, taskId, "Keyboard insets did not become visible and settle", ready = {
+                        val insets = ViewCompat.getRootWindowInsets(editor)
+                        val bottom = insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+                        val now = SystemClock.uptimeMillis()
+                        if (bottom != lastImeBottom || editorDialog.window!!.decorView.isLayoutRequested) {
+                            lastImeBottom = bottom
+                            stableSince = now
+                        }
+                        insets?.isVisible(WindowInsetsCompat.Type.ime()) == true && bottom > 0 &&
+                            now - stableSince >= 300
+                    },
+                ) {}
                 awaitActivity(scenario, taskId) {
                     descendants(editorDialog.window!!.decorView).filterIsInstance<androidx.core.widget.NestedScrollView>()
                         .single().apply {
@@ -177,21 +195,25 @@ class MainActivityRotationInstrumentedTest {
                             fullScroll(View.FOCUS_DOWN)
                         }
                 }
-                awaitActivity(scenario, taskId, "Save action did not settle inside the keyboard window", ready = {
-                    val save = descendants(editorDialog.window!!.decorView)
-                        .filterIsInstance<TextView>().single { it.text.toString() == "Save" }
-                    save.isShown && save.width > 0 && save.height > 0 && !save.isLayoutRequested &&
-                        editorDialog.window!!.decorView.hasWindowFocus()
-                }) {
+                awaitActivity(
+                    scenario, taskId, "Save action did not settle inside the keyboard window", ready = {
+                        val save = descendants(editorDialog.window!!.decorView)
+                            .filterIsInstance<TextView>().single { it.text.toString() == "Save" }
+                        save.isShown && save.width > 0 && save.height > 0 && !save.isLayoutRequested &&
+                            editorDialog.window!!.decorView.hasWindowFocus()
+                    },
+                ) {
                     val save = descendants(editorDialog.window!!.decorView).filterIsInstance<TextView>().single { it.text.toString() == "Save" }
                     assertFullyVisible(save, editorDialog.window!!.decorView, "Save")
                     val expected = editor.text.toString()
                     assertTrue(save.performClick())
                     assertEquals(expected, savedText)
                 }
-                awaitActivity(scenario, taskId, "Editor dialog did not dismiss", ready = {
-                    !editorDialog.isShowing
-                }) {}
+                awaitActivity(
+                    scenario, taskId, "Editor dialog did not dismiss", ready = {
+                        !editorDialog.isShowing
+                    },
+                ) {}
             }
         } catch (failure: Throwable) {
             testFailure = failure
@@ -204,11 +226,15 @@ class MainActivityRotationInstrumentedTest {
                 shell(if (hardwareKeyboard == "null") "settings delete secure show_ime_with_hard_keyboard" else "settings put secure show_ime_with_hard_keyboard $hardwareKeyboard")
                 shell("wm size ${size ?: "reset"}")
                 shell("wm density ${density ?: "reset"}")
-                shell(if (fontScale == "null" || fontScale.isBlank())
-                    "settings delete system font_scale" else "settings put system font_scale $fontScale")
+                shell(
+                    if (fontScale == "null" || fontScale.isBlank())
+                    "settings delete system font_scale" else "settings put system font_scale $fontScale",
+                )
                 restoreRotationState(rotation, autoRotation, rotationMode)
-                awaitSystemState(size, density, fontScale, rotation, autoRotation, rotationMode,
-                    animationScales, hardwareKeyboard)
+                awaitSystemState(
+                    size, density, fontScale, rotation, autoRotation, rotationMode,
+                    animationScales, hardwareKeyboard,
+                )
             } catch (restoreFailure: Throwable) {
                 val original = testFailure
                 if (original != null) {
@@ -230,9 +256,12 @@ class MainActivityRotationInstrumentedTest {
         assertEquals("$label must not be clipped", android.graphics.Rect(0, 0, view.width, view.height), visible)
         val decorOrigin = IntArray(2).also(decor::getLocationOnScreen)
         val insets = ViewCompat.getRootWindowInsets(decor)?.getInsets(
-            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()) ?: androidx.core.graphics.Insets.NONE
-        val available = android.graphics.Rect(decorOrigin[0] + insets.left, decorOrigin[1] + insets.top,
-            decorOrigin[0] + decor.width - insets.right, decorOrigin[1] + decor.height - insets.bottom)
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime(),
+        ) ?: androidx.core.graphics.Insets.NONE
+        val available = android.graphics.Rect(
+            decorOrigin[0] + insets.left, decorOrigin[1] + insets.top,
+            decorOrigin[0] + decor.width - insets.right, decorOrigin[1] + decor.height - insets.bottom,
+        )
         assertTrue("$label must fit available window $available; actual $full", available.contains(full))
     }
 
@@ -254,10 +283,12 @@ class MainActivityRotationInstrumentedTest {
         rotation: String,
         mode: String,
         autoRotation: String = "0",
-        restore: (() -> Unit)? = null
+        restore: (() -> Unit)? = null,
     ) {
-        val expected = mapOf("user_rotation" to rotation,
-            "accelerometer_rotation" to autoRotation, "rotation_mode" to mode)
+        val expected = mapOf(
+            "user_rotation" to rotation,
+            "accelerometer_rotation" to autoRotation, "rotation_mode" to mode,
+        )
         var observed = emptyMap<String, String>()
         var stableSince: Long? = null
         var nextRestoreAt = 0L
@@ -266,7 +297,7 @@ class MainActivityRotationInstrumentedTest {
             observed = mapOf(
                 "user_rotation" to shell("settings get system user_rotation").trim(),
                 "accelerometer_rotation" to shell("settings get system accelerometer_rotation").trim(),
-                "rotation_mode" to shell("cmd window user-rotation").trim()
+                "rotation_mode" to shell("cmd window user-rotation").trim(),
             )
             val now = SystemClock.uptimeMillis()
             if (observed == expected) {
@@ -286,13 +317,13 @@ class MainActivityRotationInstrumentedTest {
 
     private fun awaitSystemState(
         size: String?, density: String?, fontScale: String, rotation: String,
-        autoRotation: String, rotationMode: String, animationScales: Map<String, String>, hardwareKeyboard: String
+        autoRotation: String, rotationMode: String, animationScales: Map<String, String>, hardwareKeyboard: String,
     ) {
         val expected = mapOf(
             "size" to size, "density" to density, "font_scale" to fontScale,
             "user_rotation" to rotation, "accelerometer_rotation" to autoRotation,
             "rotation_mode" to rotationMode,
-            "show_ime_with_hard_keyboard" to hardwareKeyboard
+            "show_ime_with_hard_keyboard" to hardwareKeyboard,
         ) + animationScales
         var observed = emptyMap<String, String?>()
         val deadline = SystemClock.uptimeMillis() + 10_000L
@@ -306,7 +337,7 @@ class MainActivityRotationInstrumentedTest {
                 "user_rotation" to shell("settings get system user_rotation").trim(),
                 "accelerometer_rotation" to shell("settings get system accelerometer_rotation").trim(),
                 "rotation_mode" to shell("cmd window user-rotation").trim(),
-                "show_ime_with_hard_keyboard" to shell("settings get secure show_ime_with_hard_keyboard").trim()
+                "show_ime_with_hard_keyboard" to shell("settings get secure show_ime_with_hard_keyboard").trim(),
             ) + animationScales.keys.associateWith { shell("settings get global $it").trim() }
             if (observed == expected) return
             SystemClock.sleep(50)
@@ -316,13 +347,15 @@ class MainActivityRotationInstrumentedTest {
     }
 
     private fun awaitLayout(scenario: ActivityScenario<MainActivity>, taskId: Int, width: Int, height: Int, scale: Float) {
-        awaitActivity(scenario, taskId, "Window did not settle at ${width}x${height}, font $scale", ready = {
-            val display = it.resources.displayMetrics
-            val root = it.findViewById<View>(android.R.id.content)
-            display.widthPixels == width && display.heightPixels <= height &&
-                kotlin.math.abs(it.resources.configuration.fontScale - scale) < 0.01f &&
-                root.width == width && root.height > 0 && !root.isLayoutRequested
-        }) {}
+        awaitActivity(
+            scenario, taskId, "Window did not settle at ${width}x$height, font $scale", ready = {
+                val display = it.resources.displayMetrics
+                val root = it.findViewById<View>(android.R.id.content)
+                display.widthPixels == width && display.heightPixels <= height &&
+                    kotlin.math.abs(it.resources.configuration.fontScale - scale) < 0.01f &&
+                    root.width == width && root.height > 0 && !root.isLayoutRequested
+            },
+        ) {}
     }
 
     private fun awaitActivity(
@@ -330,7 +363,7 @@ class MainActivityRotationInstrumentedTest {
         taskId: Int,
         message: String = "MainActivity did not resume",
         ready: (MainActivity) -> Boolean = { true },
-        action: (MainActivity) -> Unit
+        action: (MainActivity) -> Unit,
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val deadline = SystemClock.uptimeMillis() + 10_000L
@@ -368,7 +401,7 @@ class MainActivityRotationInstrumentedTest {
     }
 
     private fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command),
     ).bufferedReader().use { it.readText() }
 
     private fun descendants(view: View): List<View> = listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()

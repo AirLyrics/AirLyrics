@@ -23,12 +23,12 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
                     context = context,
                     title = "Song $index",
                     artist = "Artist $index",
-                    durationMs = 180_000L + index * 1_000L,
+                    durationMs = 180_000L + (index * 1_000L),
                     lineLrc = "[00:01.00]line $index",
                     album = "Album $index",
                     provenance = LyricsStorage.PROVENANCE_MANUAL_IMPORT,
-                    providerId = "provider-$index"
-                )
+                    providerId = "provider-$index",
+                ),
             )
         }
 
@@ -48,9 +48,9 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
                 title = "Song 4",
                 artist = "Artist 4",
                 album = "Album 4",
-                durationMs = 184_000L
+                durationMs = 184_000L,
             ).storageKey(),
-            item.indexKey
+            item.indexKey,
         )
         assertEquals(LyricsStorage.PROVENANCE_MANUAL_IMPORT, item.provenance)
         assertEquals("provider-4", item.providerId)
@@ -129,20 +129,20 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
                 title = "Sized Plain Lyrics",
                 artist = "AndSi",
                 durationMs = 182_000L,
-                lineLrc = plainLyrics
-            )
+                lineLrc = plainLyrics,
+            ),
         )
 
         val info = LyricsStorage.readLyricsTextInfo(
             context,
             "Sized Plain Lyrics",
             "AndSi",
-            182_000L
+            182_000L,
         )
 
         assertEquals(
             plainLyrics.toByteArray().size.toLong(),
-            LyricsStorage.localLyricsFileSize(context, info!!.lyricsTextFileName)
+            LyricsStorage.localLyricsFileSize(context, info!!.lyricsTextFileName),
         )
     }
 
@@ -154,9 +154,9 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
                 endMs = 2_000L,
                 text = "lyrics",
                 segments = listOf(
-                    WordByWordSegment("lyrics", 1_000L, 2_000L)
-                )
-            )
+                    WordByWordSegment("lyrics", 1_000L, 2_000L),
+                ),
+            ),
         )
         assertTrue(
             seedLegacyWordLyrics(
@@ -164,8 +164,8 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
                 title = "Sized Word By Word Lyrics",
                 artist = "AndSi",
                 durationMs = 183_000L,
-                wordByWordLines = wordByWordLines
-            )
+                wordByWordLines = wordByWordLines,
+            ),
         )
 
         val item = LyricsStorage.listRecentLyrics(context)

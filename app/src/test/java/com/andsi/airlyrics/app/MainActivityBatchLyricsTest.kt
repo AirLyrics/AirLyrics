@@ -71,8 +71,8 @@ class MainActivityBatchLyricsTest {
             rows(activity).forEach { row ->
                 val wrapper = row.parent as View
                 wrapper.measure(
-                    View.MeasureSpec.makeMeasureSpec(activity.resources.displayMetrics.density.times(280).toInt(), View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                    View.MeasureSpec.makeMeasureSpec((activity.resources.displayMetrics.density * 280).toInt(), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 )
                 wrapper.layout(0, 0, wrapper.measuredWidth, wrapper.measuredHeight)
                 assertTrue("Card bottom ${row.bottom} exceeds wrapper ${wrapper.height}", row.bottom <= wrapper.height)
@@ -141,8 +141,10 @@ class MainActivityBatchLyricsTest {
         controller!!.recreate()
         val recreated = controller!!.get()
         awaitUiCondition { checkboxes(recreated).isNotEmpty() }
-        assertEquals(1, recreated.graph.uiHost.interactions.read("savedLyricsSelection")
-            ?.getStringArrayList("keys")?.size)
+        assertEquals(
+            1, recreated.graph.uiHost.interactions.read("savedLyricsSelection")
+            ?.getStringArrayList("keys")?.size,
+        )
         assertEquals(1, checkboxes(recreated).count { it.isChecked })
         assertTrue(recreated.graph.handleBackNavigation())
         ShadowLooper.idleMainLooper(400L, TimeUnit.MILLISECONDS)
@@ -169,8 +171,10 @@ class MainActivityBatchLyricsTest {
         assertEquals(activity.graph.uiHost.savedLyricsState().lyrics.single { it.title == "One" }.indexKey, selectedKey)
         fun selectionButton(label: Int) = descendants(activity.window.decorView)
             .filterIsInstance<TextView>().single { it.contentDescription == activity.getString(label) || it.text == activity.getString(label) }
-        assertEquals(activity.getString(R.string.ui_saved_lyrics_toolbar_deselect),
-            selectionButton(R.string.ui_deselect_all).text)
+        assertEquals(
+            activity.getString(R.string.ui_saved_lyrics_toolbar_deselect),
+            selectionButton(R.string.ui_deselect_all).text,
+        )
         selectionButton(R.string.ui_deselect_all).performClick()
         assertEquals(0, checkboxes(activity).count { it.isChecked })
         selectionButton(R.string.ui_select_all).performClick()
@@ -178,8 +182,10 @@ class MainActivityBatchLyricsTest {
         ShadowLooper.idleMainLooper(400L, TimeUnit.MILLISECONDS)
         selectionButton(R.string.ui_select_all).performClick()
         selectionButton(R.string.ui_deselect_all).performClick()
-        assertEquals(listOf(selectedKey), activity.graph.uiHost.interactions.read("savedLyricsSelection")
-            ?.getStringArrayList("keys"))
+        assertEquals(
+            listOf(selectedKey), activity.graph.uiHost.interactions.read("savedLyricsSelection")
+            ?.getStringArrayList("keys"),
+        )
         val replace = selectionButton(R.string.ui_saved_lyrics_toolbar_import)
         val export = selectionButton(R.string.ui_batch_export)
         val delete = selectionButton(R.string.ui_delete)
@@ -217,8 +223,10 @@ class MainActivityBatchLyricsTest {
         val selectedInfo = descendants(panel).filterIsInstance<LinearLayout>().single {
             it.contentDescription == activity.getString(R.string.ui_batch_selected, 0)
         }
-        assertEquals(activity.getString(R.string.ui_saved_lyrics_toolbar_selected),
-            (selectedInfo.getChildAt(0) as TextView).text)
+        assertEquals(
+            activity.getString(R.string.ui_saved_lyrics_toolbar_selected),
+            (selectedInfo.getChildAt(0) as TextView).text,
+        )
         row.performClick()
         assertEquals("1", (selectedInfo.getChildAt(1) as TextView).text)
         assertEquals(activity.getString(R.string.ui_batch_selected, 1), selectedInfo.contentDescription)
@@ -235,8 +243,10 @@ class MainActivityBatchLyricsTest {
         assertFalse(panel.expanded)
         assertEquals(View.VISIBLE, panel.visibility)
         assertEquals(View.INVISIBLE, panel.getChildAt(0).visibility)
-        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
-            panel.getChildAt(0).importantForAccessibility)
+        assertEquals(
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+            panel.getChildAt(0).importantForAccessibility,
+        )
         assertEquals(activity.getString(R.string.ui_saved_lyrics_toolbar_expand), toggle.contentDescription)
         assertEquals(180f, toggle.rotation, 0.001f)
         assertEquals(cardHeight, card.height)

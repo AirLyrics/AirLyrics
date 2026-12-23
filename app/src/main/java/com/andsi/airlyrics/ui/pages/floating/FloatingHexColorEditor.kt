@@ -41,7 +41,7 @@ internal class FloatingHexColorEditor(
     private val host: MainUiHost,
     private val isActive: () -> Boolean,
     private val currentColor: () -> Int,
-    private val applyRgb: (Int) -> Unit
+    private val applyRgb: (Int) -> Unit,
 ) {
     private var window: Dialog? = null
 
@@ -92,7 +92,7 @@ internal class FloatingHexColorEditor(
                 setStroke(host.dp(AirUiTokens.Stroke.Hairline), if (invalid) host.colorDanger else host.colorStroke)
             }
         }
-        showError(false)
+        showError(invalid = false)
 
         fun snapshot() {
             if (!isActive() || host.interactions.read(HEX_EDITOR_STATE) == null) return
@@ -103,18 +103,20 @@ internal class FloatingHexColorEditor(
             }
         }
         host.interactionUi.snapshot(input, ::snapshot)
-        input.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) = Unit
-            override fun onViewDetachedFromWindow(v: View) { host.interactionUi.forgetSnapshot(input) }
-        })
+        input.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewDetachedFromWindow(v: View) { host.interactionUi.forgetSnapshot(input) }
+            },
+        )
         input.doAfterTextChanged {
             snapshot()
-            if (error.isVisible && parseFloatingHexColor(it.toString()) != null) showError(false)
+            if (error.isVisible && parseFloatingHexColor(it.toString()) != null) showError(invalid = false)
         }
         fun submit() {
             val rgb = parseFloatingHexColor(input.text.toString())
             if (rgb == null) {
-                showError(true)
+                showError(invalid = true)
                 input.requestFocus()
                 return
             }
@@ -132,20 +134,26 @@ internal class FloatingHexColorEditor(
             body = {
                 addView(input, LinearLayout.LayoutParams(-1, -2))
                 addView(error)
-                addView(AdaptiveGridLayout(host, 2, host.dp(8), host.dp(8)).apply {
-                    setPadding(0, host.dp(12), 0, 0)
-                    addView(actionButton(host, host.getString(R.string.ui_cancel)) {
-                        host.interactions.remove(HEX_EDITOR_STATE)
-                        window?.cancel()
-                    }.apply {
-                        id = android.R.id.button2
-                        host.styleAirTonalButton(this, AirTonalButtonTone.DEFAULT)
-                    })
-                    addView(actionButton(host, host.getString(R.string.ui_apply), ::submit).apply {
-                        id = android.R.id.button1
-                    })
-                })
-            }
+                addView(
+                    AdaptiveGridLayout(host, 2, host.dp(8), host.dp(8)).apply {
+                        setPadding(0, host.dp(12), 0, 0)
+                        addView(
+                            actionButton(host, host.getString(R.string.ui_cancel)) {
+                                host.interactions.remove(HEX_EDITOR_STATE)
+                                window?.cancel()
+                            }.apply {
+                                id = android.R.id.button2
+                                host.styleAirTonalButton(this, AirTonalButtonTone.DEFAULT)
+                            },
+                        )
+                        addView(
+                            actionButton(host, host.getString(R.string.ui_apply), ::submit).apply {
+                                id = android.R.id.button1
+                            },
+                        )
+                    },
+                )
+            },
         )
         input.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_DONE) { submit(); true } else false

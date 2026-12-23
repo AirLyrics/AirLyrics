@@ -10,14 +10,14 @@ internal interface LyricsImportGateway {
         context: Context,
         uri: Uri,
         target: SongIdentity,
-        overwrite: Boolean
+        overwrite: Boolean,
     ): LyricsStorage.ImportLyricsResult
 
     fun importWordByWordLyrics(
         context: Context,
         uri: Uri,
         target: SongIdentity,
-        overwrite: Boolean
+        overwrite: Boolean,
     ): LyricsStorage.ImportLyricsResult
 }
 
@@ -26,7 +26,7 @@ internal class StorageLyricsImportGateway : LyricsImportGateway {
         context: Context,
         uri: Uri,
         target: SongIdentity,
-        overwrite: Boolean
+        overwrite: Boolean,
     ): LyricsStorage.ImportLyricsResult {
         return LyricsStorage.importLyricsTextFromUriWithResult(
             context = context,
@@ -35,7 +35,7 @@ internal class StorageLyricsImportGateway : LyricsImportGateway {
             artist = target.artist,
             durationMs = target.durationMs,
             album = target.album,
-            overwrite = overwrite
+            overwrite = overwrite,
         )
     }
 
@@ -43,7 +43,7 @@ internal class StorageLyricsImportGateway : LyricsImportGateway {
         context: Context,
         uri: Uri,
         target: SongIdentity,
-        overwrite: Boolean
+        overwrite: Boolean,
     ): LyricsStorage.ImportLyricsResult {
         return LyricsStorage.importWordByWordLyricsFromUriWithResult(
             context = context,
@@ -52,7 +52,7 @@ internal class StorageLyricsImportGateway : LyricsImportGateway {
             artist = target.artist,
             durationMs = target.durationMs,
             album = target.album,
-            overwrite = overwrite
+            overwrite = overwrite,
         )
     }
 }

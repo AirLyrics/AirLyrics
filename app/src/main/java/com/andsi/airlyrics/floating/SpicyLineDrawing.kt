@@ -19,7 +19,7 @@ import kotlin.math.abs
 import kotlin.math.min
 
 internal data class SpicyLineTiming(
-    val lineIndex: Int, val partIndex: Int, val startMs: Long, val endMs: Long
+    val lineIndex: Int, val partIndex: Int, val startMs: Long, val endMs: Long,
 )
 
 internal class SpicyLineSpan(val timing: SpicyLineTiming, val highlight: Int, val animated: Boolean = true) : CharacterStyle(), UpdateAppearance {
@@ -34,7 +34,7 @@ internal fun spicyLineText(formatted: FormattedPlainLyrics, highlight: Int, anim
         for (range in formatted.ranges) {
             setSpan(
                 SpicyLineSpan(SpicyLineTiming(range.lineIndex, range.partIndex, range.startMs, range.endMs), highlight, animated),
-                range.start, range.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                range.start, range.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
             )
         }
     }
@@ -51,7 +51,7 @@ internal class SpicyLineDrawing(private val view: FloatingLyricsTextView) {
     private inner class Run(
         val start: Int, val end: Int, val contextStart: Int, val contextEnd: Int,
         val x: Float, val baseline: Float, val width: Float, val rtl: Boolean,
-        val paint: TextPaint, highlight: Int
+        val paint: TextPaint, highlight: Int,
     ) {
         val baseColor = paint.color
         val alpha = maxOf(Color.alpha(baseColor), Color.alpha(highlight))
@@ -76,7 +76,7 @@ internal class SpicyLineDrawing(private val view: FloatingLyricsTextView) {
     private class Group(
         val span: SpicyLineSpan, val top: Float, val bottom: Float,
         val left: Float, val right: Float, val rtl: Boolean, val pivotX: Float,
-        val runs: List<Run>, val glow: SpicySpring
+        val runs: List<Run>, val glow: SpicySpring,
     )
 
     private var groups = emptyList<Group>()
@@ -149,8 +149,10 @@ internal class SpicyLineDrawing(private val view: FloatingLyricsTextView) {
                 else -> if (rtl) right else left
             }
             runs.forEach { it.configure((bottom - top).coerceAtLeast(1f), (right - left).coerceAtLeast(1f), rtl) }
-            built += Group(span, top, bottom, left, right, rtl, pivotX, runs,
-                previous[span.timing]?.glow ?: SpicySpring(1.0, .5, 0f))
+            built += Group(
+                span, top, bottom, left, right, rtl, pivotX, runs,
+                previous[span.timing]?.glow ?: SpicySpring(1.0, .5, 0f),
+            )
             span.hidden = span.animated
         }
         groups = built
@@ -193,13 +195,17 @@ internal class SpicyLineDrawing(private val view: FloatingLyricsTextView) {
     }
 
     private fun drawHalo(canvas: Canvas, text: CharSequence, run: Run, strength: Float, includeUserShadow: Boolean) {
-        run.halo.draw(canvas, text, run.start, run.end, run.contextStart, run.contextEnd,
-            run.x, run.baseline, run.rtl, run.width, strength, view.lyricsGlowStyle, includeUserShadow)
+        run.halo.draw(
+            canvas, text, run.start, run.end, run.contextStart, run.contextEnd,
+            run.x, run.baseline, run.rtl, run.width, strength, view.lyricsGlowStyle, includeUserShadow,
+        )
     }
 
     private fun drawRun(canvas: Canvas, text: CharSequence, run: Run, paint: TextPaint) {
-        canvas.drawTextRun(text, run.start, run.end, run.contextStart, run.contextEnd,
-            run.x, run.baseline, run.rtl, paint)
+        canvas.drawTextRun(
+            text, run.start, run.end, run.contextStart, run.contextEnd,
+            run.x, run.baseline, run.rtl, paint,
+        )
     }
 
     internal companion object {

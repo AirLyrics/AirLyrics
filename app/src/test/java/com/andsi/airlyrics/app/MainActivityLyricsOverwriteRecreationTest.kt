@@ -75,7 +75,7 @@ class MainActivityLyricsOverwriteRecreationTest {
         deliverPickerResult(
             activity = oldActivity,
             uri = ORIGINAL_URI,
-            target = SONG_A
+            target = SONG_A,
         )
         awaitPendingOverwrite(oldActivity)
 
@@ -93,9 +93,9 @@ class MainActivityLyricsOverwriteRecreationTest {
             PendingLyricsOverwrite(
                 uri = ORIGINAL_URI,
                 target = SONG_A,
-                type = LyricsImportType.WORD_BY_WORD
+                type = LyricsImportType.WORD_BY_WORD,
             ),
-            newActivity.graph.state.pendingLyricsOverwrite
+            newActivity.graph.state.pendingLyricsOverwrite,
         )
 
         oldPositiveButton.performClick()
@@ -109,7 +109,7 @@ class MainActivityLyricsOverwriteRecreationTest {
                     context = newActivity,
                     title = SONG_A.title,
                     artist = SONG_A.artist,
-                    durationMs = SONG_A.durationMs
+                    durationMs = SONG_A.durationMs,
                 ) == "[00:10.00]new"
         }
 
@@ -121,8 +121,8 @@ class MainActivityLyricsOverwriteRecreationTest {
                 context = newActivity,
                 title = SONG_A.title,
                 artist = SONG_A.artist,
-                durationMs = SONG_A.durationMs
-            )
+                durationMs = SONG_A.durationMs,
+            ),
         )
         ShadowDialog.reset()
         controller.recreate()
@@ -143,10 +143,10 @@ class MainActivityLyricsOverwriteRecreationTest {
     private fun deliverPickerResult(
         activity: MainActivity,
         uri: Uri,
-        target: SongIdentity
+        target: SongIdentity,
     ) {
         activity.graph.viewModel.setPendingLyricsImport(
-            PendingLyricsImport(target, LyricsImportType.WORD_BY_WORD)
+            PendingLyricsImport(target, LyricsImportType.WORD_BY_WORD),
         )
         activity.graph.launchers.selectLyricsFile()
         val pickerRequest = shadowOf(activity).nextStartedActivityForResult
@@ -157,8 +157,8 @@ class MainActivityLyricsOverwriteRecreationTest {
                 .setData(uri)
                 .addFlags(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-                )
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                ),
         )
         ShadowLooper.idleMainLooper()
     }
@@ -206,7 +206,7 @@ class MainActivityLyricsOverwriteRecreationTest {
         val uri = Uri.fromFile(
             File(context.cacheDir, "existing-${song.title}.lrc").apply {
                 writeText("[00:10.00]<00:10.00>old")
-            }
+            },
         )
         assertTrue(
             LyricsStorage.importWordByWordLyricsFromUriWithResult(
@@ -215,8 +215,8 @@ class MainActivityLyricsOverwriteRecreationTest {
                 title = song.title,
                 artist = song.artist,
                 durationMs = song.durationMs,
-                album = song.album
-            ) is LyricsStorage.ImportLyricsResult.Saved
+                album = song.album,
+            ) is LyricsStorage.ImportLyricsResult.Saved,
         )
     }
 
@@ -239,7 +239,7 @@ class MainActivityLyricsOverwriteRecreationTest {
             title = "Original Song A",
             artist = "Original Artist A",
             album = "Original Album A",
-            durationMs = 185_000L
+            durationMs = 185_000L,
         )
 
     }

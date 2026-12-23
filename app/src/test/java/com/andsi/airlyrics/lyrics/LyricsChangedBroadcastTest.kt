@@ -21,7 +21,7 @@ class LyricsChangedBroadcastTest {
             title = "Codec Song",
             artist = "Codec Artist",
             album = "Codec Album",
-            durationMs = 183_456L
+            durationMs = 183_456L,
         )
 
         val intent = LyricsChangedBroadcast.lyricsChangedIntent(context, target)
@@ -37,16 +37,16 @@ class LyricsChangedBroadcastTest {
             title = "Removed Song",
             artist = "Artist",
             album = "Album",
-            durationMs = 180_000L
+            durationMs = 180_000L,
         )
 
         val targetedIntent = LyricsChangedBroadcast.lyricsChangedIntent(
             context,
-            LyricsChange.deleted(target)
+            LyricsChange.deleted(target),
         )
         val globalIntent = LyricsChangedBroadcast.lyricsChangedIntent(
             context,
-            LyricsChange.deleted()
+            LyricsChange.deleted(),
         )
 
         assertEquals(LyricsChange.deleted(target), LyricsChangedBroadcast.readChange(targetedIntent))
@@ -71,17 +71,17 @@ class LyricsChangedBroadcastTest {
             title = "Valid Song",
             artist = "Artist",
             album = "Album",
-            durationMs = 120_000L
+            durationMs = 120_000L,
         )
         val valid = requireNotNull(
-            LyricsChangedBroadcast.lyricsChangedIntent(context, validTarget)
+            LyricsChangedBroadcast.lyricsChangedIntent(context, validTarget),
         )
         val wrongAction = Intent("com.example.UNRELATED").putExtras(valid)
         val missingDuration = Intent(valid).apply { removeExtra("duration") }
         val invalidKind = Intent(valid).putExtra("changeKind", "UNKNOWN")
         val blankTitle = LyricsChangedBroadcast.lyricsChangedIntent(
             context,
-            validTarget.copy(title = " ")
+            validTarget.copy(title = " "),
         )
 
         assertNull(LyricsChangedBroadcast.readChange(wrongAction))

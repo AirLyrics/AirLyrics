@@ -14,7 +14,7 @@ internal data class ConfirmationPrompt(
     val id: String,
     val title: String,
     val message: String,
-    val positiveText: String
+    val positiveText: String,
 )
 
 internal interface OperationConfirmations {

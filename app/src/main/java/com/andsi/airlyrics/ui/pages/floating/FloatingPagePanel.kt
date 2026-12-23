@@ -55,7 +55,7 @@ internal class FloatingPanelNavigation {
 
     fun bind(
         update: (String?, (() -> Unit)?) -> Unit,
-        updateAction: (View?, Boolean) -> Unit
+        updateAction: (View?, Boolean) -> Unit,
     ) {
         updateHeader = update
         this.updateAction = updateAction
@@ -78,7 +78,7 @@ internal fun FloatingPageScope.openPanel(
     anchor: View,
     title: String,
     subtitle: String,
-    content: LinearLayout.() -> Unit
+    content: LinearLayout.() -> Unit,
 ): (() -> Unit)? = openFloatingPanel(anchor, title, subtitle, content = { content() })
 
 internal fun FloatingPageScope.openStylePanel(
@@ -86,7 +86,7 @@ internal fun FloatingPageScope.openStylePanel(
     title: String,
     navigation: FloatingPanelNavigation? = null,
     restoreDefaults: (FloatingLyricsStyle, FloatingLyricsStyle) -> FloatingLyricsStyle,
-    content: LinearLayout.(FloatingStylePanelEdits) -> Unit
+    content: LinearLayout.(FloatingStylePanelEdits) -> Unit,
 ): (() -> Unit)? = openFloatingPanel(anchor, title, "", navigation, restoreDefaults) { edits ->
     content(requireNotNull(edits))
 }
@@ -97,7 +97,7 @@ private fun FloatingPageScope.openFloatingPanel(
     subtitle: String,
     navigation: FloatingPanelNavigation? = null,
     restoreDefaults: ((FloatingLyricsStyle, FloatingLyricsStyle) -> FloatingLyricsStyle)? = null,
-    content: LinearLayout.(FloatingStylePanelEdits?) -> Unit
+    content: LinearLayout.(FloatingStylePanelEdits?) -> Unit,
 ): (() -> Unit)? {
     val overlay = focusOverlay ?: return null
     val id = openingPanelId ?: return null
@@ -134,7 +134,7 @@ private fun FloatingPageScope.openFloatingPanel(
         onReset = edits?.let { it::reset },
         onClose = { closePanel(overlay.activation) },
         onUndo = edits?.let { it::undo },
-        onInteraction = edits?.let { it::finishMotion }
+        onInteraction = edits?.let { it::finishMotion },
     ) {
         edits?.beginContent()
         content(edits)
@@ -160,8 +160,10 @@ private fun FloatingPageScope.openFloatingPanel(
         if (selected) FloatingPageTokens.PANEL_SELECTED_ALPHA else 1f,
         if (selected) FloatingPageTokens.PANEL_SELECTED_SCALE else 1f,
     )
-    val presentation = FloatingPanelPresentation(id, anchor, overlay, handle, edits, navigation, motion,
-        spatial = tile != null, onClosed = ::finishPanelClose)
+    val presentation = FloatingPanelPresentation(
+        id, anchor, overlay, handle, edits, navigation, motion,
+        spatial = tile != null, onClosed = ::finishPanelClose,
+    )
     panelPresentation = presentation
     overlay.containerMotion = motion
     overlay.visibility = View.VISIBLE
@@ -174,7 +176,7 @@ private fun FloatingPageScope.openFloatingPanel(
             edits?.finishMotion()
             handle.updateNavigation(pageTitle, onBack)
         },
-        updateAction = handle.updateHeaderAction
+        updateAction = handle.updateHeaderAction,
     )
     activatePanel(presentation)
     edits?.bindBubble(handle)
@@ -234,20 +236,22 @@ internal fun FloatingPageScope.installBackHandler(overlay: FloatingPanelOverlay)
         }
     }
     panelBackCallback = backCallback
-    overlay.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(view: View) {
-            dispatcher.addCallback(host.activity, backCallback)
-        }
-
-        override fun onViewDetachedFromWindow(view: View) {
-            backCallback.remove()
-            val panel = panelPresentation
-            if (panel == null || panel.bubble.parent === overlay) {
-                releasePanel()
-                if (host.floatingPanelBackHandler === backAction) host.floatingPanelBackHandler = null
+    overlay.addOnAttachStateChangeListener(
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) {
+                dispatcher.addCallback(host.activity, backCallback)
             }
-        }
-    })
+
+            override fun onViewDetachedFromWindow(view: View) {
+                backCallback.remove()
+                val panel = panelPresentation
+                if (panel == null || panel.bubble.parent === overlay) {
+                    releasePanel()
+                    if (host.floatingPanelBackHandler === backAction) host.floatingPanelBackHandler = null
+                }
+            }
+        },
+    )
 }
 
 private fun FloatingPageScope.closePanel(activation: PanelActivation) {
@@ -434,14 +438,16 @@ internal class FloatingPanelPresentation(
                 this.duration = duration
                 interpolator = LinearInterpolator()
                 addUpdateListener { applyFrame(it.animatedValue as Float) }
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        if (animator === animation) {
-                            animator = null
-                            complete(target)
+                addListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (animator === animation) {
+                                animator = null
+                                complete(target)
+                            }
                         }
-                    }
-                })
+                    },
+                )
             }
             animator = running
             running.start()

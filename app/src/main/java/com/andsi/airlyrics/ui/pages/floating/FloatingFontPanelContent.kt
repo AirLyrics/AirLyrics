@@ -80,7 +80,7 @@ internal class FloatingFontPanelContent(
     private val navigation: FloatingPanelNavigation,
     private val onChanged: () -> Unit,
     private val operations: FontPanelOperations = host.floatingFontOperations,
-    private val edits: FloatingStylePanelEdits? = null
+    private val edits: FloatingStylePanelEdits? = null,
 ) : LinearLayout(host) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val confirmation = FontDeleteConfirmation()
@@ -111,7 +111,7 @@ internal class FloatingFontPanelContent(
             target = { id ->
                 val name = operations.fonts().firstOrNull { it.id == id }?.let(::title) ?: id
                 SettingsUndoTarget(host.getString(R.string.ui_font), name)
-            }
+            },
         ) {
             { _, _ ->
                 val selected = operations.selectedId()
@@ -186,7 +186,7 @@ internal class FloatingFontPanelContent(
         scrollParent()?.scrollTo(0, 0)
         if (animate && canAnimateFloatingControl()) {
             if (alpha == 1f && translationX == 0f) {
-                val direction = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
+                val direction = if (layoutDirection == LAYOUT_DIRECTION_RTL) -1 else 1
                 translationX = host.dp(8).toFloat() * direction * if (font == null && collection == null) -1 else 1
                 alpha = 0.72f
                 scaleX = 0.99f
@@ -219,34 +219,42 @@ internal class FloatingFontPanelContent(
                 val collection = collections[collectionId] ?: return@forEach
                 val selectedMember = selectedFont?.takeIf { it.collectionId == collectionId }
                 val row = font.copy(
-                    id = collection.id, displayName = collection.displayName, sizeBytes = collection.sizeBytes
+                    id = collection.id, displayName = collection.displayName, sizeBytes = collection.sizeBytes,
                 )
-                addFontRow(fontRow(row, selectedMember != null, previewId = selectedMember?.id ?: font.id) { id ->
-                    fonts.any { it.id == id && it.collectionId == collectionId }
-                })
+                addFontRow(
+                    fontRow(row, selectedMember != null, previewId = selectedMember?.id ?: font.id) { id ->
+                        fonts.any { it.id == id && it.collectionId == collectionId }
+                    },
+                )
             }
         }
-        addView(actionButton(host, host.getString(R.string.ui_import_font)) {
-            if (deleting) return@actionButton
-            cancelConfirmation()
-            host.selectFloatingFontFile()
-        }.apply {
-            isEnabled = !deleting
-            host.styleAirTonalButton(this)
-            setTag(R.id.interaction_anchor, "floating.font.import")
-        })
+        addView(
+            actionButton(host, host.getString(R.string.ui_import_font)) {
+                if (deleting) return@actionButton
+                cancelConfirmation()
+                host.selectFloatingFontFile()
+            }.apply {
+                isEnabled = !deleting
+                host.styleAirTonalButton(this)
+                setTag(R.id.interaction_anchor, "floating.font.import")
+            },
+        )
     }
 
     private fun addFontRow(view: View) {
-        addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = host.dp(AirUiTokens.Space.Xl)
-        })
+        addView(
+            view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = host.dp(AirUiTokens.Space.Xl)
+            },
+        )
     }
 
     private fun renderCollection(collection: FloatingFontCollection) {
         navigation.showPage(collection.displayName) { showList() }
-        deleteButton = FontDeleteButton(host, ::onDeleteClick,
-            R.string.ui_delete_font_collection, R.string.ui_confirm_delete_font_collection)
+        deleteButton = FontDeleteButton(
+            host, ::onDeleteClick,
+            R.string.ui_delete_font_collection, R.string.ui_confirm_delete_font_collection,
+        )
         navigation.setHeaderAction(deleteButton, hideReset = true)
         val selected = operations.selectedId()
         operations.fonts().filter { it.collectionId == collection.id }.forEach { font ->
@@ -265,7 +273,7 @@ internal class FloatingFontPanelContent(
         font: FloatingFont,
         selected: Boolean,
         previewId: String? = font.id,
-        represents: (String) -> Boolean = { it == font.id }
+        represents: (String) -> Boolean = { it == font.id },
     ): View {
         val name = title(font)
         val face = previewId?.let(operations::previewTypeface) ?: Typeface.DEFAULT
@@ -309,16 +317,22 @@ internal class FloatingFontPanelContent(
             gravity = Gravity.CENTER_VERTICAL
             isBaselineAligned = false
             minimumHeight = host.dp(AirUiTokens.SettingsPanel.OptionMinHeight)
-            setPaddingRelative(host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.Xxl),
-                host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.Xxl))
-            addView(sample, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = host.dp(AirUiTokens.SettingsPanel.ControlGap)
-            })
+            setPaddingRelative(
+                host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.Xxl),
+                host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.Xxl),
+            )
+            addView(
+                sample, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = host.dp(AirUiTokens.SettingsPanel.ControlGap)
+                },
+            )
             val text = if (size == null) label else FontRowTextLayout(host, label, size)
             addView(text, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            addView(iconSlot, LayoutParams(host.dp(AirUiTokens.Layout.IconSize), host.dp(AirUiTokens.Layout.IconSize)).apply {
-                marginStart = host.dp(AirUiTokens.Space.Xl)
-            })
+            addView(
+                iconSlot, LayoutParams(host.dp(AirUiTokens.Layout.IconSize), host.dp(AirUiTokens.Layout.IconSize)).apply {
+                    marginStart = host.dp(AirUiTokens.Space.Xl)
+                },
+            )
             isEnabled = !deleting
             isFocusable = true
             contentDescription = listOfNotNull(name, sizeLabel).joinToString(", ")
@@ -573,7 +587,7 @@ internal class FloatingFontPanelContent(
 private class FontRowTextLayout(
     host: MainUiHost,
     private val name: TextView,
-    private val size: TextView
+    private val size: TextView,
 ) : LinearLayout(host) {
     private val gap = host.dp(AirUiTokens.Space.Xl)
     private val stackedGap = host.dp(AirUiTokens.Space.Xxs)
@@ -602,7 +616,7 @@ private class FontRowTextLayout(
             orientation = if (stack) VERTICAL else HORIZONTAL
             name.layoutParams = LayoutParams(
                 if (stack) LayoutParams.MATCH_PARENT else 0, LayoutParams.WRAP_CONTENT,
-                if (stack) 0f else 1f
+                if (stack) 0f else 1f,
             )
             size.layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
                 marginStart = if (stack) 0 else gap
@@ -616,7 +630,7 @@ private class FontRowTextLayout(
 @SuppressLint("ViewConstructor")
 private class FontApplyButton(
     private val host: MainUiHost,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) : androidx.appcompat.widget.AppCompatTextView(host) {
     private var progress = 0
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -630,8 +644,10 @@ private class FontApplyButton(
         fontFeatureSettings = "tnum"
         isFocusable = true
         minimumHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
-        setPadding(host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.ControlV),
-            host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.ControlV))
+        setPadding(
+            host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.ControlV),
+            host.dp(AirUiTokens.Space.ButtonH), host.dp(AirUiTokens.Space.ControlV),
+        )
         host.styleAirTonalButton(this, AirTonalButtonTone.PRIMARY)
         enableSoftPressFeedback()
         setOnClickListener { onClick() }
@@ -650,8 +666,10 @@ private class FontApplyButton(
         if (progress > 0) {
             bounds.set(0f, 0f, width.toFloat(), height.toFloat())
             outline.reset()
-            outline.addRoundRect(bounds, host.dp(AirUiTokens.Radius.Md).toFloat(),
-                host.dp(AirUiTokens.Radius.Md).toFloat(), Path.Direction.CW)
+            outline.addRoundRect(
+                bounds, host.dp(AirUiTokens.Radius.Md).toFloat(),
+                host.dp(AirUiTokens.Radius.Md).toFloat(), Path.Direction.CW,
+            )
             val progressWidth = width * progress / 100f
             canvas.withClip(outline) {
                 progressPaint.color = ColorUtils.setAlphaComponent(host.colorOnAccent, 42)
@@ -667,7 +685,7 @@ private class FontDeleteButton(
     private val host: MainUiHost,
     onClick: () -> Unit,
     private val deleteLabel: Int = R.string.ui_delete,
-    private val confirmLabel: Int = R.string.ui_font_confirm_delete
+    private val confirmLabel: Int = R.string.ui_font_confirm_delete,
 ) : FrameLayout(host) {
     private val trash = host.airIconView(R.drawable.ic_air_delete, host.colorDanger)
     private val check = host.airIconView(R.drawable.ic_air_check, host.colorDanger)
@@ -710,7 +728,7 @@ private class FontDeleteButton(
         val tint = ColorUtils.blendARGB(
             host.colorDanger,
             if (lightSurface) host.colorSurfaceLight else host.colorTextStrong,
-            if (lightSurface) .3f else .12f
+            if (lightSurface) .3f else .12f,
         )
         trash.imageTintList = ColorStateList.valueOf(tint)
         check.imageTintList = ColorStateList.valueOf(tint)

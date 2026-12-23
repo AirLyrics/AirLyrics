@@ -53,7 +53,7 @@ internal fun createCurrentLyricsCard(activity: MainUiHost): RefreshableSettingsC
             action = ConfirmationAction.DeleteCurrent(state.operationTarget ?: return, mode),
             title = label,
             message = message?.let { media.displayText + "\n\n" + it } ?: media.displayText,
-            positiveText = getString(R.string.ui_remove)
+            positiveText = getString(R.string.ui_remove),
         )
     }
 
@@ -62,19 +62,25 @@ internal fun createCurrentLyricsCard(activity: MainUiHost): RefreshableSettingsC
         visibility = View.GONE
         addView(actionButton(activity, getString(R.string.search_lyrics)) { uiActions.openLyricsSearch() })
         addView(actionButton(activity, getString(R.string.ui_import_lyrics_for_current_song)) { uiActions.importLyricsForCurrentMedia() })
-        addView(actionButton(activity, getString(R.string.ui_remove_plain_lrc)) {
-            confirmDeleteLyrics(getString(R.string.ui_remove_plain_lrc_confirm), LyricsDeleteMode.PLAIN)
-        })
-        addView(actionButton(activity, getString(R.string.ui_remove_word_by_word_lyrics)) {
-            confirmDeleteLyrics(
-                getString(R.string.ui_remove_word_by_word_lyrics_confirm),
-                LyricsDeleteMode.WORD_BY_WORD,
-                getString(R.string.ui_remove_word_by_word_lyrics_message)
-            )
-        })
-        addView(actionButton(activity, getString(R.string.ui_remove_all_lyrics)) {
-            confirmDeleteLyrics(getString(R.string.ui_remove_all_lyrics_confirm), LyricsDeleteMode.ALL)
-        })
+        addView(
+            actionButton(activity, getString(R.string.ui_remove_plain_lrc)) {
+                confirmDeleteLyrics(getString(R.string.ui_remove_plain_lrc_confirm), LyricsDeleteMode.PLAIN)
+            },
+        )
+        addView(
+            actionButton(activity, getString(R.string.ui_remove_word_by_word_lyrics)) {
+                confirmDeleteLyrics(
+                    getString(R.string.ui_remove_word_by_word_lyrics_confirm),
+                    LyricsDeleteMode.WORD_BY_WORD,
+                    getString(R.string.ui_remove_word_by_word_lyrics_message),
+                )
+            },
+        )
+        addView(
+            actionButton(activity, getString(R.string.ui_remove_all_lyrics)) {
+                confirmDeleteLyrics(getString(R.string.ui_remove_all_lyrics_confirm), LyricsDeleteMode.ALL)
+            },
+        )
     }
     body.addView(actions)
 
@@ -111,7 +117,7 @@ internal fun createCurrentLyricsCard(activity: MainUiHost): RefreshableSettingsC
         details.addView(offsetHint)
         return details to CurrentLyricsDetailTexts(
             title, source.settingValueText(), plain.settingValueText(),
-            wordByWord.settingValueText(), offset.settingValueText(), offsetHint
+            wordByWord.settingValueText(), offset.settingValueText(), offsetHint,
         )
     }
 
@@ -160,7 +166,7 @@ internal fun createCurrentLyricsCard(activity: MainUiHost): RefreshableSettingsC
 
     fun populate(
         showRefreshFeedback: Boolean = false,
-        preserveContent: Boolean = false
+        preserveContent: Boolean = false,
     ) {
         if (!showRefreshFeedback) {
             refreshFeedback?.cancel()
@@ -178,27 +184,31 @@ internal fun createCurrentLyricsCard(activity: MainUiHost): RefreshableSettingsC
     populate()
 
     val createdCard = card(activity) {
-        addView(LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(bigText(activity, getString(R.string.ui_current_song_lyrics)).apply {
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginEnd = dp(AirUiTokens.Space.Xl)
+        addView(
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(
+                    bigText(activity, getString(R.string.ui_current_song_lyrics)).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            marginEnd = dp(AirUiTokens.Space.Xl)
+                        }
+                    },
+                )
+                val refresh = lyricsSettingsRefreshIcon().also { refreshFeedback = it }
+                refresh.view.setOnClickListener {
+                    refresh.start()
+                    populate(showRefreshFeedback = true)
                 }
-            })
-            val refresh = lyricsSettingsRefreshIcon().also { refreshFeedback = it }
-            refresh.view.setOnClickListener {
-                refresh.start()
-                populate(showRefreshFeedback = true)
-            }
-            addView(refresh.view)
-        })
+                addView(refresh.view)
+            },
+        )
         addView(body)
     }
     cardView = createdCard
     return RefreshableSettingsCard(
         view = createdCard,
-        refreshContent = { populate(preserveContent = true) }
+        refreshContent = { populate(preserveContent = true) },
     )
 }
 
@@ -208,7 +218,7 @@ private data class CurrentLyricsDetailTexts(
     val plain: TextView,
     val wordByWord: TextView,
     val offset: TextView,
-    val offsetHint: TextView
+    val offsetHint: TextView,
 )
 
 private fun View.settingValueText(): TextView {
@@ -220,7 +230,7 @@ private fun wordByWordStatusRow(activity: MainUiHost, @StringRes valueRes: Int):
     val infoButton = airIconView(
         iconRes = R.drawable.ic_air_info,
         tint = colorTextMuted,
-        contentDescription = getString(R.string.ui_local_word_by_word_lyrics_title)
+        contentDescription = getString(R.string.ui_local_word_by_word_lyrics_title),
     ).apply {
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -229,13 +239,13 @@ private fun wordByWordStatusRow(activity: MainUiHost, @StringRes valueRes: Int):
         }
         layoutParams = ViewGroup.LayoutParams(
             dp(AirUiTokens.Layout.CompactIconButtonSize),
-            dp(AirUiTokens.Layout.CompactIconButtonSize)
+            dp(AirUiTokens.Layout.CompactIconButtonSize),
         )
         enableSoftPressFeedback(AirUiTokens.Motion.StrongPressScale)
         setOnClickListener {
             activity.showPersistentInfo(
                 titleRes = R.string.ui_local_word_by_word_lyrics_title,
-                textRes = R.string.ui_word_by_word_lyrics_availability
+                textRes = R.string.ui_word_by_word_lyrics_availability,
             )
         }
     }
@@ -244,6 +254,6 @@ private fun wordByWordStatusRow(activity: MainUiHost, @StringRes valueRes: Int):
         activity = activity,
         name = getString(R.string.ui_word_by_word_lyrics),
         value = getString(valueRes),
-        trailingView = infoButton
+        trailingView = infoButton,
     )
 }

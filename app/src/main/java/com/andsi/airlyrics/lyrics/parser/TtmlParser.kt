@@ -27,7 +27,7 @@ internal sealed interface TtmlParseResult {
         val reason: TtmlParseFailureReason,
         val message: String,
         val lineNumber: Int? = null,
-        val columnNumber: Int? = null
+        val columnNumber: Int? = null,
     ) : TtmlParseResult {
         val invalidLineNumbers: List<Int>
             get() = listOfNotNull(lineNumber)
@@ -44,7 +44,7 @@ internal object TtmlParser {
             return TtmlParseResult.Failure(
                 reason = TtmlParseFailureReason.UNSAFE_XML,
                 message = "DTD and entity declarations are not supported.",
-                lineNumber = lineNumber
+                lineNumber = lineNumber,
             )
         }
 
@@ -82,7 +82,7 @@ internal object TtmlParser {
                         ?.takeIf { it.isNotBlank() }
                         ?: "Malformed TTML document.",
                     lineNumber = parseError?.lineNumber?.takeIf { it > 0 },
-                    columnNumber = parseError?.columnNumber?.takeIf { it > 0 }
+                    columnNumber = parseError?.columnNumber?.takeIf { it > 0 },
                 )
             }
         }
@@ -119,7 +119,7 @@ private class TtmlContentHandler : DefaultHandler() {
     override fun resolveEntity(publicId: String?, systemId: String?): InputSource {
         fail(
             reason = TtmlParseFailureReason.UNSAFE_XML,
-            message = "External XML entities are not supported."
+            message = "External XML entities are not supported.",
         )
     }
 
@@ -127,7 +127,7 @@ private class TtmlContentHandler : DefaultHandler() {
         uri: String?,
         localName: String?,
         qName: String?,
-        attributes: Attributes
+        attributes: Attributes,
     ) {
         val name = normalizedElementName(localName, qName)
         if (frames.size >= MAX_ELEMENT_DEPTH) {
@@ -208,13 +208,13 @@ private class TtmlContentHandler : DefaultHandler() {
                 attributes = attributes,
                 elementDescription = "lyric line",
                 requireTiming = true,
-                allowZeroDuration = false
+                allowZeroDuration = false,
             )!!
             bodyDurationMs?.let { durationMs ->
                 if (range.endMs > durationMs) {
                     fail(
                         TtmlParseFailureReason.INVALID_TIMING,
-                        "Lyric line time exceeds the body duration."
+                        "Lyric line time exceeds the body duration.",
                     )
                 }
             }
@@ -222,7 +222,7 @@ private class TtmlContentHandler : DefaultHandler() {
                 startMs = range.startMs,
                 endMs = range.endMs,
                 key = attributes.attributeValue("key")?.trim()?.takeIf { it.isNotEmpty() },
-                sourceLine = lineNumber
+                sourceLine = lineNumber,
             )
             frame.startsLine = true
         }
@@ -267,25 +267,25 @@ private class TtmlContentHandler : DefaultHandler() {
                 attributes = attributes,
                 elementDescription = "lyric span",
                 requireTiming = false,
-                allowZeroDuration = true
+                allowZeroDuration = true,
             )?.let { range ->
                 val line = currentLine!!
                 if (line.activeSegment != null) {
                     fail(
                         TtmlParseFailureReason.INVALID_STRUCTURE,
-                        "Nested timed lyric spans are not supported."
+                        "Nested timed lyric spans are not supported.",
                     )
                 }
                 if (range.startMs < line.startMs || range.endMs > line.endMs) {
                     fail(
                         TtmlParseFailureReason.INVALID_TIMING,
-                        "Lyric span time must stay within its lyric line."
+                        "Lyric span time must stay within its lyric line.",
                     )
                 }
                 val segment = MutableTtmlSegment(
                     startMs = range.startMs,
                     endMs = range.endMs,
-                    sourceLine = currentSourceLine()
+                    sourceLine = currentSourceLine(),
                 )
                 line.segments += segment
                 line.activeSegment = segment
@@ -394,7 +394,7 @@ private class TtmlContentHandler : DefaultHandler() {
         }
         return ParsedTtmlDocument(
             lines = linesWithHeadTranslations,
-            timingMode = effectiveTimingMode
+            timingMode = effectiveTimingMode,
         )
     }
 
@@ -433,13 +433,13 @@ private class TtmlContentHandler : DefaultHandler() {
                 fail(
                     reason = TtmlParseFailureReason.INVALID_TIMING,
                     message = "A non-empty lyric span must have a positive duration.",
-                    lineNumber = segment.sourceLine
+                    lineNumber = segment.sourceLine,
                 )
             }
             ParsedTtmlSegment(
                 text = text,
                 startMs = segment.startMs,
-                endMs = segment.endMs
+                endMs = segment.endMs,
             )
         }
         parsedLines += ParsedTtmlLine(
@@ -453,7 +453,7 @@ private class TtmlContentHandler : DefaultHandler() {
                 .filter { it.isNotBlank() }
                 .distinct()
                 .toList(),
-            key = line.key
+            key = line.key,
         )
         currentLine = null
     }
@@ -462,7 +462,7 @@ private class TtmlContentHandler : DefaultHandler() {
         attributes: Attributes,
         elementDescription: String,
         requireTiming: Boolean,
-        allowZeroDuration: Boolean
+        allowZeroDuration: Boolean,
     ): TimedRange? {
         val beginRaw = attributes.attributeValue("begin")
         val endRaw = attributes.attributeValue("end")
@@ -471,7 +471,7 @@ private class TtmlContentHandler : DefaultHandler() {
             if (requireTiming) {
                 fail(
                     TtmlParseFailureReason.INVALID_TIMING,
-                    "The $elementDescription is missing begin and end timing."
+                    "The $elementDescription is missing begin and end timing.",
                 )
             }
             return null
@@ -492,7 +492,7 @@ private class TtmlContentHandler : DefaultHandler() {
         if (!validDuration) {
             fail(
                 TtmlParseFailureReason.INVALID_TIMING,
-                "The $elementDescription end time must be after its begin time."
+                "The $elementDescription end time must be after its begin time.",
             )
         }
         return TimedRange(startMs = startMs, endMs = endMs)
@@ -510,22 +510,22 @@ private class TtmlContentHandler : DefaultHandler() {
     private fun failInvalidTime(attribute: String, value: String): Nothing {
         fail(
             TtmlParseFailureReason.INVALID_TIMING,
-            "Invalid $attribute time: $value"
+            "Invalid $attribute time: $value",
         )
     }
 
     private fun fail(
         reason: TtmlParseFailureReason,
         message: String,
-        lineNumber: Int? = currentSourceLine()
+        lineNumber: Int? = currentSourceLine(),
     ): Nothing {
         throw TtmlAbortException(
             TtmlParseResult.Failure(
                 reason = reason,
                 message = message,
                 lineNumber = lineNumber,
-                columnNumber = locator?.columnNumber?.takeIf { it > 0 }
-            )
+                columnNumber = locator?.columnNumber?.takeIf { it > 0 },
+            ),
         )
     }
 }
@@ -542,7 +542,7 @@ private data class ElementFrame(
     var startsBackground: Boolean = false,
     var startsRomanization: Boolean = false,
     var startsRubyText: Boolean = false,
-    var segment: MutableTtmlSegment? = null
+    var segment: MutableTtmlSegment? = null,
 )
 
 private data class MutableTtmlLine(
@@ -553,25 +553,25 @@ private data class MutableTtmlLine(
     val text: StringBuilder = StringBuilder(),
     val segments: MutableList<MutableTtmlSegment> = mutableListOf(),
     val translations: MutableList<String> = mutableListOf(),
-    var activeSegment: MutableTtmlSegment? = null
+    var activeSegment: MutableTtmlSegment? = null,
 )
 
 private data class MutableTtmlSegment(
     val startMs: Long,
     val endMs: Long,
     val sourceLine: Int?,
-    val text: StringBuilder = StringBuilder()
+    val text: StringBuilder = StringBuilder(),
 )
 
 private data class MutableHeadTranslation(
     val key: String?,
-    val text: StringBuilder = StringBuilder()
+    val text: StringBuilder = StringBuilder(),
 )
 
 private data class TimedRange(val startMs: Long, val endMs: Long)
 
 private class TtmlAbortException(
-    val failure: TtmlParseResult.Failure
+    val failure: TtmlParseResult.Failure,
 ) : SAXException(failure.message)
 
 private fun SAXParserFactory.setFeatureIfSupported(feature: String, enabled: Boolean) {
@@ -722,7 +722,7 @@ private const val LOAD_EXTERNAL_DTD_FEATURE = "http://apache.org/xml/features/no
 
 private val unsafeXmlDeclarationRegex = Regex(
     pattern = """<!\s*(?:DOCTYPE|ENTITY)\b""",
-    option = RegexOption.IGNORE_CASE
+    option = RegexOption.IGNORE_CASE,
 )
 private val hoursClockRegex = Regex("""^(\d+):(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?$""")
 private val minutesClockRegex = Regex("""^(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?$""")

@@ -47,7 +47,7 @@ internal object LyricsTextStorageOps {
                 lyricsTextFileName = legacyFileName,
                 provenance = LyricsStorage.PROVENANCE_LEGACY,
                 providerId = "local",
-                updatedAt = 0L
+                updatedAt = 0L,
             )
         } else {
             null
@@ -149,7 +149,7 @@ internal object LyricsTextStorageOps {
         artist: String,
         durationMs: Long,
         album: String = "",
-        overwrite: Boolean = true
+        overwrite: Boolean = true,
     ): LyricsStorage.ImportLyricsResult {
         if (WordByWordLyricsStorageOps.hasWordByWordLyrics(context, title, artist, durationMs)) {
             return LyricsStorage.ImportLyricsResult.WordByWordLyricsAlreadyExists
@@ -185,7 +185,7 @@ internal object LyricsTextStorageOps {
                 provenance = LyricsStorage.PROVENANCE_MANUAL_IMPORT,
                 providerId = "local",
                 overwrite = overwrite,
-                isUntimed = format == com.andsi.airlyrics.lyrics.importer.LyricsDocumentFormat.TXT
+                isUntimed = format == com.andsi.airlyrics.lyrics.importer.LyricsDocumentFormat.TXT,
             )) {
                 LyricsStorage.ImportLyricsResult.Saved
             } else {

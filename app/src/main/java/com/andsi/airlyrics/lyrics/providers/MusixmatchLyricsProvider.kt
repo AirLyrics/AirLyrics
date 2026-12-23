@@ -97,7 +97,7 @@ object MusixmatchLyricsProvider : LyricsProvider {
             )
         }.recoverNativeLoadFailure(
             providerId = id,
-            providerName = name
+            providerName = name,
         )
     }
 

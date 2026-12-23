@@ -48,21 +48,23 @@ internal fun FloatingPageScope.addAnimationSection(list: LinearLayout) = with(ho
                 iconRes = R.drawable.ic_air_lyrics,
                 onClick = { tile ->
                     openPanel(tile, getString(R.string.ui_switch_animation), "") {
-                        addView(liveOptionGrid(
-                            LyricsSwitchAnimationMode.entries.map { mode ->
-                                KeyedOptionItem(
-                                    key = mode.key,
-                                    title = localizedLyricsSwitchAnimationTitle(mode),
-                                    selected = mode == switchAnimationMode(),
-                                    action = {
-                                        setLyricsSwitchAnimationMode(mode)
-                                        applyLyricsAnimationSettingsChanged()
-                                    }
-                                )
-                            }
-                        ))
+                        addView(
+                            liveOptionGrid(
+                                LyricsSwitchAnimationMode.entries.map { mode ->
+                                    KeyedOptionItem(
+                                        key = mode.key,
+                                        title = localizedLyricsSwitchAnimationTitle(mode),
+                                        selected = mode == switchAnimationMode(),
+                                        action = {
+                                            setLyricsSwitchAnimationMode(mode)
+                                            applyLyricsAnimationSettingsChanged()
+                                        },
+                                    )
+                                },
+                            ),
+                        )
                     }
-                }
+                },
             ),
             trackedFloatingTile(
                 id = FloatingPanelId.INTERLUDE_ANIMATION,
@@ -73,7 +75,7 @@ internal fun FloatingPageScope.addAnimationSection(list: LinearLayout) = with(ho
                     openPanel(tile, getString(R.string.ui_interlude_animation), "") {
                         addInterludeAnimationControls(this)
                     }
-                }
+                },
             ),
             trackedFloatingTile(
                 id = FloatingPanelId.WORD_BY_WORD,
@@ -84,7 +86,7 @@ internal fun FloatingPageScope.addAnimationSection(list: LinearLayout) = with(ho
                     openPanel(tile, getString(R.string.ui_word_by_word_lyrics), "") {
                         addWordAnimationControls(this)
                     }
-                }
+                },
             ),
             trackedFloatingTile(
                 id = FloatingPanelId.HIGHLIGHT_COLOR,
@@ -100,11 +102,11 @@ internal fun FloatingPageScope.addAnimationSection(list: LinearLayout) = with(ho
                         restoreDefaults = { current, defaults ->
                             current.copy(
                                 wordByWordHighlightColor = AirColorUtils.withAlpha(
-                                    defaults.wordByWordHighlightColor, Color.alpha(current.wordByWordHighlightColor)
+                                    defaults.wordByWordHighlightColor, Color.alpha(current.wordByWordHighlightColor),
                                 ),
-                                glow = defaults.glow
+                                glow = defaults.glow,
                             )
-                        }
+                        },
                     ) { edits ->
                         val glowControls = LinearLayout(host).apply {
                             orientation = LinearLayout.VERTICAL
@@ -113,43 +115,49 @@ internal fun FloatingPageScope.addAnimationSection(list: LinearLayout) = with(ho
                         val toggle = edits.toggle(
                             title = getString(R.string.ui_glow),
                             read = { it.glow.enabled },
-                            write = { enabled -> applyFloatingStyle(style().copy(glow = style().glow.copy(enabled = enabled))) }
+                            write = { enabled -> applyFloatingStyle(style().copy(glow = style().glow.copy(enabled = enabled))) },
                         ) { enabled, userChange ->
                             if (userChange) glowControls.beginFloatingPanelChange()
                             glowControls.visibility = if (enabled) View.VISIBLE else View.GONE
                         }
-                        glowControls.addView(edits.slider(
-                            title = getString(R.string.ui_glow_strength_short),
-                            read = { it.glow.strengthPercent },
-                            min = 0, max = 200, suffix = "%", step = 10, compact = true
-                        ) { current, value -> current.copy(glow = current.glow.copy(strengthPercent = value)) })
-                        glowControls.addView(edits.slider(
-                            title = getString(R.string.ui_glow_spread_short),
-                            read = { it.glow.spreadPercent },
-                            min = 50, max = 200, suffix = "%", step = 10, compact = true
-                        ) { current, value -> current.copy(glow = current.glow.copy(spreadPercent = value)) })
+                        glowControls.addView(
+                            edits.slider(
+                                title = getString(R.string.ui_glow_strength_short),
+                                read = { it.glow.strengthPercent },
+                                min = 0, max = 200, suffix = "%", step = 10, compact = true,
+                            ) { current, value -> current.copy(glow = current.glow.copy(strengthPercent = value)) },
+                        )
+                        glowControls.addView(
+                            edits.slider(
+                                title = getString(R.string.ui_glow_spread_short),
+                                read = { it.glow.spreadPercent },
+                                min = 50, max = 200, suffix = "%", step = 10, compact = true,
+                            ) { current, value -> current.copy(glow = current.glow.copy(spreadPercent = value)) },
+                        )
                         val effects = LinearLayout(host).apply {
                             orientation = LinearLayout.VERTICAL
                             addView(toggle)
                             addView(glowControls)
                         }
-                        addView(FloatingColorPanelContent(
-                            host = host,
-                            navigation = navigation,
-                            edits = edits,
-                            colorLabel = R.string.ui_highlight_color,
-                            readColor = FloatingLyricsStyle::wordByWordHighlightColor,
-                            withColor = { style, color -> style.copy(wordByWordHighlightColor = color) },
-                            onColorChanged = { color ->
-                                applyFloatingWordByWordHighlightColor(color)
-                                refreshFloatingPreview()
-                            },
-                            additionalControls = effects
-                        ))
+                        addView(
+                            FloatingColorPanelContent(
+                                host = host,
+                                navigation = navigation,
+                                edits = edits,
+                                colorLabel = R.string.ui_highlight_color,
+                                readColor = FloatingLyricsStyle::wordByWordHighlightColor,
+                                withColor = { style, color -> style.copy(wordByWordHighlightColor = color) },
+                                onColorChanged = { color ->
+                                    applyFloatingWordByWordHighlightColor(color)
+                                    refreshFloatingPreview()
+                                },
+                                additionalControls = effects,
+                            ),
+                        )
                     }
-                }
-            )
-        )
+                },
+            ),
+        ),
     )
 }
 
@@ -172,12 +180,14 @@ private fun FloatingPageScope.addWordAnimationControls(panel: LinearLayout) = wi
     }.apply {
         isVisible = enabled
     }
-    panel.addView(panelSwitch(host, getString(R.string.ui_enable), enabled) { checked ->
-        styleRow.beginFloatingPanelChange()
-        styleRow.isVisible = checked
-        hideUnsung.isVisible = checked
-        applyWordByWordLyricsChanged(checked)
-    })
+    panel.addView(
+        panelSwitch(host, getString(R.string.ui_enable), enabled) { checked ->
+            styleRow.beginFloatingPanelChange()
+            styleRow.isVisible = checked
+            hideUnsung.isVisible = checked
+            applyWordByWordLyricsChanged(checked)
+        },
+    )
     panel.addView(styleRow)
     panel.addView(hideUnsung)
 }
@@ -241,10 +251,12 @@ private fun FloatingPageScope.addInterludeAnimationControls(panel: LinearLayout)
     }
 
     stepper.addView(stepButton("−", R.string.ui_interlude_decrease_interval, -1))
-    stepper.addView(intervalValue, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, 1f).apply {
-        marginStart = dp(AirUiTokens.Space.Xl)
-        marginEnd = dp(AirUiTokens.Space.Xl)
-    })
+    stepper.addView(
+        intervalValue, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, 1f).apply {
+            marginStart = dp(AirUiTokens.Space.Xl)
+            marginEnd = dp(AirUiTokens.Space.Xl)
+        },
+    )
     stepper.addView(stepButton("+", R.string.ui_interlude_increase_interval, 1))
     updateIntervalControls()
 
@@ -266,13 +278,15 @@ private fun FloatingPageScope.addInterludeAnimationControls(panel: LinearLayout)
         options = listOf(getText(R.string.ui_interlude_dots)),
         selectedIndex = 0,
     )
-    panel.addView(panelSwitch(host, getString(R.string.ui_enable), settings.enabled) { enabled ->
-        setInterludeAnimationEnabled(enabled)
-        intervalControls.beginFloatingPanelChange()
-        intervalControls.isVisible = enabled
-        refreshFloatingPreview()
-        notifyFloatingTextChanged()
-    })
+    panel.addView(
+        panelSwitch(host, getString(R.string.ui_enable), settings.enabled) { enabled ->
+            setInterludeAnimationEnabled(enabled)
+            intervalControls.beginFloatingPanelChange()
+            intervalControls.isVisible = enabled
+            refreshFloatingPreview()
+            notifyFloatingTextChanged()
+        },
+    )
     intervalControls.addView(intervalRow)
     intervalControls.addView(lowIntervalWarning)
     intervalControls.addView(effectRow)

@@ -132,9 +132,11 @@ internal class MainActivityUiHost(
         // The generated installer flag can differ between build variants.
         @Suppress("SimplifyBooleanWithConstants")
         if (!BuildConfig.APP_UPDATE_INSTALLER_ENABLED || (appUpdates != null)) return
-        val model = ViewModelProvider(activity, viewModelFactory {
-            initializer { AppUpdateModel(activity.applicationContext) }
-        })[AppUpdateModel::class.java]
+        val model = ViewModelProvider(
+            activity, viewModelFactory {
+                initializer { AppUpdateModel(activity.applicationContext) }
+            },
+        )[AppUpdateModel::class.java]
         appUpdates = model.bind(activity)
     }
 
@@ -216,7 +218,7 @@ internal class MainActivityUiHost(
         val controllers = graph.viewModel.mediaPlayerOrder.reconcile(controllersByPackage)
         val selectedPackage = MediaSourceStore.getSelectedPackage(this)
         val selectedController = CurrentMediaReader.bestController(
-            controllersByPackage.values.toList(), selectedPackage
+            controllersByPackage.values.toList(), selectedPackage,
         )
         val song = selectedController?.let { resolveMediaSongMetadata(it.packageName, it.metadata) }
         val artwork = selectedController?.metadata.mediaArtwork()
@@ -227,7 +229,7 @@ internal class MainActivityUiHost(
             selectedTitle = song?.title,
             selectedArtist = song?.artist,
             selectedArtworkBitmap = (artwork as? MediaArtwork.BitmapImage)?.bitmap,
-            selectedArtworkUri = (artwork as? MediaArtwork.UriImage)?.uri
+            selectedArtworkUri = (artwork as? MediaArtwork.UriImage)?.uri,
         )
     }
     override fun mediaArtworkRefreshKey(bitmap: Bitmap, contentKey: String): String {
@@ -267,7 +269,7 @@ internal class MainActivityUiHost(
         onClose: () -> Unit,
         onUndo: (() -> Unit)?,
         onInteraction: (() -> Unit)?,
-        content: LinearLayout.() -> Unit
+        content: LinearLayout.() -> Unit,
     ): FloatingFocusBubbleHandle = floatingFocusBubbleImpl(title, subtitle, onReset, onClose, onUndo, onInteraction, content)
     override fun floatingStyle(): FloatingLyricsStyle = FloatingLyricsStyleStore.getStyle(this)
     override fun floatingStyleDefaults(preset: String) = FloatingLyricsStyleStore.getPresetDefaults(this, preset)
@@ -294,7 +296,7 @@ internal class MainActivityUiHost(
         return listOfNotNull(
             if (overlayPermissionGranted) null else getString(R.string.ui_overlay_permission_required),
             lockedText,
-            clickThroughText
+            clickThroughText,
         ).joinToString(" · ")
     }
 
@@ -324,19 +326,19 @@ internal class MainActivityUiHost(
         return resources.getQuantityString(
             R.plurals.ui_selected_apps_count,
             selectedCount,
-            selectedCount
+            selectedCount,
         )
     }
 
     override fun createFloatingPreviewPlayback(
         text: CharSequence,
         style: FloatingLyricsStyle,
-        onPlaybackChanged: () -> Unit
+        onPlaybackChanged: () -> Unit,
     ): FloatingPreviewPlayback {
         val view = FloatingLyricsTextView(this, preview = true).apply {
             val params = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.WRAP_CONTENT,
             )
             params.setMargins(0, dp(AirUiTokens.Space.Xxl), 0, dp(AirUiTokens.Space.Sm))
             layoutParams = params
@@ -364,14 +366,14 @@ internal class MainActivityUiHost(
 
     override fun applyAnimatedFloatingPreviewLine(
         text: android.text.SpannableStringBuilder,
-        start: Int, end: Int, lineOffset: Int, partIndex: Int, color: Int, animated: Boolean
+        start: Int, end: Int, lineOffset: Int, partIndex: Int, color: Int, animated: Boolean,
     ) = applyPreviewLyricsLine(text, start, end, lineOffset, partIndex, color, animated)
 
     override fun updateFloatingPreviewPlayback(view: TextView, positionMs: Long) {
         val target = view as? FloatingLyricsTextView ?: return
         val text = view.text as? android.text.Spanned ?: return
         if (text.getSpans(0, text.length, com.andsi.airlyrics.floating.SpicyLyricsSpan::class.java).none { it.haloOnly }) return
-        target.updateSpicyPlayback({ positionMs }, false)
+        target.updateSpicyPlayback({ positionMs }, playing = false)
     }
 
     override fun TextView.applyFloatingPreviewStyle(style: FloatingLyricsStyle) {
@@ -388,13 +390,13 @@ internal class MainActivityUiHost(
             style.shadowRadius * thumbnailScale,
             0f,
             0f,
-            AirColorUtils.multiplyAlpha(style.shadowColor, Color.alpha(style.textColor))
+            AirColorUtils.multiplyAlpha(style.shadowColor, Color.alpha(style.textColor)),
         )
         setPadding(
             dp((style.paddingHorizontalDp * thumbnailScale).roundToInt()),
             dp((style.paddingVerticalDp * thumbnailScale).roundToInt()),
             dp((style.paddingHorizontalDp * thumbnailScale).roundToInt()),
-            dp((style.paddingVerticalDp * thumbnailScale).roundToInt())
+            dp((style.paddingVerticalDp * thumbnailScale).roundToInt()),
         )
         background = if (style.backgroundEnabled) {
             GradientDrawable().apply {
@@ -489,13 +491,13 @@ internal class MainActivityUiHost(
         subtitle: String,
         status: String,
         iconRes: Int,
-        onClick: () -> Unit
+        onClick: () -> Unit,
     ): View = settingsCategoryCardImpl(title, subtitle, status, iconRes, onClick)
     override fun localLyricsRow(
         item: LocalLyricsUiItem,
         onLyricsChanged: ((LocalLyricsUiChange) -> Unit)?,
         badgeText: CharSequence?,
-        onClickIntercept: (() -> Boolean)?
+        onClickIntercept: (() -> Boolean)?,
     ): View = localLyricsRowImpl(item, onLyricsChanged, badgeText, onClickIntercept)
     override fun permissionSummary(): String = permissionSummaryImpl()
     override fun getAppVersionName(): String = getAppVersionNameImpl()
@@ -564,7 +566,7 @@ internal class MainActivityUiHost(
                 context = this,
                 title = it.title,
                 artist = it.artist,
-                durationMs = it.durationMs
+                durationMs = it.durationMs,
             )
         }
         val hasLocalWordByWordLyrics = media?.let {
@@ -572,7 +574,7 @@ internal class MainActivityUiHost(
                 context = this,
                 title = it.title,
                 artist = it.artist,
-                durationMs = it.durationMs
+                durationMs = it.durationMs,
             )
         } == true
         val deletable = media?.let {
@@ -589,7 +591,7 @@ internal class MainActivityUiHost(
             wordByWordLyricsEnabled = LyricsSettingsStore.isWordByWordLyricsEnabled(this),
             offsetMs = offsetMs,
             usesPlayerOffset = media != null && LyricsOffsetStore.usesPlayerOffset(this, media.sourcePackage),
-            operationTarget = media?.toOperationTarget()
+            operationTarget = media?.toOperationTarget(),
         )
     }
 
@@ -599,13 +601,13 @@ internal class MainActivityUiHost(
         return RecentLyricsUiState(
             currentItem = currentLocalLyricsItem(media, all),
             recentLyrics = all.take(limit).map(::toUiItem),
-            media = media?.toUiInfo()
+            media = media?.toUiInfo(),
         )
     }
 
     override fun savedLyricsState(): SavedLyricsUiState {
         return SavedLyricsUiState(
-            lyrics = LyricsStorage.listAllLyrics(this).map { toUiItem(it) }
+            lyrics = LyricsStorage.listAllLyrics(this).map { toUiItem(it) },
         )
     }
 
@@ -628,25 +630,25 @@ internal class MainActivityUiHost(
                 LanguageOptionUiItem(
                     mode = LanguageSettingsStore.MODE_SYSTEM,
                     title = getString(R.string.ui_follow_system),
-                    subtitle = LanguageSettingsStore.systemLanguageName(this)
+                    subtitle = LanguageSettingsStore.systemLanguageName(this),
                 ),
                 LanguageOptionUiItem(
                     mode = LanguageSettingsStore.MODE_ZH_CN,
-                    title = getString(R.string.ui_chinese_simplified)
+                    title = getString(R.string.ui_chinese_simplified),
                 ),
                 LanguageOptionUiItem(
                     mode = LanguageSettingsStore.MODE_ZH_TW,
-                    title = getString(R.string.ui_chinese_traditional)
+                    title = getString(R.string.ui_chinese_traditional),
                 ),
                 LanguageOptionUiItem(
                     mode = LanguageSettingsStore.MODE_EN,
-                    title = getString(R.string.ui_english)
+                    title = getString(R.string.ui_english),
                 ),
                 LanguageOptionUiItem(
                     mode = LanguageSettingsStore.MODE_ES,
-                    title = getString(R.string.ui_spanish)
-                )
-            )
+                    title = getString(R.string.ui_spanish),
+                ),
+            ),
         )
     }
 
@@ -742,7 +744,7 @@ internal class MainActivityUiHost(
                 SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
             } else {
                 SystemBarStyle.dark(Color.TRANSPARENT)
-            }
+            },
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             activity.window.isStatusBarContrastEnforced = false
@@ -760,13 +762,13 @@ private fun MainActivityUiHost.currentLocalLyricsItem(
         context = this,
         title = media.title,
         artist = media.artist,
-        durationMs = media.durationMs
+        durationMs = media.durationMs,
     ) ?: return null
     val hasWordByWordLyrics = LyricsStorage.hasWordByWordLyrics(
         context = this,
         title = media.title,
         artist = media.artist,
-        durationMs = media.durationMs
+        durationMs = media.durationMs,
     )
     return toUiItem(info.editorItem(this, items, hasWordByWordLyrics))
 }
@@ -790,7 +792,7 @@ private fun MainActivityUiHost.toUiItem(item: LyricsStorage.LocalLyricsItem): Lo
         displayTitle = item.displayTitle,
         subtitle = localizedLocalLyricsSubtitle(item),
         typeText = localizedLocalLyricsType(item),
-        metaText = localizedLocalLyricsMeta(item)
+        metaText = localizedLocalLyricsMeta(item),
     )
 }
 
@@ -808,13 +810,13 @@ internal fun LocalLyricsUiItem.toStorageItem(): LyricsStorage.LocalLyricsItem {
         providerId = providerId,
         hasLyricsText = hasLyricsText,
         hasWordByWordLyrics = hasWordByWordLyrics,
-        isUntimed = isUntimed
+        isUntimed = isUntimed,
     )
 }
 
 private fun com.andsi.airlyrics.media.model.CurrentMediaInfo.toUiInfo(): CurrentMediaUiInfo {
     return CurrentMediaUiInfo(
         displayText = displayText,
-        isEmpty = isEmpty
+        isEmpty = isEmpty,
     )
 }

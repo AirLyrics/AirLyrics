@@ -10,7 +10,7 @@ import org.json.JSONObject
 /** Ordered writes ensure that a delayed save cannot recreate a discarded draft. */
 internal class LyricsDraftStore(
     private val directory: File,
-    private val executor: java.util.concurrent.ExecutorService = io
+    private val executor: java.util.concurrent.ExecutorService = io,
 ) {
     data class Draft(val text: String, val bulkEditing: Boolean, val wordSource: String? = null)
 

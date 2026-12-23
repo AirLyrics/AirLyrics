@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
 internal data class FloatingPreviewLyricLine(
     val original: String,
     val translation: String,
-    val isCurrent: Boolean
+    val isCurrent: Boolean,
 )
 
 internal fun MainUiHost.floatingSectionTitle(title: CharSequence): TextView {
@@ -35,30 +35,31 @@ internal fun MainUiHost.floatingSectionTitle(title: CharSequence): TextView {
             0,
             dp(FloatingPageTokens.SECTION_TITLE_PADDING_TOP_DP),
             0,
-            dp(FloatingPageTokens.SECTION_TITLE_PADDING_BOTTOM_DP)
+            dp(FloatingPageTokens.SECTION_TITLE_PADDING_BOTTOM_DP),
         )
     }
 }
 
 internal fun previewTextSizeSp(
     textSizeSp: Float,
-    lineMode: LyricsLineDisplayMode
+    lineMode: LyricsLineDisplayMode,
 ): Float {
     val size = FloatingLyricsTextSize.normalize(textSizeSp)
     val legacyMinSp = 14f
     val (previewMin, previewMax) = when (lineMode) {
         LyricsLineDisplayMode.CURRENT_ONLY -> 16f to 30f
         LyricsLineDisplayMode.PREVIOUS_AND_CURRENT,
-        LyricsLineDisplayMode.CURRENT_AND_NEXT -> 14f to 24f
+        LyricsLineDisplayMode.CURRENT_AND_NEXT,
+        -> 14f to 24f
         LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT -> 12f to 20f
     }
     if (size < legacyMinSp) {
         val minSp = FloatingLyricsTextSize.MIN_SP.toFloat()
         val progress = (size - minSp) / (legacyMinSp - minSp)
-        return minSp + (previewMin - minSp) * progress
+        return minSp + ((previewMin - minSp) * progress)
     }
     val progress = (size - legacyMinSp) / (FloatingLyricsTextSize.MAX_SP - legacyMinSp)
-    return previewMin + (previewMax - previewMin) * progress
+    return previewMin + ((previewMax - previewMin) * progress)
 }
 
 internal fun alphaToOpacityPercent(alpha: Int): Int {
@@ -76,7 +77,7 @@ internal fun formattedPreviewLyrics(
     mode: LyricsContentDisplayMode,
     lines: List<FloatingPreviewLyricLine>,
     textColor: Int,
-    scriptPreference: LyricsScriptPreference = LyricsScriptPreference.default
+    scriptPreference: LyricsScriptPreference = LyricsScriptPreference.default,
 ): CharSequence {
     val result = SpannableStringBuilder()
     lines.forEachIndexed { lineIndex, line ->
@@ -91,7 +92,7 @@ internal fun formattedPreviewLyrics(
                     relativeSize = if (line.isCurrent) 1f else 0.80f,
                     alphaFactor = if (line.isCurrent) 1f else 0.58f,
                     bold = line.isCurrent,
-                    textColor = textColor
+                    textColor = textColor,
                 )
             } else {
                 result.appendPreviewLine(
@@ -99,7 +100,7 @@ internal fun formattedPreviewLyrics(
                     relativeSize = if (line.isCurrent) 0.76f else 0.64f,
                     alphaFactor = if (line.isCurrent) 0.72f else 0.42f,
                     bold = false,
-                    textColor = textColor
+                    textColor = textColor,
                 )
             }
         }
@@ -112,7 +113,7 @@ private fun SpannableStringBuilder.appendPreviewLine(
     relativeSize: Float,
     alphaFactor: Float,
     bold: Boolean,
-    textColor: Int
+    textColor: Int,
 ) {
     val start = length
     append(text)
@@ -128,7 +129,7 @@ private fun SpannableStringBuilder.appendPreviewLine(
             ForegroundColorSpan(AirColorUtils.withAlpha(textColor, alpha)),
             start,
             end,
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
         )
     }
     if (bold) {

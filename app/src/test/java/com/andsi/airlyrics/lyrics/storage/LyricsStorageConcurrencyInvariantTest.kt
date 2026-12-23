@@ -48,13 +48,13 @@ class LyricsStorageConcurrencyInvariantTest {
                     uri = plainUri,
                     title = TITLE,
                     artist = ARTIST,
-                    durationMs = DURATION_MS
+                    durationMs = DURATION_MS,
                 )
             }
 
             assertTrue(
                 "Plain import did not reach its controlled read boundary",
-                blockingPlainInput.awaitReadStarted()
+                blockingPlainInput.awaitReadStarted(),
             )
 
             val wordByWordResult = LyricsStorage.importWordByWordLyricsFromUriWithResult(
@@ -62,11 +62,11 @@ class LyricsStorageConcurrencyInvariantTest {
                 uri = writeImportFile(),
                 title = TITLE,
                 artist = ARTIST,
-                durationMs = DURATION_MS
+                durationMs = DURATION_MS,
             )
             assertTrue(
                 "Word-by-word import should win while the earlier plain import is paused",
-                wordByWordResult is LyricsStorage.ImportLyricsResult.Saved
+                wordByWordResult is LyricsStorage.ImportLyricsResult.Saved,
             )
 
             blockingPlainInput.releaseRead()
@@ -74,12 +74,12 @@ class LyricsStorageConcurrencyInvariantTest {
 
             assertTrue(
                 "The resumed plain import must observe the committed word-by-word lyrics, but was $plainResult",
-                plainResult is LyricsStorage.ImportLyricsResult.WordByWordLyricsAlreadyExists
+                plainResult is LyricsStorage.ImportLyricsResult.WordByWordLyricsAlreadyExists,
             )
             assertTrue(LyricsStorage.hasWordByWordLyrics(context, TITLE, ARTIST, DURATION_MS))
             assertEquals(
                 "[00:10.00]karaoke",
-                LyricsStorage.readLyricsText(context, TITLE, ARTIST, DURATION_MS)
+                LyricsStorage.readLyricsText(context, TITLE, ARTIST, DURATION_MS),
             )
 
             val matchingEntries = LyricsIndexStore.read(context)
@@ -91,11 +91,11 @@ class LyricsStorageConcurrencyInvariantTest {
             assertTrue(entry.wordByWordFile.isNotBlank())
             assertEquals(
                 "[00:10.00]karaoke",
-                LyricsFileStore.readManagedLyrics(context, entry.lyricsTextFile)
+                LyricsFileStore.readManagedLyrics(context, entry.lyricsTextFile),
             )
             assertTrue(
                 LyricsFileStore.readManagedLyrics(context, entry.wordByWordFile)
-                    ?.isNotBlank() == true
+                    ?.isNotBlank() == true,
             )
         } finally {
             blockingPlainInput.releaseRead()
@@ -108,7 +108,7 @@ class LyricsStorageConcurrencyInvariantTest {
         return Uri.fromFile(
             File(context.cacheDir, "word-by-word-race.lrc").apply {
                 writeText("[00:10.00]<00:10.00>karaoke")
-            }
+            },
         )
     }
 

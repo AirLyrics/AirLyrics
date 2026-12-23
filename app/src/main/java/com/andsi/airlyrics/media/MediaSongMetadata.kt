@@ -33,6 +33,6 @@ internal fun defaultMediaSongMetadata(
     return MediaSongMetadata(
         title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE),
         artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
     )
 }

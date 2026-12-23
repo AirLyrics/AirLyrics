@@ -12,16 +12,20 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ManualWordLyricsTest : LyricsStorageTestBase() {
     private val target=SongIdentity("Playing","Artist","Album",200000)
-    private val candidate=LyricsCandidate(LyricsSearchSource.NETEASE,"123",
-        target.copy(title="Chosen version"),0.9)
+    private val candidate=LyricsCandidate(
+        LyricsSearchSource.NETEASE,"123",
+        target.copy(title="Chosen version"),0.9,
+    )
     private fun token()=LyricsLookupCancellationToken(target.storageKey(),1)
-    private fun payload(source:String,id:String="123") = JSONObject("""
+    private fun payload(source:String,id:String="123") = JSONObject(
+        """
         {"ok":true,"versions":[{"provider":"$source","id":"$id",
         "track":{"id":"123","title":"Chosen version","artist":"Artist","album":"Album","duration_ms":200000},
         "lrc":"[00:01.000]你好","translated_lrc":"[00:01.000]Hello",
         "lines":[{"startMs":1000,"endMs":2000,"text":"你好","tokens":[
         {"text":"你","startMs":1000,"endMs":1400},{"text":"好","startMs":1400,"endMs":2000}]}]}]}
-    """.trimIndent())
+    """.trimIndent(),
+    )
 
     @Test fun catalogueRequestCarriesOnlyExplicitQueryAndPagination() {
         val requests=mutableListOf<JSONObject>()
@@ -98,7 +102,7 @@ class ManualWordLyricsTest : LyricsStorageTestBase() {
             ManualWordSource.NETEASE to payload("netease","other"),
             ManualWordSource.QQ to payload("qq","124"),
             ManualWordSource.NETEASE to payload("netease").apply { getJSONArray("versions").getJSONObject(0).getJSONArray("lines")
-                .getJSONObject(0).put("tokens",org.json.JSONArray()) }
+                .getJSONObject(0).put("tokens",org.json.JSONArray()) },
         )) {
             val service=ManualLyricsSearch(context) { _,_->bad.toString() }
             assertTrue(runCatching { service.loadWordRecordingDetails(recording(source),token()) }.isFailure)

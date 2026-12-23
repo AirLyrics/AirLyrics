@@ -17,13 +17,13 @@ import androidx.core.content.ContextCompat
 internal data class DisplayScopeVisibilitySnapshot(
     val usageAccessGranted: Boolean,
     val visiblePackages: Set<String>,
-    val visibilitySnapshotAvailable: Boolean = true
+    val visibilitySnapshotAvailable: Boolean = true,
 )
 
 internal data class DisplayScopeUsageEvent(
     val type: Int,
     val packageName: String?,
-    val activityName: String?
+    val activityName: String?,
 )
 
 internal class VisibleActivityTracker {
@@ -35,16 +35,19 @@ internal class VisibleActivityTracker {
     fun accept(event: DisplayScopeUsageEvent) {
         when (event.type) {
             UsageEvents.Event.SCREEN_NON_INTERACTIVE,
-            UsageEvents.Event.KEYGUARD_SHOWN -> {
+            UsageEvents.Event.KEYGUARD_SHOWN,
+            -> {
                 screenAvailable = false
                 visibleActivities.clear()
             }
 
             UsageEvents.Event.SCREEN_INTERACTIVE,
-            UsageEvents.Event.KEYGUARD_HIDDEN -> screenAvailable = true
+            UsageEvents.Event.KEYGUARD_HIDDEN,
+            -> screenAvailable = true
 
             UsageEvents.Event.ACTIVITY_RESUMED,
-            UsageEvents.Event.ACTIVITY_PAUSED -> {
+            UsageEvents.Event.ACTIVITY_PAUSED,
+            -> {
                 if (!screenAvailable) return
                 event.activityKey()?.let(visibleActivities::add)
             }
@@ -73,7 +76,7 @@ internal class VisibleActivityTracker {
 
 internal class DisplayScopeMonitor(
     context: Context,
-    private val onSnapshot: (DisplayScopeVisibilitySnapshot) -> Unit
+    private val onSnapshot: (DisplayScopeVisibilitySnapshot) -> Unit,
 ) {
     private inner class PollTask(val expectedGeneration: Int) : Runnable {
         override fun run() {
@@ -92,14 +95,15 @@ internal class DisplayScopeMonitor(
         hasUsageAccess = { DisplayScopeCapability.hasUsageAccess(appContext) },
         currentTimeMillis = System::currentTimeMillis,
         elapsedRealtimeMillis = SystemClock::elapsedRealtime,
-        readEvents = ::readEvents
+        readEvents = ::readEvents,
     )
     private val displayStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF,
                 Intent.ACTION_SCREEN_ON,
-                Intent.ACTION_USER_PRESENT -> {
+                Intent.ACTION_USER_PRESENT,
+                -> {
                     val task = activePollTask ?: return
                     workerHandler.post { handleDisplayAvailabilityChanged(task) }
                 }
@@ -219,7 +223,7 @@ internal class DisplayScopeMonitor(
             appContext,
             displayStateReceiver,
             filter,
-            ContextCompat.RECEIVER_EXPORTED
+            ContextCompat.RECEIVER_EXPORTED,
         )
         displayStateReceiverRegistered = true
     }
@@ -233,7 +237,7 @@ internal class DisplayScopeMonitor(
     private fun readEvents(
         beginTimeMs: Long,
         endTimeMs: Long,
-        accept: (DisplayScopeUsageEvent) -> Unit
+        accept: (DisplayScopeUsageEvent) -> Unit,
     ) {
         val events = usageStatsManager.queryEvents(beginTimeMs, endTimeMs)
         val event = UsageEvents.Event()
@@ -243,8 +247,8 @@ internal class DisplayScopeMonitor(
                 DisplayScopeUsageEvent(
                     type = event.eventType,
                     packageName = event.packageName,
-                    activityName = event.className
-                )
+                    activityName = event.className,
+                ),
             )
         }
     }

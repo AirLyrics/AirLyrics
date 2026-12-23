@@ -30,7 +30,7 @@ class WordByWordBulkTextTest {
             WordByWordLine(3000, 4000, "Bye", listOf(WordByWordSegment("Bye", 3000, 4000))),
         )
         val copied = WordByWordLrcParser.wordByWordLinesToWordByWordLrc(lines)
-        val pasted = requireNotNull(WordByWordBulkText.parse(copied + "\n[00:01.00]你好").document)
+        val pasted = requireNotNull(WordByWordBulkText.parse("$copied\n[00:01.00]你好").document)
         assertEquals(lines, pasted.lines)
         assertEquals("[00:01.000]你好", pasted.translatedLrc)
     }

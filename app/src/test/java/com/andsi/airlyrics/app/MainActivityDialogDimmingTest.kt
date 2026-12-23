@@ -27,7 +27,7 @@ class MainActivityDialogDimmingTest {
             assertTrue(editorDim > AirUiTokens.Layout.DialogDimAmount)
 
             val confirmation = host.showAirDialog(
-                title = "Delete lyrics?", positiveText = "Delete", negativeText = "Cancel"
+                title = "Delete lyrics?", positiveText = "Delete", negativeText = "Cancel",
             )
             assertEquals(editorDim, confirmation.window!!.attributes.dimAmount, 0.001f)
             ShadowLooper.idleMainLooper(250, TimeUnit.MILLISECONDS)
@@ -105,9 +105,9 @@ class MainActivityDialogDimmingTest {
         id = "dimming-preview",
         item = LocalLyricsUiItem(
             name = "preview", modifiedTimeMillis = 0, sizeBytes = 0,
-            canDelete = true, displayTitle = "Editor"
+            canDelete = true, displayTitle = "Editor",
         ),
         target = LyricsStorage.LocalLyricsEditTarget.PLAIN,
-        text = "[00:01.00]Lyrics"
+        text = "[00:01.00]Lyrics",
     )
 }

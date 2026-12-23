@@ -13,7 +13,7 @@ class WordByWordLrcParserTest {
             """
             [00:10.00]<00:10.00>he<00:10.30>llo <00:10.60>world
             [00:12.00]<00:12.00>next
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(2, wordByWordLines.size)
@@ -33,7 +33,7 @@ class WordByWordLrcParserTest {
             [00:01.00]no word tags
             [00:02.00]<00:01.50>starts before line
             [00:03.00]<00:03.00>valid
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(1, wordByWordLines.size)
@@ -48,7 +48,7 @@ class WordByWordLrcParserTest {
             [00:10.00]你的背影
             [00:12.00]<00:12.00>next
             [00:12.00]下一句
-            """.trimIndent()
+            """.trimIndent(),
         ).lineLrc
 
         assertEquals("[00:10.00]君の背中 / 你的背影\n[00:12.00]next / 下一句", lineLrc)
@@ -60,7 +60,7 @@ class WordByWordLrcParserTest {
             """
             [00:10.00]<00:10.00>君<00:10.20>の<00:10.40>背中
             [00:11.00]不会被误合并的翻译
-            """.trimIndent()
+            """.trimIndent(),
         ).lineLrc
 
         assertEquals("[00:10.00]君の背中", lineLrc)
@@ -73,8 +73,8 @@ class WordByWordLrcParserTest {
                 """
                 [00:10.00]<00:10.00>君<00:10.20>の<00:10.40>背中
                 [00:10.00]你的背影
-                """.trimIndent()
-            ).hasTranslation
+                """.trimIndent(),
+            ).hasTranslation,
         )
     }
 
@@ -92,7 +92,7 @@ class WordByWordLrcParserTest {
         assertEquals(listOf("[ar:Artist]", "[ti:Title]"), parsedWordByWordLyrics.metadataLines)
         assertEquals(
             "[ar:Artist]\n[ti:Title]\n[00:10.00]君の背中 / 你的背影",
-            parsedWordByWordLyrics.lineLrc
+            parsedWordByWordLyrics.lineLrc,
         )
     }
 
@@ -104,15 +104,15 @@ class WordByWordLrcParserTest {
                     startMs = 1_230L,
                     endMs = 2_000L,
                     text = "hello",
-                    segments = listOf(WordByWordSegment("hello", 1_230L, 2_000L))
+                    segments = listOf(WordByWordSegment("hello", 1_230L, 2_000L)),
                 ),
                 WordByWordLine(
                     startMs = 62_345L,
                     endMs = 63_000L,
                     text = "world",
-                    segments = listOf(WordByWordSegment("world", 62_345L, 63_000L))
-                )
-            )
+                    segments = listOf(WordByWordSegment("world", 62_345L, 63_000L)),
+                ),
+            ),
         )
 
         assertEquals("[00:01.23]hello\n[01:02.345]world", lineLrc)
@@ -124,7 +124,7 @@ class WordByWordLrcParserTest {
             """
             [00:10.00]<00:10.00>君<00:10.20>の<00:10.40>背中
             [00:10.00]你的背影
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertTrue(result.isValid)
@@ -138,7 +138,7 @@ class WordByWordLrcParserTest {
             [ar:Artist]
             not timed
             [00:10.00]<00:10.00>valid
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(false, result.isValid)
@@ -151,7 +151,7 @@ class WordByWordLrcParserTest {
             """
             [00:60.00]<00:60.00>bad
             [01:00.00]<01:00.00>good
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(false, result.isValid)
@@ -165,13 +165,13 @@ class WordByWordLrcParserTest {
                 startMs = 10_000L,
                 endMs = 10_400L,
                 text = "hi",
-                segments = listOf(WordByWordSegment("hi", 10_000L, 10_400L))
-            )
+                segments = listOf(WordByWordSegment("hi", 10_000L, 10_400L)),
+            ),
         )
 
         val wordByWordLrc = WordByWordLrcParser.wordByWordLinesToWordByWordLrc(
             wordByWordLines = wordByWordLines,
-            metadataLines = listOf("[ar:Artist]", "[ti:Title]")
+            metadataLines = listOf("[ar:Artist]", "[ti:Title]"),
         )
 
         assertEquals("[ar:Artist]\n[ti:Title]\n[00:10.00]<00:10.00>hi<00:10.40>", wordByWordLrc)
@@ -180,7 +180,7 @@ class WordByWordLrcParserTest {
     @Test fun lddcFormatsPreserveWordEndsAndPauses() {
         for (text in listOf(
             "[00:01.000]你[00:01.301][00:01.500]好[00:02.000]",
-            "[00:01.000]<00:01.000>你<00:01.301><00:01.500>好<00:02.000>"
+            "[00:01.000]<00:01.000>你<00:01.301><00:01.500>好<00:02.000>",
         )) {
             assertTrue(WordByWordLrcParser.hasWordTiming(text))
             assertTrue(WordByWordLrcParser.validateForStorage(text).isValid)
@@ -197,7 +197,7 @@ class WordByWordLrcParserTest {
     @Test fun lddcMultilingualLinesKeepOriginalAndTranslations() {
         for (text in listOf(
             "[00:01.00]你[00:01.50]好[00:02.00]\n[00:01.00]hello[00:02.00]\n[00:01.00]ni hao[00:02.00]",
-            "[00:01.00]<00:01.00>你<00:01.50>好<00:02.00>\n[00:01.00]hello<00:02.00>\n[00:01.00]ni hao<00:02.00>"
+            "[00:01.00]<00:01.00>你<00:01.50>好<00:02.00>\n[00:01.00]hello<00:02.00>\n[00:01.00]ni hao<00:02.00>",
         )) {
             assertTrue(WordByWordLrcParser.validateForStorage(text).isValid)
             val parsed = WordByWordLrcParser.parseImport(text)
@@ -235,7 +235,7 @@ class WordByWordLrcParserTest {
         for (text in listOf(
             "[00:01.00]你[00:00.50]好[00:02.00]",
             "[00:01.00]<00:01.00>你<00:00.50>好<00:02.00>",
-            "[00:01.00]<00:01.00>你<00:bad>好"
+            "[00:01.00]<00:01.00>你<00:bad>好",
         )) assertEquals(false, WordByWordLrcParser.validateForStorage(text).isValid)
     }
 

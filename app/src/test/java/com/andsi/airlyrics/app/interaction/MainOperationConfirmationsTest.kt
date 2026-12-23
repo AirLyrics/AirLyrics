@@ -35,7 +35,7 @@ class MainOperationConfirmationsTest {
             assertNull(state.read("confirmation"))
             deletions += media to mode
         },
-        deleteEditor = { editorDeletes++ }
+        deleteEditor = { editorDeletes++ },
     )
 
     @Test
@@ -131,13 +131,15 @@ class MainOperationConfirmationsTest {
             putString("mode", "PLAIN")
             putLong("revision", 42)
             putString("process", "old-process")
-            putBundle("media", Bundle().apply {
-                putString("source", "player")
-                putString("title", "Song A")
-                putString("artist", "Artist")
-                putString("album", "Album")
-                putLong("duration", 123000)
-            })
+            putBundle(
+                "media", Bundle().apply {
+                    putString("source", "player")
+                    putString("title", "Song A")
+                    putString("artist", "Artist")
+                    putString("album", "Album")
+                    putLong("duration", 123000)
+                },
+            )
         }
         val controller = confirmations()
         assertEquals("legacy", controller.pending?.id)
@@ -152,10 +154,12 @@ class MainOperationConfirmationsTest {
             putString("id", "retired-search")
             putString("operation", "SEARCH")
             putString("title", "Search")
-            putBundle("media", Bundle().apply {
-                putString("source", "player")
-                putString("title", "Song A")
-            })
+            putBundle(
+                "media", Bundle().apply {
+                    putString("source", "player")
+                    putString("title", "Song A")
+                },
+            )
         }
         val controller = confirmations()
 

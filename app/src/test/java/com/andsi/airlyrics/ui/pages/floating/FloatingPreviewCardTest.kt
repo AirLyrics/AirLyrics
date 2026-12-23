@@ -76,7 +76,7 @@ class FloatingPreviewCardTest {
             fun layoutPage() {
                 page.measure(
                     View.MeasureSpec.makeMeasureSpec(390, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
+                    View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
                 )
                 page.layout(0, 0, 390, 720)
                 page.viewTreeObserver.dispatchOnGlobalLayout()
@@ -94,7 +94,7 @@ class FloatingPreviewCardTest {
                 "Preview should be visible. Expanded ${preview.isExpanded()}, fraction ${preview.expansionFraction()}, " +
                     "attached ${body.isAttachedToWindow}, shown ${body.isShown}, window ${body.windowVisibility}, " +
                     "size ${body.width}x${body.height}, visible ${visibleRect.toShortString()}",
-                preview.isPreviewVisible()
+                preview.isPreviewVisible(),
             )
             val lyrics = host.getString(R.string.ui_this_is_a_lyric_preview)
             assertEquals(lyrics, visiblePreviewText(preview))
@@ -103,7 +103,7 @@ class FloatingPreviewCardTest {
             scope.panelOpeners.getValue(FloatingPanelId.INTERLUDE_ANIMATION).invoke()
             val switches = arrayListOf<View>()
             requireNotNull(scope.activeBubble).findViewsWithText(
-                switches, host.getText(R.string.ui_enable), View.FIND_VIEWS_WITH_TEXT
+                switches, host.getText(R.string.ui_enable), View.FIND_VIEWS_WITH_TEXT,
             )
             val toggle = switches.filterIsInstance<SwitchCompat>().single()
             toggle.performClick()
@@ -164,7 +164,7 @@ class FloatingPreviewCardTest {
             fun layoutPage() {
                 page.measure(
                     View.MeasureSpec.makeMeasureSpec(390, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
+                    View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
                 )
                 page.layout(0, 0, 390, 720)
                 page.viewTreeObserver.dispatchOnGlobalLayout()
@@ -186,12 +186,12 @@ class FloatingPreviewCardTest {
             val fraction = preview.expansionFraction()
             assertTrue(
                 "The preview should be partway open at fraction $fraction",
-                fraction in (0.01f..0.99f)
+                fraction in (0.01f..0.99f),
             )
             assertEquals(
                 "The first visible content should already be the countdown",
                 "•••",
-                visiblePreviewText(preview)
+                visiblePreviewText(preview),
             )
 
             advanceFrames(20)
@@ -225,12 +225,12 @@ class FloatingPreviewCardTest {
         }
         val handle = host.createFloatingPreviewCard(
             isExpanded = { true }, setExpanded = { writes++ }, style = { host.floatingStyle() },
-            isWordByWordLyricsEnabled = { false }, plainPreviewText = { full }, wordByWordPreviewText = { full }
+            isWordByWordLyricsEnabled = { false }, plainPreviewText = { full }, wordByWordPreviewText = { full },
         )
         fun measure() {
             handle.cardView.measure(
                 View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
             )
         }
         measure()
@@ -256,7 +256,7 @@ class FloatingPreviewCardTest {
     @Test
     fun toggleUsesAppChromeColorWhenPreviewTextIsWhiteInLightTheme() {
         val app = RuntimeEnvironment.getApplication()
-        ThemeSettingsStore.setDark(app, false)
+        ThemeSettingsStore.setDark(app, enabled = false)
         val activity = Robolectric.buildActivity(MainActivity::class.java)
             .setup()
             .also { activityController = it }
@@ -270,7 +270,7 @@ class FloatingPreviewCardTest {
             style = { previewStyle },
             isWordByWordLyricsEnabled = { false },
             plainPreviewText = { "Preview" },
-            wordByWordPreviewText = { "Preview" }
+            wordByWordPreviewText = { "Preview" },
         )
         val toggle = (handle.cardView as LinearLayout).getChildAt(1) as ImageButton
 
@@ -292,7 +292,7 @@ class FloatingPreviewCardTest {
             style = { host.floatingStyle() },
             isWordByWordLyricsEnabled = { false },
             plainPreviewText = { full },
-            wordByWordPreviewText = { full }
+            wordByWordPreviewText = { full },
         )
         val width = View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY)
         val height = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
@@ -305,7 +305,7 @@ class FloatingPreviewCardTest {
             "translationLine=$translationLine lineCount=${textLayout.lineCount} " +
                 "viewWidth=${handle.lyricTextView.width} layoutWidth=${textLayout.width} " +
                 "text=${handle.lyricTextView.text}",
-            translationLine >= 2
+            translationLine >= 2,
         )
         assertEquals(0, textLayout.getEllipsisCount(translationLine))
     }
@@ -367,7 +367,7 @@ class FloatingPreviewCardTest {
                     fun layoutPage() {
                         page.measure(
                             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+                            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
                         )
                         page.layout(0, 0, width, height)
                         page.viewTreeObserver.dispatchOnGlobalLayout()
@@ -451,7 +451,7 @@ class FloatingPreviewCardTest {
         fun setDurationScale(value: Float) {
             ReflectionHelpers.callStaticMethod<Any?>(
                 ValueAnimator::class.java, "setDurationScale",
-                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, value)
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, value),
             )
         }
         try {

@@ -58,7 +58,7 @@ object FloatingLyricsFontStore {
 
     private data class Imported(
         val id: String, val name: String, val fileName: String,
-        val ttcIndex: Int = 0, val collectionId: String? = null, val collectionName: String? = null
+        val ttcIndex: Int = 0, val collectionId: String? = null, val collectionName: String? = null,
     )
     private data class Catalog(val serifRemoved: Boolean = false, val imports: List<Imported> = emptyList())
     private data class CachedCatalog(val modified: Long, val length: Long, val catalog: Catalog)
@@ -69,28 +69,40 @@ object FloatingLyricsFontStore {
             "swei_gothic_sc",
             "https://raw.githubusercontent.com/max32002/swei-gothic/c363a1d845aa782a71b7a068b5db0aff3f83ee86/CJK%20SC/SweiGothicCJKsc-Regular.ttf",
             16_312_184L,
-            "c2a7116ac53c3921f8656e8ede999d41802e2e0406a184a1924f0ef4f47279fc"
+            "c2a7116ac53c3921f8656e8ede999d41802e2e0406a184a1924f0ef4f47279fc",
         ),
         FloatingFontDownloadSpec(
             "wenkai",
             "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Regular.ttf",
             25_928_940L,
-            "2d73eea94ad808999d90c0000c239a84a33b09d4bc6ab6c5b8bbf1eda8a7fc8b"
-        )
+            "2d73eea94ad808999d90c0000c239a84a33b09d4bc6ab6c5b8bbf1eda8a7fc8b",
+        ),
     )
 
     fun fonts(context: Context): List<FloatingFont> = synchronized(mutationLock) {
         val catalog = readCatalog(context)
         buildList {
-            add(FloatingFont("system_default", FloatingLyricsFontFamily.SYSTEM_DEFAULT, null,
-                FloatingFontSource.SYSTEM, true))
-            if (!catalog.serifRemoved) add(FloatingFont("serif", FloatingLyricsFontFamily.SERIF, null,
-                FloatingFontSource.PRESET, true))
+            add(
+                FloatingFont(
+                    "system_default", FloatingLyricsFontFamily.SYSTEM_DEFAULT, null,
+                    FloatingFontSource.SYSTEM, available = true,
+                ),
+            )
+            if (!catalog.serifRemoved) add(
+                FloatingFont(
+                    "serif", FloatingLyricsFontFamily.SERIF, null,
+                    FloatingFontSource.PRESET, available = true,
+                ),
+            )
             listOf(FloatingLyricsFontFamily.ROUNDED, FloatingLyricsFontFamily.HANDWRITING).forEach { family ->
                 val id = family.key
-                add(FloatingFont(id, family, null, FloatingFontSource.DOWNLOAD,
-                    fontFile(context, id).isUsableFile(),
-                    sizeBytes = remoteFonts.first { it.id == id }.bytes))
+                add(
+                    FloatingFont(
+                        id, family, null, FloatingFontSource.DOWNLOAD,
+                        fontFile(context, id).isUsableFile(),
+                        sizeBytes = remoteFonts.first { it.id == id }.bytes,
+                    ),
+                )
             }
             val fileSizes = mutableMapOf<String, Long>()
             catalog.imports.forEach { imported ->
@@ -98,12 +110,14 @@ object FloatingLyricsFontStore {
                     val file = File(fontDirectory(context), imported.fileName)
                     if (file.isFile) file.length() else 0L
                 }
-                if (bytes > 0L) add(FloatingFont(
-                    imported.id, FloatingLyricsFontFamily.CUSTOM, imported.name,
-                    FloatingFontSource.IMPORTED, available = true,
-                    sizeBytes = bytes.takeIf { imported.collectionId == null },
-                    collectionId = imported.collectionId
-                ))
+                if (bytes > 0L) add(
+                    FloatingFont(
+                        imported.id, FloatingLyricsFontFamily.CUSTOM, imported.name,
+                        FloatingFontSource.IMPORTED, available = true,
+                        sizeBytes = bytes.takeIf { imported.collectionId == null },
+                        collectionId = imported.collectionId,
+                    ),
+                )
             }
         }
     }
@@ -118,9 +132,12 @@ object FloatingLyricsFontStore {
 
     fun scheduleRetiredFontCleanup(context: Context) {
         val app = context.applicationContext
-        Thread({
-            runCatching { removeRetiredFontFiles(app) }
-        }, "AirLyrics-FontCleanup").apply { isDaemon = true }.start()
+        Thread(
+            {
+                runCatching { removeRetiredFontFiles(app) }
+            },
+            "AirLyrics-FontCleanup",
+        ).apply { isDaemon = true }.start()
     }
 
     fun font(context: Context, id: String): FloatingFont? = fonts(context).firstOrNull { it.id == id }
@@ -130,7 +147,7 @@ object FloatingLyricsFontStore {
             .distinctBy { it.collectionId }.mapNotNull { entry ->
                 val file = File(fontDirectory(context), entry.fileName)
                 if (!file.isUsableFile()) null else FloatingFontCollection(
-                    requireNotNull(entry.collectionId), requireNotNull(entry.collectionName), file.length()
+                    requireNotNull(entry.collectionId), requireNotNull(entry.collectionName), file.length(),
                 )
             }
     }
@@ -145,10 +162,10 @@ object FloatingLyricsFontStore {
             } else style.fontId
             val entry = font(context, id)
             if (entry?.available != true) style.copy(
-                fontFamily = FloatingLyricsFontFamily.SYSTEM_DEFAULT, customFontId = null
+                fontFamily = FloatingLyricsFontFamily.SYSTEM_DEFAULT, customFontId = null,
             ) else style.copy(
                 fontFamily = entry.family,
-                customFontId = entry.id.takeIf { entry.source == FloatingFontSource.IMPORTED }
+                customFontId = entry.id.takeIf { entry.source == FloatingFontSource.IMPORTED },
             )
         }
 
@@ -160,14 +177,16 @@ object FloatingLyricsFontStore {
             val file = File(fontDirectory(context), record.fileName)
             val weight = previousStyle.fontWeight
             val key = typefaceKey(context, entry.id, file, weight, record.ttcIndex)
-            val face = typefaceCache.get(key) ?: buildCustomTypeface(context, file, weight, record.ttcIndex)
+            val face = typefaceCache[key] ?: buildCustomTypeface(context, file, weight, record.ttcIndex)
                 ?: return@synchronized false
             typefaceCache.put(key, face)
         }
-        FloatingLyricsStyleStore.setStyle(context, previousStyle.copy(
-            fontFamily = entry.family,
-            customFontId = entry.id.takeIf { entry.source == FloatingFontSource.IMPORTED }
-        ))
+        FloatingLyricsStyleStore.setStyle(
+            context, previousStyle.copy(
+                fontFamily = entry.family,
+                customFontId = entry.id.takeIf { entry.source == FloatingFontSource.IMPORTED },
+            ),
+        )
         true
     }
 
@@ -201,7 +220,7 @@ object FloatingLyricsFontStore {
     }
 
     private fun commitRemoval(
-        context: Context, previous: Catalog, next: Catalog, file: File?, removedIds: Set<String>
+        context: Context, previous: Catalog, next: Catalog, file: File?, removedIds: Set<String>,
     ) {
         val previousStyle = FloatingLyricsStyleStore.getStyle(context)
         val tombstone = file?.takeIf { it.exists() }?.let { source ->
@@ -218,9 +237,11 @@ object FloatingLyricsFontStore {
             throw failure
         }
         invalidateTypefaces()
-        if (previousStyle.fontId in removedIds) FloatingLyricsStyleStore.setStyle(context, previousStyle.copy(
-            fontFamily = FloatingLyricsFontFamily.SYSTEM_DEFAULT, customFontId = null
-        ))
+        if (previousStyle.fontId in removedIds) FloatingLyricsStyleStore.setStyle(
+            context, previousStyle.copy(
+                fontFamily = FloatingLyricsFontFamily.SYSTEM_DEFAULT, customFontId = null,
+            ),
+        )
     }
 
     fun importFont(context: Context, uri: Uri): ImportResult {
@@ -265,7 +286,7 @@ object FloatingLyricsFontStore {
                 Imported(
                     if (position == 0) id else "import_${UUID.randomUUID().toString().replace("-", "")}",
                     name, "${collectionId ?: id}.font", face.index, collectionId,
-                    displayName.takeIf { inspection.collection }
+                    displayName.takeIf { inspection.collection },
                 )
             }
             synchronized(mutationLock) {
@@ -313,7 +334,7 @@ object FloatingLyricsFontStore {
         onProgress: (Int) -> Unit,
         downloader: FloatingFontDownloader,
         spec: FloatingFontDownloadSpec = remoteFonts.firstOrNull { it.id == id }
-            ?: throw IOException("Unknown downloadable font")
+            ?: throw IOException("Unknown downloadable font"),
     ) {
         val key = downloadKey(context, id)
         val epoch = synchronized(mutationLock) {
@@ -357,7 +378,7 @@ object FloatingLyricsFontStore {
 
     fun resolvePreviewTypeface(context: Context, id: String, fontWeight: Int): Typeface {
         val entry = font(context, id) ?: return weightedSystemTypeface(
-            context, Typeface.DEFAULT, FloatingLyricsFontWeight.normalize(fontWeight)
+            context, Typeface.DEFAULT, FloatingLyricsFontWeight.normalize(fontWeight),
         )
         if (entry.source == FloatingFontSource.DOWNLOAD && !entry.available) {
             val resource = when (entry.family) {
@@ -365,18 +386,22 @@ object FloatingLyricsFontStore {
                 FloatingLyricsFontFamily.HANDWRITING -> R.font.font_preview_wenkai
                 else -> error("Not a downloadable preview")
             }
-            return weightedSystemTypeface(context, requireNotNull(ResourcesCompat.getFont(context, resource)),
-                FloatingLyricsFontWeight.normalize(fontWeight))
+            return weightedSystemTypeface(
+                context, requireNotNull(ResourcesCompat.getFont(context, resource)),
+                FloatingLyricsFontWeight.normalize(fontWeight),
+            )
         }
-        return resolveTypeface(context, entry.family, fontWeight,
-            entry.id.takeIf { entry.source == FloatingFontSource.IMPORTED })
+        return resolveTypeface(
+            context, entry.family, fontWeight,
+            entry.id.takeIf { entry.source == FloatingFontSource.IMPORTED },
+        )
     }
 
     fun resolveTypeface(
         context: Context,
         fontFamily: FloatingLyricsFontFamily,
         fontWeight: Int,
-        customFontId: String? = null
+        customFontId: String? = null,
     ): Typeface = synchronized(mutationLock) {
         val weight = FloatingLyricsFontWeight.normalize(fontWeight)
         val id = if (fontFamily == FloatingLyricsFontFamily.CUSTOM) {
@@ -388,7 +413,7 @@ object FloatingLyricsFontStore {
             readCatalog(context).imports.firstOrNull { it.id == font.id }?.ttcIndex
         } ?: 0
         val cacheKey = typefaceKey(context, entry?.id ?: "system_default", file, weight, ttcIndex)
-        typefaceCache.get(cacheKey)?.let { return@synchronized it }
+        typefaceCache[cacheKey]?.let { return@synchronized it }
         val face = when {
             file != null -> buildCustomTypeface(context, file, weight, ttcIndex)
                 ?: weightedSystemTypeface(context, Typeface.DEFAULT, weight)
@@ -404,7 +429,7 @@ object FloatingLyricsFontStore {
         view: TextView,
         fontFamily: FloatingLyricsFontFamily,
         fontWeight: Int,
-        customFontId: String? = null
+        customFontId: String? = null,
     ) {
         val weight = FloatingLyricsFontWeight.normalize(fontWeight)
         view.typeface = resolveTypeface(view.context, fontFamily, weight, customFontId)
@@ -486,17 +511,21 @@ object FloatingLyricsFontStore {
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Could not create font directory")
         val atomic = AtomicFile(File(directory, CATALOG_FILE))
         val json = JSONObject().put("version", 2).put("serifRemoved", catalog.serifRemoved)
-            .put("imports", JSONArray().apply {
-                catalog.imports.forEach { entry ->
-                    put(JSONObject().put("id", entry.id).put("name", entry.name).put("file", entry.fileName)
-                        .put("ttcIndex", entry.ttcIndex).apply {
-                            if (entry.collectionId != null) {
-                                put("collection", entry.collectionId)
-                                put("collectionName", entry.collectionName)
-                            }
-                        })
-                }
-            }).toString().toByteArray(Charsets.UTF_8)
+            .put(
+                "imports", JSONArray().apply {
+                    catalog.imports.forEach { entry ->
+                        put(
+                            JSONObject().put("id", entry.id).put("name", entry.name).put("file", entry.fileName)
+                            .put("ttcIndex", entry.ttcIndex).apply {
+                                if (entry.collectionId != null) {
+                                    put("collection", entry.collectionId)
+                                    put("collectionName", entry.collectionName)
+                                }
+                            },
+                        )
+                    }
+                },
+            ).toString().toByteArray(Charsets.UTF_8)
         val output = atomic.startWrite()
         try {
             output.write(json)
@@ -555,7 +584,7 @@ object FloatingLyricsFontStore {
         file: File,
         weight: Int,
         hasWeightAxis: Boolean,
-        ttcIndex: Int
+        ttcIndex: Int,
     ): Typeface? {
         return runCatching {
             val fontBuilder = Font.Builder(file).setTtcIndex(ttcIndex)
@@ -602,7 +631,7 @@ object FloatingLyricsFontStore {
                 arrayOf(OpenableColumns.DISPLAY_NAME),
                 null,
                 null,
-                null
+                null,
             )?.use { cursor ->
                 val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
@@ -618,7 +647,7 @@ object FloatingLyricsFontStore {
                 arrayOf(OpenableColumns.SIZE),
                 null,
                 null,
-                null
+                null,
             )?.use { cursor ->
                 val index = cursor.getColumnIndex(OpenableColumns.SIZE)
                 if (index >= 0 && cursor.moveToFirst() && !cursor.isNull(index)) {

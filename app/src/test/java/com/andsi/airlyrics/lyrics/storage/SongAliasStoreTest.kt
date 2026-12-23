@@ -15,7 +15,7 @@ class SongAliasStoreTest : LyricsStorageTestBase() {
         title = "Radio Love Song",
         artist = "Karen Mok",
         album = "Some Album",
-        durationMs = 242_000L
+        durationMs = 242_000L,
     )
 
     private val aliasFile: java.io.File
@@ -40,7 +40,7 @@ class SongAliasStoreTest : LyricsStorageTestBase() {
         aliasArtist = "莫文蔚",
         source = SongAliasStore.SOURCE_USER,
         confidence = 0.95,
-        confirmedAt = 1_700_000_000_000L
+        confirmedAt = 1_700_000_000_000L,
     )
 
     @Test

@@ -17,7 +17,7 @@ import org.json.JSONObject
 data class AppleMusicSession(
     val mediaUserToken: String,
     val storefront: String,
-    val savedAtEpochMs: Long
+    val savedAtEpochMs: Long,
 )
 
 internal object AppleMusicSessionStore {
@@ -55,7 +55,7 @@ internal object AppleMusicSessionStore {
         val legacy = AppleMusicSession(
             token,
             preferences.getString(KEY_STOREFRONT, null).orEmpty(),
-            preferences.getLong(KEY_SAVED_AT, 0L)
+            preferences.getLong(KEY_SAVED_AT, 0L),
         )
         // Keep the working session if the device cannot protect it yet and retry on the next load.
         runCatching { save(context, legacy, keyProvider) }
@@ -66,7 +66,7 @@ internal object AppleMusicSessionStore {
     fun save(
         context: Context,
         session: AppleMusicSession,
-        keyProvider: () -> SecretKey = ::sessionKey
+        keyProvider: () -> SecretKey = ::sessionKey,
     ) {
         val key = keyProvider()
         val file = sessionFile(context)
@@ -133,7 +133,7 @@ internal object AppleMusicSessionStore {
         return AppleMusicSession(
             json.getString(KEY_TOKEN),
             json.getString(KEY_STOREFRONT),
-            json.getLong(KEY_SAVED_AT)
+            json.getLong(KEY_SAVED_AT),
         )
     }
 
@@ -146,12 +146,12 @@ internal object AppleMusicSessionStore {
             init(
                 KeyGenParameterSpec.Builder(
                     KEY_ALIAS,
-                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
                 )
                     .setKeySize(256)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .build()
+                    .build(),
             )
         }.generateKey()
     }

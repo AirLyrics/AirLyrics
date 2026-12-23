@@ -20,7 +20,7 @@ internal class FloatingPreviewSwitchLoop(
     private val shouldRepeat: () -> Boolean = { true },
     private val isVisible: () -> Boolean = {
         view.isPreviewFullyVisible()
-    }
+    },
 ) {
     private var running = false
     private var repeating = true

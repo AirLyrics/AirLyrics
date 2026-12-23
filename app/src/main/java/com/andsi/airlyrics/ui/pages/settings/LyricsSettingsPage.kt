@@ -26,9 +26,11 @@ internal fun createLyricsSettingsPage(activity: MainUiHost): View  = with(activi
     val container = pageContainer(activity, animateChanges = false)
     val settings = lyricsSettingsState()
 
-    container.addView(settingsBackHeader(getString(R.string.ui_lyrics)).apply {
-        setTag(R.id.interaction_anchor, "lyrics.settings.heading")
-    })
+    container.addView(
+        settingsBackHeader(getString(R.string.ui_lyrics)).apply {
+            setTag(R.id.interaction_anchor, "lyrics.settings.heading")
+        },
+    )
     val cards = ResponsiveColumns(activity)
 
     val currentLyricsCard = createCurrentLyricsCard(activity)
@@ -43,14 +45,20 @@ internal fun createLyricsSettingsPage(activity: MainUiHost): View  = with(activi
             setOnClickListener {
                 uiActions.openSettingsSubPage(SettingsSubPage.APPLE_ACCOUNT)
             }
-            addView(adaptiveHeader(
-                bigText(activity, getString(R.string.ui_apple_account)),
-                endIcon = airIconView(R.drawable.ic_air_chevron_right, colorAccent)
-            ))
-            addView(normalText(activity, AppleMusicSessionStore.load(activity)
-                ?.let { getString(R.string.ui_apple_logged_in_as, it.storefront.uppercase()) }
-                ?: getString(R.string.ui_apple_not_logged_in)))
-        }
+            addView(
+                adaptiveHeader(
+                    bigText(activity, getString(R.string.ui_apple_account)),
+                    endIcon = airIconView(R.drawable.ic_air_chevron_right, colorAccent),
+                ),
+            )
+            addView(
+                normalText(
+                    activity, AppleMusicSessionStore.load(activity)
+                    ?.let { getString(R.string.ui_apple_logged_in_as, it.storefront.uppercase()) }
+                    ?: getString(R.string.ui_apple_not_logged_in),
+                ),
+            )
+        },
     )
 
     val directoryLabel = getString(R.string.ui_save_folder)
@@ -60,13 +68,17 @@ internal fun createLyricsSettingsPage(activity: MainUiHost): View  = with(activi
             addView(bigText(activity, getString(R.string.ui_local_lyrics_folder)))
             addView(directoryPath)
             addView(smallHint(activity, getString(R.string.ui_lyrics_folder_scope_hint)))
-            addView(actionButton(activity, getString(R.string.ui_choose_lyrics_save_folder)) {
-                uiActions.selectLyricsDirectory()
-            })
-            addView(actionButton(activity, getString(R.string.ui_copy_lyrics_save_folder)) {
-                uiActions.copyLyricsDirectory()
-            })
-        }
+            addView(
+                actionButton(activity, getString(R.string.ui_choose_lyrics_save_folder)) {
+                    uiActions.selectLyricsDirectory()
+                },
+            )
+            addView(
+                actionButton(activity, getString(R.string.ui_copy_lyrics_save_folder)) {
+                    uiActions.copyLyricsDirectory()
+                },
+            )
+        },
     )
 
     val recentLyricsCard = createRecentLyricsCard(activity)
@@ -74,34 +86,40 @@ internal fun createLyricsSettingsPage(activity: MainUiHost): View  = with(activi
 
     cards.addView(
         card(activity) {
-            addView(LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+            addView(
+                LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
 
-                addView(bigText(activity, getString(R.string.ui_delete_all_saved_lyrics)).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        1f
+                    addView(
+                        bigText(activity, getString(R.string.ui_delete_all_saved_lyrics)).apply {
+                            layoutParams = LinearLayout.LayoutParams(
+                                0,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                                1f,
+                            )
+                        },
                     )
-                })
-                addView(dangerActionButton(activity, getString(R.string.ui_delete)) {
-                    activity.confirmOperation(
-                        action = ConfirmationAction.DeleteAll,
-                        title = getString(R.string.ui_delete_all_saved_lyrics_confirm),
-                        message = getString(R.string.ui_delete_all_saved_lyrics_message),
-                        positiveText = getString(R.string.ui_delete)
+                    addView(
+                        dangerActionButton(activity, getString(R.string.ui_delete)) {
+                            activity.confirmOperation(
+                                action = ConfirmationAction.DeleteAll,
+                                title = getString(R.string.ui_delete_all_saved_lyrics_confirm),
+                                message = getString(R.string.ui_delete_all_saved_lyrics_message),
+                                positiveText = getString(R.string.ui_delete),
+                            )
+                        }.apply {
+                            (layoutParams as LinearLayout.LayoutParams).setMargins(
+                                dp(AirUiTokens.Space.Xxl),
+                                0,
+                                0,
+                                0,
+                            )
+                        },
                     )
-                }.apply {
-                    (layoutParams as LinearLayout.LayoutParams).setMargins(
-                        dp(AirUiTokens.Space.Xxl),
-                        0,
-                        0,
-                        0
-                    )
-                })
-            })
-        }
+                },
+            )
+        },
     )
 
     lyricsSettingsContentRefresh = {
@@ -120,7 +138,7 @@ internal fun createLyricsSettingsPage(activity: MainUiHost): View  = with(activi
 
 internal fun createLyricsSourceOrderCard(
     activity: MainUiHost,
-    settings: LyricsSettingsUiState
+    settings: LyricsSettingsUiState,
 ): View = with(activity) {
     card(activity) {
         var selectedSources = settings.selectedLyricsSources.distinct()
@@ -143,7 +161,7 @@ internal fun createLyricsSourceOrderCard(
             LyricsSourceOptionButton(
                 host = activity,
                 source = source,
-                compactTitle = localizedLyricsSourceCompactTitle(source)
+                compactTitle = localizedLyricsSourceCompactTitle(source),
             ).apply {
                 setOnLongClickListener {
                     header.closeHint()
@@ -156,7 +174,7 @@ internal fun createLyricsSourceOrderCard(
                 setOnClickListener {
                     val updatedSources = toggleOrderedLyricsSource(
                         selectedSources = selectedSources,
-                        source = source
+                        source = source,
                     )
                     val enablingApple = (source == LyricsSearchSource.APPLE) && (source in updatedSources)
                     if (enablingApple && (AppleMusicSessionStore.load(activity) == null)) {
@@ -176,16 +194,16 @@ internal fun createLyricsSourceOrderCard(
                 button.render(
                     selectedPriority = (selectedIndex + 1).takeIf { selectedIndex >= 0 },
                     fullTitle = localizedLyricsSourceTitle(source),
-                    deferHighlight = animateOrder
+                    deferHighlight = animateOrder,
                 )
             }
             val displayedSources = orderedLyricsSourceOptions(
                 selectedSources = selectedSources,
-                sourceOptions = settings.lyricsSourceOptions
+                sourceOptions = settings.lyricsSourceOptions,
             )
             sourceGrid.setSourceOrder(
                 orderedButtons = displayedSources.map(sourceButtons::getValue),
-                animate = animateOrder
+                animate = animateOrder,
             )
         }
 
@@ -197,7 +215,7 @@ internal fun createLyricsSourceOrderCard(
 
 internal fun toggleOrderedLyricsSource(
     selectedSources: List<LyricsSearchSource>,
-    source: LyricsSearchSource
+    source: LyricsSearchSource,
 ): List<LyricsSearchSource> {
     val normalizedSources = selectedSources.distinct()
     return if (source in normalizedSources) {

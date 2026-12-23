@@ -45,7 +45,7 @@ internal fun FloatingLyricsService.resetLyricsAvailability() {
 internal fun FloatingLyricsService.suppressAutoHideForManualShow() {
     autoHideState.suppressForManualShow(
         autoHideConditions(),
-        currentMedia.takeUnless { it.isEmpty }?.playbackLyricsKey()
+        currentMedia.takeUnless { it.isEmpty }?.playbackLyricsKey(),
     )
     scheduleAutoHideEvaluation()
 }
@@ -64,7 +64,7 @@ private fun FloatingLyricsService.autoHideConditions() = AutoHideConditions(
     desiredVisible = QuickFloatingStore.isDesiredVisible(this),
     isPlaying = currentMedia.takeUnless { it.isEmpty }?.isPlaying,
     hideWhenPaused = FloatingLyricsStyleStore.isAutoHideWhenPaused(this),
-    hideWhenLyricsUnavailable = FloatingLyricsStyleStore.isAutoHideWhenLyricsUnavailable(this)
+    hideWhenLyricsUnavailable = FloatingLyricsStyleStore.isAutoHideWhenLyricsUnavailable(this),
 )
 
 private fun FloatingLyricsService.hideLyricsForAutoHide() {

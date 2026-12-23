@@ -18,7 +18,7 @@ internal class FloatingPreviewClassicLoop(
     private val shouldRepeat: () -> Boolean = { true },
     private val isVisible: () -> Boolean = {
         view.isPreviewFullyVisible()
-    }
+    },
 ) {
     private var text: Spannable? = null
     private var line: String? = null
@@ -50,7 +50,7 @@ internal class FloatingPreviewClassicLoop(
             lineStart = nextStart
             color = nextColor
             highlighter = ClassicPreviewHighlighter(
-                nextText, nextStart, nextColor, view.currentTextColor, progressForLine(nextLine)
+                nextText, nextStart, nextColor, view.currentTextColor, progressForLine(nextLine),
             )
         }
 
@@ -105,7 +105,7 @@ internal class ClassicPreviewHighlighter(
     private val lineStart: Int,
     private val highlightColor: Int,
     private val baseColor: Int,
-    private val progressAt: (Long) -> FloatingPreviewHighlightProgress
+    private val progressAt: (Long) -> FloatingPreviewHighlightProgress,
 ) {
     private var completedSpan: ForegroundColorSpan? = null
     private var activeSpan: ForegroundColorSpan? = null
@@ -124,13 +124,13 @@ internal class ClassicPreviewHighlighter(
         }
         if (progress.hasActiveCharacter) {
             activeSpan = ForegroundColorSpan(
-                ColorUtils.blendARGB(baseColor, highlightColor, progress.activeFraction)
+                ColorUtils.blendARGB(baseColor, highlightColor, progress.activeFraction),
             ).also {
                 text.setSpan(
                     it,
                     lineStart + progress.activeStart,
                     lineStart + progress.activeEnd,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
                 )
             }
         }

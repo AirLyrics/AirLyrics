@@ -8,7 +8,7 @@ data class ParsedWordByWordLyrics(
     val wordByWordLines: List<WordByWordLine>,
     val lineLrc: String,
     val hasTranslation: Boolean,
-    val metadataLines: List<String> = emptyList()
+    val metadataLines: List<String> = emptyList(),
 )
 
 object WordByWordLrcParser {
@@ -18,7 +18,7 @@ object WordByWordLrcParser {
 
     data class StorageValidationResult(
         val isValid: Boolean,
-        val invalidLineNumbers: List<Int> = emptyList()
+        val invalidLineNumbers: List<Int> = emptyList(),
     )
 
     fun parse(wordByWordLrc: String): List<WordByWordLine> {
@@ -43,7 +43,7 @@ object WordByWordLrcParser {
 
         val translationsByStartMs = groupTranslationsByStartMs(
             rawLines = sortedRawLines,
-            translationCandidates = importParts.translationCandidates
+            translationCandidates = importParts.translationCandidates,
         )
         val effectiveTranslations = buildEffectiveTranslations(wordByWordLines, translationsByStartMs)
 
@@ -51,7 +51,7 @@ object WordByWordLrcParser {
             wordByWordLines = wordByWordLines,
             lineLrc = wordByWordLinesToLineLrc(wordByWordLines, importParts.metadataLines, effectiveTranslations),
             hasTranslation = effectiveTranslations.isNotEmpty(),
-            metadataLines = importParts.metadataLines
+            metadataLines = importParts.metadataLines,
         )
     }
 
@@ -76,7 +76,7 @@ object WordByWordLrcParser {
 
     fun wordByWordLinesToWordByWordLrc(
         wordByWordLines: List<WordByWordLine>,
-        metadataLines: List<String> = emptyList()
+        metadataLines: List<String> = emptyList(),
     ): String {
         val wordByWordLrcLines = buildList {
             wordByWordLines.sortedBy { it.startMs }.forEach { line ->
@@ -104,7 +104,7 @@ object WordByWordLrcParser {
 
     fun wordByWordLinesToLineLrc(
         wordByWordLines: List<WordByWordLine>,
-        metadataLines: List<String> = emptyList()
+        metadataLines: List<String> = emptyList(),
     ): String {
         return wordByWordLinesToLineLrc(wordByWordLines, metadataLines, emptyMap())
     }
@@ -112,7 +112,7 @@ object WordByWordLrcParser {
     fun wordByWordLinesToLineLrc(
         wordByWordLines: List<WordByWordLine>,
         metadataLines: List<String>,
-        translationsByStartMs: Map<Long, List<String>>
+        translationsByStartMs: Map<Long, List<String>>,
     ): String {
         return formatPlainLrc(wordByWordLines, metadataLines, translationsByStartMs)
     }
@@ -126,7 +126,7 @@ private sealed interface RawLyricLine {
 
 private data class RawWordByWordLine(
     override val startMs: Long,
-    val segments: List<RawWordSegment>
+    val segments: List<RawWordSegment>,
 ) : RawLyricLine
 
 private data class RawWordSegment(val text: String, val startMs: Long, val endMs: Long?)
@@ -134,7 +134,7 @@ private data class RawWordSegment(val text: String, val startMs: Long, val endMs
 private data class WordByWordImportParts(
     val metadataLines: List<String>,
     val rawLines: List<RawLyricLine>,
-    val translationCandidates: List<TimedTextSegment>
+    val translationCandidates: List<TimedTextSegment>,
 )
 
 private data class TimedTextSegment(
@@ -144,13 +144,13 @@ private data class TimedTextSegment(
 ) : RawLyricLine
 
 private fun emptyParsedWordByWordLyrics(
-    metadataLines: List<String> = emptyList()
+    metadataLines: List<String> = emptyList(),
 ): ParsedWordByWordLyrics {
     return ParsedWordByWordLyrics(
         emptyList(),
         lineLrc = "",
         hasTranslation = false,
-        metadataLines = metadataLines
+        metadataLines = metadataLines,
     )
 }
 
@@ -173,8 +173,10 @@ private fun collectImportParts(wordByWordLrc: String): WordByWordImportParts {
         if (rawWordByWordLine != null) {
             // LDDC emits original, translation and romanization in that order at the same start.
             if (!originalStarts.add(rawWordByWordLine.startMs)) {
-                translationCandidates += TimedTextSegment(rawWordByWordLine.startMs,
-                    rawWordByWordLine.segments.joinToString("") { it.text })
+                translationCandidates += TimedTextSegment(
+                    rawWordByWordLine.startMs,
+                    rawWordByWordLine.segments.joinToString("") { it.text },
+                )
             } else rawLines += rawWordByWordLine
             return@forEach
         }
@@ -195,12 +197,12 @@ private fun collectImportParts(wordByWordLrc: String): WordByWordImportParts {
     return WordByWordImportParts(
         metadataLines = metadataLines,
         rawLines = rawLines + standalone,
-        translationCandidates = translations
+        translationCandidates = translations,
     )
 }
 
 private fun buildWordByWordLines(
-    sortedRawLines: List<RawLyricLine>
+    sortedRawLines: List<RawLyricLine>,
 ): List<WordByWordLine> {
     return sortedRawLines.mapIndexedNotNull { index, rawLine ->
         val nextLineStart = sortedRawLines.getOrNull(index + 1)?.startMs
@@ -218,7 +220,7 @@ private fun buildWordByWordLines(
 
 private fun buildWordByWordLine(
     rawLine: RawWordByWordLine,
-    nextLineStart: Long?
+    nextLineStart: Long?,
 ): WordByWordLine? {
     val segmentList = buildSegmentList(rawLine, nextLineStart)
     val lineText = segmentList.joinToString(separator = "") { it.text }
@@ -233,13 +235,13 @@ private fun buildWordByWordLine(
         startMs = rawLine.startMs,
         endMs = lineEnd,
         text = lineText,
-        segments = segmentList
+        segments = segmentList,
     )
 }
 
 private fun buildSegmentList(
     rawLine: RawWordByWordLine,
-    nextLineStart: Long?
+    nextLineStart: Long?,
 ): List<WordByWordSegment> {
     return rawLine.segments.mapIndexed { index, segment ->
         val end = segment.endMs ?: rawLine.segments.getOrNull(index + 1)?.startMs
@@ -250,21 +252,21 @@ private fun buildSegmentList(
 
 private fun groupTranslationsByStartMs(
     rawLines: List<RawLyricLine>,
-    translationCandidates: List<TimedTextSegment>
+    translationCandidates: List<TimedTextSegment>,
 ): Map<Long, List<String>> {
     val wordByWordStartTimes = rawLines.map { it.startMs }.toSet()
     return translationCandidates
         .filter { it.startMs in wordByWordStartTimes }
         .groupBy(
             keySelector = { it.startMs },
-            valueTransform = { it.text }
+            valueTransform = { it.text },
         )
         .mapValues { (_, values) -> values.distinct() }
 }
 
 private fun buildEffectiveTranslations(
     wordByWordLines: List<WordByWordLine>,
-    translationsByStartMs: Map<Long, List<String>>
+    translationsByStartMs: Map<Long, List<String>>,
 ): Map<Long, List<String>> {
     return translationsByStartMs
         .mapValues { (startMs, translations) ->
@@ -334,16 +336,14 @@ private fun parseTimedTextSegments(line: String): List<TimedTextSegment> {
 private fun formatPlainLrc(
     wordByWordLines: List<WordByWordLine>,
     metadataLines: List<String>,
-    translationsByStartMs: Map<Long, List<String>>
+    translationsByStartMs: Map<Long, List<String>>,
 ): String {
     val plainLrcLines = wordByWordLines
         .sortedBy { it.startMs }
         .map { line ->
             val originalText = line.text.trim()
-            val translation = translationsByStartMs[line.startMs]
-                .orEmpty()
-                .let { cleanTranslationParts(it, originalText) }
-                .joinToString(" / ")
+            val parts = translationsByStartMs[line.startMs].orEmpty()
+            val translation = cleanTranslationParts(parts, originalText).joinToString(" / ")
             val storedText = if (translation.isNotBlank()) {
                 "$originalText / $translation"
             } else {
@@ -357,7 +357,7 @@ private fun formatPlainLrc(
 
 private fun joinMetadataAndLyricLines(
     metadataLines: List<String>,
-    formattedLrcLines: List<String>
+    formattedLrcLines: List<String>,
 ): String {
     return (formatMetadataForStorage(metadataLines) + formattedLrcLines)
         .joinToString("\n")
@@ -378,7 +378,7 @@ private fun splitTranslationParts(text: String): List<String> {
 
 private fun cleanTranslationParts(
     translations: List<String>,
-    originalText: String
+    originalText: String,
 ): List<String> {
     return translations
         .asSequence()

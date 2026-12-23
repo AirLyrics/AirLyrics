@@ -104,8 +104,10 @@ class FloatingColorSaveButtonTest {
         bitmap.recycle()
     }
     private fun setAnimationScale(scale: Float) {
-        ReflectionHelpers.callStaticMethod<Any?>(ValueAnimator::class.java, "setDurationScale",
-            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale))
+        ReflectionHelpers.callStaticMethod<Any?>(
+            ValueAnimator::class.java, "setDurationScale",
+            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale),
+        )
     }
 
     @Test fun fastResultKeepsTheShortWaitThenRevealsACircleWithoutMovingLayout() {

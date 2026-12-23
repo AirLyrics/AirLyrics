@@ -82,7 +82,7 @@ class FloatingLyricsServiceCommandLifecycleTest {
         assertEquals(
             "Repeated Show must reuse the production floating view",
             1,
-            windowManager.views.count { it === firstWindow }
+            windowManager.views.count { it === firstWindow },
         )
 
         send(service, FloatingServiceCommand.Hide, startId = 3)
@@ -119,7 +119,7 @@ class FloatingLyricsServiceCommandLifecycleTest {
         assertTrue(FloatingLyricsStyleStore.isLocked(service))
         assertFalse(
             "Lock prevents dragging; it must not silently become click-through",
-            layoutParams.hasFlag(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+            layoutParams.hasFlag(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE),
         )
         val lockedX = layoutParams.x
         drag(view)
@@ -128,9 +128,9 @@ class FloatingLyricsServiceCommandLifecycleTest {
             FloatingWindowStateBroadcast.State(
                 visible = true,
                 locked = true,
-                clickThrough = false
+                clickThrough = false,
             ),
-            latestWindowState()
+            latestWindowState(),
         )
 
         send(service, FloatingServiceCommand.Unlock)
@@ -146,9 +146,9 @@ class FloatingLyricsServiceCommandLifecycleTest {
             FloatingWindowStateBroadcast.State(
                 visible = true,
                 locked = false,
-                clickThrough = true
+                clickThrough = true,
             ),
-            latestWindowState()
+            latestWindowState(),
         )
 
         send(service, FloatingServiceCommand.ClickThroughOff)
@@ -165,15 +165,15 @@ class FloatingLyricsServiceCommandLifecycleTest {
         assertEquals(
             "A post-hide command must not mutate the removed view",
             detachedFlags,
-            layoutParams.flags
+            layoutParams.flags,
         )
         assertEquals(
             FloatingWindowStateBroadcast.State(
                 visible = false,
                 locked = false,
-                clickThrough = true
+                clickThrough = true,
             ),
-            latestWindowState()
+            latestWindowState(),
         )
     }
 
@@ -241,7 +241,7 @@ class FloatingLyricsServiceCommandLifecycleTest {
         send(service, FloatingServiceCommand.ReloadLyrics)
         assertNotNull(
             "ReloadLyrics must enter the existing lookup runner",
-            service.activeLyricsLookupRequestKey
+            service.activeLyricsLookupRequestKey,
         )
         service.callbackDispatcher.takeDelivery().invoke()
 
@@ -257,10 +257,10 @@ class FloatingLyricsServiceCommandLifecycleTest {
         saveLocalPlainLyrics("[00:01.00]must not render after destroy")
         val mediaIntent = CurrentMediaBroadcast.mediaUpdateIntent(
             application,
-            media(isPlaying = true)
+            media(isPlaying = true),
         )
         val lyricsChangedIntent = requireNotNull(
-            LyricsChangedBroadcast.lyricsChangedIntent(application, song())
+            LyricsChangedBroadcast.lyricsChangedIntent(application, song()),
         )
         val mediaReceiverCountBefore = receiverCount(mediaIntent.action)
         val lyricsReceiverCountBefore = receiverCount(lyricsChangedIntent.action)
@@ -282,8 +282,8 @@ class FloatingLyricsServiceCommandLifecycleTest {
         application.sendBroadcast(
             CurrentMediaBroadcast.mediaUpdateIntent(
                 application,
-                media(sequence = 2L, isPlaying = false)
-            )
+                media(sequence = 2L, isPlaying = false),
+            ),
         )
         ShadowLooper.idleMainLooper()
         service.markLyricsUnavailable(service.currentMedia.playbackLyricsKey())
@@ -313,8 +313,8 @@ class FloatingLyricsServiceCommandLifecycleTest {
         application.sendBroadcast(
             CurrentMediaBroadcast.mediaUpdateIntent(
                 application,
-                media(title = "Post-destroy media", sequence = 2L)
-            )
+                media(title = "Post-destroy media", sequence = 2L),
+            ),
         )
         application.sendBroadcast(lyricsChangedIntent)
         ShadowLooper.idleMainLooper()
@@ -331,7 +331,7 @@ class FloatingLyricsServiceCommandLifecycleTest {
     private fun send(
         service: FloatingLyricsService,
         command: FloatingServiceCommand,
-        startId: Int = 1
+        startId: Int = 1,
     ): Int {
         when (command) {
             FloatingServiceCommand.Show -> QuickFloatingStore.setDesiredVisible(application, true)
@@ -381,15 +381,15 @@ class FloatingLyricsServiceCommandLifecycleTest {
                 artist = ARTIST,
                 durationMs = DURATION_MS,
                 lineLrc = lineLrc,
-                providerId = "service-command-test"
-            )
+                providerId = "service-command-test",
+            ),
         )
     }
 
     private fun media(
         title: String = TITLE,
         sequence: Long = 1L,
-        isPlaying: Boolean = false
+        isPlaying: Boolean = false,
     ): CurrentMediaInfo {
         return CurrentMediaInfo(
             sourcePackage = SOURCE_PACKAGE,
@@ -399,7 +399,7 @@ class FloatingLyricsServiceCommandLifecycleTest {
             durationMs = DURATION_MS,
             isPlaying = isPlaying,
             positionMs = 1_000L,
-            snapshotSequence = sequence
+            snapshotSequence = sequence,
         )
     }
 
@@ -408,7 +408,7 @@ class FloatingLyricsServiceCommandLifecycleTest {
             title = TITLE,
             artist = ARTIST,
             album = ALBUM,
-            durationMs = DURATION_MS
+            durationMs = DURATION_MS,
         )
     }
 
@@ -441,7 +441,7 @@ class FloatingLyricsServiceCommandLifecycleTest {
             return LyricsLookupRunner(
                 threadNamePrefix = "FloatingLyricsServiceCommandLifecycleTest",
                 callbackDispatcher = callbackDispatcher,
-                executor = lookupExecutor
+                executor = lookupExecutor,
             )
         }
     }

@@ -57,7 +57,7 @@ internal object LocalLyricsLister {
                     provenance = entry.provenance,
                     providerId = entry.providerId,
                     hasLyricsText = false,
-                    hasWordByWordLyrics = true
+                    hasWordByWordLyrics = true,
                 )
             }
 

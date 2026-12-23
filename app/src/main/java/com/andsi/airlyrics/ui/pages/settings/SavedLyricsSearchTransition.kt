@@ -35,7 +35,7 @@ private const val SEARCH_ICON_CANVAS_DP = 24f
 internal class SavedLyricsSearchIconView(
     context: MainUiHost,
     @ColorInt color: Int,
-    initiallyClose: Boolean
+    initiallyClose: Boolean,
 ) : View(context) {
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
@@ -102,7 +102,7 @@ internal class SavedLyricsSearchIconView(
                 strokePaint.strokeWidth = lerp(
                     start = 1.95f,
                     end = 1.05f,
-                    fraction = smoothSegment(progress, 0f, 0.54f)
+                    fraction = smoothSegment(progress, 0f, 0.54f),
                 )
                 strokePaint.alpha = (255f * ringAlpha).roundToInt()
                 ringBounds.set(4.2f, 4.2f, 15.4f, 15.4f)
@@ -111,7 +111,7 @@ internal class SavedLyricsSearchIconView(
                     45f,
                     360f * (1f - ringCollapse),
                     false,
-                    strokePaint
+                    strokePaint,
                 )
             }
 
@@ -123,7 +123,7 @@ internal class SavedLyricsSearchIconView(
                 lerp(13.9f, 6.65f, primaryLine),
                 lerp(19.35f, 17.35f, primaryLine),
                 lerp(19.35f, 17.35f, primaryLine),
-                strokePaint
+                strokePaint,
             )
 
             val secondaryLine = smoothSegment(progress, 0.48f, 0.94f)
@@ -136,7 +136,7 @@ internal class SavedLyricsSearchIconView(
                     lerp(12f, 6.65f, secondaryLine),
                     lerp(12f, 6.65f, secondaryLine),
                     lerp(12f, 17.35f, secondaryLine),
-                    strokePaint
+                    strokePaint,
                 )
             }
 
@@ -234,10 +234,12 @@ internal class SavedLyricsSearchTransition(
         // A backgroundless layout can skip View.draw and its overlay on a software Canvas.
         container.setWillNotDraw(false)
         searchBar.visibility = if (initiallyExpanded) View.VISIBLE else View.GONE
-        container.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(view: View) = Unit
-            override fun onViewDetachedFromWindow(view: View) = settle()
-        })
+        container.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = Unit
+                override fun onViewDetachedFromWindow(view: View) = settle()
+            },
+        )
         container.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
             if (isMoving && oldRight > oldLeft && right - left != oldRight - oldLeft) settle()
         }
@@ -255,7 +257,7 @@ internal class SavedLyricsSearchTransition(
         reducedMotion = !ValueAnimator.areAnimatorsEnabled()
         searchBar.visibility = if (expanded) View.VISIBLE else View.GONE
         if (!container.isAttachedToWindow || container.width <= 0 || icon.width <= 0 ||
-            position == targetPosition() && contentOpacity == targetPosition()
+            (position == targetPosition() && contentOpacity == targetPosition())
         ) {
             settle()
             return
@@ -290,20 +292,23 @@ internal class SavedLyricsSearchTransition(
         val startOpacity = contentOpacity
         val end = targetPosition()
         val duration = if (reducedMotion) 150L else (durationMs * abs(end - start)).toLong().coerceAtLeast(48L)
-        clock.play(duration, update = { fraction ->
-            val travel = if (reducedMotion) fraction else curve.getInterpolation(fraction)
-            position = lerp(start, end, travel)
-            val reveal = when {
-                reducedMotion -> travel
-                targetExpanded -> smoothSegment(travel, 0.5f, 1f)
-                else -> smoothSegment(travel, 0f, 0.3f)
-            }
-            contentOpacity = lerp(startOpacity, end, reveal)
-            icon.setMorphProgress(if (reducedMotion) end else position)
-            val slot = barBounds.height() + searchBar.marginTop + searchBar.marginBottom
-            results.translationY = if (reducedMotion) 0f else (position - end) * slot
-            overlay.invalidateSelf()
-        }, end = ::settle)
+        clock.play(
+            duration, update = { fraction ->
+                val travel = if (reducedMotion) fraction else curve.getInterpolation(fraction)
+                position = lerp(start, end, travel)
+                val reveal = when {
+                    reducedMotion -> travel
+                    targetExpanded -> smoothSegment(travel, 0.5f, 1f)
+                    else -> smoothSegment(travel, 0f, 0.3f)
+                }
+                contentOpacity = lerp(startOpacity, end, reveal)
+                icon.setMorphProgress(if (reducedMotion) end else position)
+                val slot = barBounds.height() + searchBar.marginTop + searchBar.marginBottom
+                results.translationY = if (reducedMotion) 0f else (position - end) * slot
+                overlay.invalidateSelf()
+            },
+            end = ::settle,
+        )
     }
 
     private fun readBarBounds() {

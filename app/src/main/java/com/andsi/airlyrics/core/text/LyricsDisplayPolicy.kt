@@ -25,13 +25,14 @@ object LyricsDisplayPolicy {
         contentMode: LyricsContentDisplayMode,
         original: String,
         translation: String?,
-        scriptPreference: LyricsScriptPreference = LyricsScriptPreference.default
+        scriptPreference: LyricsScriptPreference = LyricsScriptPreference.default,
     ): Rendered {
         val text = original.trim()
         val translated = translation.orEmpty().trim()
         return when (contentMode) {
             LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
-            LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL ->
+            LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL,
+            ->
                 renderBilingual(
                     text,
                     translated,
@@ -49,18 +50,20 @@ object LyricsDisplayPolicy {
         original: String,
         translation: String,
         preference: LyricsScriptPreference,
-        secondaryFirst: Boolean
+        secondaryFirst: Boolean,
     ): Rendered {
         if (translation.isBlank()) return Rendered(original)
         if (original.isBlank()) return Rendered(translation)
         if ((preference == LyricsScriptPreference.NONE) || !ChineseText.isScriptConversion(original, translation)) {
             return Rendered(original, translation, secondaryFirst)
         }
-        return Rendered(if (preference == LyricsScriptPreference.SIMPLIFIED) {
-            simplifiedCopy(original, translation)
-        } else {
-            traditionalCopy(original, translation)
-        })
+        return Rendered(
+            if (preference == LyricsScriptPreference.SIMPLIFIED) {
+                simplifiedCopy(original, translation)
+            } else {
+                traditionalCopy(original, translation)
+            },
+        )
     }
 
     private fun simplifiedCopy(original: String, translation: String): String = when {

@@ -34,7 +34,7 @@ class MediaSnapshotGateTest {
             durationMs = 180_000L,
             isPlaying = true,
             positionMs = 1_000L,
-            snapshotSequence = sequence
+            snapshotSequence = sequence,
         )
     }
 }

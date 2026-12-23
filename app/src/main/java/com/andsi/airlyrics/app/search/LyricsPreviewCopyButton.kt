@@ -14,6 +14,8 @@ import com.andsi.airlyrics.design.tokens.EntranceMotion
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.withScale
+import androidx.core.graphics.withTranslation
 import androidx.core.view.ViewCompat
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.design.tokens.AirUiTokens
@@ -23,7 +25,7 @@ internal class LyricsPreviewCopyButton(
     context: Context,
     label: Int,
     iconColor: Int,
-    accent: Int
+    accent: Int,
 ) : AppCompatImageButton(context) {
     private val density = resources.displayMetrics.density
     private val iconRadius = AirUiTokens.Layout.IconSize * density / 2f
@@ -53,7 +55,7 @@ internal class LyricsPreviewCopyButton(
             GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.WHITE)
-            }
+            },
         )
     }
 
@@ -95,21 +97,19 @@ internal class LyricsPreviewCopyButton(
         super.onDraw(canvas)
         val centerX = width / 2f
         val centerY = height / 2f
-        canvas.save()
-        canvas.translate(centerX, centerY)
-        drawIcon(canvas, copyIcon, 1f - checkProgress, 1f - 0.06f * checkProgress)
-        drawIcon(canvas, checkIcon, checkProgress, 0.94f + 0.06f * checkProgress)
-        if (burstProgress > 0f && burstProgress < 1f) drawBurst(canvas, burstProgress)
-        canvas.restore()
+        canvas.withTranslation(centerX, centerY) {
+            drawIcon(this, copyIcon, 1f - checkProgress, 1f - 0.06f * checkProgress)
+            drawIcon(this, checkIcon, checkProgress, 0.94f + 0.06f * checkProgress)
+            if (burstProgress > 0f && burstProgress < 1f) drawBurst(this, burstProgress)
+        }
     }
 
     private fun drawIcon(canvas: Canvas, icon: Drawable, opacity: Float, scale: Float) {
         if (opacity <= 0f) return
-        canvas.save()
-        canvas.scale(scale, scale)
-        icon.alpha = (opacity * 255f).roundToInt()
-        icon.draw(canvas)
-        canvas.restore()
+        canvas.withScale(scale, scale) {
+            icon.alpha = (opacity * 255f).roundToInt()
+            icon.draw(this)
+        }
     }
 
     private fun drawBurst(canvas: Canvas, time: Float) {
@@ -155,7 +155,7 @@ internal class LyricsPreviewCopyButton(
         val SPARKS = listOf(
             Spark(-17f, -11f, ray = true), Spark(-5f, -20f),
             Spark(12f, -16f, ray = true), Spark(20f, -4f),
-            Spark(15f, 13f), Spark(1f, 20f, ray = true), Spark(-19f, 9f)
+            Spark(15f, 13f), Spark(1f, 20f, ray = true), Spark(-19f, 9f),
         )
     }
 }

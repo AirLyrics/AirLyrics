@@ -15,7 +15,7 @@ class WordLyricsCorrectionTest {
     @Test fun correctionKeepsGapsAndSpacesMissingFromTokens() {
         val updated = line.copy(
             text = "Hello everyone",
-            segments = listOf(line.segments.first(), line.segments.last().copy(text = " everyone"))
+            segments = listOf(line.segments.first(), line.segments.last().copy(text = " everyone")),
         )
         assertEquals(source.copy(lines = listOf(updated)), WordByWordBulkText.editLyrics(source, "Hello everyone").document)
     }
@@ -38,7 +38,7 @@ class WordLyricsCorrectionTest {
         val words = listOf(
             WordByWordSegment("Hello", 1000, 1800),
             WordByWordSegment("there", 1800, 2000),
-            WordByWordSegment("!", 2100, 2200)
+            WordByWordSegment("!", 2100, 2200),
         )
         val original = source.copy(lines = listOf(line.copy(text = "Hellothere!", segments = words)))
         val result = WordByWordBulkText.editLyrics(original, "!")

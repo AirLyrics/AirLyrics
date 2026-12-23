@@ -12,12 +12,12 @@ import kotlin.math.sin
 internal object AppearancePanelMotion {
     fun smooth(value: Float): Float {
         val t = value.coerceIn(0f, 1f)
-        return t * t * (3f - 2f * t)
+        return t * t * (3f - (2f * t))
     }
 
     fun travel(progress: Float): Float {
         val remaining = 1f - progress.coerceIn(0f, 1f)
-        return 1f - remaining * remaining * remaining
+        return 1f - (remaining * remaining * remaining)
     }
 
     fun contentAlpha(progress: Float) = smooth((progress - 0.64f) / 0.23f)
@@ -34,12 +34,12 @@ internal object AppearancePanelMotion {
         val top: Float,
         val width: Float,
         val height: Float,
-        val radius: Float
+        val radius: Float,
     )
 
     data class Contour(
         val x: Float, val y: Float, val width: Float, val height: Float,
-        val radius: Float, val crest: Float, val wobble: Float
+        val radius: Float, val crest: Float, val wobble: Float,
     )
 
     fun contour(g: Geometry, progress: Float): Contour {
@@ -59,7 +59,7 @@ internal object AppearancePanelMotion {
         return Contour(
             cx - w / 2f, cy - h / 2f, w, h,
             min(mix(g.buttonHeight * 18f / 40f, g.radius, spread), min(h, w) / 2f),
-            crest * unit, wobble * unit
+            crest * unit, wobble * unit,
         )
     }
 }
@@ -76,7 +76,7 @@ internal class AppearancePanelSurface {
         progress: Float,
         fillColor: Int,
         strokeColor: Int,
-        strokeWidth: Float
+        strokeWidth: Float,
     ) {
         val p = progress.coerceIn(0f, 1f)
         if (p == 0f || g.width <= 0f || g.height <= 0f) return

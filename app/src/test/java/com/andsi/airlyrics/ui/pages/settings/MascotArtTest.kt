@@ -59,9 +59,11 @@ class MascotArtTest {
                 "Missing mascot reference: $fixture"
             }.use { it.readBytes() }
             val png = Base64.getDecoder().decode(encoded)
-            val reference = checkNotNull(BitmapFactory.decodeByteArray(
-                png, 0, png.size, BitmapFactory.Options().apply { inSampleSize = 2 }
-            ))
+            val reference = checkNotNull(
+                BitmapFactory.decodeByteArray(
+                    png, 0, png.size, BitmapFactory.Options().apply { inSampleSize = 2 },
+                ),
+            )
             assertEquals(fixture, 512, reference.width)
             assertEquals(fixture, 512, reference.height)
             val generated = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)

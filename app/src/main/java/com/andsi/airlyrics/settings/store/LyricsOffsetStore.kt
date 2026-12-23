@@ -121,7 +121,7 @@ object LyricsOffsetStore {
     private fun findLegacyOffset(
         preferences: com.andsi.airlyrics.core.prefs.PreferenceStore,
         identity: SongIdentity,
-        currentLocale: Locale
+        currentLocale: Locale,
     ): Long? {
         val durationCandidates = buildList {
             add(identity.durationSeconds)
@@ -132,7 +132,7 @@ object LyricsOffsetStore {
                         .filter { it != 0L }
                         .map { identity.durationSeconds + it }
                         .filter { it > 0L }
-                        .toList()
+                        .toList(),
                 )
             }
             add(0L)

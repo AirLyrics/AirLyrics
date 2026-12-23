@@ -8,19 +8,19 @@ private const val NATIVE_LOAD_FAILURE_MESSAGE = "Native lyrics core is missing o
 internal fun NativeLyricsJsonResult.toNativeLyricsLookupException(
     providerId: String,
     providerName: String,
-    defaultMessage: String
+    defaultMessage: String,
 ): LyricsLookupException {
     return LyricsLookupException(
         providerId = providerId,
         providerName = providerName,
         errorType = errorType,
-        detailMessage = errorMessage ?: defaultMessage
+        detailMessage = errorMessage ?: defaultMessage,
     )
 }
 
 internal fun <T> Result<T>.recoverNativeLoadFailure(
     providerId: String,
-    providerName: String
+    providerName: String,
 ): Result<T> {
     return recoverCatching { error ->
         if (error.isNativeLoadFailure()) {
@@ -29,7 +29,7 @@ internal fun <T> Result<T>.recoverNativeLoadFailure(
                 providerName = providerName,
                 errorType = LyricsLookupErrorType.NativeError,
                 detailMessage = NATIVE_LOAD_FAILURE_MESSAGE,
-                cause = error
+                cause = error,
             )
         }
         throw error

@@ -127,7 +127,7 @@ internal class MainViewModel(
                         SettingsSubPage.HOME
                     } else {
                         state.settingsSubPage
-                    }
+                    },
                 )
             }
         }
@@ -152,7 +152,7 @@ internal class MainViewModel(
         updateState { state ->
             state.copy(
                 savedLyricsSearchOpen = open,
-                savedLyricsSearchQuery = if (open) state.savedLyricsSearchQuery else ""
+                savedLyricsSearchQuery = if (open) state.savedLyricsSearchQuery else "",
             )
         }
     }
@@ -255,8 +255,8 @@ internal class MainViewModel(
                 MainUiEffect.ShowLyricsImportChoices(
                     target = target,
                     plainImportEnabled = availability.plainImportEnabled,
-                    wordByWordImportEnabled = availability.wordByWordImportEnabled
-                )
+                    wordByWordImportEnabled = availability.wordByWordImportEnabled,
+                ),
             )
         }
     }
@@ -285,7 +285,7 @@ internal class MainViewModel(
                         } else {
                             R.string.ui_please_choose_a_plain_lrc_lyrics_file
                         },
-                        error = true
+                        error = true,
                     )
                 }
                 LyricsDocumentValidation.TooLarge ->
@@ -296,7 +296,7 @@ internal class MainViewModel(
                         uri = uri,
                         target = request.target,
                         overwrite = false,
-                        importAsWordByWord = request.type == LyricsImportType.WORD_BY_WORD
+                        importAsWordByWord = request.type == LyricsImportType.WORD_BY_WORD,
                     )
                 }
             }
@@ -311,7 +311,7 @@ internal class MainViewModel(
                 uri = request.uri,
                 target = request.target,
                 overwrite = true,
-                importAsWordByWord = request.type == LyricsImportType.WORD_BY_WORD
+                importAsWordByWord = request.type == LyricsImportType.WORD_BY_WORD,
             )
         }
     }
@@ -399,7 +399,7 @@ internal class MainViewModel(
         desiredVisible: Boolean?,
         overlayGranted: Boolean?,
         locked: Boolean?,
-        clickThrough: Boolean?
+        clickThrough: Boolean?,
     ) {
         updateState(persist = false) { state ->
             val permissions = state.foreground.permissions
@@ -407,15 +407,15 @@ internal class MainViewModel(
             state.copy(
                 foreground = state.foreground.copy(
                     permissions = permissions.copy(
-                        overlayGranted = overlayGranted ?: permissions.overlayGranted
+                        overlayGranted = overlayGranted ?: permissions.overlayGranted,
                     ),
                     floating = floating.copy(
                         visible = visible ?: floating.visible,
                         desiredVisible = desiredVisible ?: floating.desiredVisible,
                         locked = locked ?: floating.locked,
-                        clickThrough = clickThrough ?: floating.clickThrough
-                    )
-                )
+                        clickThrough = clickThrough ?: floating.clickThrough,
+                    ),
+                ),
             )
         }
     }
@@ -427,7 +427,7 @@ internal class MainViewModel(
             } else {
                 state.copy(
                     foreground = state.foreground.copy(lyricsRevision = revision),
-                    lyricsChangeSequence = state.lyricsChangeSequence + 1L
+                    lyricsChangeSequence = state.lyricsChangeSequence + 1L,
                 )
             }
         }
@@ -456,7 +456,7 @@ internal class MainViewModel(
 
     @Synchronized
     fun consumePendingLyricsOverwrite(
-        expected: PendingLyricsOverwrite
+        expected: PendingLyricsOverwrite,
     ): PendingLyricsOverwrite? {
         val current = _uiState.value.pendingLyricsOverwrite
         if (current != expected) return null
@@ -475,14 +475,14 @@ internal class MainViewModel(
         uri: Uri,
         target: SongIdentity,
         overwrite: Boolean,
-        importAsWordByWord: Boolean
+        importAsWordByWord: Boolean,
     ) {
         when (val outcome = withContext(ioDispatcher) {
             lyricsController.importLyricsForTarget(
                 uri = uri,
                 target = target,
                 overwrite = overwrite,
-                importAsWordByWord = importAsWordByWord
+                importAsWordByWord = importAsWordByWord,
             )
         }) {
             is LyricsImportOutcome.ConfirmationRequired ->
@@ -498,7 +498,7 @@ internal class MainViewModel(
                     R.string.ui_word_by_word_lyrics_import_success
                 } else {
                     R.string.ui_plain_lrc_import_success
-                }
+                },
             )
             LyricsStorage.ImportLyricsResult.TooLarge ->
                 showMessage(R.string.ui_lrc_file_too_large, error = true)
@@ -506,8 +506,8 @@ internal class MainViewModel(
                 uiEffectChannel.trySend(
                     MainUiEffect.ShowImportFormatError(
                         invalidLineNumbers = result.invalidLineNumbers,
-                        wordByWord = outcome.importAsWordByWord
-                    )
+                        wordByWord = outcome.importAsWordByWord,
+                    ),
                 )
             LyricsStorage.ImportLyricsResult.PlainLyricsAlreadyExists ->
                 showMessage(R.string.ui_word_by_word_blocked_by_plain_lrc, error = true)
@@ -519,11 +519,12 @@ internal class MainViewModel(
                 } else {
                     R.string.ui_cannot_read_this_lyric_file
                 },
-                error = true
+                error = true,
             )
             LyricsStorage.ImportLyricsResult.SaveFailed,
             LyricsStorage.ImportLyricsResult.SnapshotFailed,
-            is LyricsStorage.ImportLyricsResult.RollbackFailed -> {
+            is LyricsStorage.ImportLyricsResult.RollbackFailed,
+            -> {
                 showMessage(R.string.ui_lrc_import_save_failed, error = true)
             }
         }
@@ -548,7 +549,7 @@ internal class MainViewModel(
 
     private fun showMessage(
         @androidx.annotation.StringRes messageRes: Int,
-        error: Boolean = false
+        error: Boolean = false,
     ) {
         uiEffectChannel.trySend(MainUiEffect.ShowMessage(messageRes, error = error))
     }
@@ -568,13 +569,13 @@ internal class MainViewModel(
             pendingLyricsImport = savedStateHandle.get<Bundle>(KEY_PENDING_LYRICS_IMPORT)
                 ?.toPendingLyricsImport(),
             pendingLyricsOverwrite = savedStateHandle.get<Bundle>(KEY_PENDING_LYRICS_OVERWRITE)
-                ?.toPendingLyricsOverwrite()
+                ?.toPendingLyricsOverwrite(),
         )
     }
 
     private fun updateState(
         persist: Boolean = true,
-        transform: (MainScreenState) -> MainScreenState
+        transform: (MainScreenState) -> MainScreenState,
     ) {
         _uiState.update(transform)
         if (persist) persistState(_uiState.value)
@@ -604,11 +605,11 @@ internal class MainViewModel(
                         lyricsController = LyricsController(
                             context = appContext,
                             mediaControllerProvider = mediaControllerProvider,
-                            lyricsChangedPublisher = BroadcastLyricsChangedPublisher(appContext)
+                            lyricsChangedPublisher = BroadcastLyricsChangedPublisher(appContext),
                         ),
                         foregroundStateReader = MainForegroundStateReader(appContext, mediaPlayerOrder),
                         mediaPlayerOrder = mediaPlayerOrder,
-                        floatingFontImporter = FloatingFontImporter(appContext)
+                        floatingFontImporter = FloatingFontImporter(appContext),
                     )
                 }
             }

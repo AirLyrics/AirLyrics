@@ -9,13 +9,13 @@ data class FloatingFont(
     val source: FloatingFontSource,
     val available: Boolean,
     val sizeBytes: Long? = null,
-    val collectionId: String? = null
+    val collectionId: String? = null,
 )
 
 data class FloatingFontCollection(
     val id: String,
     val displayName: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
 )
 
 enum class FloatingFontSource {

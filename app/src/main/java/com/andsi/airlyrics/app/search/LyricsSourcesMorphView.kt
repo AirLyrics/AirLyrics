@@ -38,7 +38,7 @@ internal class LyricsSourcesMorphView(
     private val onCancel: () -> Unit,
     private val onReopen: () -> Unit,
     private val onClosed: () -> Unit,
-    private val onOpened: () -> Unit
+    private val onOpened: () -> Unit,
 ) : ViewGroup(context) {
     internal var progress = 0f
         private set
@@ -72,8 +72,10 @@ internal class LyricsSourcesMorphView(
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val wasWaitingForIme = waitingForIme
             waitingForIme = !started && insets.isVisible(WindowInsetsCompat.Type.ime())
-            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
-                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime(),
+            )
             if (wasWaitingForIme != waitingForIme || safeLeft != safe.left || safeTop != safe.top ||
                 safeRight != safe.right || safeBottom != safe.bottom) {
                 safeLeft = safe.left
@@ -102,12 +104,14 @@ internal class LyricsSourcesMorphView(
                 (anchorLocation[0] - screenLocation[0]).toFloat(),
                 (anchorLocation[1] - screenLocation[1]).toFloat(),
                 (anchorLocation[0] - screenLocation[0] + trigger.width).toFloat(),
-                (anchorLocation[1] - screenLocation[1] + trigger.height).toFloat()
+                (anchorLocation[1] - screenLocation[1] + trigger.height).toFloat(),
             )
         } else {
             capsule.measure(atMost((right - left).coerceAtLeast(0)), unspecified())
-            capsuleBounds.set((right - capsule.measuredWidth).toFloat(), top.toFloat(),
-                right.toFloat(), (top + capsule.measuredHeight.coerceAtLeast(dp(48))).toFloat())
+            capsuleBounds.set(
+                (right - capsule.measuredWidth).toFloat(), top.toFloat(),
+                right.toFloat(), (top + capsule.measuredHeight.coerceAtLeast(dp(48))).toFloat(),
+            )
         }
         val panelRight = capsuleBounds.right.coerceIn(left.toFloat(), right.toFloat())
         val panelWidth = min(dp(420), (panelRight - left).roundToInt()).coerceAtLeast(0)
@@ -120,10 +124,14 @@ internal class LyricsSourcesMorphView(
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        content.layout(panelBounds.left.roundToInt(), panelBounds.top.roundToInt(),
-            panelBounds.right.roundToInt(), panelBounds.bottom.roundToInt())
-        capsule.layout(capsuleBounds.left.roundToInt(), capsuleBounds.top.roundToInt(),
-            capsuleBounds.right.roundToInt(), capsuleBounds.bottom.roundToInt())
+        content.layout(
+            panelBounds.left.roundToInt(), panelBounds.top.roundToInt(),
+            panelBounds.right.roundToInt(), panelBounds.bottom.roundToInt(),
+        )
+        capsule.layout(
+            capsuleBounds.left.roundToInt(), capsuleBounds.top.roundToInt(),
+            capsuleBounds.right.roundToInt(), capsuleBounds.bottom.roundToInt(),
+        )
         if (!started && !waitingForIme && isAttachedToWindow && width > 0 && height > 0) {
             started = true
             anchor()?.alpha = 0f
@@ -156,15 +164,17 @@ internal class LyricsSourcesMorphView(
                 progress = it.animatedValue as Float
                 renderProgress()
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animation !== animator) return
-                    animator = null
-                    progress = target
-                    renderProgress()
-                    settled()
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (animation !== animator) return
+                        animator = null
+                        progress = target
+                        renderProgress()
+                        settled()
+                    }
+                },
+            )
         }
         animator = running
         running.start()
@@ -180,7 +190,7 @@ internal class LyricsSourcesMorphView(
             lerp(capsuleBounds.left, panelBounds.left, shape),
             lerp(capsuleBounds.top, panelBounds.top, shape),
             lerp(capsuleBounds.right, panelBounds.right, shape),
-            lerp(capsuleBounds.bottom, panelBounds.bottom, shape)
+            lerp(capsuleBounds.bottom, panelBounds.bottom, shape),
         )
         val radius = lerp(capsuleBounds.height() / 2f, dp(24).toFloat(), shape)
         outline.rewind()

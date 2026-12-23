@@ -8,7 +8,7 @@ internal object LyricsFormatDetector {
     fun detect(
         context: Context,
         uri: Uri,
-        content: CharSequence
+        content: CharSequence,
     ): LyricsDocumentFormat {
         val resolver = context.contentResolver
         val displayName = runCatching {
@@ -17,7 +17,7 @@ internal object LyricsFormatDetector {
                 arrayOf(OpenableColumns.DISPLAY_NAME),
                 null,
                 null,
-                null
+                null,
             )?.use { cursor ->
                 val nameColumn = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (nameColumn >= 0 && cursor.moveToFirst() && !cursor.isNull(nameColumn)) {

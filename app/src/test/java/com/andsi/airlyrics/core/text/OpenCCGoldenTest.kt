@@ -15,7 +15,7 @@ class OpenCCGoldenTest {
     fun everyDictionaryEntryConvertsAsSnapshotted() {
         val directory = listOf(
             File("src/main/assets/opencc"),
-            File("app/src/main/assets/opencc")
+            File("app/src/main/assets/opencc"),
         ).firstOrNull(File::isDirectory) ?: error("dictionary directory not found")
 
         ChineseText.resetForTest()

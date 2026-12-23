@@ -28,7 +28,7 @@ object LyricsStorage {
     internal fun replaceSavedLyrics(
         context: Context,
         item: LocalLyricsItem,
-        document: com.andsi.airlyrics.lyrics.importer.BatchLyricsDocument
+        document: com.andsi.airlyrics.lyrics.importer.BatchLyricsDocument,
     ): LyricsReplacementOps.Result = LyricsReplacementOps.replace(context, item, document)
 
     const val PROVENANCE_PROVIDER_CACHE = "provider_cache"
@@ -57,7 +57,7 @@ object LyricsStorage {
         object PlainLyricsAlreadyExists : ImportLyricsResult()
         object WordByWordLyricsAlreadyExists : ImportLyricsResult()
         data class InvalidFormat(
-            val invalidLineNumbers: List<Int> = emptyList()
+            val invalidLineNumbers: List<Int> = emptyList(),
         ) : ImportLyricsResult()
         object ReadFailed : ImportLyricsResult()
         object SaveFailed : ImportLyricsResult()
@@ -65,7 +65,7 @@ object LyricsStorage {
         data class RollbackFailed(
             val originalFailureStep: WordByWordImportFailureStep,
             val originalFailureCause: WordByWordImportFailureCause,
-            val failedRollbackSteps: List<WordByWordRollbackFailureStep>
+            val failedRollbackSteps: List<WordByWordRollbackFailureStep>,
         ) : ImportLyricsResult()
     }
 
@@ -98,7 +98,7 @@ object LyricsStorage {
         val providerId: String = "local",
         val hasLyricsText: Boolean = true,
         val hasWordByWordLyrics: Boolean = false,
-        val isUntimed: Boolean = name.endsWith(".txt", ignoreCase = true)
+        val isUntimed: Boolean = name.endsWith(".txt", ignoreCase = true),
     ) {
         val displayTitle: String
             get() = title.ifBlank { LyricsFileNaming.friendlyDisplayName(name) }
@@ -134,7 +134,7 @@ object LyricsStorage {
 
     data class LocalLyricsUpdateResult(
         val saved: Boolean,
-        val invalidLineNumbers: List<Int> = emptyList()
+        val invalidLineNumbers: List<Int> = emptyList(),
     )
 
     fun listRecentLyrics(context: Context, limit: Int = 8): List<LocalLyricsItem> = withStorageLock {
@@ -158,7 +158,7 @@ object LyricsStorage {
     fun readLocalLyricsItemText(
         context: Context,
         item: LocalLyricsItem,
-        target: LocalLyricsEditTarget
+        target: LocalLyricsEditTarget,
     ): String? = withStorageLock {
         if (item.indexKey.startsWith(SpicyLyricsCache.PREFIX)) {
             val result = SpicyLyricsCache.forContext(context).read(item.indexKey.removePrefix(SpicyLyricsCache.PREFIX)) ?: return@withStorageLock null
@@ -178,7 +178,7 @@ object LyricsStorage {
     fun updateLyricsItemTextWithResult(
         context: Context,
         item: LocalLyricsItem,
-        lyricsText: String
+        lyricsText: String,
     ): LocalLyricsUpdateResult {
         if (item.indexKey.startsWith(SpicyLyricsCache.PREFIX)) return SpicyLyricsCache.forContext(context)
             .editPlain(item.indexKey.removePrefix(SpicyLyricsCache.PREFIX), lyricsText)
@@ -210,7 +210,7 @@ object LyricsStorage {
         context: Context,
         title: String,
         artist: String,
-        durationMs: Long
+        durationMs: Long,
     ): StoredLyricsTextInfo? = withStorageLock {
         ManualLyricsSelectionStore.read(context, SongIdentity(title, artist, durationMs = durationMs))?.info
             ?: LyricsTextStorageOps.readLyricsTextInfo(context, title, artist, durationMs)
@@ -242,7 +242,7 @@ object LyricsStorage {
         artist: String,
         durationMs: Long,
         album: String = "",
-        overwrite: Boolean = true
+        overwrite: Boolean = true,
     ): ImportLyricsResult {
         return LyricsTextStorageOps.importLyricsTextFromUriWithResult(
             context = context,
@@ -251,7 +251,7 @@ object LyricsStorage {
             artist = artist,
             durationMs = durationMs,
             album = album,
-            overwrite = overwrite
+            overwrite = overwrite,
         ).also { result ->
             if (result is ImportLyricsResult.Saved || result is ImportLyricsResult.RollbackFailed) {
                 if (result is ImportLyricsResult.Saved) {
@@ -297,7 +297,7 @@ object LyricsStorage {
         artist: String,
         durationMs: Long,
         album: String = "",
-        overwrite: Boolean = true
+        overwrite: Boolean = true,
     ): ImportLyricsResult {
         return WordByWordLyricsStorageOps.importWordByWordLyricsFromUriWithResult(
             context = context,
@@ -308,7 +308,7 @@ object LyricsStorage {
             album = album,
             overwrite = overwrite,
             managedLyricsIo = AndroidManagedLyricsIo,
-            indexIo = AndroidLyricsIndexIo
+            indexIo = AndroidLyricsIndexIo,
         ).also { result ->
             if (result is ImportLyricsResult.Saved || result is ImportLyricsResult.RollbackFailed) {
                 if (result is ImportLyricsResult.Saved) {
@@ -328,7 +328,7 @@ object LyricsStorage {
         album: String = "",
         overwrite: Boolean = true,
         managedLyricsIo: ManagedLyricsIo,
-        indexIo: LyricsIndexIo = AndroidLyricsIndexIo
+        indexIo: LyricsIndexIo = AndroidLyricsIndexIo,
     ): ImportLyricsResult {
         return WordByWordLyricsStorageOps.importWordByWordLyricsFromUriWithResult(
             context = context,
@@ -339,7 +339,7 @@ object LyricsStorage {
             album = album,
             overwrite = overwrite,
             managedLyricsIo = managedLyricsIo,
-            indexIo = indexIo
+            indexIo = indexIo,
         ).also { result ->
             if (result is ImportLyricsResult.Saved || result is ImportLyricsResult.RollbackFailed) {
                 if (result is ImportLyricsResult.Saved) {
@@ -381,7 +381,7 @@ object LyricsStorage {
 
     fun deleteLocalLyricsItem(
         context: Context,
-        item: LocalLyricsItem
+        item: LocalLyricsItem,
     ): DeleteLocalLyricsItemResult = withStorageLock {
         val result = LocalLyricsDeleteOps.deleteLocalLyricsItem(context, item)
         if (result is DeleteLocalLyricsItemResult.Deleted) {
@@ -417,9 +417,12 @@ object LyricsStorage {
 
     fun scheduleCacheMaintenance(context: Context) {
         val app = context.applicationContext
-        Thread({
-            runCatching { pruneOnlineCache(app) }
-        }, "AirLyrics-CacheCleanup").apply { isDaemon = true }.start()
+        Thread(
+            {
+                runCatching { pruneOnlineCache(app) }
+            },
+            "AirLyrics-CacheCleanup",
+        ).apply { isDaemon = true }.start()
         val scheduler = app.getSystemService(android.app.job.JobScheduler::class.java)
         val job = android.app.job.JobInfo.Builder(7301, android.content.ComponentName(app, SpicyCacheCleanupService::class.java))
             .setPeriodic(24 * 60 * 60 * 1000L).build()

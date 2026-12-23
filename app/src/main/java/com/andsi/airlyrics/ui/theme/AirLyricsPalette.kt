@@ -17,7 +17,7 @@ internal data class AirLyricsPalette(
     val danger: Int,
     val textStrong: Int,
     val text: Int,
-    val textMuted: Int
+    val textMuted: Int,
 ) {
     fun interpolate(to: AirLyricsPalette, fraction: Float): AirLyricsPalette {
         fun mix(from: Int, target: Int) = androidx.core.graphics.ColorUtils.blendARGB(from, target, fraction)
@@ -28,7 +28,7 @@ internal data class AirLyricsPalette(
             mix(accentLight, to.accentLight), mix(accentSoft, to.accentSoft),
             mix(accentPink, to.accentPink), mix(accentMint, to.accentMint),
             mix(successIcon, to.successIcon), mix(danger, to.danger),
-            mix(textStrong, to.textStrong), mix(text, to.text), mix(textMuted, to.textMuted)
+            mix(textStrong, to.textStrong), mix(text, to.text), mix(textMuted, to.textMuted),
         )
     }
 }

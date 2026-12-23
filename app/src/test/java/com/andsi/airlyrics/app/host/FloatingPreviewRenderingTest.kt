@@ -31,9 +31,11 @@ class FloatingPreviewRenderingTest {
 
     @Test
     fun tuningGlowKeepsPreviewWrappingAndHeightFixed() {
-        val view = preview(SpannableStringBuilder("A preview lyric with enough words to wrap").apply {
-            applyPreviewLyricsHighlight(this, toString(), 0, Color.CYAN)
-        })
+        val view = preview(
+            SpannableStringBuilder("A preview lyric with enough words to wrap").apply {
+                applyPreviewLyricsHighlight(this, toString(), 0, Color.CYAN)
+            },
+        )
         fun geometry(): List<Int> {
             measure(view)
             return listOf(view.measuredHeight, view.compoundPaddingLeft, view.compoundPaddingTop, view.lineCount)
@@ -109,12 +111,14 @@ class FloatingPreviewRenderingTest {
     fun hidingUnsungWordsRevealsAnUnspacedPreviewInBothStyles() {
         val lyric = "これは歌詞プレビューの一行です"
         for (mode in listOf(WordByWordAnimationMode.SPICY, WordByWordAnimationMode.CLASSIC)) {
-            val view = preview(SpannableStringBuilder(lyric).apply {
-                applyPreviewLyricsHighlight(this, lyric, 0, Color.CYAN, mode, hideUnsungWords = true)
-            })
+            val view = preview(
+                SpannableStringBuilder(lyric).apply {
+                    applyPreviewLyricsHighlight(this, lyric, 0, Color.CYAN, mode, hideUnsungWords = true)
+                },
+            )
             view.syncPreviewVisibility(true)
             var position = 0L
-            view.updateSpicyPlayback({ position }, false)
+            view.updateSpicyPlayback({ position }, playing = false)
             measure(view, 500)
             val firstInk = firstRowRightEdges(view).first
             position = 10_000L
@@ -127,10 +131,14 @@ class FloatingPreviewRenderingTest {
     fun sixSevenPreviewMovesThroughAnUnspacedLyricWithOrWithoutHidingWords() {
         val lyric = "これは歌詞プレビューの一行です"
         for (hideUnsung in listOf(false, true)) {
-            val view = preview(SpannableStringBuilder(lyric).apply {
-                applyPreviewLyricsHighlight(this, lyric, 0, Color.CYAN,
-                    WordByWordAnimationMode.SIX_SEVEN, hideUnsung)
-            })
+            val view = preview(
+                SpannableStringBuilder(lyric).apply {
+                    applyPreviewLyricsHighlight(
+                        this, lyric, 0, Color.CYAN,
+                        WordByWordAnimationMode.SIX_SEVEN, hideUnsung,
+                    )
+                },
+            )
             measure(view, 500)
             view.updateLyricsGlow(LyricsGlowStyle(enabled = false))
             view.setTextColor(Color.WHITE)
@@ -160,8 +168,10 @@ class FloatingPreviewRenderingTest {
     fun scalePopInPreviewRevealsAnUnspacedLyricThenHoldsBeforeLooping() {
         val lyric = "これは歌詞プレビューの一行です"
         val text = SpannableStringBuilder(lyric).apply {
-            applyPreviewLyricsHighlight(this, lyric, 0, Color.WHITE, WordByWordAnimationMode.SCALE_POP_IN,
-                hideUnsungWords = true)
+            applyPreviewLyricsHighlight(
+                this, lyric, 0, Color.WHITE, WordByWordAnimationMode.SCALE_POP_IN,
+                hideUnsungWords = true,
+            )
         }
         val view = FloatingLyricsTextView(context, preview = true).apply {
             textSize = 24f
@@ -178,8 +188,10 @@ class FloatingPreviewRenderingTest {
         val earlyInk = firstRowRightEdges(view).first
         ShadowSystemClock.advanceBy(Duration.ofMillis(cycleMs - 850))
         val ending = pixels(view)
-        assertTrue("Only part of the lyric should be visible early in the cycle",
-            earlyInk in 0 until firstRowRightEdges(view).first)
+        assertTrue(
+            "Only part of the lyric should be visible early in the cycle",
+            earlyInk in 0 until firstRowRightEdges(view).first,
+        )
         ShadowSystemClock.advanceBy(Duration.ofMillis(499))
         assertArrayEquals("The complete lyric must hold before the next cycle", ending, pixels(view))
         ShadowSystemClock.advanceBy(Duration.ofMillis(1))
@@ -188,9 +200,11 @@ class FloatingPreviewRenderingTest {
 
     @Test
     fun glowInkCannotPaintOutsideTheViewDuringFade() {
-        val view = preview(SpannableStringBuilder("Glow").apply {
-            applyPreviewLyricsHighlight(this, toString(), 0, Color.CYAN)
-        })
+        val view = preview(
+            SpannableStringBuilder("Glow").apply {
+                applyPreviewLyricsHighlight(this, toString(), 0, Color.CYAN)
+            },
+        )
         view.syncPreviewVisibility(true)
         ShadowSystemClock.advanceBy(Duration.ofMillis(1_000))
         view.setLyricsTextAlpha(0.5f)
@@ -220,8 +234,10 @@ class FloatingPreviewRenderingTest {
     }
 
     private fun measure(view: View, width: Int = 300) {
-        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
     }
 

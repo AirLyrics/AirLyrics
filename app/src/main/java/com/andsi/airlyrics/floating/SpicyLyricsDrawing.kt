@@ -66,7 +66,7 @@ internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
         val offset: Float, val span: SpicyLyricsSpan, val paint: TextPaint,
     ) {
         val baseColor = paint.color
-        val maximumScale = 1f + paint.textSize * .35f / width.coerceAtLeast(1f)
+        val maximumScale = 1f + (paint.textSize * .35f / width.coerceAtLeast(1f))
         val spicy = if (span.mode.highlightsWholeWord) null
         else SpicyRunState(paint, span.highlight)
         val halo = LyricsHalo(view, paint, span.highlight)
@@ -288,9 +288,11 @@ internal class SpicyLyricsDrawing(private val view: FloatingLyricsTextView) {
     }
 
     private fun drawHalo(canvas: Canvas, text: CharSequence, run: Run, strength: Float) {
-        run.halo.draw(canvas, text, run.start, run.end, run.contextStart, run.contextEnd,
+        run.halo.draw(
+            canvas, text, run.start, run.end, run.contextStart, run.contextEnd,
             run.x, run.baseline, run.rtl, run.width,
             strength * if (run.span.timing.emphasized) 1.3f else 1f,
-            view.lyricsGlowStyle, includeUserShadow = !run.span.haloOnly)
+            view.lyricsGlowStyle, includeUserShadow = !run.span.haloOnly,
+        )
     }
 }

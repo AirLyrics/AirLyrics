@@ -19,7 +19,7 @@ internal data class FloatingFontDownloadSpec(
     val id: String,
     val url: String,
     val bytes: Long,
-    val sha256: String
+    val sha256: String,
 )
 
 internal interface FloatingFontDownloadResponse : Closeable {
@@ -32,12 +32,12 @@ internal fun interface FloatingFontDownloadTransport {
 }
 
 internal class FloatingFontDownloader(
-    private val transport: FloatingFontDownloadTransport = FloatingFontDownloadTransport(::openHttps)
+    private val transport: FloatingFontDownloadTransport = FloatingFontDownloadTransport(::openHttps),
 ) {
     suspend fun fetch(
         spec: FloatingFontDownloadSpec,
         temporary: File,
-        onProgress: (Int) -> Unit
+        onProgress: (Int) -> Unit,
     ): Unit = suspendCancellableCoroutine { continuation ->
         if (spec.bytes <= 0L) {
             continuation.resumeWithException(IOException("Invalid expected font size"))
@@ -52,57 +52,59 @@ internal class FloatingFontDownloader(
                 runCatching { response.getAndSet(null)?.close() }
             }
         }
-        Dispatchers.IO.dispatch(continuation.context, Runnable {
-            try {
-                if (!continuation.isActive) return@Runnable
-                val opened = networkIo {
-                    transport.open(spec.url) { connection ->
-                        pendingConnection.set(connection)
-                        if (!continuation.isActive) {
-                            connection.close()
-                            throw kotlinx.coroutines.CancellationException("Font download cancelled")
-                        }
-                    }
-                }
-                response.set(opened)
-                if (!continuation.isActive) return@Runnable
-                opened.use { source ->
-                    if (source.contentLength > 0 && source.contentLength != spec.bytes) {
-                        throw IOException("Unexpected font download size")
-                    }
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    var total = 0L
-                    var previous = -1
-                    temporary.outputStream().use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        while (continuation.isActive) {
-                            val count = networkIo { source.input.read(buffer) }
-                            if (count == -1) break
-                            total += count
-                            if (total > spec.bytes) throw IOException("Font download exceeds expected size")
-                            digest.update(buffer, 0, count)
-                            output.write(buffer, 0, count)
-                            val progress = (total * 100L / spec.bytes).toInt().coerceIn(0, 99)
-                            if (progress != previous) {
-                                previous = progress
-                                onProgress(progress)
+        Dispatchers.IO.dispatch(
+            continuation.context, Runnable {
+                try {
+                    if (!continuation.isActive) return@Runnable
+                    val opened = networkIo {
+                        transport.open(spec.url) { connection ->
+                            pendingConnection.set(connection)
+                            if (!continuation.isActive) {
+                                connection.close()
+                                throw kotlinx.coroutines.CancellationException("Font download cancelled")
                             }
                         }
                     }
+                    response.set(opened)
                     if (!continuation.isActive) return@Runnable
-                    val checksum = digest.digest().joinToString("") { "%02x".format(it) }
-                    if (total != spec.bytes || !checksum.equals(spec.sha256, ignoreCase = true)) {
-                        throw IOException("Font download verification failed")
+                    opened.use { source ->
+                        if (source.contentLength > 0 && source.contentLength != spec.bytes) {
+                            throw IOException("Unexpected font download size")
+                        }
+                        val digest = MessageDigest.getInstance("SHA-256")
+                        var total = 0L
+                        var previous = -1
+                        temporary.outputStream().use { output ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            while (continuation.isActive) {
+                                val count = networkIo { source.input.read(buffer) }
+                                if (count == -1) break
+                                total += count
+                                if (total > spec.bytes) throw IOException("Font download exceeds expected size")
+                                digest.update(buffer, 0, count)
+                                output.write(buffer, 0, count)
+                                val progress = (total * 100L / spec.bytes).toInt().coerceIn(0, 99)
+                                if (progress != previous) {
+                                    previous = progress
+                                    onProgress(progress)
+                                }
+                            }
+                        }
+                        if (!continuation.isActive) return@Runnable
+                        val checksum = digest.digest().joinToString("") { "%02x".format(it) }
+                        if (total != spec.bytes || !checksum.equals(spec.sha256, ignoreCase = true)) {
+                            throw IOException("Font download verification failed")
+                        }
                     }
+                    if (continuation.isActive) continuation.resume(Unit)
+                } catch (failure: Exception) {
+                    if (continuation.isActive) continuation.resumeWithException(failure)
+                } finally {
+                    runCatching { response.getAndSet(null)?.close() }
+                    if (!continuation.isActive && continuation.isCancelled) temporary.delete()
                 }
-                if (continuation.isActive) continuation.resume(Unit)
-            } catch (failure: Exception) {
-                if (continuation.isActive) continuation.resumeWithException(failure)
-            } finally {
-                runCatching { response.getAndSet(null)?.close() }
-                if (!continuation.isActive && continuation.isCancelled) temporary.delete()
-            }
-        })
+            },
+        )
     }
 
     private inline fun <T> networkIo(operation: () -> T): T = try {

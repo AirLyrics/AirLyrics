@@ -157,7 +157,7 @@ class LyricsSettingsStoreTest {
         val sources = listOf(
             LyricsSearchSource.LRCLIB,
             LyricsSearchSource.NETEASE,
-            LyricsSearchSource.MUSIXMATCH
+            LyricsSearchSource.MUSIXMATCH,
         )
 
         LyricsSettingsStore.setLyricsSearchSources(context, sources)
@@ -176,13 +176,13 @@ class LyricsSettingsStoreTest {
                 LyricsSearchSource.LOCAL_ONLY,
                 LyricsSearchSource.LRCLIB,
                 LyricsSearchSource.NETEASE,
-                LyricsSearchSource.LRCLIB
-            )
+                LyricsSearchSource.LRCLIB,
+            ),
         )
 
         assertEquals(
             listOf(LyricsSearchSource.LRCLIB, LyricsSearchSource.NETEASE),
-            LyricsSettingsStore.getLyricsSearchSources(context)
+            LyricsSettingsStore.getLyricsSearchSources(context),
         )
     }
 
@@ -192,13 +192,13 @@ class LyricsSettingsStoreTest {
 
         assertEquals(
             emptyList<LyricsSearchSource>(),
-            LyricsSettingsStore.getLyricsSearchSources(context)
+            LyricsSettingsStore.getLyricsSearchSources(context),
         )
         val preferences = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
         assertEquals("", preferences.getString("lyrics_source_order", null))
         assertEquals(
             LyricsSearchSource.LOCAL_ONLY.key,
-            preferences.getString("lyrics_source", null)
+            preferences.getString("lyrics_source", null),
         )
     }
 
@@ -206,18 +206,18 @@ class LyricsSettingsStoreTest {
     fun setLyricsSearchSources_normalizesLegacyLocalOnlyToExplicitEmptySelection() {
         LyricsSettingsStore.setLyricsSearchSources(
             context,
-            listOf(LyricsSearchSource.LOCAL_ONLY)
+            listOf(LyricsSearchSource.LOCAL_ONLY),
         )
 
         assertEquals(
             emptyList<LyricsSearchSource>(),
-            LyricsSettingsStore.getLyricsSearchSources(context)
+            LyricsSettingsStore.getLyricsSearchSources(context),
         )
         val preferences = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
         assertEquals("", preferences.getString("lyrics_source_order", null))
         assertEquals(
             LyricsSearchSource.LOCAL_ONLY.key,
-            preferences.getString("lyrics_source", null)
+            preferences.getString("lyrics_source", null),
         )
     }
 
@@ -230,7 +230,7 @@ class LyricsSettingsStoreTest {
 
             assertEquals(
                 listOf(source),
-                LyricsSettingsStore.getLyricsSearchSources(context)
+                LyricsSettingsStore.getLyricsSearchSources(context),
             )
         }
     }
@@ -279,14 +279,14 @@ class LyricsSettingsStoreTest {
         context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE).edit()
             .putString(
                 "lyrics_source_order",
-                "lrclib,unknown-provider,lrclib,local_only,,musixmatch"
+                "lrclib,unknown-provider,lrclib,local_only,,musixmatch",
             )
             .putString("lyrics_source", LyricsSearchSource.LOCAL_ONLY.key)
             .commit()
 
         assertEquals(
             listOf(LyricsSearchSource.LRCLIB, LyricsSearchSource.MUSIXMATCH),
-            LyricsSettingsStore.getLyricsSearchSources(context)
+            LyricsSettingsStore.getLyricsSearchSources(context),
         )
         assertTrue(LyricsSettingsStore.isAutoSearchOnlineEnabled(context))
     }
@@ -300,7 +300,7 @@ class LyricsSettingsStoreTest {
 
         assertEquals(
             listOf(LyricsSearchSource.LRCLIB),
-            LyricsSettingsStore.getLyricsSearchSources(context)
+            LyricsSettingsStore.getLyricsSearchSources(context),
         )
     }
 
@@ -313,7 +313,7 @@ class LyricsSettingsStoreTest {
 
         assertEquals(
             emptyList<LyricsSearchSource>(),
-            LyricsSettingsStore.getLyricsSearchSources(context)
+            LyricsSettingsStore.getLyricsSearchSources(context),
         )
     }
 
@@ -349,14 +349,14 @@ class LyricsSettingsStoreTest {
 
         assertEquals(
             emptyList<LyricsSearchSource>(),
-            LyricsSettingsStore.getLyricsSearchSources(context)
+            LyricsSettingsStore.getLyricsSearchSources(context),
         )
         assertTrue(LyricsSettingsStore.isAutoSearchOnlineEnabled(context))
         val preferences = context.getSharedPreferences("lyrics_settings", Context.MODE_PRIVATE)
         assertEquals("", preferences.getString("lyrics_source_order", null))
         assertEquals(
             LyricsSearchSource.LOCAL_ONLY.key,
-            preferences.getString("lyrics_source", null)
+            preferences.getString("lyrics_source", null),
         )
     }
 
@@ -375,7 +375,7 @@ class LyricsSettingsStoreTest {
         LyricsSettingsStore.setAutoSearchOnlineEnabled(context, false)
         LyricsSettingsStore.setLyricsSearchSources(
             context,
-            listOf(LyricsSearchSource.MUSIXMATCH, LyricsSearchSource.LRCLIB)
+            listOf(LyricsSearchSource.MUSIXMATCH, LyricsSearchSource.LRCLIB),
         )
 
         assertFalse(LyricsSettingsStore.isAutoSearchOnlineEnabled(context))
@@ -393,7 +393,7 @@ class LyricsSettingsStoreTest {
 
         assertEquals(
             emptyList<LyricsSearchSource>(),
-            LyricsSettingsStore.getLyricsSearchSources(context)
+            LyricsSettingsStore.getLyricsSearchSources(context),
         )
         assertEquals("", preferences.getString("lyrics_source_order", null))
         assertEquals("local_only", preferences.getString("lyrics_source", null))

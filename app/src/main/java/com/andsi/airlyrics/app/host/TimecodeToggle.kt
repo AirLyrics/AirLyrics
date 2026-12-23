@@ -154,7 +154,7 @@ internal class TimecodeToggle(
         canvas.restore()
         val slash = (1f - (progress * 1.45f)).coerceAtLeast(0f)
         if (slash > 0f) {
-            val end = -9f + 18f * slash
+            val end = -9f + (18f * slash)
             canvas.drawLine(-9f, -9f, end, end, clock)
         }
         canvas.restore()

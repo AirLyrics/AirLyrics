@@ -107,7 +107,7 @@ class MainActivitySavedLyricsUiTest {
             settings = LyricsSettings(listOf(LyricsSearchSource.NETEASE), autoSearchOnline = true, autoSaveLocal = save),
             title = title,
             artist = "Saved artist",
-            durationMs = 180_000L
+            durationMs = 180_000L,
         ).getOrThrow()
 
         assertEquals(lyrics.lineLrc, lookup(save = false)?.lineLrc)
@@ -123,7 +123,7 @@ class MainActivitySavedLyricsUiTest {
         assertEquals(
             "The saved-lyrics page must receive the committed revision without a media or window event",
             LyricsStorage.currentRevision(),
-            activity.graph.state.foreground.lyricsRevision
+            activity.graph.state.foreground.lyricsRevision,
         )
         assertEquals(before.lyricsChangeSequence + 1L, activity.graph.state.lyricsChangeSequence)
         val savedChanges = previousChanges + LyricsChange.libraryChanged()
@@ -144,9 +144,11 @@ class MainActivitySavedLyricsUiTest {
             untimedLyrics = UntimedLyrics("Saved lyrics"),
             unisonOrigin = UnisonLyricsOrigin(42L, "testVideoId", keyId, "Contributor"),
         )
-        assertTrue(LyricsResultCommitter(context).applySelection(
-            song, lyrics, LyricsLookupCancellationToken(song.storageKey(), 1L), approvedRevision = null,
-        ))
+        assertTrue(
+            LyricsResultCommitter(context).applySelection(
+                song, lyrics, LyricsLookupCancellationToken(song.storageKey(), 1L), approvedRevision = null,
+            ),
+        )
 
         val owner = launchActivity()
         val activity = owner.get()
@@ -399,7 +401,7 @@ class MainActivitySavedLyricsUiTest {
         activity.graph.viewModel.openSettingsSubPage(SettingsSubPage.SAVED_LYRICS)
         activity.graph.uiInvalidator.rebuildCurrentPage(
             animateContent = false,
-            animateTabs = false
+            animateTabs = false,
         )
     }
 

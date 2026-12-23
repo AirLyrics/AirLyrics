@@ -28,7 +28,7 @@ abstract class SettingsStoreTestBase {
             "floating_quick_control",
             "app_theme",
             "app_settings",
-            "airlyrics_language_settings"
+            "airlyrics_language_settings",
         ).forEach { name ->
             context.getSharedPreferences(name, Context.MODE_PRIVATE)
                 .edit()

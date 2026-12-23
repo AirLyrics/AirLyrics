@@ -10,7 +10,7 @@ internal enum class LyricsImportType {
 
 internal data class PendingLyricsImport(
     val target: SongIdentity,
-    val type: LyricsImportType
+    val type: LyricsImportType,
 )
 
 internal fun PendingLyricsImport.toBundle(): Bundle {
@@ -39,9 +39,9 @@ internal fun Bundle.toPendingLyricsImport(): PendingLyricsImport? {
             title = title,
             artist = getString(KEY_ARTIST).orEmpty(),
             album = getString(KEY_ALBUM).orEmpty(),
-            durationMs = getLong(KEY_DURATION_MS, 0L)
+            durationMs = getLong(KEY_DURATION_MS, 0L),
         ),
-        type = type
+        type = type,
     )
 }
 

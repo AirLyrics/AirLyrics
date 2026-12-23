@@ -31,7 +31,7 @@ import com.andsi.airlyrics.ui.theme.bindAppearance
 import com.andsi.airlyrics.ui.theme.colorBackground
 
 internal class MainViewRenderer(
-    private val graph: MainGraph
+    private val graph: MainGraph,
 ) : UiInvalidator {
     private var renderedPage: Page = Page.MEDIA
     private var renderedSettingsSubPage: SettingsSubPage? = null
@@ -48,21 +48,23 @@ internal class MainViewRenderer(
 
     fun createMainView(): View {
         val content = SettingsMotionLayout(host)
-        content.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) = Unit
-            override fun onViewDetachedFromWindow(v: View) {
-                content.motion?.finish()
-                pageTransition.cancel()
-                settingsPageTransition.cancel()
-            }
-        })
+        content.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewDetachedFromWindow(v: View) {
+                    content.motion?.finish()
+                    pageTransition.cancel()
+                    settingsPageTransition.cancel()
+                }
+            },
+        )
         host.contentContainer = content
         graph.viewRefs.feedbackAnchor = content
         return AdaptiveWindowLayout(host, content).apply {
             host.bindAppearance(this) { it.setBackgroundColor(host.colorBackground) }
             addOnLayoutChangeListener { _, left, top, right, bottom, oldL, oldT, oldR, oldB ->
-                val widthChanged = right - left != oldR - oldL
-                val heightChanged = bottom - top != oldB - oldT
+                val widthChanged = (right - left) != (oldR - oldL)
+                val heightChanged = (bottom - top) != (oldB - oldT)
                 if (widthChanged || heightChanged) {
                     content.motion?.finish()
                     pageTransition.cancel()
@@ -75,7 +77,7 @@ internal class MainViewRenderer(
         animateContent: Boolean,
         animateTabs: Boolean,
         reason: PageRebuildReason?,
-        settingsNavigation: SettingsNavigation?
+        settingsNavigation: SettingsNavigation?,
     ) {
         val container = host.contentContainer ?: return
         host.languageTextMotion.finish()
@@ -160,7 +162,7 @@ internal class MainViewRenderer(
                 durationMs = duration,
                 reducedMotion = reducedMotion,
                 tabs = tabMotion,
-                triggerLabel = host.tabViews[state.currentPage]
+                triggerLabel = host.tabViews[state.currentPage],
             )
         } else if (shouldAnimateSettings) {
             if (sharedCard) {

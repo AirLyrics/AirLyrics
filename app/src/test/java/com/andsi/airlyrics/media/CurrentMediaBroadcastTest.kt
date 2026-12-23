@@ -24,11 +24,11 @@ class CurrentMediaBroadcastTest {
             durationMs = 180_000L,
             isPlaying = true,
             positionMs = 42_000L,
-            snapshotSequence = 7L
+            snapshotSequence = 7L,
         )
 
         val decoded = CurrentMediaBroadcast.readMediaUpdate(
-            CurrentMediaBroadcast.mediaUpdateIntent(context, media)
+            CurrentMediaBroadcast.mediaUpdateIntent(context, media),
         )
 
         assertEquals(media, decoded)
@@ -56,8 +56,8 @@ class CurrentMediaBroadcastTest {
                 album = "Album",
                 durationMs = 1L,
                 isPlaying = false,
-                positionMs = 0L
-            )
+                positionMs = 0L,
+            ),
         )
 
         assertNull(CurrentMediaBroadcast.readMediaUpdate(wrongAction))

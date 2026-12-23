@@ -26,7 +26,7 @@ class FloatingServiceNotificationTest {
             state(visible = false, desiredVisible = false) to
                 application.getString(R.string.ui_hidden),
             state(visible = false, desiredVisible = true) to
-                application.getString(R.string.ui_display_blocked)
+                application.getString(R.string.ui_display_blocked),
         )
 
         cases.forEach { (state, expectedSummary) ->
@@ -38,27 +38,27 @@ class FloatingServiceNotificationTest {
     fun actionsAreHiddenWhileDisplayIsBlocked() {
         val shownNotification = FloatingServiceNotification.create(
             application,
-            state(visible = true, desiredVisible = true)
+            state(visible = true, desiredVisible = true),
         )
         val hiddenNotification = FloatingServiceNotification.create(
             application,
-            state(visible = false, desiredVisible = false)
+            state(visible = false, desiredVisible = false),
         )
         val blockedNotification = FloatingServiceNotification.create(
             application,
-            state(visible = false, desiredVisible = true)
+            state(visible = false, desiredVisible = true),
         )
 
         assertEquals(
             listOf(
                 application.getText(R.string.ui_hide),
-                application.getText(R.string.ui_adjustment_mode)
+                application.getText(R.string.ui_adjustment_mode),
             ),
-            shownNotification.actions.map(Notification.Action::title)
+            shownNotification.actions.map(Notification.Action::title),
         )
         assertEquals(
             listOf(application.getText(R.string.ui_show)),
-            hiddenNotification.actions.map(Notification.Action::title)
+            hiddenNotification.actions.map(Notification.Action::title),
         )
         assertEquals(0, blockedNotification.actions?.size ?: 0)
         assertNotNull(blockedNotification.contentIntent)
@@ -74,11 +74,11 @@ class FloatingServiceNotificationTest {
 
     private fun state(
         visible: Boolean,
-        desiredVisible: Boolean
+        desiredVisible: Boolean,
     ) = FloatingServiceNotification.QuickControlState(
         visible = visible,
         desiredVisible = desiredVisible,
         locked = false,
-        clickThrough = false
+        clickThrough = false,
     )
 }

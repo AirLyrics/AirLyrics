@@ -8,7 +8,7 @@ internal object LocalLyricsEditor {
     fun readItemText(
         context: Context,
         item: LyricsStorage.LocalLyricsItem,
-        target: LyricsStorage.LocalLyricsEditTarget
+        target: LyricsStorage.LocalLyricsEditTarget,
     ): String? {
         val entry = findEntry(context, item)
         return when (target) {
@@ -36,7 +36,7 @@ internal object LocalLyricsEditor {
     fun updateItemTextWithResult(
         context: Context,
         item: LyricsStorage.LocalLyricsItem,
-        lyricsText: String
+        lyricsText: String,
     ): LyricsStorage.LocalLyricsUpdateResult {
         if (!item.hasLyricsText || LyricsFileNaming.isWordByWordLyricsFile(item.name)) {
             return LyricsStorage.LocalLyricsUpdateResult(saved = false)
@@ -49,7 +49,7 @@ internal object LocalLyricsEditor {
         if (!validation.isValid) {
             return LyricsStorage.LocalLyricsUpdateResult(
                 saved = false,
-                invalidLineNumbers = validation.invalidLineNumbers
+                invalidLineNumbers = validation.invalidLineNumbers,
             )
         }
 
@@ -85,7 +85,7 @@ internal object LocalLyricsEditor {
 
     private fun findEntry(
         context: Context,
-        item: LyricsStorage.LocalLyricsItem
+        item: LyricsStorage.LocalLyricsItem,
     ): LyricsIndexEntry? {
         if (item.indexKey.isNotBlank()) {
             return LyricsIndexStore.read(context).singleOrNull { it.key == item.indexKey }

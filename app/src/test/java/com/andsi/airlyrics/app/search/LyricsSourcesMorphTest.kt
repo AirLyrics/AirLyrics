@@ -80,9 +80,11 @@ class LyricsSourcesMorphTest {
             apply(sheet).getGlobalVisibleRect(after)
             assertEquals(before, after)
             assertFalse(apply(sheet).isEnabled)
-            assertTrue(sheetViews(sheet).filterIsInstance<TextView>().single {
-                it.text.toString() == activity.getString(R.string.search_sources_choose_one)
-            }.isShown)
+            assertTrue(
+                sheetViews(sheet).filterIsInstance<TextView>().single {
+                    it.text.toString() == activity.getString(R.string.search_sources_choose_one)
+                }.isShown,
+            )
             (sheet.requireDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed()
             settle()
             assertEquals(initial, session(activity).state.value.sources)
@@ -97,7 +99,7 @@ class LyricsSourcesMorphTest {
             Triple("en-rUS", 400, "%d selected"),
             Triple("zh-rCN", 320, "已选 %d 个"),
             Triple("zh-rTW", 320, "已選 %d 個"),
-            Triple("es", 400, "Selección: %d")
+            Triple("es", 400, "Selección: %d"),
         )
         val originalQualifiers = RuntimeEnvironment.getQualifiers()
         try {
@@ -186,7 +188,8 @@ class LyricsSourcesMorphTest {
             val state = session(activity).state.value
             val source = LyricsSearchSource.NETEASE
             val updates = ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<LyricsSearchState>>(
-                session(activity), "mutable")
+                session(activity), "mutable",
+            )
             updates.value = state.copy(sources = setOf(source), results = mapOf(source to SourceResults(loading = true)))
             settle()
             val sheet = show(activity, setOf(source))
@@ -240,7 +243,7 @@ class LyricsSourcesMorphTest {
                 sheet.dismissNow()
             }
         }
-        ThemeSettingsStore.setDark(RuntimeEnvironment.getApplication(), false)
+        ThemeSettingsStore.setDark(RuntimeEnvironment.getApplication(), enabled = false)
     }
 
     @Test
@@ -291,8 +294,10 @@ class LyricsSourcesMorphTest {
     @Test fun disabledSystemAnimationsSettleBothWaysWithoutLeavingTheCapsuleHidden() {
         val scale = ValueAnimator.getDurationScale()
         try {
-            ReflectionHelpers.callStaticMethod<Unit>(ValueAnimator::class.java, "setDurationScale",
-                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, 0f))
+            ReflectionHelpers.callStaticMethod<Unit>(
+                ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, 0f),
+            )
             Robolectric.buildActivity(LyricsSearchActivity::class.java, intent()).setup().visible().use { controller ->
                 val activity = controller.get()
                 layout(activity.findViewById(android.R.id.content), 400, 900)
@@ -306,8 +311,10 @@ class LyricsSourcesMorphTest {
                 assertEquals(1f, activity.sourceCapsule()!!.alpha, 0.001f)
             }
         } finally {
-            ReflectionHelpers.callStaticMethod<Unit>(ValueAnimator::class.java, "setDurationScale",
-                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale))
+            ReflectionHelpers.callStaticMethod<Unit>(
+                ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale),
+            )
         }
     }
 
@@ -324,8 +331,10 @@ class LyricsSourcesMorphTest {
     private fun intent() = Intent(RuntimeEnvironment.getApplication(), LyricsSearchActivity::class.java)
         .putExtra("search.title", "Song").putExtra("search.artist", "Artist")
     private fun layout(view: View, width: Int, height: Int) {
-        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+        )
         view.layout(0, 0, width, height)
     }
     private fun settle(ms: Long = 550) = ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)

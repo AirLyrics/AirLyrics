@@ -12,7 +12,7 @@ data class PlainLyricsTextRange(
     val lineIndex: Int,
     val partIndex: Int,
     val startMs: Long,
-    val endMs: Long
+    val endMs: Long,
 )
 
 data class FormattedPlainLyrics(val text: String, val ranges: List<PlainLyricsTextRange>)
@@ -27,9 +27,9 @@ object LineLyricsDisplayFormatter {
         contentMode: LyricsContentDisplayMode,
         scriptPreference: LyricsScriptPreference = LyricsScriptPreference.default,
         lineMode: LyricsLineDisplayMode,
-        noTranslationText: String = NO_TRANSLATION_TEXT
+        noTranslationText: String = NO_TRANSLATION_TEXT,
     ): String = formatWithTiming(
-        plainLines, currentIndex, contentMode, scriptPreference, lineMode, noTranslationText
+        plainLines, currentIndex, contentMode, scriptPreference, lineMode, noTranslationText,
     ).text
 
     fun formatWithTiming(
@@ -39,7 +39,7 @@ object LineLyricsDisplayFormatter {
         scriptPreference: LyricsScriptPreference = LyricsScriptPreference.default,
         lineMode: LyricsLineDisplayMode,
         noTranslationText: String = NO_TRANSLATION_TEXT,
-        durationMs: Long = 0L
+        durationMs: Long = 0L,
     ): FormattedPlainLyrics {
         if (currentIndex !in plainLines.indices) return FormattedPlainLyrics("", emptyList())
         val text = StringBuilder()

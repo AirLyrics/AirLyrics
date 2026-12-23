@@ -79,7 +79,7 @@ object LrclibLyricsProvider : LyricsProvider {
             )
         }.recoverNativeLoadFailure(
             providerId = id,
-            providerName = name
+            providerName = name,
         )
     }
 

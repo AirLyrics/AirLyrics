@@ -72,7 +72,7 @@ class ServiceLocaleTest {
                 Triple("es", "Mostrar", "Oculto"),
                 Triple("en", "Show", "Hidden"),
                 Triple("zh-TW", "顯示", "已隱藏"),
-                Triple("system", "Show", "Hidden")
+                Triple("system", "Show", "Hidden"),
             )) {
                 LanguageSettingsStore.setMode(application, mode)
                 shadowOf(Looper.getMainLooper()).idle()
@@ -112,9 +112,11 @@ class ServiceLocaleTest {
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(traditionalStatus, service.lyricsView?.text.toString())
 
-            service.renderer.parseAndShow(lineLrc = "", emptyText = {
-                service.getString(R.string.ui_parsed_lyrics_are_empty)
-            })
+            service.renderer.parseAndShow(
+                lineLrc = "", emptyText = {
+                    service.getString(R.string.ui_parsed_lyrics_are_empty)
+                },
+            )
             LanguageSettingsStore.setMode(application, "en")
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(service.getString(R.string.ui_parsed_lyrics_are_empty), service.lyricsView?.text.toString())
@@ -132,8 +134,10 @@ class ServiceLocaleTest {
         RuntimeEnvironment.setQualifiers("es-rES-land-night")
         assertEquals("顯示", context.getString(R.string.ui_show))
         assertEquals(Configuration.ORIENTATION_LANDSCAPE, context.resources.configuration.orientation)
-        assertEquals(Configuration.UI_MODE_NIGHT_YES,
-            context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)
+        assertEquals(
+            Configuration.UI_MODE_NIGHT_YES,
+            context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK,
+        )
         assertEquals("es-ES", context.resources.configuration.locales[1].toLanguageTag())
         LanguageSettingsStore.setMode(application, "system")
         assertEquals("Mostrar", context.getString(R.string.ui_show))

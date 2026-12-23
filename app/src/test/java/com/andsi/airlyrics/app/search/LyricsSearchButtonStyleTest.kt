@@ -110,8 +110,10 @@ class LyricsSearchButtonStyleTest {
     private fun capture(view: View, name: String) {
         val decor = view.rootView
         fun layout() {
-            decor.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY))
+            decor.measure(
+                View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY),
+            )
             decor.layout(0, 0, 400, 900)
         }
         layout()

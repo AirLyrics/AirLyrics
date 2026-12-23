@@ -132,7 +132,7 @@ internal class LyricsEditorBottomSheet(
     }
 
     override fun onDetachedFromWindow() {
-        FloatingWindowRuntimeState.setEditorFocused(focusToken, false)
+        FloatingWindowRuntimeState.setEditorFocused(focusToken, focused = false)
         attached = false
         editorBack.remove()
         behavior.removeBottomSheetCallback(dragCallback)

@@ -101,12 +101,12 @@ class SpotifyIdSearchDialogTest {
         }
     }
 
-    @Test fun spotifyCancelButtonAnimates() = checkClosePath(false,0)
-    @Test fun spotifyBackAnimates() = checkClosePath(false,1)
-    @Test fun spotifyOutsideTapAnimates() = checkClosePath(false,2)
-    @Test fun wordSearchCancelButtonAnimates() = checkClosePath(true,0)
-    @Test fun wordSearchBackAnimates() = checkClosePath(true,1)
-    @Test fun wordSearchOutsideTapAnimates() = checkClosePath(true,2)
+    @Test fun spotifyCancelButtonAnimates() = checkClosePath(wordSearch = false,0)
+    @Test fun spotifyBackAnimates() = checkClosePath(wordSearch = false,1)
+    @Test fun spotifyOutsideTapAnimates() = checkClosePath(wordSearch = false,2)
+    @Test fun wordSearchCancelButtonAnimates() = checkClosePath(wordSearch = true,0)
+    @Test fun wordSearchBackAnimates() = checkClosePath(wordSearch = true,1)
+    @Test fun wordSearchOutsideTapAnimates() = checkClosePath(wordSearch = true,2)
 
     private fun checkClosePath(wordSearch:Boolean,path:Int) {
         Robolectric.buildActivity(LyricsSearchActivity::class.java,intent()).setup().visible().use { controller ->
@@ -235,8 +235,10 @@ class SpotifyIdSearchDialogTest {
         .putExtra("search.title","Song").putExtra("search.artist","Artist")
     private fun settle(ms:Long)=ShadowLooper.idleMainLooper(ms,TimeUnit.MILLISECONDS)
     private fun layout(view:View,width:Int,height:Int) {
-        view.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY),
+        )
         view.layout(0,0,width,height)
     }
     private fun capture(dialog:LyricsSearchInputDialog,theme:String) {

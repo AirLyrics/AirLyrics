@@ -35,7 +35,7 @@ class LrclibLyricsProviderTest {
                     fallbackArtist = "Fallback Artist",
                     fallbackAlbum = "Fallback Album",
                     fallbackDurationMs = 60_000L,
-                )
+                ),
             )
         val providerResult =
             requireNotNull(LrclibLyricsProvider.toProviderResult(nativeResult))
@@ -131,7 +131,7 @@ class LrclibLyricsProviderTest {
                 fallbackArtist = "Artist",
                 fallbackAlbum = "Album",
                 fallbackDurationMs = 60_000L,
-            )
+            ),
         )
 
         assertEquals(embeddedLrc, result.lrc)
@@ -164,16 +164,16 @@ class LrclibLyricsProviderTest {
                 fallbackArtist = "Artist",
                 fallbackAlbum = "Album",
                 fallbackDurationMs = 60_000L,
-            )
+            ),
         )
 
         assertEquals(
             "[00:01.00]君の声\n[00:02.00]夜を越えて\n[00:03.00]また会える",
-            result.lrc
+            result.lrc,
         )
         assertEquals(
             "[00:01.00]你的声音\n[00:02.00]跨越黑夜\n[00:03.00]还会再见",
-            result.translatedLrc
+            result.translatedLrc,
         )
     }
 }

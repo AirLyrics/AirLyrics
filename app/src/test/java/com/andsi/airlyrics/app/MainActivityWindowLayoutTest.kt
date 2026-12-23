@@ -60,7 +60,7 @@ class MainActivityWindowLayoutTest {
             val media = center(Page.MEDIA)
             val floating = center(Page.FLOATING)
             val settings = center(Page.SETTINGS)
-            val y = row.top + row.height / 2f
+            val y = row.top + (row.height / 2f)
             var down = 0L
             fun touch(action: Int, x: Float) {
                 val now = android.os.SystemClock.uptimeMillis()
@@ -76,7 +76,7 @@ class MainActivityWindowLayoutTest {
                 val line = (y.toInt() - highlight.top) * highlight.width
                 val image = pixels(highlight)
                 val xs = (0 until highlight.width).filter { image[line + it] != 0 }
-                return highlight.left + (xs.first() + xs.last() + 1) / 2f
+                return highlight.left + ((xs.first() + xs.last() + 1) / 2f)
             }
             val original = pixels(highlight)
             touch(MotionEvent.ACTION_DOWN, floating)
@@ -169,8 +169,10 @@ class MainActivityWindowLayoutTest {
                 assertEquals(0f, incoming.translationY, 0f)
                 assertEquals(1f, incoming.scaleX, 0f)
                 assertEquals(1f, incoming.scaleY, 0f)
-                assertTrue("The new page should be fading into place, alpha=${incoming.alpha}",
-                    incoming.alpha in 0.01f..0.99f)
+                assertTrue(
+                    "The new page should be fading into place, alpha=${incoming.alpha}",
+                    incoming.alpha in 0.01f..0.99f,
+                )
 
                 advanceFrames(10)
                 assertEquals(1, content.childCount)
@@ -192,13 +194,15 @@ class MainActivityWindowLayoutTest {
             assertTrue(host.isDarkTheme())
             val content = requireNotNull(host.contentContainer)
             var outgoingDetached = 0
-            content.getChildAt(0).addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) = Unit
+            content.getChildAt(0).addOnAttachStateChangeListener(
+                object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) = Unit
 
-                override fun onViewDetachedFromWindow(v: View) {
-                    outgoingDetached++
-                }
-            })
+                    override fun onViewDetachedFromWindow(v: View) {
+                        outgoingDetached++
+                    }
+                },
+            )
             val highlight = requireNotNull(host.tabHighlight)
             val slots = host.tabViews.mapValues { (_, label) -> label.parent as View }
             val hitBounds = slots.mapValues { (_, slot) -> Rect().also(slot::getHitRect) }
@@ -425,7 +429,7 @@ class MainActivityWindowLayoutTest {
         ReflectionHelpers.callStaticMethod<Unit>(
             ValueAnimator::class.java,
             "setDurationScale",
-            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale)
+            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale),
         )
     }
 
@@ -444,7 +448,7 @@ class MainActivityWindowLayoutTest {
             Window(412, 820, rail = 0, tiles = 2),
             Window(844, 390, rail = 84, tiles = 3),
             Window(550, 720, rail = 0, tiles = 2),
-            Window(1500, 900, rail = 104, tiles = 4)
+            Window(1500, 900, rail = 104, tiles = 4),
         )
         Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
             val activity = controller.get()
@@ -454,7 +458,7 @@ class MainActivityWindowLayoutTest {
             val content = requireNotNull(host.contentContainer)
             host.setFloatingPreviewExpanded(true)
             for ((width, height, rail, tiles) in windows) {
-                val size = "${width}x${height}"
+                val size = "${width}x$height"
                 val horizontalInset = if (height == 390) host.dp(18) else 0
                 fun layout() {
                     root.setPadding(horizontalInset, host.dp(24), horizontalInset, host.dp(16))
@@ -593,7 +597,7 @@ class MainActivityWindowLayoutTest {
             val panelId = activity.graph.viewModel.interactions.panel
             val grid = tile.parent as AdaptiveGridLayout
             for ((width, height, columns) in listOf(
-                Triple(640, 360, 2), Triple(1000, 600, 3), Triple(1200, 360, 4), Triple(550, 720, 2), Triple(360, 720, 2)
+                Triple(640, 360, 2), Triple(1000, 600, 3), Triple(1200, 360, 4), Triple(550, 720, 2), Triple(360, 720, 2),
             )) {
                 resize(width, height)
                 assertSame(tile, anchor(root, "panel:TEXT_SIZE"))
@@ -615,15 +619,18 @@ class MainActivityWindowLayoutTest {
             val source = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 repeat(12) { index ->
-                    addView(TextView(activity).apply {
-                        text = "Card $index " + "wrapping content ".repeat(20)
-                        textSize = 20f
-                    }, LinearLayout.LayoutParams(-1, -2))
+                    addView(
+                        TextView(activity).apply {
+                            text = "Card $index " + "wrapping content ".repeat(20)
+                            textSize = 20f
+                        },
+                        LinearLayout.LayoutParams(-1, -2),
+                    )
                 }
             }
             val page = ResponsivePage(
                 host, source, "resizeTest",
-                pinnedHeader = ResponsivePage.Header(preview, isExpanded = { true })
+                pinnedHeader = ResponsivePage.Header(preview, isExpanded = { true }),
             )
             activity.setContentView(page)
             fun resize(width: Int) {
@@ -721,10 +728,12 @@ class MainActivityWindowLayoutTest {
 
             val content = host.contentContainer
             val tab = host.tabViews.getValue(Page.SETTINGS)
-            controller.configurationChange(Configuration(activity.resources.configuration).apply {
-                setLocale(java.util.Locale.SIMPLIFIED_CHINESE)
-                screenLayout = screenLayout xor Configuration.SCREENLAYOUT_LONG_MASK
-            })
+            controller.configurationChange(
+                Configuration(activity.resources.configuration).apply {
+                    setLocale(java.util.Locale.SIMPLIFIED_CHINESE)
+                    screenLayout = screenLayout xor Configuration.SCREENLAYOUT_LONG_MASK
+                },
+            )
             assertSame(window, controller.get().window.decorView)
             assertSame(content, host.contentContainer)
             assertSame(tab, host.tabViews.getValue(Page.SETTINGS))
@@ -739,9 +748,11 @@ class MainActivityWindowLayoutTest {
             assertEquals(1f, translated.alpha, 0f)
             assertEquals(1f, tab.alpha, 0f)
 
-            controller.configurationChange(Configuration(activity.resources.configuration).apply {
-                setLocale(java.util.Locale.TAIWAN)
-            })
+            controller.configurationChange(
+                Configuration(activity.resources.configuration).apply {
+                    setLocale(java.util.Locale.TAIWAN)
+                },
+            )
             advanceFrames(4)
             val interrupted = label(R.string.ui_language)
             assertTrue(interrupted.alpha < 1f)
@@ -756,9 +767,11 @@ class MainActivityWindowLayoutTest {
             val scale = ValueAnimator.getDurationScale()
             try {
                 setAnimationScale(0f)
-                controller.configurationChange(Configuration(activity.resources.configuration).apply {
-                    setLocale(java.util.Locale.US)
-                })
+                controller.configurationChange(
+                    Configuration(activity.resources.configuration).apply {
+                        setLocale(java.util.Locale.US)
+                    },
+                )
                 assertEquals(oldLabel, label(R.string.ui_language).text)
                 assertEquals(1f, label(R.string.ui_language).alpha, 0f)
                 assertEquals(1f, tab.alpha, 0f)

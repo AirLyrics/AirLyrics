@@ -6,7 +6,7 @@ import java.time.LocalDate
 internal data class AppUpdateVersion(
     val major: Int,
     val minor: Int,
-    val patch: Int
+    val patch: Int,
 ) : Comparable<AppUpdateVersion> {
     override fun compareTo(other: AppUpdateVersion): Int =
         compareValuesBy(this, other, AppUpdateVersion::major, AppUpdateVersion::minor, AppUpdateVersion::patch)
@@ -21,7 +21,7 @@ internal data class AppUpdateVersion(
             return AppUpdateVersion(
                 major.toIntOrNull() ?: return null,
                 minor.toIntOrNull() ?: return null,
-                patch.toIntOrNull() ?: return null
+                patch.toIntOrNull() ?: return null,
             )
         }
     }
@@ -33,7 +33,7 @@ internal data class AppUpdateRelease private constructor(
     val sizeBytes: Long,
     val sha256: String,
     override val publishedOn: LocalDate?,
-    override val notes: String
+    override val notes: String,
 ) : AppUpdateReleaseInfo {
     override val versionName: String get() = version.toString()
 
@@ -46,7 +46,7 @@ internal data class AppUpdateRelease private constructor(
             sizeBytes: Long,
             sha256: String,
             publishedOn: LocalDate? = null,
-            notes: String = ""
+            notes: String = "",
         ): AppUpdateRelease? {
             if (sizeBytes !in 1..MAX_APK_BYTES || !sha256Pattern.matches(sha256)) return null
             return AppUpdateRelease(version, sizeBytes, sha256.lowercase(), publishedOn, notes.take(20_000).trim())

@@ -11,34 +11,34 @@ internal data class PermissionUiSnapshot(
     val overlayGranted: Boolean = false,
     val postNotificationsGranted: Boolean = false,
     val notificationListenerGranted: Boolean = false,
-    val usageStatsGranted: Boolean = false
+    val usageStatsGranted: Boolean = false,
 )
 
 internal data class FloatingUiSnapshot(
     val visible: Boolean = false,
     val desiredVisible: Boolean = false,
     val locked: Boolean = false,
-    val clickThrough: Boolean = false
+    val clickThrough: Boolean = false,
 )
 
 internal data class MediaPlayerUiSnapshot(
     val packageName: String,
     val title: String,
     val artist: String,
-    val playbackState: Int?
+    val playbackState: Int?,
 )
 
 internal data class MediaUiSnapshot(
     val selectedPackage: String? = null,
     val players: List<MediaPlayerUiSnapshot> = emptyList(),
-    val selectedArtworkKey: String? = null
+    val selectedArtworkKey: String? = null,
 )
 
 internal data class ForegroundUiSnapshot(
     val permissions: PermissionUiSnapshot = PermissionUiSnapshot(),
     val floating: FloatingUiSnapshot = FloatingUiSnapshot(),
     val media: MediaUiSnapshot = MediaUiSnapshot(),
-    val lyricsRevision: Long = 0L
+    val lyricsRevision: Long = 0L,
 )
 
 internal data class MainScreenState(
@@ -52,7 +52,7 @@ internal data class MainScreenState(
     val lyricsDirectoryRevision: Long = 0L,
     val floatingStructureRevision: Long = 0L,
     val pendingLyricsImport: PendingLyricsImport? = null,
-    val pendingLyricsOverwrite: PendingLyricsOverwrite? = null
+    val pendingLyricsOverwrite: PendingLyricsOverwrite? = null,
 ) : MainUiState {
     override val locked: Boolean
         get() = foreground.floating.locked

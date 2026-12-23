@@ -79,13 +79,13 @@ class FloatingLyricsFontStoreTest {
         val unsupported = File(testDirectory, "font.txt").apply { writeText("not a font") }
         assertSame(
             FloatingLyricsFontStore.ImportResult.UnsupportedFormat,
-            FloatingLyricsFontStore.importFont(context, Uri.fromFile(unsupported))
+            FloatingLyricsFontStore.importFont(context, Uri.fromFile(unsupported)),
         )
 
         val invalid = File(testDirectory, "font.ttf").apply { writeText("not a font") }
         assertSame(
             FloatingLyricsFontStore.ImportResult.InvalidFont,
-            FloatingLyricsFontStore.importFont(context, Uri.fromFile(invalid))
+            FloatingLyricsFontStore.importFont(context, Uri.fromFile(invalid)),
         )
     }
 
@@ -100,8 +100,10 @@ class FloatingLyricsFontStoreTest {
         assertTrue(FloatingLyricsFontStore.selectFont(context, first.id))
         assertEquals(first.id, FloatingLyricsStyleStore.getStyle(context).customFontId)
         assertEquals("First Font.ttf", FloatingLyricsFontStore.customFontDisplayName(context, first.id))
-        assertEquals(File(testDirectory, "First Font.ttf").length(),
-            FloatingLyricsFontStore.font(context, first.id)?.sizeBytes)
+        assertEquals(
+            File(testDirectory, "First Font.ttf").length(),
+            FloatingLyricsFontStore.font(context, first.id)?.sizeBytes,
+        )
 
         assertTrue(FloatingLyricsFontStore.removeFont(context, second.id))
         assertEquals(listOf(first.id), importedIds())
@@ -137,9 +139,11 @@ class FloatingLyricsFontStoreTest {
     fun staleCustomSelectionWithoutIdentityCannotSelectAnUnrelatedImport() {
         importFixture("New unrelated font.ttf")
         val default = FloatingLyricsStyleStore.getStyle(context)
-        FloatingLyricsStyleStore.setStyle(context, default.copy(
-            fontFamily = FloatingLyricsFontFamily.CUSTOM, customFontId = null
-        ))
+        FloatingLyricsStyleStore.setStyle(
+            context, default.copy(
+                fontFamily = FloatingLyricsFontFamily.CUSTOM, customFontId = null,
+            ),
+        )
         assertEquals("system_default", FloatingLyricsStyleStore.getStyle(context).fontId)
         val staleUndo = android.os.Bundle().apply { putString("fontFamily", "custom") }
         FloatingLyricsStyleStore.setStyle(context, default.restoreFields(staleUndo))
@@ -199,8 +203,10 @@ class FloatingLyricsFontStoreTest {
             assertEquals("system_default", preferences.getString("font_family", null))
             assertFalse(FloatingLyricsFontStore.fonts(context).any { it.id == id })
             val staleUndo = android.os.Bundle().apply { putString("fontFamily", id) }
-            FloatingLyricsStyleStore.setStyle(context,
-                FloatingLyricsStyleStore.getStyle(context).restoreFields(staleUndo))
+            FloatingLyricsStyleStore.setStyle(
+                context,
+                FloatingLyricsStyleStore.getStyle(context).restoreFields(staleUndo),
+            )
             assertEquals("system_default", FloatingLyricsStyleStore.getStyle(context).fontId)
         }
 
@@ -226,9 +232,11 @@ class FloatingLyricsFontStoreTest {
         assertEquals("serif", FloatingLyricsStyleStore.getStyle(context).fontId)
 
         val oversized = File(testDirectory, "Oversized.ttf").also(::writeValidFontFixture)
-        java.io.RandomAccessFile(oversized, "rw").use { it.setLength(32L * 1024L * 1024L + 1L) }
-        assertSame(FloatingLyricsFontStore.ImportResult.TooLarge,
-            FloatingLyricsFontStore.importFont(context, Uri.fromFile(oversized)))
+        java.io.RandomAccessFile(oversized, "rw").use { it.setLength((32L * 1024L * 1024L) + 1L) }
+        assertSame(
+            FloatingLyricsFontStore.ImportResult.TooLarge,
+            FloatingLyricsFontStore.importFont(context, Uri.fromFile(oversized)),
+        )
         assertEquals(1, importedIds().size)
         assertEquals("serif", FloatingLyricsStyleStore.getStyle(context).fontId)
         assertTrue(pendingFiles().isEmpty())
@@ -262,12 +270,16 @@ class FloatingLyricsFontStoreTest {
     fun corruptOrUnknownMetadataCannotExposeArbitraryFilesOrReviveUnavailableFonts() {
         val metadata = File(context.filesDir, "floating_fonts/catalog.json").apply { parentFile!!.mkdirs() }
         metadata.writeText("not json")
-        assertEquals(listOf("system_default", "swei_gothic_sc", "wenkai"),
-            FloatingLyricsFontStore.fonts(context).map { it.id })
+        assertEquals(
+            listOf("system_default", "swei_gothic_sc", "wenkai"),
+            FloatingLyricsFontStore.fonts(context).map { it.id },
+        )
         assertFalse(FloatingLyricsFontStore.isAvailable(context, "serif"))
         metadata.writeText("""{"version":99,"imports":[]}""")
-        assertEquals(listOf("system_default", "swei_gothic_sc", "wenkai"),
-            FloatingLyricsFontStore.fonts(context).map { it.id })
+        assertEquals(
+            listOf("system_default", "swei_gothic_sc", "wenkai"),
+            FloatingLyricsFontStore.fonts(context).map { it.id },
+        )
 
         metadata.writeText("""{"version":1,"imports":[{"id":"custom","name":"bad","file":"../catalog.json"}]}""")
         assertTrue(importedIds().isEmpty())
@@ -289,10 +301,14 @@ class FloatingLyricsFontStoreTest {
         val bytes = File(testDirectory, "download.ttf").also(::writeValidFontFixture).readBytes()
         val progress = mutableListOf<Int>()
         assertTrue(FloatingLyricsFontStore.selectFont(context, "serif"))
-        FloatingLyricsFontStore.downloadFont(context, "swei_gothic_sc", { value ->
-            if (value == 100) assertTrue(FloatingLyricsFontStore.isAvailable(context, "swei_gothic_sc"))
-            progress += value
-        }, memoryDownloader(bytes), spec(bytes))
+        FloatingLyricsFontStore.downloadFont(
+            context, "swei_gothic_sc",
+            { value ->
+                if (value == 100) assertTrue(FloatingLyricsFontStore.isAvailable(context, "swei_gothic_sc"))
+                progress += value
+            },
+            memoryDownloader(bytes), spec(bytes),
+        )
 
         assertEquals(0, progress.first())
         assertEquals(100, progress.last())
@@ -333,8 +349,10 @@ class FloatingLyricsFontStoreTest {
         assertTrue(FloatingLyricsFontStore.selectFont(context, "serif"))
         var failure: Exception? = null
         try {
-            FloatingLyricsFontStore.downloadFont(context, "swei_gothic_sc", {},
-                memoryDownloader(bytes), spec(bytes).copy(sha256 = "0".repeat(64)))
+            FloatingLyricsFontStore.downloadFont(
+                context, "swei_gothic_sc", {},
+                memoryDownloader(bytes), spec(bytes).copy(sha256 = "0".repeat(64)),
+            )
         } catch (caught: IOException) {
             failure = caught
         }
@@ -369,8 +387,10 @@ class FloatingLyricsFontStoreTest {
         }
         assertTrue(FloatingLyricsFontStore.selectFont(context, "serif"))
         val job = launch(Dispatchers.Default) {
-            FloatingLyricsFontStore.downloadFont(context, "swei_gothic_sc", {}, downloader,
-                FloatingFontDownloadSpec("swei_gothic_sc", "test", 16L, "0".repeat(64)))
+            FloatingLyricsFontStore.downloadFont(
+                context, "swei_gothic_sc", {}, downloader,
+                FloatingFontDownloadSpec("swei_gothic_sc", "test", 16L, "0".repeat(64)),
+            )
         }
         assertTrue(entered.await(3, TimeUnit.SECONDS))
         job.cancelAndJoin()
@@ -432,7 +452,7 @@ class FloatingLyricsFontStoreTest {
 
     private fun spec(bytes: ByteArray) = FloatingFontDownloadSpec(
         "swei_gothic_sc", "test", bytes.size.toLong(),
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) },
     )
 
     private fun pendingFiles() = File(context.filesDir, "floating_fonts").listFiles().orEmpty()
@@ -443,7 +463,7 @@ class FloatingLyricsFontStoreTest {
     fun resolveTypeface_preservesEachFontFamilyAndNormalizesRawWeights() {
         val systemBases = mapOf(
             FloatingLyricsFontFamily.SYSTEM_DEFAULT to Typeface.DEFAULT,
-            FloatingLyricsFontFamily.SERIF to Typeface.SERIF
+            FloatingLyricsFontFamily.SERIF to Typeface.SERIF,
         )
         val families = FloatingLyricsFontFamily.entries.filter { it != FloatingLyricsFontFamily.CUSTOM }
         val weights = mapOf(-1 to 100, 149 to 100, 150 to 200, 555 to 600, 900 to 900, 1001 to 900)
@@ -476,7 +496,7 @@ class FloatingLyricsFontStoreTest {
 
     private fun writeValidFontFixture(file: File) {
         val encoded = requireNotNull(
-            javaClass.classLoader?.getResourceAsStream(VALID_FONT_FIXTURE)
+            javaClass.classLoader?.getResourceAsStream(VALID_FONT_FIXTURE),
         ).bufferedReader().use { it.readText() }
         file.writeBytes(Base64.getMimeDecoder().decode(encoded))
     }

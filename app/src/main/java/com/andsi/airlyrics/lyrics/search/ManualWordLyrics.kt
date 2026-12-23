@@ -41,17 +41,23 @@ internal fun parseManualWordVersions(
                 require(id.isNotBlank() && id.all(Char::isDigit) && id == track.getString("id"))
                 if (candidate != null) require(id == candidate.id)
             }
-            val song = SongIdentity(track.getString("title"), track.getString("artist"),
-                track.getString("album"), track.getLong("duration_ms"))
+            val song = SongIdentity(
+                track.getString("title"), track.getString("artist"),
+                track.getString("album"), track.getLong("duration_ms"),
+            )
             val lines = WordByWordLyricsJsonCodec.parseWordByWordLinesJson(item.getJSONArray("lines").toString())
-            require((item.optString("kind") == "line" || lines.isNotEmpty()) && lines.all { line ->
-                line.segments.isNotEmpty() && line.segments.all {
-                    it.startMs >= line.startMs && it.endMs > it.startMs && it.endMs <= line.endMs
-                }
-            })
-            val lyrics = LyricsProviderResult(source.key, source.key, item.getString("lrc"),
+            require(
+                (item.optString("kind") == "line" || lines.isNotEmpty()) && lines.all { line ->
+                    line.segments.isNotEmpty() && line.segments.all {
+                        it.startMs >= line.startMs && it.endMs > it.startMs && it.endMs <= line.endMs
+                    }
+                },
+            )
+            val lyrics = LyricsProviderResult(
+                source.key, source.key, item.getString("lrc"),
                 item.optString("translated_lrc").takeIf { !item.isNull("translated_lrc") && it.isNotBlank() },
-                lines, song.title, song.artist, song.album, song.durationMs)
+                lines, song.title, song.artist, song.album, song.durationMs,
+            )
             require(lyrics.lineLrc.isNotBlank() && lyrics.manualUnavailableReason() == null)
             ManualWordVersion(id, source, song, lyrics, item.optBoolean("requires_confirmation"))
             } catch (e: Exception) { rowError = failure(LyricsLookupErrorType.ParseError,e); null }
@@ -90,36 +96,48 @@ internal data class ManualWordDetails(
     val plainTextOnly: Boolean = false,
 )
 
-internal fun JSONObject.wordSong() = SongIdentity(getString("title"),getString("artist"),
-    getString("album"),getLong("duration_ms"))
+internal fun JSONObject.wordSong() = SongIdentity(
+    getString("title"),getString("artist"),
+    getString("album"),getLong("duration_ms"),
+)
 
 internal fun parseWordPage(response: JSONObject, source: ManualWordSource): ManualWordPage {
     val rows=response.getJSONArray("recordings")
     val recordings=(0 until rows.length()).map { i ->
         val row=rows.getJSONObject(i); val t=row.getJSONObject("track")
-        ManualWordRecording(source,t.getString("id"),t.wordSong(),t.optDouble("score"),
-            row.optBoolean("related"),row.optBoolean("requires_confirmation"))
+        ManualWordRecording(
+            source,t.getString("id"),t.wordSong(),t.optDouble("score"),
+            row.optBoolean("related"),row.optBoolean("requires_confirmation"),
+        )
     }.distinctBy { it.key }
-    return ManualWordPage(recordings,response.getInt("page"),response.getBoolean("has_more"),
-        response.getString("keyword"),response.wordError(source))
+    return ManualWordPage(
+        recordings,response.getInt("page"),response.getBoolean("has_more"),
+        response.getString("keyword"),response.wordError(source),
+    )
 }
 internal fun JSONObject.wordError(source:ManualWordSource):Throwable? =
     optString("partial_error").takeIf { !isNull("partial_error") && it.isNotBlank() }?.let {
         LyricsLookupException(source.key,source.key,LyricsLookupErrorType.fromNativeName(it),"Lyrics request failed")
     }
 internal fun parseWordDetails(response:JSONObject, recording:ManualWordRecording):ManualWordDetails {
-    val versions=parseManualWordVersions(response,recording.source,
+    val versions=parseManualWordVersions(
+        response,recording.source,
         if(recording.source==ManualWordSource.NETEASE || recording.source==ManualWordSource.QQ)
             LyricsCandidate(com.andsi.airlyrics.core.model.LyricsSearchSource.NETEASE,recording.id,recording.song,0.0)
-        else null)
+        else null,
+    )
     val rows=response.optJSONArray("options")
     val options=(0 until (rows?.length() ?: 0)).map { i ->
         val row=rows!!.getJSONObject(i)
-        ManualWordOption(recording,row.getString("id"),row.getJSONObject("track").wordSong(),
+        ManualWordOption(
+            recording,row.getString("id"),row.getJSONObject("track").wordSong(),
             row.getString("access_key"),row.optString("creator").takeUnless { row.isNull("creator") }.orEmpty(),
             row.optString("rating").takeUnless { row.isNull("rating") }.orEmpty(),
-            row.optBoolean("requires_confirmation"))
+            row.optBoolean("requires_confirmation"),
+        )
     }.distinctBy { it.key }
-    return ManualWordDetails(versions.versions,options,versions.partialError,
-        response.optString("content_state")=="plain")
+    return ManualWordDetails(
+        versions.versions,options,versions.partialError,
+        response.optString("content_state")=="plain",
+    )
 }

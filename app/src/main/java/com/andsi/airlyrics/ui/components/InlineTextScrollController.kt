@@ -15,7 +15,7 @@ import java.lang.ref.WeakReference
 
 internal class InlineTextScrollController(
     private val anchor: View,
-    private val lines: List<InlineOverflowTextView>
+    private val lines: List<InlineOverflowTextView>,
 ) {
     private val accessibility = anchor.context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
     private var currentLine: InlineOverflowTextView? = null
@@ -47,10 +47,12 @@ internal class InlineTextScrollController(
 
     init {
         lines.forEach { it.onReadingInvalidated = ::stop }
-        anchor.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) = Unit
-            override fun onViewDetachedFromWindow(v: View) { stop() }
-        })
+        anchor.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewDetachedFromWindow(v: View) { stop() }
+            },
+        )
     }
 
     internal fun bind(host: MainUiHost, staticFallback: () -> Unit) {
@@ -64,7 +66,7 @@ internal class InlineTextScrollController(
         anchor.setOnLongClickListener { read() }
         ViewCompat.replaceAccessibilityAction(
             anchor, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-            host.getString(R.string.ui_scroll_text)
+            host.getString(R.string.ui_scroll_text),
         ) { _, _ -> read() }
     }
 

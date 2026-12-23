@@ -26,7 +26,7 @@ internal class SavedLyricsDragSelectionLayout(
     private val selectedKeys: () -> Set<String>,
     private val select: (Set<String>) -> Unit,
     private val itemKeys: () -> List<String> = { items().filter { it.view.isVisible }.map { it.key } },
-    private val excludeTouch: (Int, Int) -> Boolean = { _, _ -> false }
+    private val excludeTouch: (Int, Int) -> Boolean = { _, _ -> false },
 ) : LinearLayout(context) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val density = resources.displayMetrics.density
@@ -55,7 +55,7 @@ internal class SavedLyricsDragSelectionLayout(
         if (!isAttachedToWindow) return@Runnable
 
         candidates = itemKeys()
-        positions = candidates.withIndex().associate { it.value to it.index }
+        positions = candidates.withIndex().associateBy(keySelector = { it.value }) { it.index }
         anchorIndex = positions[key] ?: return@Runnable
         initialSelection = selectedKeys().toSet()
         awaitingDrag = !isSelecting()
@@ -137,10 +137,10 @@ internal class SavedLyricsDragSelectionLayout(
                 }
                 cancelSelectionGesture()
                 claimed = false
-                return if (consume) true else super.dispatchTouchEvent(event)
+                return consume || super.dispatchTouchEvent(event)
             }
         }
-        return if (claimed) true else super.dispatchTouchEvent(event)
+        return claimed || super.dispatchTouchEvent(event)
     }
 
     fun cancelSelectionGesture() {

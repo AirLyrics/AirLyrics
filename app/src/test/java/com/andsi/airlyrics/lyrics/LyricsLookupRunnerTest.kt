@@ -20,7 +20,7 @@ class LyricsLookupRunnerTest {
     private val runner = LyricsLookupRunner(
         threadNamePrefix = "LyricsLookupRunnerTest",
         callbackDispatcher = { block -> block() },
-        executor = executor
+        executor = executor,
     )
 
     @After
@@ -44,7 +44,7 @@ class LyricsLookupRunnerTest {
                 firstWasCanceled.set(token.isCancellationRequested)
                 Result.success("old")
             },
-            callback = { key, result -> callbacks += "$key:${result.getOrNull()}" }
+            callback = { key, result -> callbacks += "$key:${result.getOrNull()}" },
         )
 
         assertTrue(firstStarted.await(2, TimeUnit.SECONDS))
@@ -58,7 +58,7 @@ class LyricsLookupRunnerTest {
             callback = { key, result ->
                 callbacks += "$key:${result.getOrNull()}"
                 secondCallback.countDown()
-            }
+            },
         )
 
         firstCanReturn.countDown()
@@ -74,7 +74,7 @@ class LyricsLookupRunnerTest {
         val productionRunner = LyricsLookupRunner(
             threadNamePrefix = "unused-by-injected-executor",
             callbackDispatcher = { block -> block() },
-            executor = productionExecutor
+            executor = productionExecutor,
         )
         val blockersCanReturn = CountDownLatch(1)
         val blockerStarted = List(productionExecutor.maximumPoolSize) { CountDownLatch(1) }
@@ -91,7 +91,7 @@ class LyricsLookupRunnerTest {
                         awaitEvenIfInterrupted(blockersCanReturn)
                         Result.success("blocked-$index")
                     },
-                    callback = { key, result -> callbacks += "$key:${result.getOrNull()}" }
+                    callback = { key, result -> callbacks += "$key:${result.getOrNull()}" },
                 )
                 assertTrue(blockerStarted[index].await(2, TimeUnit.SECONDS))
             }
@@ -102,7 +102,7 @@ class LyricsLookupRunnerTest {
                     queuedLookupRan.set(true)
                     Result.success("queued")
                 },
-                callback = { key, result -> callbacks += "$key:${result.getOrNull()}" }
+                callback = { key, result -> callbacks += "$key:${result.getOrNull()}" },
             )
             assertEquals(1, productionExecutor.queue.size)
             val queuedTask = productionExecutor.queue.single()
@@ -118,7 +118,7 @@ class LyricsLookupRunnerTest {
                 callback = { key, result ->
                     callbacks += "$key:${result.getOrNull()}"
                     latestCallback.countDown()
-                }
+                },
             )
 
             assertTrue(queuedFuture.isCancelled)
@@ -144,7 +144,7 @@ class LyricsLookupRunnerTest {
         val productionRunner = LyricsLookupRunner(
             threadNamePrefix = "unused-by-injected-executor",
             callbackDispatcher = { block -> block() },
-            executor = productionExecutor
+            executor = productionExecutor,
         )
         val blockersCanReturn = CountDownLatch(1)
         val blockerStarted = List(productionExecutor.maximumPoolSize) { CountDownLatch(1) }
@@ -162,7 +162,7 @@ class LyricsLookupRunnerTest {
                         awaitEvenIfInterrupted(blockersCanReturn)
                         Result.success("blocked-$index")
                     },
-                    callback = { key, result -> callbacks += "$key:${result.getOrNull()}" }
+                    callback = { key, result -> callbacks += "$key:${result.getOrNull()}" },
                 )
                 assertTrue(blockerStarted[index].await(2, TimeUnit.SECONDS))
             }
@@ -174,7 +174,7 @@ class LyricsLookupRunnerTest {
                     lookup = {
                         Result.success("stale")
                     },
-                    callback = { key, result -> callbacks += "$key:${result.getOrNull()}" }
+                    callback = { key, result -> callbacks += "$key:${result.getOrNull()}" },
                 )
             }
             assertTrue(productionExecutor.awaitSubmissionGated())
@@ -189,7 +189,7 @@ class LyricsLookupRunnerTest {
                     callback = { key, result ->
                         callbacks += "$key:${result.getOrNull()}"
                         latestCallback.countDown()
-                    }
+                    },
                 ).also {
                     latestSubmissionReturned.countDown()
                 }
@@ -197,7 +197,7 @@ class LyricsLookupRunnerTest {
 
             assertTrue(
                 "Latest submission must return while the stale submission is still gated",
-                latestSubmissionReturned.await(2, TimeUnit.SECONDS)
+                latestSubmissionReturned.await(2, TimeUnit.SECONDS),
             )
             productionExecutor.releaseGatedSubmission()
 
@@ -208,17 +208,15 @@ class LyricsLookupRunnerTest {
             val latestWasDelivered = latestCallback.await(2, TimeUnit.SECONDS)
             val handles = blockerHandles + staleHandle + latestHandle
             val allHandlesTerminated = awaitHandlesTerminal(handles)
-            val terminalStates = handles
-                .associate { handle ->
-                    System.identityHashCode(handle) to
-                        "done=${handle.isDone},cancelled=${handle.isCancelled}"
-                }
+            val terminalStates = handles.associateBy(keySelector = { System.identityHashCode(it) }) {
+                "done=${it.isDone},cancelled=${it.isCancelled}"
+            }
 
             assertTrue(
                 "Every runner request must terminate and the latest callback must be delivered; " +
                     "latestDelivered=$latestWasDelivered, states=$terminalStates, callbacks=$callbacks",
                 latestWasDelivered &&
-                    allHandlesTerminated
+                    allHandlesTerminated,
             )
             assertEquals(listOf("latest:latest"), callbacks.toList())
         } finally {
@@ -239,7 +237,7 @@ class LyricsLookupRunnerTest {
         val productionRunner = LyricsLookupRunner(
             threadNamePrefix = "unused-by-injected-executor",
             callbackDispatcher = { block -> block() },
-            executor = productionExecutor
+            executor = productionExecutor,
         )
         val blockersCanReturn = CountDownLatch(1)
         val blockerStarted = List(productionExecutor.maximumPoolSize) { CountDownLatch(1) }
@@ -256,7 +254,7 @@ class LyricsLookupRunnerTest {
                         awaitEvenIfInterrupted(blockersCanReturn)
                         Result.success("blocked-$index")
                     },
-                    callback = { key, _ -> callbacks += key }
+                    callback = { key, _ -> callbacks += key },
                 )
                 assertTrue(blockerStarted[index].await(2, TimeUnit.SECONDS))
             }
@@ -271,7 +269,7 @@ class LyricsLookupRunnerTest {
                 productionRunner.submit(
                     requestKey = "after-shutdown-started",
                     lookup = { Result.success("must-not-run") },
-                    callback = { key, _ -> callbacks += key }
+                    callback = { key, _ -> callbacks += key },
                 ).also {
                     lateSubmissionReturned.countDown()
                 }
@@ -279,7 +277,7 @@ class LyricsLookupRunnerTest {
 
             assertTrue(
                 "submit after closed must return a terminal handle before shutdownNow completes",
-                lateSubmissionReturned.await(2, TimeUnit.SECONDS)
+                lateSubmissionReturned.await(2, TimeUnit.SECONDS),
             )
             productionExecutor.releaseShutdownNow()
             shutdown.get(2, TimeUnit.SECONDS)
@@ -299,7 +297,7 @@ class LyricsLookupRunnerTest {
                 "shutdown must reject late admission and cancel every task returned by shutdownNow; " +
                     "handles=$terminalStates, returned=$returnedTaskStates, callbacks=$callbacks",
                 terminalStates.none { it == "done=false,cancelled=false" } &&
-                    returnedTaskStates.none { it == "done=false,cancelled=false" }
+                    returnedTaskStates.none { it == "done=false,cancelled=false" },
             )
             assertTrue(callbacks.isEmpty())
         } finally {
@@ -313,17 +311,17 @@ class LyricsLookupRunnerTest {
     }
 
     private class GatedProductionExecutor(
-        template: ThreadPoolExecutor
+        template: ThreadPoolExecutor,
     ) : ThreadPoolExecutor(
         template.corePoolSize,
         template.maximumPoolSize,
         template.getKeepAliveTime(TimeUnit.NANOSECONDS),
         TimeUnit.NANOSECONDS,
         LinkedBlockingDeque(
-            template.queue.size + template.queue.remainingCapacity()
+            template.queue.size + template.queue.remainingCapacity(),
         ),
         template.threadFactory,
-        template.rejectedExecutionHandler
+        template.rejectedExecutionHandler,
     ) {
         private val gateArmed = AtomicBoolean(false)
         private val submissionGated = CountDownLatch(1)
@@ -351,17 +349,17 @@ class LyricsLookupRunnerTest {
     }
 
     private class GatedShutdownExecutor(
-        template: ThreadPoolExecutor
+        template: ThreadPoolExecutor,
     ) : ThreadPoolExecutor(
         template.corePoolSize,
         template.maximumPoolSize,
         template.getKeepAliveTime(TimeUnit.NANOSECONDS),
         TimeUnit.NANOSECONDS,
         LinkedBlockingDeque(
-            template.queue.size + template.queue.remainingCapacity()
+            template.queue.size + template.queue.remainingCapacity(),
         ),
         template.threadFactory,
-        template.rejectedExecutionHandler
+        template.rejectedExecutionHandler,
     ) {
         private val shutdownNowEntered = CountDownLatch(1)
         private val shutdownNowReleased = CountDownLatch(1)

@@ -60,7 +60,7 @@ class FloatingLyricsServiceAutoHideTest {
 
         ShadowLooper.idleMainLooper(
             AUTO_HIDE_WHEN_LYRICS_UNAVAILABLE_DELAY_MS - 1L,
-            TimeUnit.MILLISECONDS
+            TimeUnit.MILLISECONDS,
         )
         assertTrue(service.windowController.isVisible)
 
@@ -74,10 +74,10 @@ class FloatingLyricsServiceAutoHideTest {
                 LyricsProviderResult(
                     providerId = "test",
                     providerName = "Test",
-                    lineLrc = "[00:01.00]available lyrics"
-                )
+                    lineLrc = "[00:01.00]available lyrics",
+                ),
             ),
-            media
+            media,
         )
 
         assertEquals(LyricsAvailability.AVAILABLE, service.autoHideState.lyricsAvailability)
@@ -94,11 +94,19 @@ class FloatingLyricsServiceAutoHideTest {
             service.resetLyricsAvailability()
             FloatingLyricsStyleStore.setAutoHideWhenLyricsUnavailable(service, hide)
             service.applyLyricsResult(Result.success(LyricsProviderResult("test", "Test", "[00:01.00]Timed")), media)
-            service.applyLyricsResult(Result.success(LyricsProviderResult("test", "Test", "",
-                untimedLyrics = com.andsi.airlyrics.lyrics.UntimedLyrics("Text that must not be rendered"))), media)
+            service.applyLyricsResult(
+                Result.success(
+                    LyricsProviderResult(
+                        "test", "Test", "",
+                        untimedLyrics = com.andsi.airlyrics.lyrics.UntimedLyrics("Text that must not be rendered"),
+                    ),
+                ), media,
+            )
             assertEquals(LyricsAvailability.UNAVAILABLE, service.autoHideState.lyricsAvailability)
-            assertTrue(requireNotNull(service.lyricsView).text.toString()
-                .contains(service.getString(com.andsi.airlyrics.R.string.ui_untimed_lyrics_unavailable)))
+            assertTrue(
+                requireNotNull(service.lyricsView).text.toString()
+                .contains(service.getString(com.andsi.airlyrics.R.string.ui_untimed_lyrics_unavailable)),
+            )
             assertFalse(requireNotNull(service.lyricsView).text.toString().contains("Text that must not be rendered"))
             assertEquals(hide, service.autoHideState.nextDeadlineUptimeMs != null)
             ShadowLooper.idleMainLooper(AUTO_HIDE_WHEN_LYRICS_UNAVAILABLE_DELAY_MS, TimeUnit.MILLISECONDS)
@@ -121,13 +129,15 @@ class FloatingLyricsServiceAutoHideTest {
         for (content in listOf("", "   ", "text without timing", "[00:01.00]", "[ar:Metadata only]")) {
             service.resetLyricsAvailability()
             service.applyLyricsResult(
-                Result.success(LyricsProviderResult(
-                    providerId = "local",
-                    providerName = "Local lyrics",
-                    lineLrc = content,
-                    manualLocal = true,
-                    selectedManually = true
-                )), media
+                Result.success(
+                    LyricsProviderResult(
+                        providerId = "local",
+                        providerName = "Local lyrics",
+                        lineLrc = content,
+                        manualLocal = true,
+                        selectedManually = true,
+                    ),
+                ), media,
             )
             assertEquals(LyricsAvailability.UNAVAILABLE, service.autoHideState.lyricsAvailability)
             assertTrue(service.autoHideState.nextDeadlineUptimeMs != null)
@@ -148,7 +158,7 @@ class FloatingLyricsServiceAutoHideTest {
         service.applyLyricsResult(Result.success(null), firstMedia)
         ShadowLooper.idleMainLooper(
             AUTO_HIDE_WHEN_LYRICS_UNAVAILABLE_DELAY_MS,
-            TimeUnit.MILLISECONDS
+            TimeUnit.MILLISECONDS,
         )
         assertFalse(service.windowController.isVisible)
 
@@ -159,7 +169,7 @@ class FloatingLyricsServiceAutoHideTest {
         service.applyLyricsResult(Result.success(null), firstMedia)
         ShadowLooper.idleMainLooper(
             AUTO_HIDE_WHEN_LYRICS_UNAVAILABLE_DELAY_MS,
-            TimeUnit.MILLISECONDS
+            TimeUnit.MILLISECONDS,
         )
         assertTrue(service.windowController.isVisible)
 
@@ -169,7 +179,7 @@ class FloatingLyricsServiceAutoHideTest {
         service.applyLyricsResult(Result.success(null), nextMedia)
         ShadowLooper.idleMainLooper(
             AUTO_HIDE_WHEN_LYRICS_UNAVAILABLE_DELAY_MS,
-            TimeUnit.MILLISECONDS
+            TimeUnit.MILLISECONDS,
         )
 
         assertFalse(service.windowController.isVisible)
@@ -191,7 +201,7 @@ class FloatingLyricsServiceAutoHideTest {
 
         ShadowLooper.idleMainLooper(
             AUTO_HIDE_WHEN_LYRICS_UNAVAILABLE_DELAY_MS - AUTO_HIDE_WHEN_PAUSED_DELAY_MS,
-            TimeUnit.MILLISECONDS
+            TimeUnit.MILLISECONDS,
         )
         assertTrue(AutoHideReason.LYRICS_UNAVAILABLE in service.autoHideState.activeReasons)
 
@@ -224,7 +234,7 @@ class FloatingLyricsServiceAutoHideTest {
 
         ShadowLooper.idleMainLooper(
             AUTO_HIDE_WHEN_LYRICS_UNAVAILABLE_DELAY_MS,
-            TimeUnit.MILLISECONDS
+            TimeUnit.MILLISECONDS,
         )
         assertFalse(service.windowController.isVisible)
 
@@ -254,10 +264,10 @@ class FloatingLyricsServiceAutoHideTest {
                 LyricsProviderResult(
                     providerId = "test",
                     providerName = "Test",
-                    lineLrc = "[ar:Metadata only]"
-                )
+                    lineLrc = "[ar:Metadata only]",
+                ),
             ),
-            media
+            media,
         )
 
         assertEquals(LyricsAvailability.UNAVAILABLE, service.autoHideState.lyricsAvailability)
@@ -280,7 +290,7 @@ class FloatingLyricsServiceAutoHideTest {
 
     private fun media(
         title: String = "Song",
-        isPlaying: Boolean
+        isPlaying: Boolean,
     ): CurrentMediaInfo {
         return CurrentMediaInfo(
             sourcePackage = "player.app",
@@ -290,7 +300,7 @@ class FloatingLyricsServiceAutoHideTest {
             durationMs = 180_000L,
             isPlaying = isPlaying,
             positionMs = 1_000L,
-            snapshotSequence = 1L
+            snapshotSequence = 1L,
         )
     }
 

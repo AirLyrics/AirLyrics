@@ -8,7 +8,7 @@ internal interface SettingsUiHost {
         title: String,
         subtitle: String = "",
         titleAction: View? = null,
-        inlineTitleAction: View? = null
+        inlineTitleAction: View? = null,
     ): View
     fun themeToggleButton(): View
     fun settingsCategoryCard(
@@ -16,14 +16,14 @@ internal interface SettingsUiHost {
         subtitle: String,
         status: String,
         iconRes: Int,
-        onClick: () -> Unit
+        onClick: () -> Unit,
     ): View
 
     fun localLyricsRow(
         item: LocalLyricsUiItem,
         onLyricsChanged: ((LocalLyricsUiChange) -> Unit)? = null,
         badgeText: CharSequence? = null,
-        onClickIntercept: (() -> Boolean)? = null
+        onClickIntercept: (() -> Boolean)? = null,
     ): View
 
     fun exportSavedLyrics(items: List<LocalLyricsUiItem>)

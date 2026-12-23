@@ -63,11 +63,11 @@ import kotlinx.coroutines.launch
 
 internal class MainGraph(
     internal val activity: MainActivity,
-    internal val viewModel: MainViewModel
+    internal val viewModel: MainViewModel,
 ) {
     private data class ForegroundChanges(
         val overlayBecameGranted: Boolean = false,
-        val usageAccessChanged: Boolean = false
+        val usageAccessChanged: Boolean = false,
     )
 
     private data class UiRefreshPlan(
@@ -78,7 +78,7 @@ internal class MainGraph(
         val refreshFloatingControls: Boolean = false,
         val refreshFloatingPreview: Boolean = false,
         val refreshFloatingDisplayScope: Boolean = false,
-        val refreshLyricsContent: Boolean = false
+        val refreshLyricsContent: Boolean = false,
     )
 
     private var pendingQuickFloatingTarget: Boolean? = null
@@ -91,7 +91,7 @@ internal class MainGraph(
     }
     private val toastFeedback: AirFeedback = ToastAirFeedback(
         context = activity,
-        canShow = canShowFeedback
+        canShow = canShowFeedback,
     )
     val feedback: AirFeedback = SnackbarAirFeedback(
         activity = activity,
@@ -102,9 +102,9 @@ internal class MainGraph(
         paletteProvider = {
             AirLyricsTheme.palette(
                 isDark = ThemeSettingsStore.isDark(activity),
-                accent = ThemeSettingsStore.getAccent(activity)
+                accent = ThemeSettingsStore.getAccent(activity),
             )
-        }
+        },
     )
     val crossWindowFeedback: AirFeedback
         get() = toastFeedback
@@ -116,7 +116,7 @@ internal class MainGraph(
         onLyricsDirectorySelected = { uri -> lyricsWorkflow.handleLyricsDirectorySelected(uri) },
         onNotificationPermissionResult = ::handleNotificationPermissionResult,
         onBatchLyricsFilesResult = { viewModel.batchLyricsSession(activity.applicationContext).filesSelected(it) },
-        onBatchLyricsExportResult = { viewModel.batchLyricsSession(activity.applicationContext).exportDestinationSelected(it) }
+        onBatchLyricsExportResult = { viewModel.batchLyricsSession(activity.applicationContext).exportDestinationSelected(it) },
     )
 
     val uiHost: MainActivityUiHost by lazy { MainActivityUiHost(this) }
@@ -127,13 +127,13 @@ internal class MainGraph(
         FloatingController(
             context = activity,
             state = viewModel,
-            serviceStarter = { intent -> startLyricsServiceSafely(intent) }
+            serviceStarter = { intent -> startLyricsServiceSafely(intent) },
         )
     }
     val mediaSourceController: MediaSourceController by lazy {
         MediaSourceController(
             context = activity,
-            floatingSourceNotifier = { floatingController.syncMediaSourceIfDesiredVisible() }
+            floatingSourceNotifier = { floatingController.syncMediaSourceIfDesiredVisible() },
         )
     }
     val uiActions: MainUiActions by lazy { createMainUiActions() }
@@ -151,7 +151,7 @@ internal class MainGraph(
                 }
             },
             onFloatingStateChanged = ::handleFloatingStateChanged,
-            onLyricsChanged = { handleLyricsChanged() }
+            onLyricsChanged = { handleLyricsChanged() },
         )
     }
 
@@ -383,7 +383,7 @@ internal class MainGraph(
     fun requestNotificationPermissionIfNeeded() {
         PermissionHelper.requestNotificationPermissionIfNeeded(
             activity = activity,
-            requestPermission = launchers::requestNotificationPermission
+            requestPermission = launchers::requestNotificationPermission,
         )
     }
 
@@ -393,7 +393,7 @@ internal class MainGraph(
         // The nullable getter and non-null setter make primaryClip read-only in Kotlin.
         @Suppress("UsePropertyAccessSyntax")
         clipboard.setPrimaryClip(
-            ClipData.newPlainText(activity.getString(R.string.ui_lyrics_save_folder), path)
+            ClipData.newPlainText(activity.getString(R.string.ui_lyrics_save_folder), path),
         )
         feedback.showMessage(R.string.ui_lyrics_save_folder_copied)
     }
@@ -407,13 +407,13 @@ internal class MainGraph(
         val usageAccessWasGranted = state.usageStatsGranted
         return ForegroundChanges(
             overlayBecameGranted = viewModel.refreshForegroundState(),
-            usageAccessChanged = usageAccessWasGranted != state.usageStatsGranted
+            usageAccessChanged = usageAccessWasGranted != state.usageStatsGranted,
         )
     }
 
     private fun buildRefreshPlan(
         previous: MainScreenState,
-        latest: MainScreenState
+        latest: MainScreenState,
     ): UiRefreshPlan {
         if (previous.currentPage != latest.currentPage) {
             return UiRefreshPlan(rebuildReason = PageRebuildReason.PAGE_NAVIGATION)
@@ -423,7 +423,7 @@ internal class MainGraph(
                 rebuildReason = PageRebuildReason.SETTINGS_NAVIGATION,
                 settingsNavigation = if (latest.currentPage == Page.SETTINGS) {
                     SettingsNavigation.between(previous.settingsSubPage, latest.settingsSubPage)
-                } else null
+                } else null,
             )
         }
 
@@ -472,7 +472,7 @@ internal class MainGraph(
             return UiRefreshPlan(
                 rebuildReason = rebuildReason,
                 refreshTabs = rebuildReason == PageRebuildReason.MEDIA_CONTENT_CHANGED &&
-                    (overlayPermissionChanged || floatingVisibilityChanged || floatingDesiredVisibilityChanged)
+                    (overlayPermissionChanged || floatingVisibilityChanged || floatingDesiredVisibilityChanged),
             )
         }
 
@@ -490,7 +490,7 @@ internal class MainGraph(
                 latest.currentPage == Page.FLOATING && usageStatsChanged,
             refreshLyricsContent = lyricsPageMounted &&
                 (lyricsChanged || lyricsDirectoryChanged ||
-                    (mediaChanged && latest.settingsSubPage == SettingsSubPage.LYRICS))
+                    (mediaChanged && latest.settingsSubPage == SettingsSubPage.LYRICS)),
         )
     }
 
@@ -504,7 +504,7 @@ internal class MainGraph(
                 lastRenderedState = latest
                 if (previous.pendingLyricsOverwrite != latest.pendingLyricsOverwrite) {
                     latest.pendingLyricsOverwrite?.let(
-                        lyricsWorkflow::showOverwriteConfirmation
+                        lyricsWorkflow::showOverwriteConfirmation,
                     )
                 }
                 val animateQuickStatus = previous.currentPage == Page.FLOATING &&
@@ -565,14 +565,14 @@ internal class MainGraph(
                 }
                 uiHost.showAirInfoDialog(
                     title = activity.getString(R.string.ui_invalid_format),
-                    message = message
+                    message = message,
                 )
             }
             is MainUiEffect.ShowLyricsImportChoices ->
                 lyricsWorkflow.showImportLyricsDialog(
                     target = effect.target,
                     plainImportEnabled = effect.plainImportEnabled,
-                    wordByWordImportEnabled = effect.wordByWordImportEnabled
+                    wordByWordImportEnabled = effect.wordByWordImportEnabled,
                 )
             is MainUiEffect.FloatingFontImported -> {
                 if (uiHost.interactions.panel == com.andsi.airlyrics.ui.state.FloatingPanelId.FONT) {
@@ -583,7 +583,7 @@ internal class MainGraph(
                 }
                 floatingController.notifyStyleChanged()
                 feedback.showMessage(
-                    activity.getString(R.string.ui_font_import_success, effect.displayName)
+                    activity.getString(R.string.ui_font_import_success, effect.displayName),
                 )
             }
         }
@@ -601,7 +601,7 @@ internal class MainGraph(
                 animateContent = pageNavigation,
                 animateTabs = pageNavigation,
                 reason = plan.rebuildReason,
-                settingsNavigation = plan.settingsNavigation
+                settingsNavigation = plan.settingsNavigation,
             )
             return
         }
@@ -648,26 +648,29 @@ internal class MainGraph(
     }
 
     private fun registerBackNavigationCallback() {
-        activity.onBackPressedDispatcher.addCallback(activity, object : OnBackPressedCallback(true) {
-            override fun handleOnBackStarted(backEvent: BackEventCompat) {
-                mainViewRenderer.beginSettingsBack()
-            }
+        activity.onBackPressedDispatcher.addCallback(
+            activity,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                    mainViewRenderer.beginSettingsBack()
+                }
 
-            override fun handleOnBackProgressed(backEvent: BackEventCompat) {
-                mainViewRenderer.progressSettingsBack(backEvent.progress)
-            }
+                override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                    mainViewRenderer.progressSettingsBack(backEvent.progress)
+                }
 
-            override fun handleOnBackCancelled() {
-                mainViewRenderer.cancelSettingsBack()
-            }
+                override fun handleOnBackCancelled() {
+                    mainViewRenderer.cancelSettingsBack()
+                }
 
-            override fun handleOnBackPressed() {
-                if (handleBackNavigation()) return
-                isEnabled = false
-                activity.onBackPressedDispatcher.onBackPressed()
-                isEnabled = true
-            }
-        })
+                override fun handleOnBackPressed() {
+                    if (handleBackNavigation()) return
+                    isEnabled = false
+                    activity.onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            },
+        )
     }
 
 }

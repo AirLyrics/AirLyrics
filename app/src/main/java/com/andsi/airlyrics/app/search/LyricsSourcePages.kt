@@ -168,13 +168,15 @@ internal class LyricsSourcePages(
             val selected = session.activeSource
             val previousKeys = sources
             sources = keys
-            DiffUtil.calculateDiff(object : DiffUtil.Callback() {
-                override fun getOldListSize() = previousKeys.size
-                override fun getNewListSize() = keys.size
-                override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
-                    previousKeys[oldItemPosition] == keys[newItemPosition]
-                override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int) = false
-            }).dispatchUpdatesTo(pages)
+            DiffUtil.calculateDiff(
+                object : DiffUtil.Callback() {
+                    override fun getOldListSize() = previousKeys.size
+                    override fun getNewListSize() = keys.size
+                    override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                        previousKeys[oldItemPosition] == keys[newItemPosition]
+                    override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int) = false
+                },
+            ).dispatchUpdatesTo(pages)
             updateTabs(previousKeys, selected)
         } else {
             sources.forEachIndexed { index, source ->
@@ -429,7 +431,7 @@ internal class LyricsSourcePages(
 
     private fun settleTabSelection() {
         val tab = tabs.getTabAt(pager.currentItem) ?: return
-        tabs.selectTab(tab, false)
+        tabs.selectTab(tab, updateIndicator = false)
         tabs.setScrollPosition(tab.position, 0f, true)
     }
 
@@ -453,15 +455,19 @@ internal class LyricsSourcePages(
         gravity=Gravity.CENTER_VERTICAL
         minimumHeight=dp(48)
         setPadding(dp(4),0,dp(4),0)
-        addView(TextView(context).apply {
-            text=label(source)
-            textSize=14f
-            isDuplicateParentStateEnabled = true
-            setTextColor(ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
-                intArrayOf(palette.textStrong, palette.textMuted)
-            ))
-        })
+        addView(
+            TextView(context).apply {
+                text=label(source)
+                textSize=14f
+                isDuplicateParentStateEnabled = true
+                setTextColor(
+                    ColorStateList(
+                        arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+                        intArrayOf(palette.textStrong, palette.textMuted),
+                    ),
+                )
+            },
+        )
     }
 
     private enum class SourceVisual { RESULTS, LOADING, EMPTY, ERROR, IDLE }
@@ -475,12 +481,16 @@ internal class LyricsSourcePages(
             setPadding(0, dp(12), 0, dp(24))
             layoutManager = LinearLayoutManager(context)
             itemAnimator = null
-            addItemDecoration(androidx.recyclerview.widget.DividerItemDecoration(context, VERTICAL).apply {
-                setDrawable(GradientDrawable().apply {
-                    setColor(palette.surfaceLight)
-                    setSize(1, dp(1))
-                })
-            })
+            addItemDecoration(
+                androidx.recyclerview.widget.DividerItemDecoration(context, VERTICAL).apply {
+                    setDrawable(
+                        GradientDrawable().apply {
+                            setColor(palette.surfaceLight)
+                            setSize(1, dp(1))
+                        },
+                    )
+                },
+            )
         }
         private val rows = Rows()
         private val reorder = ResultRowAnimator(dp(8).toFloat())
@@ -550,23 +560,26 @@ internal class LyricsSourcePages(
             body.removeAllViews()
             body.setPadding(dp(4),dp(12),dp(4),dp(16))
             fun row(message:CharSequence,action:(()->Unit)?=null) {
-                body.addView(object:androidx.appcompat.widget.AppCompatTextView(context) {
-                    override fun getAccessibilityClassName():CharSequence =
-                        if(isClickable) android.widget.Button::class.java.name else super.getAccessibilityClassName()
-                }.apply {
-                    text=message
-                    textSize=14f
-                    setTextColor(if(action==null) palette.textMuted else palette.accent)
-                    setPadding(dp(4),dp(12),dp(4),dp(12))
-                    minimumHeight=dp(48)
-                    if(action!=null) {
-                        isFocusable=true
-                        val selectable=android.util.TypedValue()
-                        context.theme.resolveAttribute(android.R.attr.selectableItemBackground,selectable,true)
-                        setBackgroundResource(selectable.resourceId)
-                        setOnClickListener { if(!blocksInteraction) action() }
-                    }
-                },LayoutParams(-1,-2))
+                body.addView(
+                    object:androidx.appcompat.widget.AppCompatTextView(context) {
+                        override fun getAccessibilityClassName():CharSequence =
+                            if(isClickable) android.widget.Button::class.java.name else super.getAccessibilityClassName()
+                    }.apply {
+                        text=message
+                        textSize=14f
+                        setTextColor(if(action==null) palette.textMuted else palette.accent)
+                        setPadding(dp(4),dp(12),dp(4),dp(12))
+                        minimumHeight=dp(48)
+                        if(action!=null) {
+                            isFocusable=true
+                            val selectable=android.util.TypedValue()
+                            context.theme.resolveAttribute(android.R.attr.selectableItemBackground,selectable,true)
+                            setBackgroundResource(selectable.resourceId)
+                            setOnClickListener { if(!blocksInteraction) action() }
+                        }
+                    },
+                    LayoutParams(-1,-2),
+                )
             }
             val detail=result.wordDetail
             if(result.candidates.isEmpty()) {
@@ -577,24 +590,35 @@ internal class LyricsSourcePages(
                 }
             }
             if(detail!=null) {
-                if(detail.error!=null) row(context.getString(R.string.search_source_retry,
-                    context.localizedLyricsProviderName(detail.recording.source.key),
-                    context.getString(R.string.search_retry))) { session.openWordRecording(detail.recording,true) }
+                if(detail.error!=null) row(
+                    context.getString(
+                        R.string.search_source_retry,
+                        context.localizedLyricsProviderName(detail.recording.source.key),
+                        context.getString(R.string.search_retry),
+                    ),
+                ) { session.openWordRecording(detail.recording, refresh = true) }
             } else {
                 if(result.error!=null) row(context.getString(R.string.search_failed)) { session.retryWordFailures() }
                 ManualWordSource.entries.forEach { provider ->
                     val state=result.wordResults[provider] ?: return@forEach
-                    if(state.error!=null && !state.loading) row(context.getString(R.string.search_source_retry,
-                        context.localizedLyricsProviderName(provider.key),context.getString(R.string.search_retry))) {
+                    if(state.error!=null && !state.loading) row(
+                        context.getString(
+                            R.string.search_source_retry,
+                            context.localizedLyricsProviderName(provider.key),context.getString(R.string.search_retry),
+                        ),
+                    ) {
                         session.retryWordFailure(provider)
                     }
                 }
                 val loading=result.loading || appendLoading
                 if(loading && result.candidates.isNotEmpty()) {
-                    body.addView(LyricsLoadingView(context,palette).apply {
-                        gravity=Gravity.START or Gravity.CENTER_VERTICAL
-                        setPadding(dp(4),dp(12),dp(4),dp(12))
-                    },LayoutParams(-1,-2))
+                    body.addView(
+                        LyricsLoadingView(context,palette).apply {
+                            gravity=Gravity.START or Gravity.CENTER_VERTICAL
+                            setPadding(dp(4),dp(12),dp(4),dp(12))
+                        },
+                        LayoutParams(-1,-2),
+                    )
                 }
                 if(!loading && result.wordResults.values.any { it.hasMore }) row(context.getString(R.string.search_more_songs)) {
                     ManualWordSource.entries.forEach(session::moreWordRecordings)
@@ -607,12 +631,15 @@ internal class LyricsSourcePages(
         private val tools = LinearLayout(context).apply {
             orientation = VERTICAL
             addView(idSearch, LayoutParams(-1, -2))
-            addView(LinearLayout(context).apply {
-                orientation=HORIZONTAL
-                gravity=Gravity.CENTER_VERTICAL
-                addView(wordSearch,LayoutParams(0,-2,1f))
-                addView(byTitle,LayoutParams(-2,-2))
-            },LayoutParams(-1,-2))
+            addView(
+                LinearLayout(context).apply {
+                    orientation=HORIZONTAL
+                    gravity=Gravity.CENTER_VERTICAL
+                    addView(wordSearch,LayoutParams(0,-2,1f))
+                    addView(byTitle,LayoutParams(-2,-2))
+                },
+                LayoutParams(-1,-2),
+            )
             addView(recordingHeading,LayoutParams(-1,-2))
             visibility = GONE
         }
@@ -645,11 +672,14 @@ internal class LyricsSourcePages(
             minimumHeight = dp(80)
             isVerticalScrollBarEnabled = false
             overScrollMode = OVER_SCROLL_NEVER
-            addView(FrameLayout(context).apply {
-                minimumHeight = dp(80)
-                addView(loading, FrameLayout.LayoutParams(-1, dp(80)))
-                addView(message, FrameLayout.LayoutParams(-1, -2))
-            }, FrameLayout.LayoutParams(-1, -2))
+            addView(
+                FrameLayout(context).apply {
+                    minimumHeight = dp(80)
+                    addView(loading, FrameLayout.LayoutParams(-1, dp(80)))
+                    addView(message, FrameLayout.LayoutParams(-1, -2))
+                },
+                FrameLayout.LayoutParams(-1, -2),
+            )
             visibility = GONE
         }
         var source: LyricsSearchSource? = null
@@ -667,23 +697,33 @@ internal class LyricsSourcePages(
                 addView(list, FrameLayout.LayoutParams(-1, -1))
                 addView(status, FrameLayout.LayoutParams(-1, -1))
             }
-            list.adapter=ConcatAdapter(ConcatAdapter.Config.Builder()
-                .setStableIdMode(ConcatAdapter.Config.StableIdMode.ISOLATED_STABLE_IDS).build(),rows,footer)
-            frame.addView(LinearLayout(context).apply {
-                orientation = VERTICAL
-                // Swipes starting on the source buttons must also reach the collapsing search bar.
-                addView(NestedScrollView(context).apply {
-                    overScrollMode = OVER_SCROLL_NEVER
-                    isVerticalScrollBarEnabled = false
-                    addView(tools, FrameLayout.LayoutParams(-1, -2))
-                }, LayoutParams(-1, -2))
-                addView(content, LayoutParams(-1, 0, 1f))
-            }, FrameLayout.LayoutParams(-1, -1))
-            list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                    if (dy != 0) save()
-                }
-            })
+            list.adapter=ConcatAdapter(
+                ConcatAdapter.Config.Builder()
+                .setStableIdMode(ConcatAdapter.Config.StableIdMode.ISOLATED_STABLE_IDS).build(),rows,footer,
+            )
+            frame.addView(
+                LinearLayout(context).apply {
+                    orientation = VERTICAL
+                    // Swipes starting on the source buttons must also reach the collapsing search bar.
+                    addView(
+                        NestedScrollView(context).apply {
+                            overScrollMode = OVER_SCROLL_NEVER
+                            isVerticalScrollBarEnabled = false
+                            addView(tools, FrameLayout.LayoutParams(-1, -2))
+                        },
+                        LayoutParams(-1, -2),
+                    )
+                    addView(content, LayoutParams(-1, 0, 1f))
+                },
+                FrameLayout.LayoutParams(-1, -1),
+            )
+            list.addOnScrollListener(
+                object : RecyclerView.OnScrollListener() {
+                    override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                        if (dy != 0) save()
+                    }
+                },
+            )
         }
 
         fun save() {
@@ -1035,11 +1075,13 @@ internal class LyricsSourcePages(
                 next -> notifyItemChanged(0)
             }
         }
-        override fun onCreateViewHolder(parent:ViewGroup,viewType:Int)=FooterView(LinearLayout(context).apply {
-            orientation=VERTICAL
-            layoutParams=RecyclerView.LayoutParams(-1,-2)
-            accessibilityLiveRegion=ACCESSIBILITY_LIVE_REGION_POLITE
-        })
+        override fun onCreateViewHolder(parent:ViewGroup,viewType:Int)=FooterView(
+            LinearLayout(context).apply {
+                orientation=VERTICAL
+                layoutParams=RecyclerView.LayoutParams(-1,-2)
+                accessibilityLiveRegion=ACCESSIBILITY_LIVE_REGION_POLITE
+            },
+        )
         override fun onBindViewHolder(holder:FooterView,position:Int)=bindBody(holder.body)
     }
 
@@ -1088,12 +1130,14 @@ internal class LyricsSourcePages(
     private inner class Rows : RecyclerView.Adapter<Row>() {
         private val differ = AsyncListDiffer(
             AdapterListUpdateCallback(this),
-            AsyncDifferConfig.Builder(object : DiffUtil.ItemCallback<LyricsCandidate>() {
-                override fun areItemsTheSame(oldItem: LyricsCandidate, newItem: LyricsCandidate) =
-                    oldItem.source == newItem.source && oldItem.id == newItem.id
-                override fun areContentsTheSame(oldItem: LyricsCandidate, newItem: LyricsCandidate) =
-                    oldItem == newItem
-            }).apply { diffExecutor?.let(::setBackgroundThreadExecutor) }.build()
+            AsyncDifferConfig.Builder(
+                object : DiffUtil.ItemCallback<LyricsCandidate>() {
+                    override fun areItemsTheSame(oldItem: LyricsCandidate, newItem: LyricsCandidate) =
+                        oldItem.source == newItem.source && oldItem.id == newItem.id
+                    override fun areContentsTheSame(oldItem: LyricsCandidate, newItem: LyricsCandidate) =
+                        oldItem == newItem
+                },
+            ).apply { diffExecutor?.let(::setBackgroundThreadExecutor) }.build(),
         )
         private var committedSource:LyricsSearchSource?=null
         private var committedList:List<LyricsCandidate>?=null
@@ -1124,7 +1168,7 @@ internal class LyricsSourcePages(
         fun candidateAt(position: Int): LyricsCandidate? = differ.currentList.getOrNull(position)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Row(
-            SearchCandidateRow(context, palette.background).apply { layoutParams = RecyclerView.LayoutParams(-1, -2) }
+            SearchCandidateRow(context, palette.background).apply { layoutParams = RecyclerView.LayoutParams(-1, -2) },
         )
 
         override fun onBindViewHolder(holder: Row, position: Int) {
@@ -1141,19 +1185,27 @@ internal class LyricsSourcePages(
             val option=candidate.wordOption
             val optionState=option?.let { results[candidate.source]?.wordDetail?.options?.get(it.key) }
             val version=candidate.wordVersion
-            if(version!=null) holder.heading.text=context.getString(R.string.search_version,provider,
-                context.getString(if(version.isWordTimed) R.string.search_version_word else R.string.search_version_line))
+            if(version!=null) holder.heading.text=context.getString(
+                R.string.search_version,provider,
+                context.getString(if(version.isWordTimed) R.string.search_version_word else R.string.search_version_line),
+            )
             else if(option!=null) holder.heading.text=if(option.song.title!=parent?.recording?.song?.title)
-                option.song.title else context.getString(R.string.search_version,provider,
-                    context.getString(R.string.search_lyric_number,position+1))
+                option.song.title else context.getString(
+                    R.string.search_version,provider,
+                    context.getString(R.string.search_lyric_number,position+1),
+                )
             val metadata=when {
                 candidate.recording!=null -> listOf(provider,candidate.song.artist,candidate.song.album)
-                option!=null -> listOf(option.creator,option.rating.takeIf(String::isNotBlank)?.let {
+                option!=null -> listOf(
+                    option.creator,option.rating.takeIf(String::isNotBlank)?.let {
                     context.getString(R.string.search_lyric_rating,it) }.orEmpty(),
-                    option.song.artist.takeIf { it!=parent?.recording?.song?.artist }.orEmpty())
+                    option.song.artist.takeIf { it!=parent?.recording?.song?.artist }.orEmpty(),
+                )
                 version!=null && parent!=null -> emptyList()
-                else -> listOf(candidate.song.artist,candidate.song.album,
-                    candidate.id.takeIf { candidate.spotifyIdMatch }.orEmpty())
+                else -> listOf(
+                    candidate.song.artist,candidate.song.album,
+                    candidate.id.takeIf { candidate.spotifyIdMatch }.orEmpty(),
+                )
             }.filter(String::isNotBlank).joinToString(" · ")
             val status=when {
                 optionState?.loading==true -> context.getString(R.string.search_lyrics_loading)

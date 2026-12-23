@@ -6,7 +6,7 @@ data class LrcLine(
     val timeMs: Long,
     val text: String,
     val translation: String? = null,
-    val isMetadata: Boolean = false
+    val isMetadata: Boolean = false,
 ) {
     fun hasTranslation(): Boolean = !translation.isNullOrBlank()
 }
@@ -48,13 +48,13 @@ object LrcParser {
      */
     fun normalizeForStorage(lineLrc: String): String {
         return formatLinesForStorage(
-            parsePlainLines(lineLrc, mergeSameTimestampTranslations = true)
+            parsePlainLines(lineLrc, mergeSameTimestampTranslations = true),
         )
     }
 
     data class StorageValidationResult(
         val isValid: Boolean,
-        val invalidLineNumbers: List<Int> = emptyList()
+        val invalidLineNumbers: List<Int> = emptyList(),
     )
 
     enum class TimeTagValidation { VALID, INVALID_FORMAT, SECONDS_OUT_OF_RANGE }
@@ -80,7 +80,7 @@ object LrcParser {
 
         val hasLyricLine = parsePlainLines(
             lineLrc,
-            mergeSameTimestampTranslations = true
+            mergeSameTimestampTranslations = true,
         ).any { line ->
             !line.isMetadata && (line.text.isNotBlank() || line.hasTranslation())
         }
@@ -123,7 +123,7 @@ private val lyricsCreditLineRegex = Regex(
         "\u4F5C\u8BCD\u4EBA|\u4F5C\u8A5E\u5BB6|\u4F5C\u66F2\u4EBA|\u5236\u4F5C\u4EBA|" +
         "\u76D1\u5236|\u76E3\u88FD|\uC791\uC0AC|\uC791\uACE1|\uD3B8\uACE1|\uBC88\uC5ED|" +
         "(?i:lyrics?|lyricist|composer|composition|arranger|translation|translator|producer)" +
-        ")\\s*[:\uFF1A]"
+        ")\\s*[:\uFF1A]",
 )
 private const val TRANSLATION_MATCH_TOLERANCE_MS = 500L
 private const val UNMATCHED_TRANSLATION_ATTACH_TOLERANCE_MS = 2_000L
@@ -131,7 +131,7 @@ private const val METADATA_DISPLAY_TIME_MS = 0L
 
 private fun parsePlainLines(
     lineLrc: String,
-    mergeSameTimestampTranslations: Boolean = false
+    mergeSameTimestampTranslations: Boolean = false,
 ): List<LrcLine> {
     val timedLines = mutableListOf<LrcLine>()
     val metadataLines = mutableListOf<String>()
@@ -169,7 +169,7 @@ private fun List<LrcLine>.asTranslatedOnlyLines(): List<LrcLine> {
 
 private class TranslationMatcher(
     private val originalLines: List<LrcLine>,
-    private val translationLines: List<LrcLine>
+    private val translationLines: List<LrcLine>,
 ) {
     fun merge(): List<LrcLine> {
         val matchedTranslations = Array(originalLines.size) {
@@ -194,7 +194,7 @@ private class TranslationMatcher(
                     translationIndex = translationIndex,
                     matchedTranslations = matchedTranslations,
                     usedOriginalIndexes = usedOriginalIndexes,
-                    usedTranslationIndexes = usedTranslationIndexes
+                    usedTranslationIndexes = usedTranslationIndexes,
                 )
             }
         } else {
@@ -204,7 +204,7 @@ private class TranslationMatcher(
                     translationIndex = candidate.translationIndex,
                     matchedTranslations = matchedTranslations,
                     usedOriginalIndexes = usedOriginalIndexes,
-                    usedTranslationIndexes = usedTranslationIndexes
+                    usedTranslationIndexes = usedTranslationIndexes,
                 )
             }
         }
@@ -214,7 +214,7 @@ private class TranslationMatcher(
             translationIndexes = translationIndexes,
             matchedTranslations = matchedTranslations,
             usedOriginalIndexes = usedOriginalIndexes,
-            usedTranslationIndexes = usedTranslationIndexes
+            usedTranslationIndexes = usedTranslationIndexes,
         )
 
         return originalLines.mapIndexed { index, original ->
@@ -232,7 +232,7 @@ private class TranslationMatcher(
         translationIndex: Int,
         matchedTranslations: Array<MutableList<MatchedTranslation>>,
         usedOriginalIndexes: BooleanArray,
-        usedTranslationIndexes: BooleanArray
+        usedTranslationIndexes: BooleanArray,
     ) {
         val originalText = originalLines[originalIndex].text.trim()
         val translation = translationLines[translationIndex]
@@ -241,7 +241,7 @@ private class TranslationMatcher(
         if (translation.isNotBlank()) {
             matchedTranslations[originalIndex] += MatchedTranslation(
                 translationIndex = translationIndex,
-                text = translation
+                text = translation,
             )
         }
         usedOriginalIndexes[originalIndex] = true
@@ -253,7 +253,7 @@ private class TranslationMatcher(
         translationIndexes: List<Int>,
         matchedTranslations: Array<MutableList<MatchedTranslation>>,
         usedOriginalIndexes: BooleanArray,
-        usedTranslationIndexes: BooleanArray
+        usedTranslationIndexes: BooleanArray,
     ) {
         if (originalIndexes.isEmpty()) return
 
@@ -264,7 +264,7 @@ private class TranslationMatcher(
             val originalIndex = originalIndexes.minWithOrNull(
                 compareBy<Int> { index ->
                     abs(originalLines[index].timeMs - translationLine.timeMs)
-                }.thenBy { index -> if (usedOriginalIndexes[index]) 1 else 0 }
+                }.thenBy { index -> if (usedOriginalIndexes[index]) 1 else 0 },
             ) ?: return@forEach
             val distanceMs = abs(originalLines[originalIndex].timeMs - translationLine.timeMs)
             if (distanceMs > UNMATCHED_TRANSLATION_ATTACH_TOLERANCE_MS) return@forEach
@@ -275,7 +275,7 @@ private class TranslationMatcher(
             if (translation.isNotBlank()) {
                 matchedTranslations[originalIndex] += MatchedTranslation(
                     translationIndex = translationIndex,
-                    text = translation
+                    text = translation,
                 )
             }
             usedOriginalIndexes[originalIndex] = true
@@ -285,7 +285,7 @@ private class TranslationMatcher(
 
     private fun buildMonotonicMatches(
         originalIndexes: List<Int>,
-        translationIndexes: List<Int>
+        translationIndexes: List<Int>,
     ): List<TranslationMatch> {
         if (originalIndexes.isEmpty() || translationIndexes.isEmpty()) return emptyList()
 
@@ -312,7 +312,7 @@ private class TranslationMatcher(
                         candidateMatches = skipTranslationMatches,
                         candidateDistance = skipTranslationDistance,
                         currentMatches = bestMatches,
-                        currentDistance = bestDistance
+                        currentDistance = bestDistance,
                     )
                 ) {
                     bestMatches = skipTranslationMatches
@@ -323,7 +323,7 @@ private class TranslationMatcher(
                 val originalIndex = originalIndexes[originalPosition - 1]
                 val translationIndex = translationIndexes[translationPosition - 1]
                 val distanceMs = abs(
-                    originalLines[originalIndex].timeMs - translationLines[translationIndex].timeMs
+                    originalLines[originalIndex].timeMs - translationLines[translationIndex].timeMs,
                 )
                 if (distanceMs <= TRANSLATION_MATCH_TOLERANCE_MS) {
                     val matchedCount = previousMatchCounts[translationPosition - 1] + 1
@@ -334,7 +334,7 @@ private class TranslationMatcher(
                             candidateMatches = matchedCount,
                             candidateDistance = matchedDistance,
                             currentMatches = bestMatches,
-                            currentDistance = bestDistance
+                            currentDistance = bestDistance,
                         ) || (matchedCount == bestMatches && matchedDistance == bestDistance)
                     ) {
                         bestMatches = matchedCount
@@ -367,7 +367,7 @@ private class TranslationMatcher(
                     val translationIndex = translationIndexes[translationPosition - 1]
                     matches += TranslationMatch(
                         originalIndex = originalIndex,
-                        translationIndex = translationIndex
+                        translationIndex = translationIndex,
                     )
                     originalPosition--
                     translationPosition--
@@ -384,19 +384,19 @@ private class TranslationMatcher(
 
 private data class TranslationMatch(
     val originalIndex: Int,
-    val translationIndex: Int
+    val translationIndex: Int,
 )
 
 private data class MatchedTranslation(
     val translationIndex: Int,
-    val text: String
+    val text: String,
 )
 
 private fun isBetterAlignment(
     candidateMatches: Int,
     candidateDistance: Long,
     currentMatches: Int,
-    currentDistance: Long
+    currentDistance: Long,
 ): Boolean {
     return candidateMatches > currentMatches ||
         (candidateMatches == currentMatches && candidateDistance < currentDistance)
@@ -446,7 +446,7 @@ private fun buildMetadataDisplayLine(metadataLines: List<String>): LrcLine? {
     return LrcLine(
         timeMs = METADATA_DISPLAY_TIME_MS,
         text = metadataLines.joinToString("\n"),
-        isMetadata = true
+        isMetadata = true,
     )
 }
 
@@ -552,7 +552,7 @@ private fun mergeLyricTimestampGroup(lines: List<LrcLine>): LrcLine {
         text = originalText,
         translation = translationParts
             .takeIf { it.isNotEmpty() }
-            ?.joinToString("\n")
+            ?.joinToString("\n"),
     )
 }
 
@@ -605,7 +605,7 @@ internal fun parseLrcTimedText(rawLine: String): List<LrcTimedText> {
 private fun readRawTextUntilNextTag(
     line: String,
     currentTag: MatchResult,
-    nextTag: MatchResult?
+    nextTag: MatchResult?,
 ): String {
     val segmentStart = currentTag.range.last + 1
     val segmentEnd = nextTag?.range?.first ?: line.length

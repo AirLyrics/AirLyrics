@@ -352,7 +352,7 @@ internal fun MainUiHost.showMediaRule(controller: MediaController, anchor: View,
                 addView(fallback)
                 addView(result)
             }
-        }
+        },
     )
     modes.setOnCheckedChangeListener { _, id ->
         val manual = id == custom.id

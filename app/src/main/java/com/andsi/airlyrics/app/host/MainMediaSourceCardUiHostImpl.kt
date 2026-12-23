@@ -73,51 +73,61 @@ internal fun MainUiHost.mediaSourceCardImpl(controller: MediaController, selecte
             packageManager.defaultActivityIcon
         }
 
-        addView(LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-
-            addView(LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                val textInset = dp(AirUiTokens.Space.CardV)
-                setPadding(0, textInset, 0, textInset)
-                selectionView = label(activity, getString(if (selected) R.string.ui_connected else R.string.ui_available), if (selected) colorAccentText else colorTextMuted).apply {
-                    tag = "media_source_status:${controller.packageName}"
-                }
-                addView(selectionView)
-                addView(expandableText(bigText(activity, appName)))
-                songView = MediaRollingTextSlot(activity,
-                    normalText(activity, "${shownSong.first} - ${shownSong.second}"))
-                addView(songView)
-                stateView = smallHint(activity, state)
-                addView(stateView)
-            })
-            addView(LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.TOP or Gravity.END
+        addView(
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                ).apply {
-                    marginStart = dp(AirUiTokens.Space.Xxl)
-                }
-                addView(tune)
-                addView(ImageView(activity).apply {
-                    setImageDrawable(appIcon)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
-                        marginEnd = dp(AirUiTokens.Space.CardH)
-                        bottomMargin = dp(AirUiTokens.Space.CardV)
-                    }
-                })
-            })
-        })
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+
+                addView(
+                    LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        val textInset = dp(AirUiTokens.Space.CardV)
+                        setPadding(0, textInset, 0, textInset)
+                        selectionView = label(activity, getString(if (selected) R.string.ui_connected else R.string.ui_available), if (selected) colorAccentText else colorTextMuted).apply {
+                            tag = "media_source_status:${controller.packageName}"
+                        }
+                        addView(selectionView)
+                        addView(expandableText(bigText(activity, appName)))
+                        songView = MediaRollingTextSlot(
+                            activity,
+                            normalText(activity, "${shownSong.first} - ${shownSong.second}"),
+                        )
+                        addView(songView)
+                        stateView = smallHint(activity, state)
+                        addView(stateView)
+                    },
+                )
+                addView(
+                    LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.TOP or Gravity.END
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        ).apply {
+                            marginStart = dp(AirUiTokens.Space.Xxl)
+                        }
+                        addView(tune)
+                        addView(
+                            ImageView(activity).apply {
+                                setImageDrawable(appIcon)
+                                scaleType = ImageView.ScaleType.FIT_CENTER
+                                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                                    marginEnd = dp(AirUiTokens.Space.CardH)
+                                    bottomMargin = dp(AirUiTokens.Space.CardV)
+                                }
+                            },
+                        )
+                    },
+                )
+            },
+        )
         enableSoftPressFeedback(AirUiTokens.Motion.FloatingCardPressScale)
         setOnClickListener {
             uiActions.selectMediaSource(controller.packageName, this)
@@ -134,9 +144,11 @@ internal fun MainUiHost.mediaSourceCardImpl(controller: MediaController, selecte
             require(controller.packageName == packageName)
             currentController = controller
             val nextSong = songInfo(controller)
-            songView.show("${nextSong.first} - ${nextSong.second}", delayMs = 30L,
+            songView.show(
+                "${nextSong.first} - ${nextSong.second}", delayMs = 30L,
                 stablePrefix = if (shownSong.first == nextSong.first) "${nextSong.first} - " else null,
-                stableSuffix = if (shownSong.second == nextSong.second) " - ${nextSong.second}" else null)
+                stableSuffix = if (shownSong.second == nextSong.second) " - ${nextSong.second}" else null,
+            )
             shownSong = nextSong
             stateMotion.show(getPlaybackStateText(controller.playbackState?.state))
             if (shownSelected != selected) {

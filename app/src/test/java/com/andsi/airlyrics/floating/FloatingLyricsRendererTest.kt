@@ -55,18 +55,22 @@ class FloatingLyricsRendererTest {
         val renderer = renderer(textView = view, wordByWordEnabled = true)
         renderer.parseAndShow(
             lineLrc = "[00:01.00]爱说",
-            wordByWordLines = listOf(WordByWordLine(1_000L, 12_000L, "愛說", listOf(
-                WordByWordSegment("愛", 8_000L, 9_000L),
-                WordByWordSegment("說", 10_000L, 11_000L)
-            ))), emptyText = "empty"
+            wordByWordLines = listOf(
+                WordByWordLine(
+                    1_000L, 12_000L, "愛說", listOf(
+                        WordByWordSegment("愛", 8_000L, 9_000L),
+                        WordByWordSegment("說", 10_000L, 11_000L),
+                    ),
+                ),
+            ), emptyText = "empty",
         )
         for (position in listOf(3_000L, 7_999L, 8_000L, 12_001L)) {
-            playbackClock.update(position, false)
+            playbackClock.update(position, isPlaying = false)
             renderer.tick()
             assertEquals("爱说", view.text.toString())
             assertTrue("position=$position", view.text.highlightSpans().isEmpty())
         }
-        playbackClock.update(8_500L, false)
+        playbackClock.update(8_500L, isPlaying = false)
         renderer.tick()
         val span = view.text.highlightSpans().single()
         assertEquals(0, (view.text as Spanned).getSpanStart(span))
@@ -77,7 +81,7 @@ class FloatingLyricsRendererTest {
     fun scriptMapping_usesWholePhrasesAndValidUnicodeBoundaries() {
         ChineseText.installTableForTest(
             mapOf('著' to '着', '愛' to '爱'),
-            phrases = mapOf("著作" to "著作", "愛愛" to "爱爱", "甲乙" to "丙")
+            phrases = mapOf("著作" to "著作", "愛愛" to "爱爱", "甲乙" to "丙"),
         )
         val cases = listOf(
             Triple("著作爱", listOf("著", "作", "愛"), true),
@@ -85,18 +89,22 @@ class FloatingLyricsRendererTest {
             Triple("丙爱", listOf("甲", "乙", "愛"), false),
             Triple("爱说", listOf("愛"), false),
             Triple("爱😀", listOf("愛", "\uD83D", "\uDE00"), false),
-            Triple("爱爱", listOf("愛", "愛"), true)
+            Triple("爱爱", listOf("愛", "愛"), true),
         )
         for ((display, tokens, reliable) in cases) {
             val view = TextView(context)
             val renderer = renderer(textView = view, wordByWordEnabled = true)
-            playbackClock.update(1_500L, false)
+            playbackClock.update(1_500L, isPlaying = false)
             renderer.parseAndShow(
                 lineLrc = "[00:01.00]$display",
-                wordByWordLines = listOf(WordByWordLine(1_000L, 5_000L,
-                    tokens.joinToString(""), tokens.mapIndexed { index, token ->
-                        WordByWordSegment(token, 1_000L + index * 1_000L, 2_000L + index * 1_000L)
-                    })), emptyText = "empty"
+                wordByWordLines = listOf(
+                    WordByWordLine(
+                        1_000L, 5_000L,
+                        tokens.joinToString(""), tokens.mapIndexed { index, token ->
+                            WordByWordSegment(token, 1_000L + (index * 1_000L), 2_000L + (index * 1_000L))
+                        },
+                    ),
+                ), emptyText = "empty",
             )
             assertEquals(display, view.text.toString())
             assertEquals(display, reliable, view.text.highlightSpans().isNotEmpty())
@@ -112,15 +120,19 @@ class FloatingLyricsRendererTest {
                 textViewProvider = { view },
                 playbackClock = playbackClock,
                 wordByWordLyricsEnabledProvider = { true },
-                wordByWordAnimationModeProvider = { WordByWordAnimationMode.SPICY }
+                wordByWordAnimationModeProvider = { WordByWordAnimationMode.SPICY },
             )
-            playbackClock.update(8_500L, false)
-            renderer.parseAndShow("[00:01.00]爱说", wordByWordLines = listOf(
-                WordByWordLine(1_000L, 12_000L, "愛說", listOf(
-                    WordByWordSegment("愛", 8_000L, 9_000L),
-                    WordByWordSegment("說", 10_000L, 11_000L)
-                ))
-            ), emptyText = "")
+            playbackClock.update(8_500L, isPlaying = false)
+            renderer.parseAndShow(
+                "[00:01.00]爱说", wordByWordLines = listOf(
+                    WordByWordLine(
+                        1_000L, 12_000L, "愛說", listOf(
+                            WordByWordSegment("愛", 8_000L, 9_000L),
+                            WordByWordSegment("說", 10_000L, 11_000L),
+                        ),
+                    ),
+                ), emptyText = "",
+            )
             val text = view.text as Spanned
             val spans = text.getSpans(0, text.length, SpicyLyricsSpan::class.java)
             assertEquals("爱说", text.toString())
@@ -140,15 +152,20 @@ class FloatingLyricsRendererTest {
             playbackClock = playbackClock,
             contentModeProvider = { contentMode },
             wordByWordLyricsEnabledProvider = { true },
-            wordByWordAnimationModeProvider = { WordByWordAnimationMode.SPICY }
+            wordByWordAnimationModeProvider = { WordByWordAnimationMode.SPICY },
         )
-        playbackClock.update(1_500L, false)
-        renderer.parseAndShow("[00:01.00]Hello", translatedLrc = "[00:01.00]你好",
-            wordByWordLines = listOf(WordByWordLine(1_000L, 5_000L, "Hello",
-                listOf(WordByWordSegment("Hello", 1_000L, 1_800L)),
-                translatedText = "你好",
-                translatedSegments = listOf(WordByWordSegment("你好", 3_000L, 3_800L))
-            )), emptyText = "")
+        playbackClock.update(1_500L, isPlaying = false)
+        renderer.parseAndShow(
+            "[00:01.00]Hello", translatedLrc = "[00:01.00]你好",
+            wordByWordLines = listOf(
+                WordByWordLine(
+                    1_000L, 5_000L, "Hello",
+                    listOf(WordByWordSegment("Hello", 1_000L, 1_800L)),
+                    translatedText = "你好",
+                    translatedSegments = listOf(WordByWordSegment("你好", 3_000L, 3_800L)),
+                ),
+            ), emptyText = "",
+        )
 
         fun timings(expected: String): List<Pair<Long, Long>> {
             val text = view.text as Spanned
@@ -171,18 +188,20 @@ class FloatingLyricsRendererTest {
             textViewProvider = { view },
             playbackClock = playbackClock,
             wordByWordLyricsEnabledProvider = { true },
-            wordByWordAnimationModeProvider = { WordByWordAnimationMode.SPICY }
+            wordByWordAnimationModeProvider = { WordByWordAnimationMode.SPICY },
         )
-        val line = WordByWordLine(1_000L, 5_000L, "Hello",
+        val line = WordByWordLine(
+            1_000L, 5_000L, "Hello",
             listOf(WordByWordSegment("Hello", 1_000L, 1_800L)),
             translatedText = "Hello",
-            translatedSegments = listOf(WordByWordSegment("Hello", 3_000L, 3_800L)))
-        playbackClock.update(1_500L, false)
+            translatedSegments = listOf(WordByWordSegment("Hello", 3_000L, 3_800L)),
+        )
+        playbackClock.update(1_500L, isPlaying = false)
         renderer.parseAndShow("[00:01.00]Hello", wordByWordLines = listOf(line), emptyText = "")
         // Exercise the render cache directly: the LRC parser deduplicates identical translations.
         val render = FloatingLyricsRenderer::class.java.getDeclaredMethod(
             "wordByWordLineSpan", WordByWordLine::class.java, String::class.java,
-            Long::class.javaPrimitiveType, List::class.java
+            Long::class.javaPrimitiveType, List::class.java,
         ).apply { isAccessible = true }
         fun timing(segments: List<WordByWordSegment>): SpicyTiming {
             val text = render.invoke(renderer, line, "Hello", 1_500L, segments) as Spanned
@@ -212,12 +231,12 @@ class FloatingLyricsRendererTest {
         val renderer = renderer(
             textView = textView,
             contentMode = LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
-            lineMode = LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT
+            lineMode = LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT,
         )
         renderer.parseAndShow(
             lineLrc = "[00:01.00]first\n[00:02.00]second\n[00:03.00]third",
             translatedLrc = "[00:01.00]第一句\n[00:02.00]第二句\n[00:03.00]第三句",
-            emptyText = "empty"
+            emptyText = "empty",
         )
 
         playbackClock.update(positionMs = 2_100L, isPlaying = false)
@@ -241,7 +260,7 @@ class FloatingLyricsRendererTest {
                 [00:10.000]
                 [00:14.999]Next
             """.trimIndent(),
-            emptyText = "empty"
+            emptyText = "empty",
         )
 
         assertFalse(view.text.contains("•••"))
@@ -291,11 +310,11 @@ class FloatingLyricsRendererTest {
             controller.get().setContentView(view)
             controller.visible()
             val renderer = renderer(textView = view) { LyricsInterludeSettings(enabled = true) }
-            playbackClock.update(0L, true)
+            playbackClock.update(0L, isPlaying = true)
             renderer.parseAndShow("[00:09.00]First lyric", emptyText = "empty")
 
             fun frameAt(positionMs: Long): List<DrawnDot> {
-                playbackClock.update(positionMs, true)
+                playbackClock.update(positionMs, isPlaying = true)
                 renderer.tick()
                 return view.drawnDots()
             }
@@ -312,14 +331,18 @@ class FloatingLyricsRendererTest {
                 val framesBeforeMiddle = requestedFrames
                 val middle = frameAt(stepMs + 1_500L)
                 val middleDot = middle[index]
-                assertTrue("The dot should keep rising and brightening through its turn. Early $early, middle $middleDot",
-                    (middleDot.y < early.y) && (middleDot.alpha > early.alpha))
-                assertTrue("The dot should already be rising while it is still dim",
-                    (early.y < start[index].y) && (early.alpha > start[index].alpha))
+                assertTrue(
+                    "The dot should keep rising and brightening through its turn. Early $early, middle $middleDot",
+                    (middleDot.y < early.y) && (middleDot.alpha > early.alpha),
+                )
+                assertTrue(
+                    "The dot should already be rising while it is still dim",
+                    (early.y < start[index].y) && (early.alpha > start[index].alpha),
+                )
                 assertEquals(
                     "Other dots should stay at their current height and brightness",
                     start.filterIndexed { dot, _ -> dot != index },
-                    middle.filterIndexed { dot, _ -> dot != index }
+                    middle.filterIndexed { dot, _ -> dot != index },
                 )
                 assertTrue("The active dot should request more frames at its midpoint", requestedFrames > framesBeforeMiddle)
 
@@ -329,14 +352,16 @@ class FloatingLyricsRendererTest {
                 assertEquals("Pausing should stop requesting animation frames", framesBeforePause, requestedFrames)
 
                 val late = frameAt(stepMs + 2_250L)[index]
-                assertTrue("The dot should continue its gradual lift and fill",
-                    (late.y < middleDot.y) && (late.alpha > middleDot.alpha))
+                assertTrue(
+                    "The dot should continue its gradual lift and fill",
+                    (late.y < middleDot.y) && (late.alpha > middleDot.alpha),
+                )
                 val landing = frameAt(stepMs + 2_999L)[index]
                 assertEquals("The dot should settle at the end of its turn", baseline[index], landing.y, 0.01f)
                 assertTrue("The dot should end fully lit", landing.alpha > late.alpha)
             }
 
-            playbackClock.update(9_000L, true)
+            playbackClock.update(9_000L, isPlaying = true)
             renderer.tick()
             assertEquals("First lyric", view.text.toString())
         }
@@ -353,17 +378,21 @@ class FloatingLyricsRendererTest {
             renderer.parseAndShow("[00:09.00]First lyric", emptyText = "empty")
             val opening = view.drawnDots()
             assertEquals(3, opening.size)
-            assertTrue("Dot diameter should be at least a third of the text size",
-                opening.all { 2f * it.radius >= view.textSize / 3f })
+            assertTrue(
+                "Dot diameter should be at least a third of the text size",
+                opening.all { (2f * it.radius) >= (view.textSize / 3f) },
+            )
             for (index in 1 until opening.size) {
                 val left = opening[index - 1]
                 val right = opening[index]
                 assertTrue("Adjacent dots should stay separate", left.x + left.radius < right.x - right.radius)
             }
-            assertTrue("The last dot should fit in the measured span",
-                opening.last().x + opening.last().radius <= view.layout.getLineRight(0))
+            assertTrue(
+                "The last dot should fit in the measured span",
+                opening.last().x + opening.last().radius <= view.layout.getLineRight(0),
+            )
 
-            playbackClock.update(3_250L, false)
+            playbackClock.update(3_250L, isPlaying = false)
             renderer.tick()
             val later = view.drawnDots()
             assertEquals(opening.map { it.y }, later.map { it.y })
@@ -380,7 +409,7 @@ class FloatingLyricsRendererTest {
         val renderer = renderer(
             textView = textView,
             contentMode = LyricsContentDisplayMode.TRANSLATION_ONLY,
-            wordByWordEnabled = true
+            wordByWordEnabled = true,
         )
         playbackClock.update(positionMs = 1_500L, isPlaying = false)
 
@@ -388,7 +417,7 @@ class FloatingLyricsRendererTest {
             lineLrc = "[00:01.00]Hello",
             translatedLrc = "[00:01.00]你好",
             wordByWordLines = listOf(timedLine("Hello")),
-            emptyText = "empty"
+            emptyText = "empty",
         )
 
         assertTrue(renderer.isWordByWordActive())
@@ -418,7 +447,7 @@ class FloatingLyricsRendererTest {
             textView = textView,
             contentMode = LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
             wordByWordEnabled = true,
-            highlightColor = Color.MAGENTA
+            highlightColor = Color.MAGENTA,
         )
         playbackClock.update(positionMs = 1_500L, isPlaying = false)
 
@@ -426,7 +455,7 @@ class FloatingLyricsRendererTest {
             lineLrc = "[00:01.00]Hello",
             translatedLrc = "[00:01.00]你好",
             wordByWordLines = listOf(timedLine("Hello")),
-            emptyText = "empty"
+            emptyText = "empty",
         )
 
         assertEquals("Hello\n你好", textView.text.toString())
@@ -446,7 +475,7 @@ class FloatingLyricsRendererTest {
             textView = textView,
             contentMode = LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
             wordByWordEnabled = true,
-            highlightColor = Color.MAGENTA
+            highlightColor = Color.MAGENTA,
         )
         playbackClock.update(positionMs = 1_500L, isPlaying = false)
 
@@ -460,14 +489,14 @@ class FloatingLyricsRendererTest {
             translatedSegments = translated.mapIndexed { index, character ->
                 val start = 1_000L + 1_000L * index / translated.length
                 WordByWordSegment(character.toString(), start, start + 333L)
-            }
+            },
         )
 
         renderer.parseAndShow(
             lineLrc = "[00:01.00]蘇三說",
             translatedLrc = "[00:01.00]苏三说",
             wordByWordLines = listOf(line),
-            emptyText = "empty"
+            emptyText = "empty",
         )
 
         assertEquals("苏三说", textView.text.toString())
@@ -486,7 +515,7 @@ class FloatingLyricsRendererTest {
             contentMode = LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
             wordByWordEnabled = true,
             highlightColor = Color.MAGENTA,
-            scriptPreference = LyricsScriptPreference.NONE
+            scriptPreference = LyricsScriptPreference.NONE,
         )
         playbackClock.update(positionMs = 1_500L, isPlaying = false)
 
@@ -500,14 +529,14 @@ class FloatingLyricsRendererTest {
             translatedSegments = translated.mapIndexed { index, character ->
                 val start = 1_000L + 1_000L * index / translated.length
                 WordByWordSegment(character.toString(), start, start + 333L)
-            }
+            },
         )
 
         renderer.parseAndShow(
             lineLrc = "[00:01.00]蘇三說",
             translatedLrc = "[00:01.00]苏三说",
             wordByWordLines = listOf(line),
-            emptyText = "empty"
+            emptyText = "empty",
         )
 
         assertEquals("蘇三說\n苏三说", textView.text.toString())
@@ -524,7 +553,7 @@ class FloatingLyricsRendererTest {
             textView = textView,
             contentMode = LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
             wordByWordEnabled = true,
-            highlightColor = Color.MAGENTA
+            highlightColor = Color.MAGENTA,
         )
         playbackClock.update(positionMs = 1_500L, isPlaying = false)
 
@@ -535,15 +564,15 @@ class FloatingLyricsRendererTest {
             segments = listOf(
                 WordByWordSegment("蘇", 1_000L, 1_333L),
                 WordByWordSegment("三", 1_333L, 1_666L),
-                WordByWordSegment("說", 1_666L, 2_000L)
-            )
+                WordByWordSegment("說", 1_666L, 2_000L),
+            ),
         )
 
         renderer.parseAndShow(
             lineLrc = "[00:01.00]蘇三說",
             translatedLrc = null,
             wordByWordLines = listOf(line),
-            emptyText = "empty"
+            emptyText = "empty",
         )
 
         assertEquals("蘇三說", textView.text.toString())
@@ -558,7 +587,7 @@ class FloatingLyricsRendererTest {
         renderer.parseAndShow(
             lineLrc = "[00:01.00]Hello",
             wordByWordLines = listOf(timedLine("Unrelated words")),
-            emptyText = "empty"
+            emptyText = "empty",
         )
 
         assertEquals("Hello", textView.text.toString())
@@ -574,7 +603,7 @@ class FloatingLyricsRendererTest {
         renderer.parseAndShow(
             lineLrc = "not a timed lyric",
             wordByWordLines = listOf(timedLine("Standalone")),
-            emptyText = "empty"
+            emptyText = "empty",
         )
 
         assertEquals("Standalone", textView.text.toString())
@@ -588,7 +617,7 @@ class FloatingLyricsRendererTest {
 
         assertEquals(
             ParsedLyricsAvailability.EMPTY,
-            renderer.parseAndShow("[ar:Artist]", emptyText = "empty")
+            renderer.parseAndShow("[ar:Artist]", emptyText = "empty"),
         )
         renderer.tick()
         assertEquals("empty", view.text.toString())
@@ -599,16 +628,16 @@ class FloatingLyricsRendererTest {
             renderer.parseAndShow(
                 lineLrc = "",
                 translatedLrc = "[00:01.00]translation",
-                emptyText = "empty"
-            )
+                emptyText = "empty",
+            ),
         )
         assertEquals(
             ParsedLyricsAvailability.AVAILABLE,
             renderer.parseAndShow(
                 lineLrc = "not timed",
                 wordByWordLines = listOf(timedLine("Standalone")),
-                emptyText = "empty"
-            )
+                emptyText = "empty",
+            ),
         )
     }
 
@@ -680,12 +709,12 @@ class FloatingLyricsRendererTest {
         val textView = RecordingAnimationView(context)
         val renderer = renderer(
             textView = textView,
-            switchAnimationMode = LyricsSwitchAnimationMode.FADE
+            switchAnimationMode = LyricsSwitchAnimationMode.FADE,
         )
         playbackClock.update(positionMs = 1_100L, isPlaying = false)
         renderer.parseAndShow(
             lineLrc = "[00:01.00]first\n[00:02.00]second",
-            emptyText = "empty"
+            emptyText = "empty",
         )
 
         playbackClock.update(positionMs = 2_100L, isPlaying = false)
@@ -704,8 +733,10 @@ class FloatingLyricsRendererTest {
     @Test fun displaysLinkedAttributionAndClearsExpiredPayload() {
         val view = TextView(context)
         val renderer = renderer(textView = view)
-        val access = LyricsAccess(0, Long.MAX_VALUE, "key",
-            LyricsAttribution("Spicy Lyrics", listOf(LyricsCredit("Maker", "https://example.com/maker"))))
+        val access = LyricsAccess(
+            0, Long.MAX_VALUE, "key",
+            LyricsAttribution("Spicy Lyrics", listOf(LyricsCredit("Maker", "https://example.com/maker"))),
+        )
         renderer.setLyricsAccess(access)
         renderer.parseAndShow("[00:01.00]Test", emptyText = "empty")
         assertEquals("Test\nSpicy Lyrics · Maker", view.text.toString())
@@ -744,14 +775,16 @@ class FloatingLyricsRendererTest {
     @Test fun backgroundDoesNotReplaceLeadOrBecomeTranslation() {
         val view = TextView(context)
         val renderer = renderer(textView = view, wordByWordEnabled = true)
-        playbackClock.update(1500, false)
-        renderer.parseAndShow("[00:01.00]Lead", wordByWordLines = listOf(
-            WordByWordLine(1000, 3000, "Lead", listOf(WordByWordSegment("Lead", 1000, 3000))),
-            WordByWordLine(1200, 2000, "Background", listOf(WordByWordSegment("Background", 1200, 2000)), true)
-        ), emptyText = "empty")
+        playbackClock.update(1500, isPlaying = false)
+        renderer.parseAndShow(
+            "[00:01.00]Lead", wordByWordLines = listOf(
+                WordByWordLine(1000, 3000, "Lead", listOf(WordByWordSegment("Lead", 1000, 3000))),
+                WordByWordLine(1200, 2000, "Background", listOf(WordByWordSegment("Background", 1200, 2000)), isBackground = true),
+            ), emptyText = "empty",
+        )
         assertTrue(view.text.contains("Lead"))
         assertTrue(view.text.contains("Background"))
-        playbackClock.update(2200, false)
+        playbackClock.update(2200, isPlaying = false)
         renderer.tick()
         assertTrue(view.text.contains("Lead"))
         assertFalse(view.text.contains("Background"))
@@ -762,17 +795,19 @@ class FloatingLyricsRendererTest {
     private fun TextView.drawnDots(): List<DrawnDot> {
         measure(
             View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
         )
         layout(0, 0, measuredWidth, measuredHeight)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val dots = mutableListOf<DrawnDot>()
         try {
-            draw(object : Canvas(bitmap) {
-                override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) {
-                    dots += DrawnDot(cx, cy, radius, paint.alpha)
-                }
-            })
+            draw(
+                object : Canvas(bitmap) {
+                    override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) {
+                        dots += DrawnDot(cx, cy, radius, paint.alpha)
+                    }
+                },
+            )
         } finally {
             bitmap.recycle()
         }
@@ -782,7 +817,7 @@ class FloatingLyricsRendererTest {
     private fun setAnimationScale(scale: Float) {
         ReflectionHelpers.callStaticMethod<Unit>(
             ValueAnimator::class.java, "setDurationScale",
-            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale)
+            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale),
         )
     }
 
@@ -807,7 +842,7 @@ class FloatingLyricsRendererTest {
         wordByWordEnabled: Boolean = false,
         highlightColor: Int = Color.MAGENTA,
         scriptPreference: LyricsScriptPreference = LyricsScriptPreference.SIMPLIFIED,
-        interludeSettings: () -> LyricsInterludeSettings = { LyricsInterludeSettings() }
+        interludeSettings: () -> LyricsInterludeSettings = { LyricsInterludeSettings() },
     ): FloatingLyricsRenderer {
         return FloatingLyricsRenderer(
             textViewProvider = { textView },
@@ -819,7 +854,7 @@ class FloatingLyricsRendererTest {
             wordByWordHighlightColorProvider = { highlightColor },
             scriptPreferenceProvider = { scriptPreference },
             noTranslationTextProvider = { "no translation" },
-            interludeSettingsProvider = interludeSettings
+            interludeSettingsProvider = interludeSettings,
         )
     }
 
@@ -828,7 +863,7 @@ class FloatingLyricsRendererTest {
             startMs = 1_000L,
             endMs = 2_000L,
             text = text,
-            segments = listOf(WordByWordSegment(text, 1_000L, 2_000L))
+            segments = listOf(WordByWordSegment(text, 1_000L, 2_000L)),
         )
     }
 

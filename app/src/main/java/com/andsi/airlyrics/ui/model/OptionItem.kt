@@ -9,7 +9,7 @@ internal data class OptionItem(
     val title: String,
     val selected: Boolean,
     val mirrorContent: Boolean = false,
-    val action: () -> Unit
+    val action: () -> Unit,
 )
 
 internal data class KeyedOptionItem(
@@ -20,7 +20,7 @@ internal data class KeyedOptionItem(
     val createIllustration: ((TextView) -> Drawable)? = null,
     val accessibilityLabel: String? = null,
     val mirrorContent: Boolean = false,
-    val action: () -> Unit
+    val action: () -> Unit,
 )
 
 internal data class FloatingSettingTile(

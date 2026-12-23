@@ -45,8 +45,10 @@ internal fun applyPreviewLyricsHighlight(
         if (mode == WordByWordAnimationMode.CLASSIC) {
             val fill = FloatingPageTokens.PREVIEW_CLASSIC_FILL_MS
             time = fill
-            WordByWordSegment(word, fill * range.first / currentLine.length,
-                fill * (range.last + 1) / currentLine.length)
+            WordByWordSegment(
+                word, fill * range.first / currentLine.length,
+                fill * (range.last + 1) / currentLine.length,
+            )
         } else {
             val duration = if (mode == WordByWordAnimationMode.SPICY && index == words.lastIndex) 1800L else 450L
             WordByWordSegment(word, time, time + duration).also { time += duration }
@@ -68,17 +70,19 @@ private fun previewWordRanges(text: String): List<IntRange> = buildList {
 }
 
 internal fun applyPreviewLyricsLine(
-    text: SpannableStringBuilder, start: Int, end: Int, lineOffset: Int, partIndex: Int, color: Int, animated: Boolean = true
+    text: SpannableStringBuilder, start: Int, end: Int, lineOffset: Int, partIndex: Int, color: Int, animated: Boolean = true,
 ) {
     val startMs = lineOffset * 4_000L
-    text.setSpan(SpicyLineSpan(SpicyLineTiming(lineOffset, partIndex, startMs, startMs + 4_000L), color, animated),
-        start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    text.setSpan(
+        SpicyLineSpan(SpicyLineTiming(lineOffset, partIndex, startMs, startMs + 4_000L), color, animated),
+        start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+    )
 }
 
 internal fun updatePreviewLyricsText(
     view: TextView,
     text: CharSequence,
-    shouldRepeat: () -> Boolean = { true }
+    shouldRepeat: () -> Boolean = { true },
 ): Long {
     view.text = text
     val defaultCycleMs = FloatingPageTokens.PREVIEW_CLASSIC_CYCLE_MS
@@ -106,7 +110,7 @@ internal fun updatePreviewLyricsText(
 internal class FloatingPreviewPlaybackController(
     override val view: FloatingLyricsTextView,
     initialLyrics: CharSequence,
-    private val onPlaybackChanged: () -> Unit
+    private val onPlaybackChanged: () -> Unit,
 ) : FloatingPreviewPlayback {
     private sealed interface Phase {
         data object LyricsOnly : Phase
@@ -125,7 +129,7 @@ internal class FloatingPreviewPlaybackController(
     private val dots = SpannableString(INTERLUDE_DOTS).apply {
         setSpan(
             InterludeDotsSpan(view, PREVIEW_INTERLUDE, ::interludePositionMs) { visible && (phase is Phase.Interlude) },
-            0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
         )
     }
 
@@ -201,7 +205,7 @@ internal class FloatingPreviewPlaybackController(
         val PREVIEW_INTERLUDE = LyricsInterlude(
             previousLine = null,
             nextLine = InterludeLine(0, INTERLUDE_COUNTDOWN_MS),
-            wordOnly = false
+            wordOnly = false,
         )
     }
 }
@@ -211,7 +215,7 @@ internal class FloatingPreviewPlaybackClock(
     val cycleMs: Long,
     private val holdAtMs: Long = Long.MAX_VALUE,
     private val shouldRepeat: () -> Boolean = { true },
-    private val uptime: () -> Long = SystemClock::uptimeMillis
+    private val uptime: () -> Long = SystemClock::uptimeMillis,
 ) {
     private var visible = false
     private var started = 0L
@@ -265,7 +269,7 @@ internal fun createClassicPreviewProgress(lineText: String): (Long) -> FloatingP
         startMs = 0L,
         endMs = fillDurationMs,
         text = lineText,
-        segments = listOf(WordByWordSegment(lineText, 0L, fillDurationMs))
+        segments = listOf(WordByWordSegment(lineText, 0L, fillDurationMs)),
     )
     return { positionMs ->
         val progress = wordByWordHighlightProgress(line, lineText, positionMs)
@@ -274,7 +278,7 @@ internal fun createClassicPreviewProgress(lineText: String): (Long) -> FloatingP
             activeStart = progress.activeStart,
             activeEnd = progress.activeEnd,
             activeFraction = progress.activeFraction,
-            hasActiveCharacter = progress.hasActiveCharacter
+            hasActiveCharacter = progress.hasActiveCharacter,
         )
     }
 }

@@ -101,16 +101,20 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
             ),
         )
         val result = LyricsProviderResult("apple", "Apple Music", lyric, "[00:01.00]译文", words)
-        assertTrue(ManualLyricsSelectionStore.commit(
-            context, song, LyricsSearchMode.Original, result, manual = true, saveLyricsText = true
-        ).saved)
-        assertTrue(seedPlainLyrics(
-            context, "Text song", "Artist", 9_000, "Untimed words",
-            isUntimed = true, untimedTranslation = "Untimed translation"
-        ))
+        assertTrue(
+            ManualLyricsSelectionStore.commit(
+                context, song, LyricsSearchMode.Original, result, manual = true, saveLyricsText = true,
+            ).saved,
+        )
+        assertTrue(
+            seedPlainLyrics(
+                context, "Text song", "Artist", 9_000, "Untimed words",
+                isUntimed = true, untimedTranslation = "Untimed translation",
+            ),
+        )
         val legacy = File(
             controller.lyricsDirectoryPath(),
-            LyricsFileNaming.legacyPlainFileName("Legacy song", "Artist", 8_000)
+            LyricsFileNaming.legacyPlainFileName("Legacy song", "Artist", 8_000),
         ).apply { writeText("[00:01.00]Legacy words") }
         val savedNames = LyricsStorage.listAllLyrics(context).mapTo(mutableSetOf()) { it.name }
         val selection = requireNotNull(ManualLyricsSelectionStore.read(context, song))
@@ -124,9 +128,11 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
             assertEquals(savedNames, LyricsStorage.listAllLyrics(context).mapTo(mutableSetOf()) { it.name })
             assertEquals(selection, ManualLyricsSelectionStore.read(context, song))
             assertEquals(words, LyricsStorage.readWordByWordLyrics(context, song.title, song.artist, song.durationMs))
-            assertEquals("Untimed translation",
+            assertEquals(
+                "Untimed translation",
                 LyricsStorage.listAllLyrics(context).single { it.title == "Text song" }
-                    .let { LyricsStorage.untimedTranslation(context, it) })
+                    .let { LyricsStorage.untimedTranslation(context, it) },
+            )
             assertEquals("[00:01.00]Legacy words", LyricsStorage.readLyricsText(context, "Legacy song", "Artist", 8_000))
         }
         assertEquals(originalFiles, libraryFiles(requireNotNull(legacy.parentFile)))
@@ -328,9 +334,11 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
         val fileName = LyricsFileNaming.managedLyricsTextFileName(song)
         val before = libraryFiles(folder)
         provider.denyDeleteOf = fileName
-        context.grantUriPermission(context.packageName, uri,
+        context.grantUriPermission(
+            context.packageName, uri,
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+        )
 
         Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { activityController ->
             val activity = activityController.get()
@@ -459,9 +467,9 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
     }
 
     private fun libraryFiles(directory: File): Map<String, String> =
-        directory.walkTopDown().filter(File::isFile).associate {
-            it.relativeTo(directory).invariantSeparatorsPath to it.readText()
-        }
+        directory.walkTopDown()
+            .filter(File::isFile)
+            .associateBy(keySelector = { it.relativeTo(directory).invariantSeparatorsPath }) { it.readText() }
 
     private fun tree(name: String): Uri =
         DocumentsContract.buildTreeDocumentUri(AUTHORITY, name).also { uri ->
@@ -487,7 +495,7 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
             projection: Array<out String>?,
             selection: String?,
             selectionArgs: Array<out String>?,
-            sortOrder: String?
+            sortOrder: String?,
         ): Cursor {
             val file = document(uri)
             val files = if (uri.lastPathSegment == "children") {
@@ -552,17 +560,19 @@ class LyricsControllerDirectoryTest : LyricsStorageTestBase() {
             val columns = projection ?: arrayOf(Document.COLUMN_DOCUMENT_ID)
             return MatrixCursor(columns).apply {
                 for (file in files) {
-                    addRow(columns.map { column ->
-                        when (column) {
-                            Document.COLUMN_DOCUMENT_ID -> documentId(file)
-                            Document.COLUMN_DISPLAY_NAME -> file.name
-                            Document.COLUMN_MIME_TYPE -> mimeType(file)
-                            Document.COLUMN_FLAGS -> if (file.isDirectory) Document.FLAG_DIR_SUPPORTS_CREATE else Document.FLAG_SUPPORTS_WRITE
-                            Document.COLUMN_LAST_MODIFIED -> file.lastModified()
-                            Document.COLUMN_SIZE -> file.length()
-                            else -> null
-                        }
-                    })
+                    addRow(
+                        columns.map { column ->
+                            when (column) {
+                                Document.COLUMN_DOCUMENT_ID -> documentId(file)
+                                Document.COLUMN_DISPLAY_NAME -> file.name
+                                Document.COLUMN_MIME_TYPE -> mimeType(file)
+                                Document.COLUMN_FLAGS -> if (file.isDirectory) Document.FLAG_DIR_SUPPORTS_CREATE else Document.FLAG_SUPPORTS_WRITE
+                                Document.COLUMN_LAST_MODIFIED -> file.lastModified()
+                                Document.COLUMN_SIZE -> file.length()
+                                else -> null
+                            }
+                        },
+                    )
                 }
             }
         }

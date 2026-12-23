@@ -73,7 +73,7 @@ class FloatingLyricsServiceDisplayScopeTest {
         FloatingLyricsStyleStore.setAutoHideWhenPaused(service, true)
         service.currentMedia = CurrentMediaInfo.Empty.copy(
             sourcePackage = "player.app",
-            title = "Paused song"
+            title = "Paused song",
         )
         service.reevaluateAutoHide()
         ShadowLooper.idleMainLooper(AUTO_HIDE_WHEN_PAUSED_DELAY_MS, TimeUnit.MILLISECONDS)
@@ -84,8 +84,8 @@ class FloatingLyricsServiceDisplayScopeTest {
         service.applyDisplayScopeSnapshot(
             DisplayScopeVisibilitySnapshot(
                 usageAccessGranted = true,
-                visiblePackages = setOf("player.app")
-            )
+                visiblePackages = setOf("player.app"),
+            ),
         )
         assertTrue(service.windowController.isVisible)
         assertFalse(service.autoHideState.shouldHide)
@@ -93,8 +93,8 @@ class FloatingLyricsServiceDisplayScopeTest {
         service.applyDisplayScopeSnapshot(
             DisplayScopeVisibilitySnapshot(
                 usageAccessGranted = true,
-                visiblePackages = setOf("launcher.app")
-            )
+                visiblePackages = setOf("launcher.app"),
+            ),
         )
         assertFalse(service.windowController.isVisible)
         assertTrue(QuickFloatingStore.isDesiredVisible(service))
@@ -121,12 +121,12 @@ class FloatingLyricsServiceDisplayScopeTest {
 
         assertEquals(
             DisplayScopeBlockReason.CHECKING_SELECTED_APPS,
-            service.displayScopeBlockReason
+            service.displayScopeBlockReason,
         )
         assertNotificationStartsWith(
             service,
             shadowOf(service).lastForegroundNotification,
-            R.string.ui_display_blocked
+            R.string.ui_display_blocked,
         )
 
         service.onStartCommand(FloatingServiceCommand.Restore.toIntent(service), 0, 1)
@@ -135,7 +135,7 @@ class FloatingLyricsServiceDisplayScopeTest {
         assertTrue(service.autoHiddenForDisplayScope)
         assertEquals(
             DisplayScopeBlockReason.CHECKING_SELECTED_APPS,
-            service.displayScopeBlockReason
+            service.displayScopeBlockReason,
         )
         assertLatestNotificationStartsWith(service, R.string.ui_display_blocked)
 
@@ -143,34 +143,34 @@ class FloatingLyricsServiceDisplayScopeTest {
             DisplayScopeVisibilitySnapshot(
                 usageAccessGranted = true,
                 visiblePackages = emptySet(),
-                visibilitySnapshotAvailable = false
-            )
+                visibilitySnapshotAvailable = false,
+            ),
         )
 
         assertEquals(
             DisplayScopeBlockReason.CHECKING_SELECTED_APPS,
-            service.displayScopeBlockReason
+            service.displayScopeBlockReason,
         )
 
         service.applyDisplayScopeSnapshot(
             DisplayScopeVisibilitySnapshot(
                 usageAccessGranted = true,
-                visiblePackages = setOf("launcher.app")
-            )
+                visiblePackages = setOf("launcher.app"),
+            ),
         )
 
         assertFalse(service.windowController.isVisible)
         assertEquals(
             DisplayScopeBlockReason.WAITING_FOR_SELECTED_APP,
-            service.displayScopeBlockReason
+            service.displayScopeBlockReason,
         )
         assertLatestNotificationStartsWith(service, R.string.ui_display_blocked)
 
         service.applyDisplayScopeSnapshot(
             DisplayScopeVisibilitySnapshot(
                 usageAccessGranted = true,
-                visiblePackages = setOf("player.app")
-            )
+                visiblePackages = setOf("player.app"),
+            ),
         )
 
         assertTrue(service.windowController.isVisible)
@@ -197,11 +197,11 @@ class FloatingLyricsServiceDisplayScopeTest {
 
     private fun assertLatestNotificationStartsWith(
         service: FloatingLyricsService,
-        statusRes: Int
+        statusRes: Int,
     ) {
         val manager = application.getSystemService(NotificationManager::class.java)
         val notification = requireNotNull(
-            shadowOf(manager).getNotification(FloatingServiceNotification.NOTIFICATION_ID)
+            shadowOf(manager).getNotification(FloatingServiceNotification.NOTIFICATION_ID),
         )
         assertNotificationStartsWith(service, notification, statusRes)
     }
@@ -209,7 +209,7 @@ class FloatingLyricsServiceDisplayScopeTest {
     private fun assertNotificationStartsWith(
         service: FloatingLyricsService,
         notification: Notification,
-        statusRes: Int
+        statusRes: Int,
     ) {
         val contentText = notification.extras
             .getCharSequence(Notification.EXTRA_TEXT)
@@ -224,7 +224,7 @@ class FloatingLyricsServiceDisplayScopeTest {
             AppOpsManager.OPSTR_GET_USAGE_STATS,
             Process.myUid(),
             application.packageName,
-            if (granted) AppOpsManager.MODE_ALLOWED else AppOpsManager.MODE_IGNORED
+            if (granted) AppOpsManager.MODE_ALLOWED else AppOpsManager.MODE_IGNORED,
         )
     }
 

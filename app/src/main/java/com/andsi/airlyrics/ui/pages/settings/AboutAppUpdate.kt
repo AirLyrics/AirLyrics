@@ -54,7 +54,7 @@ internal fun MainUiHost.aboutVersionEntry(): View {
             stickerVisible = available
             contentDescription = getString(
                 if (available) R.string.ui_app_update_available else R.string.ui_app_version_changelog,
-                version
+                version,
             )
             foreground = RippleDrawable(
                 ColorStateList.valueOf(ColorUtils.setAlphaComponent(colorTextStrong, 32)),
@@ -62,10 +62,10 @@ internal fun MainUiHost.aboutVersionEntry(): View {
                 GradientDrawable().apply {
                     cornerRadius = dp(AirUiTokens.Radius.Pill).toFloat()
                     setColor(Color.WHITE)
-                }
+                },
             )
         }
-        if (updates == null) renderUpdate(false)
+        if (updates == null) renderUpdate(available = false)
         else bindAppUpdateState(this, updates.availableUpdate) { renderUpdate(it != null) }
         enableSoftPressFeedback()
         setOnClickListener {
@@ -81,13 +81,15 @@ internal fun <T> MainUiHost.bindAppUpdateState(view: View, state: StateFlow<T>, 
     fun start() {
         observer = activity.lifecycleScope.launch { state.collect { render(it) } }
     }
-    view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(view: View) = start()
-        override fun onViewDetachedFromWindow(view: View) {
-            observer?.cancel()
-            observer = null
-        }
-    })
+    view.addOnAttachStateChangeListener(
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = start()
+            override fun onViewDetachedFromWindow(view: View) {
+                observer?.cancel()
+                observer = null
+            }
+        },
+    )
     if (view.isAttachedToWindow) start()
 }
 
@@ -154,7 +156,7 @@ private class UpdateStickerDrawable(host: MainUiHost) : Drawable() {
         tapePaint.color = ColorUtils.setAlphaComponent(edgeColor, labelPaint.alpha)
         canvas.drawRoundRect(
             tape.left - rim, tape.top - rim, tape.right + rim, tape.bottom + rim,
-            corner + rim, corner + rim, tapePaint
+            corner + rim, corner + rim, tapePaint,
         )
         tapePaint.color = ColorUtils.setAlphaComponent(color, labelPaint.alpha)
         canvas.drawRoundRect(tape, corner, corner, tapePaint)

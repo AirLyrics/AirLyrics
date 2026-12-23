@@ -29,7 +29,7 @@ internal class AppUpdateModel(
         AppUpdateApk.useVerifiedApk(app.applicationContext, release, progress) {}
     },
     private val installApk: suspend (ComponentActivity, AppUpdateRelease) -> AppUpdateInstallResult =
-        AppUpdateInstaller::install
+        AppUpdateInstaller::install,
 ) : ViewModel() {
     val availableUpdate = checker.availableUpdate
     val checkStatus = checker.checkStatus
@@ -45,13 +45,15 @@ internal class AppUpdateModel(
 
     fun bind(activity: ComponentActivity): AppUpdateUi {
         checker.startAutomaticChecks(activity)
-        activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onResume(owner: LifecycleOwner) {
-                val release = permissionRelease ?: return
-                permissionRelease = null
-                if (activity.packageManager.canRequestPackageInstalls()) install(activity, release)
-            }
-        })
+        activity.lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onResume(owner: LifecycleOwner) {
+                    val release = permissionRelease ?: return
+                    permissionRelease = null
+                    if (activity.packageManager.canRequestPackageInstalls()) install(activity, release)
+                }
+            },
+        )
 
         val model = this
         return object : AppUpdateUi {

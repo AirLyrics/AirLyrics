@@ -50,15 +50,15 @@ class MainActivityLyricsFormatGuideTest {
             activity.graph.lyricsWorkflow.showImportLyricsDialog(
                 target = SONG,
                 plainImportEnabled = true,
-                wordByWordImportEnabled = true
+                wordByWordImportEnabled = true,
             )
             val importDialog = requireNotNull(ShadowDialog.getLatestDialog())
             val guideChoice = requireNotNull(
                 importDialog.findTextView {
                     it.isClickable && it.text.toString().contains(
-                        activity.getString(R.string.ui_lyrics_format_guide)
+                        activity.getString(R.string.ui_lyrics_format_guide),
                     )
-                }
+                },
             )
 
             guideChoice.performClick()
@@ -68,18 +68,18 @@ class MainActivityLyricsFormatGuideTest {
             assertNotSame(importDialog, guideDialog)
             assertFalse(
                 guideDialog.allText().contains(
-                    activity.getString(R.string.ui_lyrics_format_guide)
-                )
+                    activity.getString(R.string.ui_lyrics_format_guide),
+                ),
             )
             val lrcTab = requireNotNull(
                 guideDialog.findTextView {
                     it.text.toString() == activity.getString(R.string.ui_lyrics_format_lrc_tab)
-                }
+                },
             )
             val ttmlTab = requireNotNull(
                 guideDialog.findTextView {
                     it.text.toString() == activity.getString(R.string.ui_lyrics_format_ttml_tab)
-                }
+                },
             )
 
             assertTrue(lrcTab.isSelected)
@@ -105,8 +105,8 @@ class MainActivityLyricsFormatGuideTest {
         val left = Rect().also(lrc::getHitRect)
         val right = Rect().also(ttml::getHitRect)
         val start = pixels(tabs)
-        val middle = (tabs.height / 2) * tabs.width + (tabs.width / 2)
-        val selected = start[left.centerY() * tabs.width + left.left + left.width() / 5]
+        val middle = ((tabs.height / 2) * tabs.width) + (tabs.width / 2)
+        val selected = start[(left.centerY() * tabs.width) + left.left + (left.width() / 5)]
         assertTrue("The resting divider should be visible", selected != start[middle])
         val scroll = body.parent as ScrollView
         scroll.scrollTo(0, body.height)
@@ -138,7 +138,7 @@ class MainActivityLyricsFormatGuideTest {
         assertTrue(body.alpha in 0f..1f)
         frames(16)
         assertTrue(body.text.contains("<p begin=\"00:12.340\""))
-        assertEquals(selected, pixels(tabs)[right.centerY() * tabs.width + right.left + right.width() / 5])
+        assertEquals(selected, pixels(tabs)[(right.centerY() * tabs.width) + right.left + (right.width() / 5)])
     }
 
     @Test
@@ -155,7 +155,7 @@ class MainActivityLyricsFormatGuideTest {
         try {
             setScale(0f)
             val tabs = lrc.parent as View
-            val divider = (tabs.height / 2) * tabs.width + (tabs.width / 2)
+            val divider = ((tabs.height / 2) * tabs.width) + (tabs.width / 2)
             val start = pixels(tabs)
             assertTrue(ttml.performClick())
             frames(4)
@@ -246,7 +246,7 @@ class MainActivityLyricsFormatGuideTest {
             title = "Format guide",
             artist = "AirLyrics",
             album = "",
-            durationMs = 120_000L
+            durationMs = 120_000L,
         )
     }
 }

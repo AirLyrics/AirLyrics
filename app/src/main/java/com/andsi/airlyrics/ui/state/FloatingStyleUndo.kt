@@ -58,8 +58,8 @@ internal fun FloatingLyricsStyle.restoreFields(snapshot: Bundle): FloatingLyrics
     glow = glow.copy(
         enabled = if (snapshot.containsKey("glowEnabled")) snapshot.getBoolean("glowEnabled") else glow.enabled,
         strengthPercent = if (snapshot.containsKey("glowStrengthPercent")) snapshot.getInt("glowStrengthPercent") else glow.strengthPercent,
-        spreadPercent = if (snapshot.containsKey("glowSpreadPercent")) snapshot.getInt("glowSpreadPercent") else glow.spreadPercent
-    ).normalized()
+        spreadPercent = if (snapshot.containsKey("glowSpreadPercent")) snapshot.getInt("glowSpreadPercent") else glow.spreadPercent,
+    ).normalized(),
 )
 
 private fun Bundle.putColorChanges(key: String, previous: Int, next: Int) {

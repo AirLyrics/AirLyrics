@@ -99,8 +99,10 @@ class FloatingPanelMotionTest {
 
     private fun frame() {
         val width = activity.resources.configuration.screenWidthDp
-        page.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY))
+        page.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY),
+        )
         page.layout(0, 0, width, 640)
         page.viewTreeObserver.dispatchOnPreDraw()
     }
@@ -125,12 +127,16 @@ class FloatingPanelMotionTest {
     private fun withoutAnimations(block: () -> Unit) {
         val scale = ReflectionHelpers.callStaticMethod<Float>(ValueAnimator::class.java, "getDurationScale")
         try {
-            ReflectionHelpers.callStaticMethod<Any?>(ValueAnimator::class.java, "setDurationScale",
-                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, 0f))
+            ReflectionHelpers.callStaticMethod<Any?>(
+                ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, 0f),
+            )
             block()
         } finally {
-            ReflectionHelpers.callStaticMethod<Any?>(ValueAnimator::class.java, "setDurationScale",
-                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, scale))
+            ReflectionHelpers.callStaticMethod<Any?>(
+                ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, scale),
+            )
         }
     }
 
@@ -167,13 +173,15 @@ class FloatingPanelMotionTest {
         val early = opaqueBounds(overlay)
         val tileVisible = Rect()
         tile.getLocalVisibleRect(tileVisible)
-        assertFalse("The panel should be opaque near $start. Visible tile is $tileVisible, " +
-            "panel opacity is ${bubble.alpha}, viewport is ${overlay.width} × ${overlay.height}", early.isEmpty)
+        assertFalse(
+            "The panel should be opaque near $start. Visible tile is $tileVisible, " +
+            "panel opacity is ${bubble.alpha}, viewport is ${overlay.width} × ${overlay.height}", early.isEmpty,
+        )
         assertTrue(early.width() >= start.width() - 3)
         assertTrue("The panel should still be expanding", early.width() < bubble.width - 8)
         assertTrue(
             kotlin.math.abs(early.centerY() - start.centerY()) <
-                kotlin.math.abs(early.centerY() - (bubble.top + bubble.height / 2))
+                kotlin.math.abs(early.centerY() - (bubble.top + bubble.height / 2)),
         )
         assertEquals(0f, bubble.alpha, 0f)
 
@@ -389,17 +397,21 @@ class FloatingPanelMotionTest {
         frame()
         val uncovered = visibleInk()
         assertTrue(uncovered.isNotEmpty())
-        assertTrue("The departing panel should uncover part of the hint in flight",
-            opening.any { it.isNotEmpty() && it.size < uncovered.size })
+        assertTrue(
+            "The departing panel should uncover part of the hint in flight",
+            opening.any { it.isNotEmpty() && it.size < uncovered.size },
+        )
         assertTrue("The hint should stay in its final position as it is uncovered", opening.all(uncovered::containsAll))
         pixels(page, "text-color-tip-uncovered")
 
         val back = activity.onBackPressedDispatcher
         back.dispatchOnBackStarted(BackEventCompat(0f, 160f, 0f, BackEventCompat.EDGE_LEFT))
-        val remaining = checkNotNull((1..19).asSequence().map { step ->
-            back.dispatchOnBackProgressed(BackEventCompat(56f, 160f, step / 20f, BackEventCompat.EDGE_LEFT))
-            visibleInk()
-        }.firstOrNull { it.isNotEmpty() && it.size < uncovered.size }) {
+        val remaining = checkNotNull(
+            (1..19).asSequence().map { step ->
+                back.dispatchOnBackProgressed(BackEventCompat(56f, 160f, step / 20f, BackEventCompat.EDGE_LEFT))
+                visibleInk()
+            }.firstOrNull { it.isNotEmpty() && it.size < uncovered.size },
+        ) {
             "The returning panel should partially cover the hint"
         }
         val surface = pixels(requireNotNull(scope.focusOverlay))
@@ -506,8 +518,10 @@ class FloatingPanelMotionTest {
         val title = all(requireNotNull(scope.activeBubble)).filterIsInstance<SettingsPanelHeader>().single().titleView
         val titleBottom = inFlight.indexOfLast { it == title.currentTextColor }
         assertTrue("The moving panel should still show the color swatches", swatchTop >= 0)
-        assertTrue("The moving title should remain above the color swatches",
-            (titleBottom >= 0) && (swatchTop / overlay.width > titleBottom / overlay.width))
+        assertTrue(
+            "The moving title should remain above the color swatches",
+            (titleBottom >= 0) && (swatchTop / overlay.width > titleBottom / overlay.width),
+        )
         back.dispatchOnBackCancelled()
         advanceFrames(30)
         assertEquals(resting, opaqueBounds(overlay))
@@ -598,19 +612,25 @@ class FloatingPanelMotionTest {
         }
         val start = SystemClock.uptimeMillis()
         fun send(action: Int, at: Rect) {
-            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action,
-                at.exactCenterX(), at.exactCenterY(), 0)
+            val event = MotionEvent.obtain(
+                start, SystemClock.uptimeMillis(), action,
+                at.exactCenterX(), at.exactCenterY(), 0,
+            )
             try { page.dispatchTouchEvent(event) } finally { event.recycle() }
         }
         send(MotionEvent.ACTION_DOWN, center(tile))
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(
-            (android.view.ViewConfiguration.getLongPressTimeout() + android.view.ViewConfiguration.getTapTimeout()).toLong() + 16
-        ))
+        shadowOf(Looper.getMainLooper()).idleFor(
+            Duration.ofMillis(
+                (android.view.ViewConfiguration.getLongPressTimeout() + android.view.ViewConfiguration.getTapTimeout()).toLong() + 16,
+            ),
+        )
         val from = center(tile)
         val to = center(target)
         fun point(fraction: Float) = Rect(from).apply {
-            offset(((to.centerX() - from.centerX()) * fraction).toInt(),
-                ((to.centerY() - from.centerY()) * fraction).toInt())
+            offset(
+                ((to.centerX() - from.centerX()) * fraction).toInt(),
+                ((to.centerY() - from.centerY()) * fraction).toInt(),
+            )
         }
         for (i in 1..3) {
             advanceFrames(1)
@@ -662,11 +682,15 @@ class FloatingPanelMotionTest {
             val colors = pixels(bin, snapshot)
             val ink = colors.indices.filter { ColorUtils.calculateContrast(colors[it], accent) > 1.65 }
             assertTrue("The trash symbol must remain legible", ink.isNotEmpty())
-            assertTrue("The trash symbol must not touch the screen edge",
-                ink.none { it % bin.width == bin.width - 1 })
-            assertTrue("Keep the lid inside the backplate", ink.all { i ->
-                i >= bin.width * 2 && Color.alpha(colors[i - bin.width * 2]) > 0
-            })
+            assertTrue(
+                "The trash symbol must not touch the screen edge",
+                ink.none { it % bin.width == bin.width - 1 },
+            )
+            assertTrue(
+                "Keep the lid inside the backplate", ink.all { i ->
+                    i >= bin.width * 2 && Color.alpha(colors[i - bin.width * 2]) > 0
+                },
+            )
         }
         pixels(page, "bin-en-idle")
         checkGlyph("trash-tab-idle")
@@ -814,8 +838,10 @@ class FloatingPanelMotionTest {
             bin.alpha = 0f
             val withoutBin = pixels(page, "bin-hover-hidden")
             bin.alpha = 1f
-            assertTrue("The dragged tile must leave the bin visible",
-                hovering.indices.count { hovering[it] != withoutBin[it] } > bin.width * bin.height / 4)
+            assertTrue(
+                "The dragged tile must leave the bin visible",
+                hovering.indices.count { hovering[it] != withoutBin[it] } > bin.width * bin.height / 4,
+            )
         }
         assertTrue(tile.isShown)
         assertEquals(labels, displayedTileLabels(tile))
@@ -922,7 +948,7 @@ class FloatingPanelMotionTest {
         assertTrue(clean.performClick())
         val initial = host.floatingStyle().copy(
             textSizeSp = 27f, textColor = Color.argb(97, 40, 90, 180),
-            backgroundBlurPercent = 35, rotationDegrees = 12, fontWeight = 700
+            backgroundBlurPercent = 35, rotationDegrees = 12, fontWeight = 700,
         )
         host.applyFloatingStyle(initial)
         val originalKeys = host.floatingPresets().map { it.key }
@@ -1089,8 +1115,10 @@ class FloatingPanelMotionTest {
             assertEquals(1f, option.scaleX)
             assertEquals(1f, option.alpha)
             val tone = if (option.isSelected) AirTonalButtonTone.SELECTED else AirTonalButtonTone.DEFAULT
-            assertEquals(host.airTonalButtonStyle(tone).fillColor,
-                (option.background as GradientDrawable).color!!.defaultColor)
+            assertEquals(
+                host.airTonalButtonStyle(tone).fillColor,
+                (option.background as GradientDrawable).color!!.defaultColor,
+            )
         }
         assertTrue(host.floatingPanelBackHandler!!.invoke())
         settle()
@@ -1200,9 +1228,13 @@ class FloatingPanelMotionTest {
         val defaults = host.floatingStyleDefaults(initial.presetName)
         val defaultRgb = defaults.textColor or Color.BLACK
         for (previous in listOf(pink, custom)) {
-            host.applyFloatingStyle(initial.copy(textColor = if (previous == pink) {
-                Color.argb(alpha, 255, 255, 255)
-            } else Color.argb(alpha, 18, 52, 86)))
+            host.applyFloatingStyle(
+                initial.copy(
+                    textColor = if (previous == pink) {
+                        Color.argb(alpha, 255, 255, 255)
+                    } else Color.argb(alpha, 18, 52, 86),
+                ),
+            )
             scope.panelOpeners.getValue(FloatingPanelId.TEXT_COLOR).invoke()
             settle()
             val form = requireNotNull(scope.activeBubble)
@@ -1284,15 +1316,19 @@ class FloatingPanelMotionTest {
     }
 
     @Test fun rapidResetAndUndoPreserveTheOpenFormAndNestedNavigation() {
-        host.applyFloatingStyle(host.floatingStyle().copy(
-            textColor = Color.argb(173, 12, 34, 56),
-            wordByWordHighlightColor = Color.argb(91, 71, 83, 109),
-            backgroundEnabled = true, backgroundAlpha = 77, backgroundColor = Color.rgb(19, 29, 39),
-            shadowColor = Color.argb(113, 31, 41, 51), shadowRadius = 9f
-        ))
+        host.applyFloatingStyle(
+            host.floatingStyle().copy(
+                textColor = Color.argb(173, 12, 34, 56),
+                wordByWordHighlightColor = Color.argb(91, 71, 83, 109),
+                backgroundEnabled = true, backgroundAlpha = 77, backgroundColor = Color.rgb(19, 29, 39),
+                shadowColor = Color.argb(113, 31, 41, 51), shadowRadius = 9f,
+            ),
+        )
         val initial = host.floatingStyle()
-        for (id in listOf(FloatingPanelId.TEXT_COLOR, FloatingPanelId.HIGHLIGHT_COLOR,
-            FloatingPanelId.BACKGROUND, FloatingPanelId.SHADOW)) {
+        for (id in listOf(
+            FloatingPanelId.TEXT_COLOR, FloatingPanelId.HIGHLIGHT_COLOR,
+            FloatingPanelId.BACKGROUND, FloatingPanelId.SHADOW,
+        )) {
             scope.panelOpeners.getValue(id).invoke()
             settle()
             val bubble = requireNotNull(scope.activeBubble)
@@ -1573,7 +1609,7 @@ class FloatingPanelMotionTest {
         fun styleLabel() = all(panel).filterIsInstance<TextView>()
             .singleOrNull { it.isShown && it.text.toString() == "样式" }
         fun assertSummary(label: Int) = assertTrue(
-            all(tile).filterIsInstance<TextView>().any { it.text.toString() == host.getString(label) }
+            all(tile).filterIsInstance<TextView>().any { it.text.toString() == host.getString(label) },
         )
         fun assertStyle(label: Int) {
             val row = requireNotNull(styleLabel()).parent as View
@@ -1616,7 +1652,7 @@ class FloatingPanelMotionTest {
         val options = popupChoices()
         assertEquals(
             listOf(host.getText(R.string.ui_animation_classic), host.getText(R.string.ui_animation_spicy), "弹出", "Six Seven"),
-            options.map { it.text }
+            options.map { it.text },
         )
         assertEquals(listOf(true, false, false, false), options.map { it.isChecked })
         options.forEach { option ->
@@ -1712,8 +1748,10 @@ class FloatingPanelMotionTest {
 
         scope.panelOpeners.getValue(FloatingPanelId.SUMMARY).invoke()
         settle()
-        assertTrue(all(requireNotNull(scope.activeBubble)).filterIsInstance<TextView>()
-            .any { it.text.toString() == host.getString(R.string.ui_animation_spicy) })
+        assertTrue(
+            all(requireNotNull(scope.activeBubble)).filterIsInstance<TextView>()
+            .any { it.text.toString() == host.getString(R.string.ui_animation_spicy) },
+        )
         scope.panelOpeners.getValue(FloatingPanelId.WORD_BY_WORD).invoke()
         settle()
         val reopenedPanel = requireNotNull(scope.activeBubble)
@@ -1856,8 +1894,10 @@ class FloatingPanelMotionTest {
         assertTrue(next.isSelected)
         assertEquals(1f, next.scaleX)
         assertEquals(1f, next.alpha)
-        assertEquals(host.airTonalButtonStyle(AirTonalButtonTone.SELECTED).fillColor,
-            (next.background as GradientDrawable).color!!.defaultColor)
+        assertEquals(
+            host.airTonalButtonStyle(AirTonalButtonTone.SELECTED).fillColor,
+            (next.background as GradientDrawable).color!!.defaultColor,
+        )
         assertTrue(host.floatingPanelBackHandler!!.invoke())
         assertNull(scope.activeBubble)
     }

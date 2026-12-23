@@ -43,17 +43,19 @@ internal fun scroll(activity: MainUiHost, child: View, animateChildren: Boolean 
     return ScrollView(this).apply {
         applyAirScrollbar(activity)
         isFillViewport = false
-        addView(object : android.widget.FrameLayout(activity) {
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val width = MeasureSpec.getSize(widthMeasureSpec)
-                child.measure(MeasureSpec.makeMeasureSpec(width.coerceAtMost(dp(maxWidthDp)), MeasureSpec.EXACTLY), heightMeasureSpec)
-                setMeasuredDimension(width, child.measuredHeight)
-            }
-            override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-                val x = (width - child.measuredWidth) / 2
-                child.layout(x, 0, x + child.measuredWidth, child.measuredHeight)
-            }
-        }.apply { addView(child) })
+        addView(
+            object : android.widget.FrameLayout(activity) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val width = MeasureSpec.getSize(widthMeasureSpec)
+                    child.measure(MeasureSpec.makeMeasureSpec(width.coerceAtMost(dp(maxWidthDp)), MeasureSpec.EXACTLY), heightMeasureSpec)
+                    setMeasuredDimension(width, child.measuredHeight)
+                }
+                override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+                    val x = (width - child.measuredWidth) / 2
+                    child.layout(x, 0, x + child.measuredWidth, child.measuredHeight)
+                }
+            }.apply { addView(child) },
+        )
         if (animateChildren) {
             post { animateChildrenCascade(activity, child) }
         }
@@ -64,12 +66,14 @@ internal fun sectionTitle(activity: MainUiHost, title: String): View = with(acti
     return LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(0, 0, 0, dp(AirUiTokens.Space.Xl))
-        addView(TextView(activity).apply {
-            text = title
-            textSize = AirUiTokens.TextSize.PageTitle
-            typeface = Typeface.DEFAULT_BOLD
-            bindAppearance(this) { it.setTextColor(colorTextStrong) }
-        })
+        addView(
+            TextView(activity).apply {
+                text = title
+                textSize = AirUiTokens.TextSize.PageTitle
+                typeface = Typeface.DEFAULT_BOLD
+                bindAppearance(this) { it.setTextColor(colorTextStrong) }
+            },
+        )
     }
 }
 
@@ -79,7 +83,7 @@ internal fun card(activity: MainUiHost, content: LinearLayout.() -> Unit): Linea
         setPadding(dp(AirUiTokens.Space.CardH), dp(AirUiTokens.Space.CardV), dp(AirUiTokens.Space.CardH), dp(AirUiTokens.Space.CardV))
         val params = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         params.setMargins(0, 0, 0, dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs))
         layoutParams = params
@@ -109,7 +113,7 @@ internal fun actionButton(activity: MainUiHost, text: String, onClick: () -> Uni
         setPadding(dp(AirUiTokens.Space.ButtonH), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), dp(AirUiTokens.Space.ButtonH), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs))
         val params = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         params.setMargins(0, dp(AirUiTokens.Space.Xxl), 0, 0)
         layoutParams = params
@@ -133,11 +137,11 @@ internal fun dangerActionButton(activity: MainUiHost, text: String, onClick: () 
             dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
             dp(AirUiTokens.Space.Lg),
             dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
-            dp(AirUiTokens.Space.Lg)
+            dp(AirUiTokens.Space.Lg),
         )
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         activity.styleAirTonalButton(
             this,
@@ -146,7 +150,7 @@ internal fun dangerActionButton(activity: MainUiHost, text: String, onClick: () 
                 AirUiTokens.Radius.Pill
             } else {
                 AirUiTokens.Radius.Md
-            }
+            },
         )
         enableSoftPressFeedback(AirUiTokens.Motion.DefaultPressScale)
         setOnClickListener {
@@ -160,20 +164,22 @@ internal fun horizontalButtons(activity: MainUiHost, vararg buttons: Pair<String
     return AdaptiveGridLayout(this, buttons.size.coerceAtLeast(1), dp(AirUiTokens.Space.Lg * 2), dp(AirUiTokens.Space.Xxl)).apply {
         setPadding(0, dp(AirUiTokens.Space.Xxl), 0, 0)
         buttons.forEach { pair ->
-            addView(TextView(activity).apply {
-                text = pair.first
-                gravity = Gravity.CENTER
-                textSize = AirUiTokens.TextSize.Button
-                typeface = Typeface.DEFAULT_BOLD
-                minimumHeight = dp(AirUiTokens.Layout.IconTouchSize)
-                setPadding(dp(AirUiTokens.Space.Xl), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), dp(AirUiTokens.Space.Xl), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs))
-                activity.styleAirTonalButton(this, AirTonalButtonTone.PRIMARY)
-                enableSoftPressFeedback(AirUiTokens.Motion.OptionPressScale)
-                setOnClickListener {
-                    pair.second()
-                    playTinyPulse(this)
-                }
-            })
+            addView(
+                TextView(activity).apply {
+                    text = pair.first
+                    gravity = Gravity.CENTER
+                    textSize = AirUiTokens.TextSize.Button
+                    typeface = Typeface.DEFAULT_BOLD
+                    minimumHeight = dp(AirUiTokens.Layout.IconTouchSize)
+                    setPadding(dp(AirUiTokens.Space.Xl), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), dp(AirUiTokens.Space.Xl), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs))
+                    activity.styleAirTonalButton(this, AirTonalButtonTone.PRIMARY)
+                    enableSoftPressFeedback(AirUiTokens.Motion.OptionPressScale)
+                    setOnClickListener {
+                        pair.second()
+                        playTinyPulse(this)
+                    }
+                },
+            )
         }
     }
 }
@@ -183,7 +189,7 @@ internal fun settingRow(
     name: String,
     value: String,
     trailingView: View? = null,
-    valuePolicy: TextDisplayPolicy = TextDisplayPolicy.Full
+    valuePolicy: TextDisplayPolicy = TextDisplayPolicy.Full,
 ): View = with(activity) settingRow@ {
     val labelView = TextView(activity).apply {
         text = name
@@ -205,7 +211,7 @@ internal fun settingRow(
         trailingView = trailingView,
         horizontalGapPx = dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
         verticalGapPx = dp(AirUiTokens.Space.Lg),
-        trailingGapPx = dp(AirUiTokens.Space.Xl)
+        trailingGapPx = dp(AirUiTokens.Space.Xl),
     ).apply {
         setPadding(0, dp(AirUiTokens.Space.Xl), 0, dp(AirUiTokens.Space.Xl))
     }
@@ -215,7 +221,7 @@ internal fun settingSwitch(
     activity: MainUiHost,
     text: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
 ): SwitchCompat = with(activity) settingSwitch@ {
     return SwitchCompat(this).apply {
         this.text = text
@@ -226,7 +232,7 @@ internal fun settingSwitch(
         setPadding(0, dp(AirUiTokens.Space.Xl), 0, dp(AirUiTokens.Space.Xl))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         setOnCheckedChangeListener { _, isChecked ->
             onCheckedChange(isChecked)
@@ -242,7 +248,7 @@ internal fun statusPill(activity: MainUiHost, text: String, playing: Boolean): T
         setPadding(dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), dp(AirUiTokens.Space.Lg), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), dp(AirUiTokens.Space.Lg))
         val params = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         params.setMargins(0, dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), 0, 0)
         layoutParams = params
@@ -340,8 +346,10 @@ internal fun View.enableSoftPressFeedback(pressedScale: Float = AirUiTokens.Moti
             .alpha(restingAlpha)
             .setStartDelay(0)
             .setDuration(AirUiTokens.Motion.PressUpMs)
-            .setInterpolator(if (view.floatingPanelMotionRoot() != null) floatingPanelEaseOut
-                else OvershootInterpolator(AirUiTokens.Motion.OvershootSoft))
+            .setInterpolator(
+                if (view.floatingPanelMotionRoot() != null) floatingPanelEaseOut
+                else OvershootInterpolator(AirUiTokens.Motion.OvershootSoft),
+            )
             .start()
     }
     setOnTouchListener { v, event ->
@@ -359,8 +367,10 @@ internal fun View.enableSoftPressFeedback(pressedScale: Float = AirUiTokens.Moti
                         .alpha(restingAlpha * AirUiTokens.Motion.PressAlpha)
                         .setStartDelay(0)
                         .setDuration(AirUiTokens.Motion.PressDownMs)
-                        .setInterpolator(if (v.floatingPanelMotionRoot() != null) floatingPanelEaseOut
-                            else DecelerateInterpolator())
+                        .setInterpolator(
+                            if (v.floatingPanelMotionRoot() != null) floatingPanelEaseOut
+                            else DecelerateInterpolator(),
+                        )
                         .start()
                 }
             }

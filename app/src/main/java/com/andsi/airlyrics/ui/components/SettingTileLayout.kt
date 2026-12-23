@@ -60,11 +60,14 @@ internal class SettingTileLayout(host: MainUiHost, item: FloatingSettingTile) : 
         }
         val iconSize = host.dp(AirUiTokens.Layout.FloatingTileIconSize)
         addView(icon, LinearLayout.LayoutParams(iconSize, iconSize).apply { bottomMargin = gap })
-        addView(LinearLayout(host).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(titleView)
-            addView(summaryView)
-        }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(
+            LinearLayout(host).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(titleView)
+                addView(summaryView)
+            },
+            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+        )
     }
     private val hintLabel = TextView(host).apply {
         textSize = AirUiTokens.TextSize.BodySmall

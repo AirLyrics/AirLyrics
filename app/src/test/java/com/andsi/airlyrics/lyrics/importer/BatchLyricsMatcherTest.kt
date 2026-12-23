@@ -9,8 +9,10 @@ class BatchLyricsMatcherTest {
     private val second = target("two", "Song Two", "Artist")
 
     @Test fun metadataAndBothFilenameOrdersMatchOnlySelectedSongs() {
-        val docs = listOf(BatchLyricsMatcher.Document("unrelated.lrc", "  SONG ONE ", "artist"),
-            BatchLyricsMatcher.Document("Artist - Song Two.lrc"), BatchLyricsMatcher.Document("not selected.lrc"))
+        val docs = listOf(
+            BatchLyricsMatcher.Document("unrelated.lrc", "  SONG ONE ", "artist"),
+            BatchLyricsMatcher.Document("Artist - Song Two.lrc"), BatchLyricsMatcher.Document("not selected.lrc"),
+        )
         val matches = BatchLyricsMatcher.match(docs, listOf(first, second))
         assertEquals(listOf("one", "two", null), matches.map { it.target?.key })
         assertEquals(BatchLyricsMatcher.Problem.NO_MATCH, matches.last().problem)
@@ -45,8 +47,10 @@ class BatchLyricsMatcherTest {
     }
 
     @Test fun missingIdentityIsNeverAnImportTarget() {
-        assertEquals(BatchLyricsMatcher.Problem.NO_MATCH,
-            BatchLyricsMatcher.match(listOf(BatchLyricsMatcher.Document("anything.lrc")), listOf(target("legacy", "", ""))).single().problem)
+        assertEquals(
+            BatchLyricsMatcher.Problem.NO_MATCH,
+            BatchLyricsMatcher.match(listOf(BatchLyricsMatcher.Document("anything.lrc")), listOf(target("legacy", "", ""))).single().problem,
+        )
     }
 
     @Test fun filenamesContainingHyphensKeepTheFullTitle() {
@@ -57,8 +61,10 @@ class BatchLyricsMatcherTest {
     @Test fun exportedIdentityMustBeSelectedAndNeverFallsBackToAnotherSong() {
         val doc = BatchLyricsMatcher.Document("Song Two.lrc", targetKey = first.key)
         assertEquals(first, BatchLyricsMatcher.match(listOf(doc), listOf(first, second)).single().target)
-        assertEquals(BatchLyricsMatcher.Problem.NO_MATCH,
-            BatchLyricsMatcher.match(listOf(doc), listOf(second)).single().problem)
+        assertEquals(
+            BatchLyricsMatcher.Problem.NO_MATCH,
+            BatchLyricsMatcher.match(listOf(doc), listOf(second)).single().problem,
+        )
     }
 
     private fun target(key: String, title: String, artist: String, duration: Long = 180_000) =

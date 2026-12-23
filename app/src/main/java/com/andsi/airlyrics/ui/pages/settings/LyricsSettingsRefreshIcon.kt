@@ -26,7 +26,7 @@ internal class LyricsSettingsRefreshIcon(
     private val normalColor: Int,
     private val successColor: Int,
     private val refreshingDescription: String,
-    private val refreshedDescription: String
+    private val refreshedDescription: String,
 ) {
     private enum class Phase { IDLE, LOADING, CHECK }
 
@@ -46,10 +46,12 @@ internal class LyricsSettingsRefreshIcon(
         refreshIcon.imageTintList = ColorStateList.valueOf(normalColor)
         setCheckTint(normalColor)
         checkIcon.alpha = 0f
-        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(view: View) = Unit
-            override fun onViewDetachedFromWindow(view: View) = cancel()
-        })
+        view.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = Unit
+                override fun onViewDetachedFromWindow(view: View) = cancel()
+            },
+        )
     }
 
     fun start() {
@@ -268,14 +270,18 @@ internal fun MainUiHost.lyricsSettingsRefreshIcon(): LyricsSettingsRefreshIcon {
     val normalColor = colorAccentText
     val refreshIcon = airIconView(R.drawable.ic_air_refresh, normalColor)
     val checkIcon = airIconView(R.drawable.ic_air_check, normalColor)
-    button.addView(refreshIcon, FrameLayout.LayoutParams(
-        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-    ))
-    button.addView(checkIcon, FrameLayout.LayoutParams(
-        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-    ))
+    button.addView(
+        refreshIcon, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
+        ),
+    )
+    button.addView(
+        checkIcon, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
+        ),
+    )
     return LyricsSettingsRefreshIcon(
         button, refreshIcon, checkIcon, normalColor, colorSuccessIcon,
-        getString(R.string.ui_refreshing), getString(R.string.ui_refreshed)
+        getString(R.string.ui_refreshing), getString(R.string.ui_refreshed),
     )
 }

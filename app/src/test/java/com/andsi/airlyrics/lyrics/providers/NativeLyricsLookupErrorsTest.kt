@@ -17,13 +17,13 @@ class NativeLyricsLookupErrorsTest {
               "error_type": "RateLimited",
               "error": "too many requests"
             }
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         val exception = nativeResult.toNativeLyricsLookupException(
             providerId = "netease",
             providerName = "NetEase Lyrics",
-            defaultMessage = "NetEase lookup failed"
+            defaultMessage = "NetEase lookup failed",
         )
 
         assertEquals("netease", exception.providerId)
@@ -41,13 +41,13 @@ class NativeLyricsLookupErrorsTest {
               "error_type": "SerializeError",
               "error": ""
             }
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         val exception = nativeResult.toNativeLyricsLookupException(
             providerId = "netease",
             providerName = "NetEase Lyrics",
-            defaultMessage = "NetEase lookup failed"
+            defaultMessage = "NetEase lookup failed",
         )
 
         assertEquals(LyricsLookupErrorType.NativeError, exception.errorType)
@@ -70,7 +70,7 @@ class NativeLyricsLookupErrorsTest {
               "merged_lrc": "[00:01]merged",
               "translated_lrc": "[00:01]translated"
             }
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertTrue(result.ok)
@@ -92,7 +92,7 @@ class NativeLyricsLookupErrorsTest {
               "ok": true,
               "merged_lrc": "[00:01]merged"
             }
-            """.trimIndent()
+            """.trimIndent(),
         )
         val translatedOnly = parseNativeLyricsResult(
             jsonText = """
@@ -100,7 +100,7 @@ class NativeLyricsLookupErrorsTest {
               "ok": true,
               "translated_lrc": "[00:01]translated"
             }
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals("[00:01]merged", mergedOnly.primaryLineLrc())
@@ -114,7 +114,7 @@ class NativeLyricsLookupErrorsTest {
         val result = Result.failure<Unit>(ExceptionInInitializerError(cause))
             .recoverNativeLoadFailure(
                 providerId = "musixmatch",
-                providerName = "Musixmatch"
+                providerName = "Musixmatch",
             )
 
         val exception = result.exceptionOrNull()
@@ -134,7 +134,7 @@ class NativeLyricsLookupErrorsTest {
             fallbackTitle = "Fallback title",
             fallbackArtist = "Fallback artist",
             fallbackAlbum = "Fallback album",
-            fallbackDurationMs = 60_000L
+            fallbackDurationMs = 60_000L,
         )
     }
 }

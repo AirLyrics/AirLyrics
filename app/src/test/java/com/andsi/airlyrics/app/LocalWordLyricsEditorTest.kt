@@ -40,9 +40,11 @@ import java.io.File
 class LocalWordLyricsEditorTest : LyricsStorageTestBase() {
     private lateinit var controller: ActivityController<MainActivity>
     private val activity get() = controller.get()
-    private val line = WordByWordLine(1001, 3789, "Hello world", listOf(
-        WordByWordSegment("Hello ", 1001, 2111), WordByWordSegment("world", 2444, 3789)
-    ), translatedText = "你好")
+    private val line = WordByWordLine(
+        1001, 3789, "Hello world", listOf(
+            WordByWordSegment("Hello ", 1001, 2111), WordByWordSegment("world", 2444, 3789),
+        ), translatedText = "你好",
+    )
     private val originalRaw = "<00:01.001>Hello <00:02.111><00:02.444>world<00:03.789>"
 
     @Before fun open() {
@@ -172,8 +174,12 @@ class LocalWordLyricsEditorTest : LyricsStorageTestBase() {
         button(R.string.ui_confirm_line).performClick()
         await { draft().lines.single().startMs == 5001L }
         val edited = draft().lines.single()
-        assertEquals(line.copy(startMs = 5001, endMs = 7789,
-            segments = line.segments.map { it.copy(startMs = it.startMs + 4000, endMs = it.endMs + 4000) }), edited)
+        assertEquals(
+            line.copy(
+                startMs = 5001, endMs = 7789,
+                segments = line.segments.map { it.copy(startMs = it.startMs + 4000, endMs = it.endMs + 4000) },
+            ), edited,
+        )
         assertTrue(draft().invalidLines().isEmpty())
         settle()
         assertEquals(originalHeight, bottomSheet.height)
@@ -183,7 +189,7 @@ class LocalWordLyricsEditorTest : LyricsStorageTestBase() {
     @Config(qualifiers = "es-rES-w320dp-h800dp-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun wholeLineActionsFitANarrowDarkEditor() {
-        ThemeSettingsStore.setDark(context, true)
+        ThemeSettingsStore.setDark(context, enabled = true)
         try {
             controller.recreate()
             await { row() != null }
@@ -197,7 +203,7 @@ class LocalWordLyricsEditorTest : LyricsStorageTestBase() {
             assertFullyVisible(button(R.string.ui_lyrics_reset_line))
             button(R.string.ui_lyrics_update_words).performClick()
             assertTrue(wordInputs().all { it.isEnabled })
-        } finally { ThemeSettingsStore.setDark(context, false) }
+        } finally { ThemeSettingsStore.setDark(context, enabled = false) }
     }
 
     @Test fun resettingUnconfirmedWholeLineEditsPreservesIndividualWordChanges() {

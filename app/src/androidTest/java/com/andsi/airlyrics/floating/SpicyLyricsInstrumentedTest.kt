@@ -63,11 +63,18 @@ class SpicyLyricsInstrumentedTest {
                     wordByWordLyricsEnabledProvider = { true },
                     wordByWordAnimationModeProvider = { mode },
                 )
-                renderer.parseAndShow("", wordByWordLines = listOf(WordByWordLine(0, 6000,
-                    "Hello 星光 e\u0301 🎵 A longer held note", listOf(
-                        WordByWordSegment("Hello", 0, 450), WordByWordSegment("星光", 450, 1600),
-                        WordByWordSegment("e\u0301", 1600, 2100), WordByWordSegment("🎵", 2100, 2600),
-                        WordByWordSegment("A longer held note", 2600, 6000)))), emptyText = "")
+                renderer.parseAndShow(
+                    "", wordByWordLines = listOf(
+                        WordByWordLine(
+                            0, 6000,
+                            "Hello 星光 e\u0301 🎵 A longer held note", listOf(
+                                WordByWordSegment("Hello", 0, 450), WordByWordSegment("星光", 450, 1600),
+                                WordByWordSegment("e\u0301", 1600, 2100), WordByWordSegment("🎵", 2100, 2600),
+                                WordByWordSegment("A longer held note", 2600, 6000),
+                            ),
+                        ),
+                    ), emptyText = "",
+                )
             }
             instrumentation.waitForIdleSync()
             val initial = screenshot(view, "spicy-start.png")
@@ -76,7 +83,7 @@ class SpicyLyricsInstrumentedTest {
             scenario.onActivity {
                 layout = view.layout
                 text = view.text
-                playbackClock.update(900, false)
+                playbackClock.update(900, isPlaying = false)
                 renderer.updateSpicyPlayback()
             }
             instrumentation.waitForIdleSync()
@@ -96,7 +103,7 @@ class SpicyLyricsInstrumentedTest {
                 assertFalse("Paused media polling must not invalidate text", view.isDirty)
             }
             scenario.onActivity {
-                playbackClock.update(2900, true)
+                playbackClock.update(2900, isPlaying = true)
                 renderer.updateSpicyPlayback()
             }
             instrumentation.waitForIdleSync()
@@ -288,10 +295,14 @@ class SpicyLyricsInstrumentedTest {
                 val lyric = "星光 🎵"
                 renderer.parseAndShow(
                     "[00:00.00]$lyric",
-                    wordByWordLines = listOf(WordByWordLine(0, 2400, lyric, listOf(
-                        WordByWordSegment(lyric, 1000, 2400)
-                    ))),
-                    emptyText = ""
+                    wordByWordLines = listOf(
+                        WordByWordLine(
+                            0, 2400, lyric, listOf(
+                                WordByWordSegment(lyric, 1000, 2400),
+                            ),
+                        ),
+                    ),
+                    emptyText = "",
                 )
             }
 
@@ -308,17 +319,21 @@ class SpicyLyricsInstrumentedTest {
             for (style in WordByWordAnimationMode.entries) {
                 scenario.onActivity {
                     mode = style
-                    playbackClock.update(999, false)
+                    playbackClock.update(999, isPlaying = false)
                     renderer.refresh()
                 }
-                assertFalse("No glyphs or shadows should precede the segment in $style",
-                    inkVisible("unsung-${style.key}.png"))
+                assertFalse(
+                    "No glyphs or shadows should precede the segment in $style",
+                    inkVisible("unsung-${style.key}.png"),
+                )
                 scenario.onActivity {
-                    playbackClock.update(1000, false)
+                    playbackClock.update(1000, isPlaying = false)
                     renderer.tick()
                 }
-                assertTrue("The segment must be visible at its start in $style",
-                    inkVisible("revealed-${style.key}.png"))
+                assertTrue(
+                    "The segment must be visible at its start in $style",
+                    inkVisible("revealed-${style.key}.png"),
+                )
             }
         }
     }
@@ -345,8 +360,10 @@ class SpicyLyricsInstrumentedTest {
             val height = (view.layout.height + view.compoundPaddingTop + view.compoundPaddingBottom + 100)
                 .coerceAtMost(view.height)
             val top = (view.height - height) / 2
-            source = Rect(location[0], location[1] + top, location[0] + view.width,
-                location[1] + top + height)
+            source = Rect(
+                location[0], location[1] + top, location[0] + view.width,
+                location[1] + top + height,
+            )
             view.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
             view.invalidate()
         }
@@ -354,10 +371,14 @@ class SpicyLyricsInstrumentedTest {
         val bitmap = Bitmap.createBitmap(source.width(), source.height(), Bitmap.Config.ARGB_8888)
         val copied = CountDownLatch(1)
         var result = -1
-        PixelCopy.request((view.context as Activity).window, source, bitmap, {
-            result = it
-            copied.countDown()
-        }, Handler(Looper.getMainLooper()))
+        PixelCopy.request(
+            (view.context as Activity).window, source, bitmap,
+            {
+                result = it
+                copied.countDown()
+            },
+            Handler(Looper.getMainLooper()),
+        )
         try {
             assertTrue("$name: PixelCopy did not finish", copied.await(5, TimeUnit.SECONDS))
             assertEquals("$name: PixelCopy failed", PixelCopy.SUCCESS, result)

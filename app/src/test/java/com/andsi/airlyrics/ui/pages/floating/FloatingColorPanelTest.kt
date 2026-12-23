@@ -86,18 +86,18 @@ class FloatingColorPanelTest {
         height: Int = 640,
         scale: Float = 1f,
         initialize: Boolean = true,
-        locale: String = "en-rUS"
+        locale: String = "en-rUS",
     ) {
         this.width = width
         this.height = height
-        RuntimeEnvironment.setQualifiers("${locale}-w${width}dp-h${height}dp-mdpi")
+        RuntimeEnvironment.setQualifiers("$locale-w${width}dp-h${height}dp-mdpi")
         RuntimeEnvironment.setFontScale(scale)
         host = Robolectric.buildActivity(MainActivity::class.java).setup().also { controller = it }.get().graph.uiHost
         if (initialize) {
             val style = host.floatingStyle().copy(
                 textColor = Color.argb(173, 12, 34, 56),
                 wordByWordHighlightColor = Color.argb(91, 71, 83, 109),
-                glow = LyricsGlowStyle(enabled = false, strengthPercent = 130, spreadPercent = 150)
+                glow = LyricsGlowStyle(enabled = false, strengthPercent = 130, spreadPercent = 150),
             )
             host.applyFloatingStyle(style)
         }
@@ -111,8 +111,10 @@ class FloatingColorPanelTest {
 
     private fun layout() {
         all(page).forEach { it.layoutDirection = View.LAYOUT_DIRECTION_LTR }
-        page.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        page.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+        )
         page.layout(0, 0, width, height)
     }
 
@@ -159,11 +161,13 @@ class FloatingColorPanelTest {
     }
 
     private fun drag(slider: SeekBar, fraction: Float) {
-        val x = slider.paddingLeft + (slider.width - slider.paddingLeft - slider.paddingRight) * fraction
+        val x = slider.paddingLeft + ((slider.width - slider.paddingLeft - slider.paddingRight) * fraction)
         val start = SystemClock.uptimeMillis()
-        listOf(MotionEvent.ACTION_DOWN to slider.width * 0.2f,
-            MotionEvent.ACTION_MOVE to x, MotionEvent.ACTION_UP to x).forEachIndexed { index, (action, px) ->
-            val event = MotionEvent.obtain(start, start + index * 20L, action, px, slider.height / 2f, 0)
+        listOf(
+            MotionEvent.ACTION_DOWN to (slider.width * 0.2f),
+            MotionEvent.ACTION_MOVE to x, MotionEvent.ACTION_UP to x,
+        ).forEachIndexed { index, (action, px) ->
+            val event = MotionEvent.obtain(start, start + (index * 20L), action, px, slider.height / 2f, 0)
             try { assertTrue(slider.dispatchTouchEvent(event)) } finally { event.recycle() }
         }
     }
@@ -187,7 +191,7 @@ class FloatingColorPanelTest {
         action(R.string.ui_back).performClick()
         layout()
         assertEquals(FloatingPanelId.HIGHLIGHT_COLOR, host.interactions.panel)
-        assertEquals(LyricsGlowStyle(true, 130, 150), host.floatingStyle().glow)
+        assertEquals(LyricsGlowStyle(enabled = true, 130, 150), host.floatingStyle().glow)
         val grid = visible(panel()).filterIsInstance<AdaptiveGridLayout>().single()
         assertEquals(0, (0 until grid.childCount).count { grid.getChildAt(it).isSelected })
         val scroll = all(panel()).filterIsInstance<ScrollView>().single()
@@ -225,12 +229,14 @@ class FloatingColorPanelTest {
     }
 
     @Test fun backgroundPaletteKeepsItsOpacityAndSwitchSeparateFromRgbAndFavorites() {
-        ThemeSettingsStore.setDark(RuntimeEnvironment.getApplication(), true)
+        ThemeSettingsStore.setDark(RuntimeEnvironment.getApplication(), enabled = true)
         open(FloatingPanelId.BACKGROUND)
-        host.applyFloatingStyle(host.floatingStyle().copy(
-            backgroundEnabled = true, backgroundAlpha = 123, backgroundColor = Color.rgb(9, 19, 29),
-            backgroundBlurPercent = 35, cornerRadiusDp = 6
-        ))
+        host.applyFloatingStyle(
+            host.floatingStyle().copy(
+                backgroundEnabled = true, backgroundAlpha = 123, backgroundColor = Color.rgb(9, 19, 29),
+                backgroundBlurPercent = 35, cornerRadiusDp = 6,
+            ),
+        )
         scope.panelOpeners.getValue(FloatingPanelId.BACKGROUND).invoke()
         layout()
         val initial = host.floatingStyle()
@@ -312,8 +318,10 @@ class FloatingColorPanelTest {
                 clearPreferences()
                 ThemeSettingsStore.setDark(RuntimeEnvironment.getApplication(), fontScale > 1f)
                 open(FloatingPanelId.BACKGROUND, width = screenWidth, scale = fontScale, locale = locale)
-                assertEquals(if (locale == "zh-rCN") "背景气泡" else "Background bubble",
-                    host.getString(R.string.ui_background_bubble))
+                assertEquals(
+                    if (locale == "zh-rCN") "背景气泡" else "Background bubble",
+                    host.getString(R.string.ui_background_bubble),
+                )
 
                 val bubble = panel()
                 fun bounds(view: View) = Rect(0, 0, view.width, view.height).also {
@@ -351,10 +359,12 @@ class FloatingColorPanelTest {
                     repeat(textLayout.lineCount) { line ->
                         assertEquals("Text must remain complete: ${text.text}", 0, textLayout.getEllipsisCount(line))
                     }
-                    assertTrue("Text must stay inside the panel: ${text.text}",
-                        bounds(text).left >= 0 && bounds(text).right <= bubble.width)
+                    assertTrue(
+                        "Text must stay inside the panel: ${text.text}",
+                        bounds(text).left >= 0 && bounds(text).right <= bubble.width,
+                    )
                 }
-                val name = "background-undo-capsule-${locale}-${screenWidth}-${fontScale}"
+                val name = "background-undo-capsule-$locale-$screenWidth-$fontScale"
                 val undo = action(R.string.ui_undo)
                 val close = action(R.string.ui_close)
                 val closeBounds = bounds(close)
@@ -385,7 +395,7 @@ class FloatingColorPanelTest {
             controller?.close()
             controller = null
             clearPreferences()
-            ThemeSettingsStore.setDark(RuntimeEnvironment.getApplication(), true)
+            ThemeSettingsStore.setDark(RuntimeEnvironment.getApplication(), enabled = true)
             open(FloatingPanelId.FONT_WEIGHT, width = viewport, initialize = false, locale = locale)
             fun bounds(view: View) = Rect(0, 0, view.width, view.height).also {
                 panel().offsetDescendantRectToMyCoords(view, it)
@@ -459,11 +469,13 @@ class FloatingColorPanelTest {
     }
 
     @Test fun shadowPalettePreservesArgbAndRadiusAndKeepsLastControlReachableWithLargeFonts() {
-        ThemeSettingsStore.setDark(RuntimeEnvironment.getApplication(), false)
+        ThemeSettingsStore.setDark(RuntimeEnvironment.getApplication(), enabled = false)
         open(FloatingPanelId.SHADOW, width = 320, height = 420, scale = 1.8f)
-        host.applyFloatingStyle(host.floatingStyle().copy(
-            shadowColor = Color.argb(73, 9, 19, 29), shadowRadius = 9f
-        ))
+        host.applyFloatingStyle(
+            host.floatingStyle().copy(
+                shadowColor = Color.argb(73, 9, 19, 29), shadowRadius = 9f,
+            ),
+        )
         scope.panelOpeners.getValue(FloatingPanelId.SHADOW).invoke()
         layout()
         val initial = host.floatingStyle()
@@ -528,9 +540,11 @@ class FloatingColorPanelTest {
         assertTrue(custom.contentDescription.toString().endsWith("#123456"))
         val sample = all(custom).firstNotNullOf { it.background as? GradientDrawable }
         assertEquals(Color.rgb(18, 52, 86), sample.color?.defaultColor)
-        assertEquals(com.andsi.airlyrics.core.color.AirColorUtils.multiplyAlpha(
-            adjusted.shadowColor, Color.alpha(adjusted.textColor)
-        ), scope.previewHandle!!.lyricTextView.shadowColor)
+        assertEquals(
+            com.andsi.airlyrics.core.color.AirColorUtils.multiplyAlpha(
+                adjusted.shadowColor, Color.alpha(adjusted.textColor),
+            ), scope.previewHandle!!.lyricTextView.shadowColor,
+        )
         assertFalse(action(R.string.ui_undo).isEnabled)
         assertEquals(initial.textColor, host.floatingStyle().textColor)
         assertEquals(initial.backgroundColor, host.floatingStyle().backgroundColor)
@@ -540,9 +554,11 @@ class FloatingColorPanelTest {
     @Test fun layoutUndoRestoresOnlyTheLatestEditOrAllChangesFromOneReset() {
         FloatingLyricsStyleStore.setCornerRadius(RuntimeEnvironment.getApplication(), 7)
         open(FloatingPanelId.WINDOW_LAYOUT)
-        assertTrue(visible(panel()).filterIsInstance<SeekBar>().none {
-            it.contentDescription == host.getString(R.string.ui_corner_radius)
-        })
+        assertTrue(
+            visible(panel()).filterIsInstance<SeekBar>().none {
+                it.contentDescription == host.getString(R.string.ui_corner_radius)
+            },
+        )
         fun slider(label: Int) = visible(panel()).filterIsInstance<SeekBar>().single {
             it.contentDescription == host.getString(label)
         }
@@ -571,6 +587,7 @@ class FloatingColorPanelTest {
     }
 
     @Test fun windowLayoutDragUpdatesTheVisibleOverlayBeforeCommitAndCanBeCancelled() {
+        FloatingLyricsStyleStore.setPreviewExpanded(RuntimeEnvironment.getApplication(), expanded = true)
         open(FloatingPanelId.WINDOW_LAYOUT, initialize = false)
         ShadowSettings.setCanDrawOverlays(true)
         val service = Robolectric.buildService(FloatingLyricsService::class.java).create()
@@ -579,8 +596,11 @@ class FloatingColorPanelTest {
             val window = requireNotNull(service.get().lyricsView)
             val params = window.rootView.layoutParams as WindowManager.LayoutParams
             val initialWidth = params.width
-            val preview = requireNotNull(scope.previewHandle).lyricTextView
+            val previewHandle = requireNotNull(scope.previewHandle)
+            assertEquals(View.VISIBLE, previewHandle.bodyView.visibility)
+            val preview = previewHandle.lyricTextView
             val initialPreviewWidth = preview.width
+            assertTrue("The expanded preview must have a width before dragging", initialPreviewWidth > 0)
             val initialStyle = host.floatingStyle()
             val widthSlider = visible(panel()).filterIsInstance<SeekBar>().single {
                 it.contentDescription == host.getString(R.string.ui_max_width)
@@ -606,6 +626,7 @@ class FloatingColorPanelTest {
             drawFrame()
             layout()
             assertTrue("The visible overlay must resize while the finger is still down", params.width < initialWidth)
+            assertTrue("The page preview must keep a positive width during the drag", preview.width > 0)
             assertTrue("The page preview must also show the narrower width", preview.width < initialPreviewWidth)
             assertEquals(initialStyle, host.floatingStyle())
             assertFalse(action(R.string.ui_undo).isEnabled)
@@ -680,7 +701,7 @@ class FloatingColorPanelTest {
             drawSliderFrame()
             val expected = Color.argb(
                 Color.alpha(initialStyle.textColor), red.progress,
-                Color.green(initialStyle.textColor), Color.blue(initialStyle.textColor)
+                Color.green(initialStyle.textColor), Color.blue(initialStyle.textColor),
             )
             assertTrue(expected != initialStyle.textColor)
             assertEquals("The overlay color must follow the RGB slider before release", expected, window.currentTextColor)
@@ -709,7 +730,7 @@ class FloatingColorPanelTest {
             renderer.parseAndShow(
                 lineLrc = "[00:01.00]Hello",
                 wordByWordLines = listOf(line),
-                emptyText = "empty"
+                emptyText = "empty",
             )
             fun displayedHighlight(): Int {
                 val text = window.text as Spanned
@@ -906,8 +927,11 @@ class FloatingColorPanelTest {
             val arguments = android.os.Bundle().apply {
                 putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, value.toFloat())
             }
-            assertTrue(rgb(name).performAccessibilityAction(
-                android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, arguments))
+            assertTrue(
+                rgb(name).performAccessibilityAction(
+                    android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, arguments,
+                ),
+            )
         }
     }
 
@@ -917,13 +941,15 @@ class FloatingColorPanelTest {
         controller = null
         ReflectionHelpers.callStaticMethod<Any?>(Class.forName("android.app.QueuedWork"), "waitToFinish")
         assertTrue(File(app.applicationInfo.dataDir, "shared_prefs/floating_lyrics_style.xml").isFile)
-        ReflectionHelpers.getStaticField<MutableMap<*, *>?>(Class.forName("android.app.ContextImpl"),
-            "sSharedPrefsCache")?.clear()
+        ReflectionHelpers.getStaticField<MutableMap<*, *>?>(
+            Class.forName("android.app.ContextImpl"),
+            "sSharedPrefsCache",
+        )?.clear()
         open(id, initialize = false)
     }
 
     @Test fun appliedColorsAndSharedFavoritesSurviveColdPreferenceReloadIndependently() {
-        ThemeSettingsStore.setDark(RuntimeEnvironment.getApplication(), true)
+        ThemeSettingsStore.setDark(RuntimeEnvironment.getApplication(), enabled = true)
         open(FloatingPanelId.TEXT_COLOR)
         val unbookmarked = Color.rgb(18, 52, 86)
         editRgb(unbookmarked)
@@ -1064,8 +1090,10 @@ class FloatingColorPanelTest {
         repeat(4) {
             glow().performClick()
             layout()
-            assertEquals("Glow must not resize the background preview", originalPreviewHeight,
-                scope.previewHandle!!.cardView.height)
+            assertEquals(
+                "Glow must not resize the background preview", originalPreviewHeight,
+                scope.previewHandle!!.cardView.height,
+            )
             assertEquals(originalY, background.scrollY)
             assertEquals(originalTop, tileTop())
         }
@@ -1131,21 +1159,25 @@ class FloatingColorPanelTest {
             layout()
             visible(panel()).single { it.getTag(R.id.interaction_anchor) == "floating.color.hex" }.performClick()
             val dialog = ShadowDialog.getLatestDialog()
-            val input = all(dialog.window!!.decorView).filterIsInstance<android.widget.EditText>().single()
+            val input = all(dialog.window!!.decorView).filterIsInstance<EditText>().single()
             input.setText("#77A85350")
             dialog.findViewById<View>(android.R.id.button1).performClick()
             assertTrue(dialog.isShowing)
             assertEquals(before, host.floatingStyle())
-            assertEquals(View.VISIBLE, all(dialog.window!!.decorView).single {
-                it.getTag(R.id.interaction_anchor) == "floating.color.hex.error"
-            }.visibility)
+            assertEquals(
+                View.VISIBLE, all(dialog.window!!.decorView).single {
+                    it.getTag(R.id.interaction_anchor) == "floating.color.hex.error"
+                }.visibility,
+            )
             input.setText("a85350")
             if (id == FloatingPanelId.HIGHLIGHT_COLOR) {
                 shadowOf(Looper.getMainLooper())
                     .idleFor(Duration.ofMillis(220))
                 val decor = dialog.window!!.decorView
-                decor.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                decor.measure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+                )
                 decor.layout(0, 0, width, height)
                 captureView(decor, "hex-editor")
             }
@@ -1169,7 +1201,7 @@ class FloatingColorPanelTest {
             assertEquals("#A85350", hex.text.toString())
             hex.performClick()
             val cancelDialog = ShadowDialog.getLatestDialog()
-            all(cancelDialog.window!!.decorView).filterIsInstance<android.widget.EditText>().single().setText("#112233")
+            all(cancelDialog.window!!.decorView).filterIsInstance<EditText>().single().setText("#112233")
             cancelDialog.findViewById<View>(android.R.id.button2).performClick()
             assertEquals(after, host.floatingStyle())
             assertNull(host.interactions.read("panel.color.hex"))
@@ -1202,10 +1234,12 @@ class FloatingColorPanelTest {
         assertEquals(applied, host.floatingStyle())
         assertEquals(listOf(blue, other), FloatingColorSwatchStore.colors(host))
         val node = swatch.createAccessibilityNodeInfo()
-        assertEquals(host.getString(R.string.ui_delete_color_swatch),
+        assertEquals(
+            host.getString(R.string.ui_delete_color_swatch),
             node.actionList.single {
                 it.id == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK
-            }.label)
+            }.label,
+        )
 
         action(R.string.ui_red).performClick()
         assertFalse(swatch.removalArmed)
@@ -1245,8 +1279,10 @@ class FloatingColorPanelTest {
         val swatch = savedGrid().getChildAt(0) as FloatingColorSwatch
         val scale = ReflectionHelpers.callStaticMethod<Float>(android.animation.ValueAnimator::class.java, "getDurationScale")
         try {
-            ReflectionHelpers.callStaticMethod<Any?>(android.animation.ValueAnimator::class.java, "setDurationScale",
-                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, 0f))
+            ReflectionHelpers.callStaticMethod<Any?>(
+                android.animation.ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, 0f),
+            )
             swatch.performClick()
             assertTrue(swatch.removalArmed)
             swatch.performClick()
@@ -1259,13 +1295,17 @@ class FloatingColorPanelTest {
             saveCurrentColor()
             action(R.string.ui_back).performClick()
             layout()
-            assertEquals(listOf(com.andsi.airlyrics.core.color.AirColorUtils.opaqueRgb(original.backgroundColor)),
-                FloatingColorSwatchStore.colors(host))
+            assertEquals(
+                listOf(com.andsi.airlyrics.core.color.AirColorUtils.opaqueRgb(original.backgroundColor)),
+                FloatingColorSwatchStore.colors(host),
+            )
             assertEquals(1, savedGrid().childCount)
             assertEquals(original, host.floatingStyle())
         } finally {
-            ReflectionHelpers.callStaticMethod<Any?>(android.animation.ValueAnimator::class.java, "setDurationScale",
-                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, scale))
+            ReflectionHelpers.callStaticMethod<Any?>(
+                android.animation.ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, scale),
+            )
         }
     }
 
@@ -1281,8 +1321,10 @@ class FloatingColorPanelTest {
         controller!!.visible()
         frame.requestFocus()
         fun advance(millis: Long) {
-            frame.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            frame.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+            )
             frame.layout(0, 0, width, height)
             frame.viewTreeObserver.dispatchOnPreDraw()
             shadowOf(Looper.getMainLooper())
@@ -1313,12 +1355,16 @@ class FloatingColorPanelTest {
         save.performClick()
         // Software bitmap drawing alone does not exercise the GPU transition overlay.
         // Keep the inactive page unchanged as well, so it cannot spawn transition ghosts.
-        assertEquals("Saving must leave the inactive palette untouched",
-            inactiveCount, inactiveFavorites.childCount)
+        assertEquals(
+            "Saving must leave the inactive palette untouched",
+            inactiveCount, inactiveFavorites.childCount,
+        )
         listOf(16L, 32L, 32L, 100L).forEach { millis ->
             advance(millis)
-            assertTrue("Saving must not flash palette pixels over the RGB editor",
-                before.contentEquals(protectedPixels()))
+            assertTrue(
+                "Saving must not flash palette pixels over the RGB editor",
+                before.contentEquals(protectedPixels()),
+            )
         }
         awaitSaved(save)
         assertEquals(style, host.floatingStyle())
@@ -1341,8 +1387,10 @@ class FloatingColorPanelTest {
         controller!!.visible()
         frame.requestFocus()
         fun settle() {
-            frame.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            frame.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+            )
             frame.layout(0, 0, width, height)
             frame.viewTreeObserver.dispatchOnPreDraw()
             shadowOf(Looper.getMainLooper())
@@ -1350,8 +1398,10 @@ class FloatingColorPanelTest {
         }
         settle()
         action(R.string.ui_custom_color).performClick()
-        frame.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        frame.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+        )
         frame.layout(0, 0, width, height)
         frame.viewTreeObserver.dispatchOnPreDraw()
         captureView(frame, "transition-start")
@@ -1364,8 +1414,10 @@ class FloatingColorPanelTest {
         settle()
         repeat(3) {
             action(R.string.ui_custom_color).performClick()
-            frame.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            frame.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+            )
             frame.layout(0, 0, width, height)
             frame.viewTreeObserver.dispatchOnPreDraw()
             val outgoing = all(bubble).single { it.getTag(R.id.interaction_anchor) == "floating.color.editor" }
@@ -1378,8 +1430,10 @@ class FloatingColorPanelTest {
         }
         val scale = ReflectionHelpers.callStaticMethod<Float>(android.animation.ValueAnimator::class.java, "getDurationScale")
         try {
-            ReflectionHelpers.callStaticMethod<Any?>(android.animation.ValueAnimator::class.java, "setDurationScale",
-                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, 0f))
+            ReflectionHelpers.callStaticMethod<Any?>(
+                android.animation.ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, 0f),
+            )
             action(R.string.ui_custom_color).performClick()
             settle()
             assertEquals(3, visible(bubble).filterIsInstance<SeekBar>().size)
@@ -1393,8 +1447,10 @@ class FloatingColorPanelTest {
             settle()
             assertTrue(visible(bubble).filterIsInstance<SeekBar>().isEmpty())
         } finally {
-            ReflectionHelpers.callStaticMethod<Any?>(android.animation.ValueAnimator::class.java, "setDurationScale",
-                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, scale))
+            ReflectionHelpers.callStaticMethod<Any?>(
+                android.animation.ValueAnimator::class.java, "setDurationScale",
+                ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType!!, scale),
+            )
         }
     }
 

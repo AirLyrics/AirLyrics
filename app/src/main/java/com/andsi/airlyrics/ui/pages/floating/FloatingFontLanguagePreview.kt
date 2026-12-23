@@ -53,23 +53,28 @@ internal class FloatingFontLanguagePreview(
 
     init {
         orientation = VERTICAL
-        addView(FrameLayout(host).apply {
-            languages.forEach { language ->
-                addView(
-                    language.sample,
-                    FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER),
-                )
-            }
-        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(
+            FrameLayout(host).apply {
+                languages.forEach { language ->
+                    addView(
+                        language.sample,
+                        FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+                    )
+                }
+            },
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+        )
 
-        addView(AdaptiveGridLayout(
-            host, 3, host.dp(AirUiTokens.Space.Xl), host.dp(AirUiTokens.Space.Sm),
-            fillCells = false, rowGravity = Gravity.CENTER_HORIZONTAL,
-        ).apply {
-            contentDescription = host.getString(R.string.ui_font_preview_language)
-            setPadding(0, 0, 0, host.dp(AirUiTokens.SettingsPanel.ControlGap))
-            languages.forEach { addView(it.button) }
-        })
+        addView(
+            AdaptiveGridLayout(
+                host, 3, host.dp(AirUiTokens.Space.Xl), host.dp(AirUiTokens.Space.Sm),
+                fillCells = false, rowGravity = Gravity.CENTER_HORIZONTAL,
+            ).apply {
+                contentDescription = host.getString(R.string.ui_font_preview_language)
+                setPadding(0, 0, 0, host.dp(AirUiTokens.SettingsPanel.ControlGap))
+                languages.forEach { addView(it.button) }
+            },
+        )
         updateSelection()
         settle()
     }
@@ -108,8 +113,10 @@ internal class FloatingFontLanguagePreview(
             breakStrategy = Layout.BREAK_STRATEGY_BALANCED
             letterSpacing = .035f
             setLineSpacing(0f, 1.6f)
-            setPadding(host.dp(AirUiTokens.Space.Xl), host.dp(AirUiTokens.SettingsPanel.ControlGap),
-                host.dp(AirUiTokens.Space.Xl), host.dp(AirUiTokens.SettingsPanel.ControlGap))
+            setPadding(
+                host.dp(AirUiTokens.Space.Xl), host.dp(AirUiTokens.SettingsPanel.ControlGap),
+                host.dp(AirUiTokens.Space.Xl), host.dp(AirUiTokens.SettingsPanel.ControlGap),
+            )
             host.bindAppearance(this) { setTextColor(host.colorTextStrong) }
         }
         val fill = pill(Color.TRANSPARENT)
@@ -127,9 +134,11 @@ internal class FloatingFontLanguagePreview(
             includeFontPadding = false
             minimumWidth = host.dp(AirUiTokens.Layout.IconTouchSize)
             minimumHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
-            setPaddingRelative(host.dp(AirUiTokens.SettingsPanel.ControlGap),
+            setPaddingRelative(
+                host.dp(AirUiTokens.SettingsPanel.ControlGap),
                 host.dp(AirUiTokens.Space.Xxl), host.dp(AirUiTokens.SettingsPanel.ControlGap),
-                host.dp(AirUiTokens.Space.Xxl))
+                host.dp(AirUiTokens.Space.Xxl),
+            )
             isFocusable = true
             background = ripple
             setTag(R.id.interaction_anchor, "floating.font.language.${locale.language}")

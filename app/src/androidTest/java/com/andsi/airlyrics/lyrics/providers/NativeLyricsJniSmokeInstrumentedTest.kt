@@ -110,9 +110,9 @@ class NativeLyricsJniSmokeInstrumentedTest {
         try {
             val results = listOf(
                 SpicyLyricsNative.fetchLyricsJson("Test", "Artist", "", 1000L, "", lookupId),
-                SpicyLyricsNative.fetchLyricsForSearchJson("Test", "Artist", "", 1000L, "", lookupId, false),
-                SpicyLyricsNative.fetchLyricsForSearchJson("Test", "Artist", "", 1000L, "", lookupId, true),
-                SpicyLyricsNative.fetchLyricsForSearchJson("Test", "Artist", "", 1000L, "", lookupId, false, wantWords = false),
+                SpicyLyricsNative.fetchLyricsForSearchJson("Test", "Artist", "", 1000L, "", lookupId, international = false),
+                SpicyLyricsNative.fetchLyricsForSearchJson("Test", "Artist", "", 1000L, "", lookupId, international = true),
+                SpicyLyricsNative.fetchLyricsForSearchJson("Test", "Artist", "", 1000L, "", lookupId, international = false, wantWords = false),
             )
             results.forEachIndexed { index, raw ->
                 val result = JSONObject(raw)

@@ -62,14 +62,14 @@ internal object LrcTextWithoutTimes {
 internal class EditableLrcDocument private constructor(
     val rows: MutableList<Row>,
     private val lineBreak: String,
-    private var wordDocument: EditableWordByWordDocument? = null
+    private var wordDocument: EditableWordByWordDocument? = null,
 ) {
     internal class Row(
         var raw: String,
         var ending: String,
         var timestamp: String?,
         var lyric: String,
-        var wordLine: WordByWordLine? = null
+        var wordLine: WordByWordLine? = null,
     ) {
         val isTimed: Boolean get() = timestamp != null
         val isVisible: Boolean get() = isTimed || raw.isNotBlank()
@@ -148,9 +148,11 @@ internal class EditableLrcDocument private constructor(
 
         fun fromWords(text: String): EditableLrcDocument {
             val document = EditableWordByWordDocument.parse(text)
-            return EditableLrcDocument(document.lines.map { line ->
-                Row("", "", "[${EditableWordByWordDocument.formatTime(line.startMs)}]", line.text, line)
-            }.toMutableList(), "\n", document)
+            return EditableLrcDocument(
+                document.lines.map { line ->
+                    Row("", "", "[${EditableWordByWordDocument.formatTime(line.startMs)}]", line.text, line)
+                }.toMutableList(), "\n", document,
+            )
         }
 
         fun normalizedTimestamp(input: String): String? {

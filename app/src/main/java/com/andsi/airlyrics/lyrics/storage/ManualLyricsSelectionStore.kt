@@ -23,7 +23,7 @@ internal object ManualLyricsSelectionStore {
     data class CommitResult(val lyrics: LyricsProviderResult, val saved: Boolean)
 
     private fun file(context: Context, song: SongIdentity) = AtomicFile(
-        File(File(context.noBackupFilesDir, "lyrics-selections"), song.copy(durationMs = 0L).storageKey() + ".json")
+        File(File(context.noBackupFilesDir, "lyrics-selections"), song.copy(durationMs = 0L).storageKey() + ".json"),
     )
 
     private fun snapshot(file: AtomicFile): ByteArray? =
@@ -86,8 +86,10 @@ internal object ManualLyricsSelectionStore {
                 val key = doc.getString("key")
                 val result = cache.read(key) ?: return@runCatching null
                 val item = cache.item(key) ?: return@runCatching null
-                val info = LyricsStorage.StoredLyricsTextInfo(item.title, item.artist, item.durationMs,
-                    item.name, item.provenance, item.providerId, item.modifiedTimeMillis, item.indexKey, item.album, isUntimed = item.isUntimed)
+                val info = LyricsStorage.StoredLyricsTextInfo(
+                    item.title, item.artist, item.durationMs,
+                    item.name, item.provenance, item.providerId, item.modifiedTimeMillis, item.indexKey, item.album, isUntimed = item.isUntimed,
+                )
                 Selection(result.copy(manualLocal = true, selectedManually = true), info)
             } else {
                 if (local == null || local.indexKey != doc.getString("key") || local.providerId != doc.getString("provider")) return@runCatching null
@@ -105,13 +107,17 @@ internal object ManualLyricsSelectionStore {
                         ?.takeIf { digest(it) == ref.optString("digest") }
                 } else null
                 val payload = json?.let { JSONObject(it) }
-                Selection(LyricsProviderResult("local", "Local lyrics", if (local.isUntimed) "" else payload?.optString("originalLrc") ?: lyricsText,
-                    translatedLrc = payload?.optString("translatedLrc")?.takeIf { it.isNotEmpty() },
-                    wordByWordLines = json?.let { WordByWordLyricsJsonCodec.parseWordByWordLinesJson(it) }.orEmpty(),
-                    matchedTitle = song.title, matchedArtist = song.artist, matchedAlbum = song.album,
-                    matchedDurationMs = song.durationMs, manualLocal = true, selectedManually = true,
-                    untimedLyrics = if (local.isUntimed) com.andsi.airlyrics.lyrics.UntimedLyrics(lyricsText, local.untimedTranslation) else null,
-                    unisonOrigin = local.unisonOrigin), local)
+                Selection(
+                    LyricsProviderResult(
+                        "local", "Local lyrics", if (local.isUntimed) "" else payload?.optString("originalLrc") ?: lyricsText,
+                        translatedLrc = payload?.optString("translatedLrc")?.takeIf { it.isNotEmpty() },
+                        wordByWordLines = json?.let { WordByWordLyricsJsonCodec.parseWordByWordLinesJson(it) }.orEmpty(),
+                        matchedTitle = song.title, matchedArtist = song.artist, matchedAlbum = song.album,
+                        matchedDurationMs = song.durationMs, manualLocal = true, selectedManually = true,
+                        untimedLyrics = if (local.isUntimed) com.andsi.airlyrics.lyrics.UntimedLyrics(lyricsText, local.untimedTranslation) else null,
+                        unisonOrigin = local.unisonOrigin,
+                    ), local,
+                )
             }
         }.getOrNull()
     }
@@ -139,7 +145,7 @@ internal object ManualLyricsSelectionStore {
         mode: LyricsSearchMode,
         result: LyricsProviderResult,
         manual: Boolean,
-        saveLyricsText: Boolean
+        saveLyricsText: Boolean,
     ): CommitResult = LyricsStorage.withStorageLock {
         val cacheKey = result.access?.cacheKey
         if (!manual && cacheKey == null && (!saveLyricsText ||
@@ -178,32 +184,44 @@ internal object ManualLyricsSelectionStore {
         try {
             val saved = if (cacheKey != null) {
                 val savedResult = if (pending != null) {
-                    checkNotNull(cache.save(cacheKey, song.title, song.artist, song.album, song.durationMs,
-                        pending.raw, pending.searchKey, pending.fetchedAtMs))
+                    checkNotNull(
+                        cache.save(
+                            cacheKey, song.title, song.artist, song.album, song.durationMs,
+                            pending.raw, pending.searchKey, pending.fetchedAtMs,
+                        ),
+                    )
                 } else checkNotNull(cache.read(cacheKey)) { "Cached lyrics expired before save" }
                 doc.put("kind", "spicy").put("key", cacheKey)
                 savedResult
             } else {
-                check(LyricsTextStorageOps.saveLyricsText(context, song.title, song.artist, song.durationMs,
-                    result.storageText,
-                    song.album, LyricsStorage.PROVENANCE_DOWNLOADED, result.providerId, overwrite = true,
-                    isUntimed = result.isUntimed, untimedTranslation = result.untimedLyrics?.translatedText,
-                    unisonOrigin = result.unisonOrigin)) { "Lyrics save failed" }
+                check(
+                    LyricsTextStorageOps.saveLyricsText(
+                        context, song.title, song.artist, song.durationMs,
+                        result.storageText,
+                        song.album, LyricsStorage.PROVENANCE_DOWNLOADED, result.providerId, overwrite = true,
+                        isUntimed = result.isUntimed, untimedTranslation = result.untimedLyrics?.translatedText,
+                        unisonOrigin = result.unisonOrigin,
+                    ),
+                ) { "Lyrics save failed" }
                 if (result.wordByWordLines.isNotEmpty()) {
                     val json = JSONObject().put("lines", org.json.JSONArray(WordByWordLyricsJsonCodec.wordByWordLinesToJson(result.wordByWordLines)))
                         .put("originalLrc", result.lineLrc).put("translatedLrc", result.translatedLrc.orEmpty()).toString()
                     beforeCommitStep?.invoke("wordFile")
                     check(LyricsFileStore.writeManagedLyrics(context, wordFileName, json)) { "Word lyrics save failed" }
                     val entries = LyricsIndexStore.read(context).map { entry ->
-                        if (entry.key == song.storageKey()) entry.copy(wordByWordFile = wordPath,
+                        if (entry.key == song.storageKey()) entry.copy(
+                            wordByWordFile = wordPath,
                             wordByWordProviderId = result.providerId,
-                            wordByWordUnisonOrigin = result.unisonOrigin) else entry
+                            wordByWordUnisonOrigin = result.unisonOrigin,
+                        ) else entry
                     }
                     beforeCommitStep?.invoke("wordIndex")
                     check(LyricsIndexStore.write(context, entries)) { "Word lyrics index save failed" }
-                    doc.put("words", JSONObject().put("key", song.storageKey()).put("path", wordPath)
+                    doc.put(
+                        "words", JSONObject().put("key", song.storageKey()).put("path", wordPath)
                         .put("provider", result.providerId).put("digest", digest(json))
-                        .put("plainDigest", digest(LrcParser.mergeOriginalAndTranslationForStorage(result.lineLrc, result.translatedLrc))))
+                        .put("plainDigest", digest(LrcParser.mergeOriginalAndTranslationForStorage(result.lineLrc, result.translatedLrc))),
+                    )
                 }
                 val info = checkNotNull(LyricsTextStorageOps.readLyricsTextInfo(context, song.title, song.artist, song.durationMs))
                 doc.put("kind", "plain").put("key", info.indexKey).put("provider", info.providerId)
@@ -221,7 +239,7 @@ internal object ManualLyricsSelectionStore {
             LyricsStorage.markContentChanged()
             CommitResult(
                 saved.copy(pendingSpicyLyrics = null, manualLocal = manual || saved.manualLocal, selectedManually = manual),
-                saved = true
+                saved = true,
             )
         } catch (error: Exception) {
             fun restore(block: () -> Unit) {

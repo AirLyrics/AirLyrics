@@ -8,7 +8,7 @@ import androidx.annotation.StringRes
 
 internal class ToastAirFeedback(
     private val context: Context,
-    private val canShow: () -> Boolean
+    private val canShow: () -> Boolean,
 ) : AirFeedback {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())

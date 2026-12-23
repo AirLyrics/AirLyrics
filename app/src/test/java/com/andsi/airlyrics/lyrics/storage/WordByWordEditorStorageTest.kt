@@ -13,19 +13,27 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class WordByWordEditorStorageTest : LyricsStorageTestBase() {
-    private val lead = WordByWordLine(1001, 3789, "Hello world", listOf(
-        WordByWordSegment("Hel", 1001, 1432),
-        WordByWordSegment("lo ", 1567, 2111),
-        WordByWordSegment("world", 2444, 3789)
-    ), translatedText = "你好", translatedSegments = listOf(WordByWordSegment("你好", 1001, 3789)))
-    private val background = WordByWordLine(1201, 3009, "Backing", listOf(
-        WordByWordSegment("Backing", 1201, 3009)
-    ), isBackground = true)
+    private val lead = WordByWordLine(
+        1001, 3789, "Hello world", listOf(
+            WordByWordSegment("Hel", 1001, 1432),
+            WordByWordSegment("lo ", 1567, 2111),
+            WordByWordSegment("world", 2444, 3789),
+        ), translatedText = "你好", translatedSegments = listOf(WordByWordSegment("你好", 1001, 3789)),
+    )
+    private val background = WordByWordLine(
+        1201, 3009, "Backing", listOf(
+            WordByWordSegment("Backing", 1201, 3009),
+        ), isBackground = true,
+    )
     private val document = EditableWordByWordDocument(listOf(lead, background), listOf("[ar:Artist]"))
 
     private fun localItem(): LyricsStorage.LocalLyricsItem {
-        assertTrue(seedLegacyWordLyrics(context, "Song", "Artist", 10000,
-            document.lines, metadataLines = document.metadata))
+        assertTrue(
+            seedLegacyWordLyrics(
+                context, "Song", "Artist", 10000,
+                document.lines, metadataLines = document.metadata,
+            ),
+        )
         return LyricsStorage.listAllLyrics(context).single()
     }
 
@@ -35,8 +43,10 @@ class WordByWordEditorStorageTest : LyricsStorageTestBase() {
         assertEquals("[00:01.001]", projected.rows.first().timestamp)
         assertEquals(document, EditableWordByWordDocument.parse(projected.serialize()))
         assertTrue(document.invalidLines().isEmpty())
-        val changed = lead.copy(text = "Hello there", segments = lead.segments.dropLast(1) +
-            lead.segments.last().copy(text = "there"))
+        val changed = lead.copy(
+            text = "Hello there", segments = lead.segments.dropLast(1) +
+            lead.segments.last().copy(text = "there"),
+        )
         projected.updateWord(projected.rows.first(), changed)
         val restored = EditableWordByWordDocument.parse(projected.serialize())
         assertEquals(changed, restored.lines.first())
@@ -57,8 +67,10 @@ class WordByWordEditorStorageTest : LyricsStorageTestBase() {
     @Test fun editedSavePreservesOtherVoicesAndTranslationsAndRebuildsVocalFallback() {
         val item = localItem()
         val draft = EditableWordByWordDocument.parse(requireNotNull(WordByWordEditorStorage.read(context, item)))
-        val changed = lead.copy(text = "Hello there", segments = lead.segments.dropLast(1) +
-            lead.segments.last().copy(text = "there"))
+        val changed = lead.copy(
+            text = "Hello there", segments = lead.segments.dropLast(1) +
+            lead.segments.last().copy(text = "there"),
+        )
         assertTrue(WordByWordEditorStorage.save(context, item, draft.copy(lines = listOf(changed, background)).serialize()).saved)
         val reloaded = EditableWordByWordDocument.parse(requireNotNull(WordByWordEditorStorage.read(context, item)))
         assertEquals(listOf(changed, background), reloaded.lines)
@@ -73,8 +85,17 @@ class WordByWordEditorStorageTest : LyricsStorageTestBase() {
         assertEquals(1001L, EditableWordByWordDocument.parseTime("00:01.001"))
         assertEquals(1200L, EditableWordByWordDocument.parseTime("00:01.2"))
         assertNull(EditableWordByWordDocument.parseTime("00:60.000"))
-        assertFalse(document.copy(lines = listOf(lead.copy(segments = listOf(
-            WordByWordSegment("bad", 2000, 1000))))).invalidLines().isEmpty())
+        assertFalse(
+            document.copy(
+                lines = listOf(
+                    lead.copy(
+                        segments = listOf(
+                            WordByWordSegment("bad", 2000, 1000),
+                        ),
+                    ),
+                ),
+            ).invalidLines().isEmpty(),
+        )
     }
 
     @Test fun cacheEditsKeepAccessRawResponseAndExactWordData() {
@@ -85,8 +106,10 @@ class WordByWordEditorStorageTest : LyricsStorageTestBase() {
         val item = cache.item(key)!!
         val draft = EditableWordByWordDocument.parse(requireNotNull(WordByWordEditorStorage.read(context, item)))
         val line = draft.lines.single()
-        val changed = line.copy(text = "Hello there", segments = line.segments.dropLast(1) +
-            line.segments.last().copy(text = "there"))
+        val changed = line.copy(
+            text = "Hello there", segments = line.segments.dropLast(1) +
+            line.segments.last().copy(text = "there"),
+        )
         assertTrue(WordByWordEditorStorage.save(context, item, draft.copy(lines = listOf(changed)).serialize()).saved)
         val reloaded = cache.read(key)!!
         assertEquals(initial.access, reloaded.access)
@@ -181,8 +204,12 @@ class WordByWordEditorStorageTest : LyricsStorageTestBase() {
         val key = SpicyLyricsCache.key("Song", "Artist", 10000)
         val original = cache.save(key, "Song", "Artist", "", 10000, spicyFixture())!!
         val only = lead.copy(segments = emptyList(), translatedSegments = emptyList(), isLineOnly = true)
-        assertTrue(WordByWordEditorStorage.save(context, cache.item(key)!!,
-            document.copy(lines = listOf(only)).serialize()).saved)
+        assertTrue(
+            WordByWordEditorStorage.save(
+                context, cache.item(key)!!,
+                document.copy(lines = listOf(only)).serialize(),
+            ).saved,
+        )
         val edited = cache.read(key)!!
         assertEquals(original.access, edited.access)
         assertTrue(edited.wordByWordLines.isEmpty())

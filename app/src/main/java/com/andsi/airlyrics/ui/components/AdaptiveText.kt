@@ -44,7 +44,7 @@ internal fun MainUiHost.bindFullTextReadAction(
     title: () -> String?,
     text: () -> String,
     allowScroll: Boolean = false,
-    source: TextView? = null
+    source: TextView? = null,
 ) {
     fun open(): Boolean {
         showFullText(title(), text(), allowScroll, source)
@@ -53,7 +53,7 @@ internal fun MainUiHost.bindFullTextReadAction(
     view.setOnLongClickListener { open() }
     ViewCompat.replaceAccessibilityAction(
         view, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-        getString(R.string.ui_expand_text)
+        getString(R.string.ui_expand_text),
     ) { _, _ -> open() }
 }
 
@@ -76,7 +76,7 @@ internal fun MainUiHost.expandableText(textView: TextView): ExpandableTextLayout
 @SuppressLint("ViewConstructor")
 internal class ExpandableTextLayout(
     private val host: MainUiHost,
-    val textView: TextView
+    val textView: TextView,
 ) : ViewGroup(host) {
     private var expanded = false
     private var boundText: CharSequence = textView.text.toString()

@@ -38,7 +38,7 @@ object AppleLyricsProvider : LyricsProvider {
         val developerToken = runBlocking {
             AppleMusicWebClient.developerToken(request.context).getOrElse {
                 throw LyricsLookupException(
-                    id, name, LyricsLookupErrorType.NetworkError, it.message.orEmpty(), it
+                    id, name, LyricsLookupErrorType.NetworkError, it.message.orEmpty(), it,
                 )
             }
         }
@@ -51,7 +51,7 @@ object AppleLyricsProvider : LyricsProvider {
                 mediaUserToken = session.mediaUserToken,
                 developerToken = developerToken,
                 storefront = session.storefront,
-                lookupId = lookupId
+                lookupId = lookupId,
             )
         }
         request.cancellationToken?.throwIfCancellationRequested()
@@ -60,12 +60,12 @@ object AppleLyricsProvider : LyricsProvider {
             fallbackTitle = request.title,
             fallbackArtist = request.artist,
             fallbackAlbum = request.album,
-            fallbackDurationMs = request.durationMs
+            fallbackDurationMs = request.durationMs,
         )
         if (BuildConfig.DEBUG) {
             android.util.Log.d(
                 "AirLyricsLyrics",
-                "source=apple ok=${result != null} words=${result?.wordByWordLines?.size ?: 0}"
+                "source=apple ok=${result != null} words=${result?.wordByWordLines?.size ?: 0}",
             )
         }
         cache[key(request.title, request.artist, request.durationMs)] = result
@@ -79,7 +79,7 @@ object AppleLyricsProvider : LyricsProvider {
                 id, name,
                 if (error is LinkageError) LyricsLookupErrorType.NativeError else LyricsLookupErrorType.ParseError,
                 "Failed to fetch Apple Music lyrics",
-                error
+                error,
             )
         }
     }
@@ -89,7 +89,7 @@ object AppleLyricsProvider : LyricsProvider {
         fallbackTitle: String,
         fallbackArtist: String,
         fallbackAlbum: String,
-        fallbackDurationMs: Long
+        fallbackDurationMs: Long,
     ): LyricsProviderResult? {
         val json = JSONObject(jsonText)
         val errorType = json.optString("error_type").takeIf { it.isNotBlank() }
@@ -106,7 +106,7 @@ object AppleLyricsProvider : LyricsProvider {
             throw LyricsLookupException(
                 id, name, type,
                 json.optString("error").takeIf { it.isNotBlank() }
-                    ?: "Invalid Apple Music native response: error_type=$errorType"
+                    ?: "Invalid Apple Music native response: error_type=$errorType",
             )
         }
         val lrc = json.optString("lrc").takeIf { it.isNotBlank() }
@@ -121,7 +121,7 @@ object AppleLyricsProvider : LyricsProvider {
             matchedTitle = json.optString("title", fallbackTitle),
             matchedArtist = json.optString("artist", fallbackArtist),
             matchedAlbum = json.optString("album", fallbackAlbum),
-            matchedDurationMs = json.optLong("duration_ms", fallbackDurationMs)
+            matchedDurationMs = json.optLong("duration_ms", fallbackDurationMs),
         )
     }
 
@@ -138,7 +138,7 @@ object AppleLyricsProvider : LyricsProvider {
             val text: String,
             val segments: List<WordByWordSegment>,
             val hasTranslatedText: Boolean,
-            val translatedText: String
+            val translatedText: String,
         )
 
         val raws = buildList {
@@ -156,8 +156,8 @@ object AppleLyricsProvider : LyricsProvider {
                             WordByWordSegment(
                                 text = segmentText,
                                 startMs = segment.optLong("start_ms"),
-                                endMs = segment.optLong("end_ms")
-                            )
+                                endMs = segment.optLong("end_ms"),
+                            ),
                         )
                     }
                 }
@@ -170,8 +170,8 @@ object AppleLyricsProvider : LyricsProvider {
                         segments = segments,
                         hasTranslatedText = line.has("translated_text"),
                         translatedText = if (line.isNull("translated_text")) ""
-                            else normalizeCjkSpacing(line.optString("translated_text"))
-                    )
+                            else normalizeCjkSpacing(line.optString("translated_text")),
+                    ),
                 )
             }
         }
@@ -217,7 +217,7 @@ object AppleLyricsProvider : LyricsProvider {
                     conversionSegments(translatedText, raw.segments).orEmpty()
                 } else {
                     emptyList()
-                }
+                },
             )
         }
     }

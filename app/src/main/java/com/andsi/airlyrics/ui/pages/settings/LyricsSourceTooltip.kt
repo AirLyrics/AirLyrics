@@ -50,12 +50,16 @@ internal class LyricsSourcePopup(private val host: MainUiHost) {
             setPadding(side, side, side, dp(AirUiTokens.Space.Xl))
             addView(bigText(host, title).apply { ViewCompat.setAccessibilityHeading(this, true) })
             if (source == null) {
-                addView(panelSwitch(host, getString(R.string.ui_auto_search), settings.autoSearchOnline) {
-                    uiActions.toggleLyricsAutoSearch()
-                })
-                addView(panelSwitch(host, getString(R.string.ui_auto_save), settings.autoSaveLocal) {
-                    uiActions.toggleLyricsAutoSave()
-                })
+                addView(
+                    panelSwitch(host, getString(R.string.ui_auto_search), settings.autoSearchOnline) {
+                        uiActions.toggleLyricsAutoSearch()
+                    },
+                )
+                addView(
+                    panelSwitch(host, getString(R.string.ui_auto_save), settings.autoSaveLocal) {
+                        uiActions.toggleLyricsAutoSave()
+                    },
+                )
             } else {
                 addSourceControls(source, settings.searchOptions)
             }
@@ -87,24 +91,30 @@ internal class LyricsSourcePopup(private val host: MainUiHost) {
                 initiallyExpanded = words,
             )
         } else null
-        addView(panelSwitch(host, getString(R.string.ui_fetch_word_lyrics), words) { enabled ->
-            save(options.copy(words = if (enabled) options.words + source else options.words - source))
-            priority?.setExpanded(enabled)
-        })
+        addView(
+            panelSwitch(host, getString(R.string.ui_fetch_word_lyrics), words) { enabled ->
+                save(options.copy(words = if (enabled) options.words + source else options.words - source))
+                priority?.setExpanded(enabled)
+            },
+        )
         when (source) {
             LyricsSearchSource.NETEASE -> addView(priority)
             LyricsSearchSource.SPICY -> {
-                addView(panelSwitch(host, getString(R.string.ui_use_spotify_id), options.useSpotifyId) {
-                    save(options.copy(useSpotifyId = it))
-                })
+                addView(
+                    panelSwitch(host, getString(R.string.ui_use_spotify_id), options.useSpotifyId) {
+                        save(options.copy(useSpotifyId = it))
+                    },
+                )
             }
             LyricsSearchSource.MUSIXMATCH -> {
                 val languages = MusixmatchTranslation.entries
-                addView(panelChoiceRow(
-                    getString(R.string.ui_translation_language),
-                    languages.map { getString(it.title()) },
-                    languages.indexOf(options.translation),
-                ) { save(options.copy(translation = languages[it])) })
+                addView(
+                    panelChoiceRow(
+                        getString(R.string.ui_translation_language),
+                        languages.map { getString(it.title()) },
+                        languages.indexOf(options.translation),
+                    ) { save(options.copy(translation = languages[it])) },
+                )
             }
             else -> Unit
         }
@@ -114,9 +124,9 @@ internal class LyricsSourcePopup(private val host: MainUiHost) {
         val frame = Rect().also(anchor::getWindowVisibleDisplayFrame)
         val margin = dp(AirUiTokens.SettingsPanel.ControlGap)
         val gap = dp(AirUiTokens.Space.Xl)
-        val width = minOf(dp(304), frame.width() - margin * 2).coerceAtLeast(1)
+        val width = minOf(dp(304), frame.width() - (margin * 2)).coerceAtLeast(1)
         val position = IntArray(2).also(anchor::getLocationOnScreen)
-        val left = (position[0] + (anchor.width - width) / 2)
+        val left = (position[0] + ((anchor.width - width) / 2))
             .coerceIn(frame.left + margin, maxOf(frame.left + margin, frame.right - margin - width))
         val x = left - position[0] + if (anchor.layoutDirection == View.LAYOUT_DIRECTION_RTL) width - anchor.width else 0
         val above = position[1] - frame.top - margin - gap
@@ -180,7 +190,7 @@ internal class LyricsSourcePopup(private val host: MainUiHost) {
         window.showAsDropDown(anchor, x, offset(window.height), Gravity.START)
         if (!anchor.isInTouchMode) content.getChildAt(1).requestFocus()
         if (ValueAnimator.areAnimatorsEnabled()) {
-            scroll.pivotX = (position[0] + anchor.width / 2f - left).coerceIn(0f, width.toFloat())
+            scroll.pivotX = (position[0] + (anchor.width / 2f) - left).coerceIn(0f, width.toFloat())
             scroll.pivotY = if (placeAbove) window.height.toFloat() else 0f
             scroll.scaleX = 0.94f
             scroll.scaleY = 0.84f
@@ -206,7 +216,7 @@ internal class LyricsSourcePopup(private val host: MainUiHost) {
             if (anchor.isAttachedToWindow && (panel.scaleX == 1f)) {
                 val origin = IntArray(2).also(anchor::getLocationOnScreen)
                 val position = IntArray(2).also(panel::getLocationOnScreen)
-                panel.pivotX = (origin[0] + anchor.width / 2f - position[0]).coerceIn(0f, panel.width.toFloat())
+                panel.pivotX = (origin[0] + (anchor.width / 2f) - position[0]).coerceIn(0f, panel.width.toFloat())
                 panel.pivotY = if (position[1] < origin[1]) panel.height.toFloat() else 0f
             }
             return ObjectAnimator.ofPropertyValuesHolder(

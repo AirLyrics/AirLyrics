@@ -50,7 +50,7 @@ internal val aboutVersionMotionEase = PathInterpolator(0f, 0.15f, 0.25f, 0.99f)
 @SuppressLint("ViewConstructor")
 internal class AboutVersionPicker(
     private val host: MainUiHost,
-    private var releases: List<AppReleaseNotes>
+    private var releases: List<AppReleaseNotes>,
 ) : LinearLayout(host) {
     private val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         .withLocale(host.resources.configuration.locales[0])
@@ -65,7 +65,7 @@ internal class AboutVersionPicker(
         background = RippleDrawable(
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(host.colorAccent, 60)),
             null,
-            surface(Color.WHITE)
+            surface(Color.WHITE),
         )
         enableSoftPressFeedback()
     }
@@ -90,7 +90,7 @@ internal class AboutVersionPicker(
         selector = RippleDrawable(
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(host.colorAccent, 64)),
             null,
-            surface(Color.WHITE)
+            surface(Color.WHITE),
         )
         isDrawSelectorOnTop = true
     }
@@ -163,7 +163,7 @@ internal class AboutVersionPicker(
         menuSurface.clipBounds = null
         menuSurface.measure(
             MeasureSpec.makeMeasureSpec(anchor.width, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(heightLimit, MeasureSpec.AT_MOST)
+            MeasureSpec.makeMeasureSpec(heightLimit, MeasureSpec.AT_MOST),
         )
         popup.width = anchor.width
         popup.height = menuSurface.measuredHeight
@@ -175,10 +175,10 @@ internal class AboutVersionPicker(
 
     private fun menuReveal(open: Boolean) = object : Visibility() {
         override fun onAppear(root: ViewGroup, view: View, start: TransitionValues?, end: TransitionValues?): Animator =
-            view.versionReveal(popup.isAboveAnchor, true)
+            view.versionReveal(popup.isAboveAnchor, open = true)
 
         override fun onDisappear(root: ViewGroup, view: View, start: TransitionValues?, end: TransitionValues?): Animator =
-            view.versionReveal(popup.isAboveAnchor, false)
+            view.versionReveal(popup.isAboveAnchor, open = false)
     }.apply { mode = if (open) Visibility.MODE_IN else Visibility.MODE_OUT }
 
     private fun surface(fill: Int, stroke: Int? = null): GradientDrawable = GradientDrawable().apply {
@@ -220,7 +220,7 @@ internal class AboutVersionPicker(
             checkmark.visibility = if (selected) VISIBLE else INVISIBLE
             isActivated = selected
             background = surface(
-                if (selected) ColorUtils.blendARGB(host.colorCard, host.colorAccent, 0.16f) else Color.TRANSPARENT
+                if (selected) ColorUtils.blendARGB(host.colorCard, host.colorAccent, 0.16f) else Color.TRANSPARENT,
             )
         }
     }

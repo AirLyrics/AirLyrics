@@ -80,13 +80,15 @@ class MainActivityLyricsImportLifecycleTest {
         val mediaController = manager.getActiveSessions(null).single()
         shadowOf(mediaController).apply {
             setPackageName("com.netease.cloudmusic")
-            setMetadata(MediaMetadata.Builder()
+            setMetadata(
+                MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, "说再见太难")
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, "再见太难 - 利得汇")
                 .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, "再见太难")
                 .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, "利得汇")
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, 288417L)
-                .build())
+                .build(),
+            )
         }
         MediaSourceStore.saveSelectedPackage(context, "com.netease.cloudmusic")
         val activity = launchActivity().get()
@@ -155,12 +157,12 @@ class MainActivityLyricsImportLifecycleTest {
                 context = restoredActivity,
                 title = SONG.title,
                 artist = SONG.artist,
-                durationMs = SONG.durationMs
+                durationMs = SONG.durationMs,
             )
         }
         awaitCondition("Timed out waiting for restored lyrics UI") {
             !restoredActivity.visibleTexts().contains(
-                restoredActivity.getString(R.string.ui_not_bound)
+                restoredActivity.getString(R.string.ui_not_bound),
             )
         }
 
@@ -171,8 +173,8 @@ class MainActivityLyricsImportLifecycleTest {
                 context = restoredActivity,
                 title = SONG.title,
                 artist = SONG.artist,
-                durationMs = SONG.durationMs
-            )
+                durationMs = SONG.durationMs,
+            ),
         )
         assertTrue(restoredActivity.visibleTexts().contains("${SONG.title} - ${SONG.artist}"))
         assertTrue(oldActivity.isDestroyed)
@@ -198,7 +200,7 @@ class MainActivityLyricsImportLifecycleTest {
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, song.artist)
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, song.album)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, song.durationMs)
-                    .build()
+                    .build(),
             )
         }
         val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
@@ -211,13 +213,13 @@ class MainActivityLyricsImportLifecycleTest {
         activity.graph.viewModel.openSettingsSubPage(SettingsSubPage.LYRICS)
         activity.graph.uiInvalidator.rebuildCurrentPage(
             animateContent = false,
-            animateTabs = false
+            animateTabs = false,
         )
     }
 
     private fun deliverPickerResult(activity: MainActivity, uri: Uri, target: SongIdentity) {
         activity.graph.viewModel.setPendingLyricsImport(
-            PendingLyricsImport(target, LyricsImportType.PLAIN)
+            PendingLyricsImport(target, LyricsImportType.PLAIN),
         )
         activity.graph.launchers.selectLyricsFile()
         val pickerRequest = shadowOf(activity).nextStartedActivityForResult
@@ -228,8 +230,8 @@ class MainActivityLyricsImportLifecycleTest {
                 .setData(uri)
                 .addFlags(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-                )
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                ),
         )
         ShadowLooper.idleMainLooper()
     }
@@ -271,7 +273,7 @@ class MainActivityLyricsImportLifecycleTest {
             title = "Captured Song",
             artist = "Artist",
             album = "Album",
-            durationMs = 100_000L
+            durationMs = 100_000L,
         )
     }
 }

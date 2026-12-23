@@ -10,7 +10,7 @@ data class LyricsAccess(
     val expiresAtMs: Long,
     val cacheKey: String,
     val attribution: LyricsAttribution,
-    val allowExport: Boolean = false
+    val allowExport: Boolean = false,
 ) {
     fun isExpired(nowMs: Long = System.currentTimeMillis()): Boolean =
         nowMs !in fetchedAtMs..<expiresAtMs

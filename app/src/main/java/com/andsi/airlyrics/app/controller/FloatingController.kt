@@ -19,7 +19,7 @@ internal enum class FloatingVisibilityOutcome {
 internal class FloatingController(
     context: Context,
     private val state: MainFloatingState,
-    private val serviceStarter: MainServiceStarter
+    private val serviceStarter: MainServiceStarter,
 ) {
     private val appContext = context.applicationContext
 
@@ -136,7 +136,7 @@ internal class FloatingController(
         if (persist) FloatingLyricsStyleStore.setLocked(appContext, locked)
         state.updateFloatingState(
             locked = locked,
-            clickThrough = if (persist) FloatingLyricsStyleStore.isClickThrough(appContext) else null
+            clickThrough = if (persist) FloatingLyricsStyleStore.isClickThrough(appContext) else null,
         )
     }
 
@@ -256,7 +256,7 @@ internal class FloatingController(
     }
 
     private fun startFloatingService(
-        intent: Intent = FloatingServiceCommand.Restore.toIntent(appContext)
+        intent: Intent = FloatingServiceCommand.Restore.toIntent(appContext),
     ): Boolean {
         return serviceStarter.startLyricsServiceSafely(intent)
     }

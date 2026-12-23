@@ -12,14 +12,14 @@ internal sealed interface LyricsTextParseResult<out T> {
     data class Success<T>(val value: T) : LyricsTextParseResult<T>
 
     data class InvalidFormat(
-        val invalidLineNumbers: List<Int> = emptyList()
+        val invalidLineNumbers: List<Int> = emptyList(),
     ) : LyricsTextParseResult<Nothing>
 }
 
 internal object LyricsImportParsers {
     fun parseLyricsText(
         format: LyricsDocumentFormat,
-        text: String
+        text: String,
     ): LyricsTextParseResult<String> {
         return when (format) {
             LyricsDocumentFormat.LRC -> parseLineLrc(text)
@@ -41,7 +41,7 @@ internal object LyricsImportParsers {
 
     fun parseWordByWord(
         format: LyricsDocumentFormat,
-        text: String
+        text: String,
     ): LyricsTextParseResult<ParsedWordByWordLyrics> {
         return when (format) {
             LyricsDocumentFormat.LRC -> parseWordByWordLrc(text)
@@ -75,7 +75,7 @@ internal object LyricsImportParsers {
     }
 
     private fun parseWordByWordLrc(
-        text: String
+        text: String,
     ): LyricsTextParseResult<ParsedWordByWordLyrics> {
         val validation = WordByWordLrcParser.validateForStorage(text)
         if (!validation.isValid) {

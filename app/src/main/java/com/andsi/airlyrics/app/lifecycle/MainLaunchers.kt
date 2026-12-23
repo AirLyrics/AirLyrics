@@ -12,7 +12,7 @@ internal class MainLaunchers(
     private val onLyricsDirectorySelected: (Uri) -> Unit,
     private val onNotificationPermissionResult: (Boolean) -> Unit,
     private val onBatchLyricsFilesResult: (List<Uri>) -> Unit = {},
-    private val onBatchLyricsExportResult: (Uri?) -> Unit = {}
+    private val onBatchLyricsExportResult: (Uri?) -> Unit = {},
 ) {
     private val lyricsDocumentMimeTypes = LyricsFormatCatalog.pickerMimeTypes()
 
@@ -33,7 +33,7 @@ internal class MainLaunchers(
         "application/x-font-otf",
         "application/x-font-opentype",
         "application/vnd.ms-opentype",
-        "application/octet-stream"
+        "application/octet-stream",
     )
 
     private val floatingFontFileLauncher =

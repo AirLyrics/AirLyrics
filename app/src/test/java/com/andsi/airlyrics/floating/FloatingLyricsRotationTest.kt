@@ -58,11 +58,13 @@ class FloatingLyricsRotationTest {
         // Robolectric does not deliver the window server's configuration to WindowContext.
         @Suppress("DEPRECATION")
         service.lyricsView?.context?.resources?.updateConfiguration(
-            application.resources.configuration, application.resources.displayMetrics
+            application.resources.configuration, application.resources.displayMetrics,
         )
-        service.onConfigurationChanged(Configuration(service.resources.configuration).apply {
-            orientation = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
-        })
+        service.onConfigurationChanged(
+            Configuration(service.resources.configuration).apply {
+                orientation = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+            },
+        )
         shadowOf(Looper.getMainLooper()).idle()
     }
 
@@ -76,20 +78,20 @@ class FloatingLyricsRotationTest {
         val x = params.x
         val saved = FloatingLyricsStyleStore.getRelativePosition(application)
         repeat(3) {
-            rotate(true)
+            rotate(landscape = true)
             assertSame(view, service.lyricsView)
             assertEquals("A lyric that survives rotation", view.text.toString())
             assertTrue("Landscape width ${params.width} must exceed portrait $width", params.width > width)
             assertTrue(params.x > x)
             assertEquals(saved, FloatingLyricsStyleStore.getRelativePosition(application))
-            rotate(false)
+            rotate(landscape = false)
             assertEquals(width, params.width)
             assertEquals(x, params.x)
         }
     }
 
     @Test fun hiddenWindowStaysHiddenAndQueuedRefreshIsCancelledOnHide() {
-        rotate(true)
+        rotate(landscape = true)
         assertNull(service.lyricsView)
         show()
         service.onConfigurationChanged(Configuration())
@@ -110,7 +112,7 @@ class FloatingLyricsRotationTest {
         }
         touch(MotionEvent.ACTION_DOWN, 10f)
         touch(MotionEvent.ACTION_MOVE, 40f)
-        rotate(true)
+        rotate(landscape = true)
         touch(MotionEvent.ACTION_UP, 40f)
         assertEquals(saved, FloatingLyricsStyleStore.getRelativePosition(application))
     }
@@ -121,7 +123,7 @@ class FloatingLyricsRotationTest {
         val params = requireNotNull(service.lyricsView).rootView.layoutParams as WindowManager.LayoutParams
         assertEquals(0, params.x)
         val migrated = requireNotNull(FloatingLyricsStyleStore.getRelativePosition(application))
-        rotate(true)
+        rotate(landscape = true)
         assertEquals(migrated, FloatingLyricsStyleStore.getRelativePosition(application))
         service.windowController.hide()
         show()
@@ -130,7 +132,7 @@ class FloatingLyricsRotationTest {
     }
 
     @Test fun landscapeStartupAndStyleChangesPreserveCenter() {
-        rotate(true)
+        rotate(landscape = true)
         show()
         val relativePosition = requireNotNull(FloatingLyricsStyleStore.getRelativePosition(application))
         assertEquals(0.5f, relativePosition.horizontalTravelFraction)
@@ -142,7 +144,7 @@ class FloatingLyricsRotationTest {
         assertTrue(service.windowController.applyStyle())
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(params.width < originalWidth)
-        assertTrue(kotlin.math.abs((originalX + originalWidth / 2) - (params.x + params.width / 2)) <= 1)
+        assertTrue(kotlin.math.abs((originalX + (originalWidth / 2)) - (params.x + (params.width / 2))) <= 1)
     }
 
     @Test fun contentHeightChangesOnlyClampAndNeverOverwritePreferredPosition() {
@@ -183,7 +185,7 @@ class FloatingLyricsRotationTest {
     @Test fun savedManualAngleFitsLandscapeAndSurvivesConfigurationAndReopen() {
         val saved = FloatingPosition(1f, 1f)
         FloatingLyricsStyleStore.saveRelativePosition(application, saved)
-        rotate(true)
+        rotate(landscape = true)
         show()
         val view = requireNotNull(service.lyricsView)
         val params = view.rootView.layoutParams as WindowManager.LayoutParams
@@ -200,7 +202,7 @@ class FloatingLyricsRotationTest {
         assertEquals(view.scaleX, view.scaleY, 0f)
         assertEquals(saved, FloatingLyricsStyleStore.getRelativePosition(application))
 
-        rotate(false)
+        rotate(landscape = false)
         assertEquals(90f, view.rotation, 0f)
         assertEquals(1f, view.scaleX, 0f)
         service.windowController.hide()
@@ -235,7 +237,7 @@ class FloatingLyricsRotationTest {
         service.windowController.setClickThrough(true)
         val view = requireNotNull(service.lyricsView)
         val flags = (view.rootView.layoutParams as WindowManager.LayoutParams).flags
-        rotate(true)
+        rotate(landscape = true)
         assertSame(view, service.lyricsView)
         assertEquals(flags, (view.rootView.layoutParams as WindowManager.LayoutParams).flags)
         assertTrue(FloatingLyricsStyleStore.isLocked(application))

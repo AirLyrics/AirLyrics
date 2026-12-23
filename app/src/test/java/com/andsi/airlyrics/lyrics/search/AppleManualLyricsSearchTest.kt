@@ -27,8 +27,10 @@ class AppleManualLyricsSearchTest : LyricsStorageTestBase() {
     @Before fun installChineseTable() { ChineseText.installTableForTest(mapOf('愛' to '爱')) }
     @After fun resetChineseTable() { ChineseText.resetForTest() }
     private val target = SongIdentity("Player title", "Artist", "Album", 200000)
-    private val candidate = LyricsCandidate(LyricsSearchSource.APPLE, "42",
-        target.copy(title = "Catalogue title"), 0.9, "tr")
+    private val candidate = LyricsCandidate(
+        LyricsSearchSource.APPLE, "42",
+        target.copy(title = "Catalogue title"), 0.9, "tr",
+    )
     private fun token() = LyricsLookupCancellationToken(target.storageKey(), 1)
     private val payload = """{"ok":true,"id":"42","title":"Catalogue title","artist":"Artist","album":"Album","duration_ms":200000,
         "lrc":"[00:01.00]愛你","translated_lrc":"[00:01.00]爱你",
@@ -69,8 +71,12 @@ class AppleManualLyricsSearchTest : LyricsStorageTestBase() {
     }
 
     @Test fun catalogueSongWithoutLyricsReplacesOldLyricsWithAnEmptySelection() {
-        assertTrue(seedPlainLyrics(context, target.title, target.artist, target.durationMs,
-            "[00:01.00]Old lyrics", target.album, LyricsStorage.PROVENANCE_DOWNLOADED, "old"))
+        assertTrue(
+            seedPlainLyrics(
+                context, target.title, target.artist, target.durationMs,
+                "[00:01.00]Old lyrics", target.album, LyricsStorage.PROVENANCE_DOWNLOADED, "old",
+            ),
+        )
         val service = ManualLyricsSearch(context) { _, _ ->
             """{"ok":true,"content_state":"empty","reason":"source_empty"}"""
         }
@@ -81,8 +87,12 @@ class AppleManualLyricsSearchTest : LyricsStorageTestBase() {
 
         assertTrue(service.apply(target, preview, token(), null))
         assertEquals("", LyricsStorage.readLyricsText(context, target.title, target.artist, target.durationMs))
-        val current = LocalLyricsProvider.fetch(LyricsLookupRequest(context,
-            target.title, target.artist, target.album, target.durationMs)).getOrThrow()!!
+        val current = LocalLyricsProvider.fetch(
+            LyricsLookupRequest(
+                context,
+                target.title, target.artist, target.album, target.durationMs,
+            ),
+        ).getOrThrow()!!
         assertEquals("", current.lineLrc)
         assertTrue(current.wordByWordLines.isEmpty())
         assertTrue(current.selectedManually)
@@ -92,9 +102,11 @@ class AppleManualLyricsSearchTest : LyricsStorageTestBase() {
         val wrong = ManualLyricsSearch(context) { _, _ -> payload.replace("\"id\":\"42\"", "\"id\":\"99\"") }
         val error = runCatching { wrong.fetchCandidateLyrics(candidate, target, token()) }.exceptionOrNull()
         assertTrue(error is LyricsLookupException)
-        for (response in listOf("""{"ok":false,"error_type":"NotFound"}""",
+        for (response in listOf(
+            """{"ok":false,"error_type":"NotFound"}""",
             """{"ok":true,"id":"42","lrc":""}""",
-            """{"ok":true,"content_state":"empty","reason":"no_usable_lines"}""")) {
+            """{"ok":true,"content_state":"empty","reason":"no_usable_lines"}""",
+        )) {
             val service = ManualLyricsSearch(context) { _, _ -> response }
             assertTrue(service.fetchCandidateLyrics(candidate, target, token()) is ManualLyricsFetchResult.Unavailable)
         }

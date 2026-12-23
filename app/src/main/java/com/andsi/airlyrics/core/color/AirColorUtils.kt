@@ -8,7 +8,7 @@ internal object AirColorUtils {
             alpha.coerceIn(0, 255),
             Color.red(color),
             Color.green(color),
-            Color.blue(color)
+            Color.blue(color),
         )
     }
 
@@ -17,12 +17,12 @@ internal object AirColorUtils {
     }
 
     fun multiplyAlpha(color: Int, alpha: Int): Int {
-        val combinedAlpha = (Color.alpha(color) * alpha.coerceIn(0, 255) + 127) / 255
+        val combinedAlpha = ((Color.alpha(color) * alpha.coerceIn(0, 255)) + 127) / 255
         return withAlpha(color, combinedAlpha)
     }
 
     fun isDarkColor(color: Int): Boolean {
-        val luminance = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color))
+        val luminance = ((0.299 * Color.red(color)) + (0.587 * Color.green(color)) + (0.114 * Color.blue(color)))
         return luminance < 150
     }
 

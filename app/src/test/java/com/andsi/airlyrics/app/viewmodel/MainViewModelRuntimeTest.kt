@@ -25,24 +25,24 @@ class MainViewModelRuntimeTest : MainViewModelTestBase() {
                 FloatingFontCase(
                     FloatingFontImportOutcome.Success("Custom.ttf"),
                     MainUiEffect.FloatingFontImported("Custom.ttf"),
-                    incrementsRevision = true
+                    incrementsRevision = true,
                 ),
                 FloatingFontCase(
                     FloatingFontImportOutcome.UnsupportedFormat,
-                    MainUiEffect.ShowMessage(R.string.ui_font_format_unsupported, error = true)
+                    MainUiEffect.ShowMessage(R.string.ui_font_format_unsupported, error = true),
                 ),
                 FloatingFontCase(
                     FloatingFontImportOutcome.TooLarge,
-                    MainUiEffect.ShowMessage(R.string.ui_font_file_too_large, error = true)
+                    MainUiEffect.ShowMessage(R.string.ui_font_file_too_large, error = true),
                 ),
                 FloatingFontCase(
                     FloatingFontImportOutcome.InvalidFont,
-                    MainUiEffect.ShowMessage(R.string.ui_invalid_font_file, error = true)
+                    MainUiEffect.ShowMessage(R.string.ui_invalid_font_file, error = true),
                 ),
                 FloatingFontCase(
                     FloatingFontImportOutcome.ReadFailed,
-                    MainUiEffect.ShowMessage(R.string.ui_font_import_failed, error = true)
-                )
+                    MainUiEffect.ShowMessage(R.string.ui_font_import_failed, error = true),
+                ),
             )
 
             cases.forEach { case ->
@@ -58,13 +58,13 @@ class MainViewModelRuntimeTest : MainViewModelTestBase() {
                 assertEquals(
                     listOf(
                         MainUiEffect.ShowMessage(R.string.ui_importing_font),
-                        case.expected
+                        case.expected,
                     ),
-                    effects
+                    effects,
                 )
                 assertEquals(
                     if (case.incrementsRevision) 1L else 0L,
-                    viewModel.uiState.value.floatingStructureRevision
+                    viewModel.uiState.value.floatingStructureRevision,
                 )
             }
         }
@@ -80,9 +80,9 @@ class MainViewModelRuntimeTest : MainViewModelTestBase() {
                     visible = true,
                     desiredVisible = true,
                     locked = true,
-                    clickThrough = true
+                    clickThrough = true,
                 ),
-                lyricsRevision = 4L
+                lyricsRevision = 4L,
             )
 
             assertTrue(viewModel.refreshForegroundState())
@@ -116,7 +116,7 @@ class MainViewModelRuntimeTest : MainViewModelTestBase() {
             desiredVisible = true,
             overlayGranted = true,
             locked = true,
-            clickThrough = true
+            clickThrough = true,
         )
         assertTrue(viewModel.quickFloatingVisible)
         assertTrue(viewModel.quickFloatingDesiredVisible)

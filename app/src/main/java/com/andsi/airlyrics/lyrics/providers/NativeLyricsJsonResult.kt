@@ -65,7 +65,7 @@ internal object NativeLyricsResultParser {
             mergedLrc = merged,
             translatedLrc = translatedLrc,
             wordByWordLines = words.orEmpty(),
-            untimedText = (json.opt("untimed_text") as? String)?.takeIf { it.isNotBlank() }
+            untimedText = (json.opt("untimed_text") as? String)?.takeIf { it.isNotBlank() },
         )
     }
 

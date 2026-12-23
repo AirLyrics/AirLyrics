@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
 internal class OptionSelectionMotion(
     private val host: MainUiHost,
     val view: TextView,
-    selected: Boolean
+    selected: Boolean,
 ) {
     private var amount = if (selected) 1f else 0f
     private var animator: ValueAnimator? = null
@@ -33,15 +33,17 @@ internal class OptionSelectionMotion(
             selectedStyle = host.airTonalButtonStyle(AirTonalButtonTone.SELECTED)
             render()
         }
-        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) = Unit
-            override fun onViewDetachedFromWindow(v: View) {
-                animator?.cancel()
-                animator = null
-                amount = if (view.isSelected) 1f else 0f
-                render()
-            }
-        })
+        view.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewDetachedFromWindow(v: View) {
+                    animator?.cancel()
+                    animator = null
+                    amount = if (view.isSelected) 1f else 0f
+                    render()
+                }
+            },
+        )
     }
 
     fun select(selected: Boolean) {
@@ -70,7 +72,7 @@ internal class OptionSelectionMotion(
         shape.setStroke(
             (host.dp(idleStyle.strokeWidthDp) +
                 (host.dp(selectedStyle.strokeWidthDp) - host.dp(idleStyle.strokeWidthDp)) * amount).roundToInt(),
-            ColorUtils.blendARGB(idleStyle.strokeColor, selectedStyle.strokeColor, amount)
+            ColorUtils.blendARGB(idleStyle.strokeColor, selectedStyle.strokeColor, amount),
         )
         view.setTextColor(ColorUtils.blendARGB(idleStyle.textColor, selectedStyle.textColor, amount))
         view.compoundDrawablesRelative[0]?.apply {

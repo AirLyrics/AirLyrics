@@ -53,7 +53,7 @@ class InlineTextScrollTest {
         host = controller.get().graph.uiHost
         grid = host.settingGrid(
             FloatingSettingTile(title, summary, R.drawable.ic_air_visibility, enabled, { clicks++ }),
-            FloatingSettingTile("Otra configuración muy larga", summary, R.drawable.ic_air_visibility, onClick = { clicks++ })
+            FloatingSettingTile("Otra configuración muy larga", summary, R.drawable.ic_air_visibility, onClick = { clicks++ }),
         )
         controller.get().setContentView(grid)
         controller.visible()
@@ -101,7 +101,7 @@ class InlineTextScrollTest {
         assertTrue(lines[0].isReading)
         advance(2000)
         assertTrue("reading=${lines[0].isReading}, offset=${lines[0].readingOffset}, summaryReading=${lines[1].isReading}, size=${tile.width}x${tile.height}", lines[0].readingOffset > 0)
-        assertTrue("offset=${lines[0].readingOffset}, full=${lines[0].overflowLayout()!!.width}, width=${lines[0].width}", lines[0].readingOffset < lines[0].overflowLayout()!!.width - lines[0].width)
+        assertTrue("offset=${lines[0].readingOffset}, full=${lines[0].overflowLayout()!!.width}, width=${lines[0].width}", lines[0].readingOffset < (lines[0].overflowLayout()!!.width - lines[0].width))
         assertFalse(lines[1].isReading)
         assertEquals(dimensions, tile.width to tile.height)
         assertEquals(0, clicks)

@@ -25,7 +25,7 @@ internal data class LyricsReadRequest(
     val limit: Int,
     val wordEnabled: Boolean,
     val offset: Long,
-    val preferOnlineWords: Boolean = false
+    val preferOnlineWords: Boolean = false,
 )
 internal data class LyricsReadSnapshot(
     val media: CurrentMediaInfo?,
@@ -35,14 +35,14 @@ internal data class LyricsReadSnapshot(
     val offset: Long,
     val current: LyricsStorage.LocalLyricsItem?,
     val items: List<LyricsStorage.LocalLyricsItem>,
-    val deletable: LyricsStorage.DeletableLyrics = LyricsStorage.DeletableLyrics()
+    val deletable: LyricsStorage.DeletableLyrics = LyricsStorage.DeletableLyrics(),
 )
 
 internal class LyricsReadSession(
     context: Context,
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val read: suspend (LyricsReadRequest) -> LyricsReadSnapshot = defaultReader(context.applicationContext)
+    private val read: suspend (LyricsReadRequest) -> LyricsReadSnapshot = defaultReader(context.applicationContext),
 ) {
     private val context = context.applicationContext
     private data class Key(val song: SongIdentity?, val sourcePackage: String?, val revision: Long, val directory: String, val offset: Long, val word: Boolean, val limit: Int, val onlineWords: Boolean)

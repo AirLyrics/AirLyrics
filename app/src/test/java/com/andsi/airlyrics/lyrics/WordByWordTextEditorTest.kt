@@ -7,12 +7,15 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class WordByWordTextEditorTest {
-    private val line = WordByWordLine(1000, 6000, "Hello world again", listOf(
-        WordByWordSegment("Hello ", 1101, 2101),
-        WordByWordSegment("world ", 2202, 3703),
-        WordByWordSegment("again", 4004, 5789)
-    ), isBackground = true, translatedText = "你好", translatedSegments = listOf(
-        WordByWordSegment("你好", 1000, 6000)))
+    private val line = WordByWordLine(
+        1000, 6000, "Hello world again", listOf(
+            WordByWordSegment("Hello ", 1101, 2101),
+            WordByWordSegment("world ", 2202, 3703),
+            WordByWordSegment("again", 4004, 5789),
+        ), isBackground = true, translatedText = "你好", translatedSegments = listOf(
+            WordByWordSegment("你好", 1000, 6000),
+        ),
+    )
 
     @Test fun deletingOneRepeatedCharacterKeepsTheOtherCharactersExactTime() {
         val first = WordByWordSegment("长", 1000, 1510)
@@ -21,17 +24,17 @@ class WordByWordTextEditorTest {
         val source = WordByWordLine(900, 3200, "长长🌙", listOf(first, second, end), translatedText = "Moon")
         assertEquals(
             source.copy(text = "长🌙", segments = listOf(second, end)),
-            WordByWordTextEditor.editPlain(source, "长🌙", 0, 1)
+            WordByWordTextEditor.editPlain(source, "长🌙", 0, 1),
         )
         assertEquals(
             source.copy(text = "长🌙", segments = listOf(first, end)),
-            WordByWordTextEditor.editPlain(source, "长🌙", 1, 1)
+            WordByWordTextEditor.editPlain(source, "长🌙", 1, 1),
         )
     }
 
     @Test fun lineTimingAllowsTextEditsAndCanBeReplacedByRealWordTimes() {
         val source = EditableWordByWordDocument.parse(
-            """[{"startMs":1000,"endMs":3000,"text":"Hello","lineOnly":true,"tokens":[]}]"""
+            """[{"startMs":1000,"endMs":3000,"text":"Hello","lineOnly":true,"tokens":[]}]""",
         ).lines.single()
         assertEquals(source, WordByWordTextEditor.withSegments(source, emptyList()))
         assertEquals("Hello", WordByWordTextEditor.rawLine(source))
@@ -62,18 +65,27 @@ class WordByWordTextEditorTest {
     }
 
     @Test fun explicitNewTimestampsSplitTokensWithoutEstimatingTimings() {
-        val source = WordByWordLine(0, 1000, "你好", listOf(
-            WordByWordSegment("你", 0, 500), WordByWordSegment("好", 500, 1000)))
+        val source = WordByWordLine(
+            0, 1000, "你好", listOf(
+                WordByWordSegment("你", 0, 500), WordByWordSegment("好", 500, 1000),
+            ),
+        )
         val raw = "<00:00.000>你<00:00.400>们<00:00.800>好<00:01.000>"
         val updated = WordByWordTextEditor.parseRawLine(source, raw)!!
-        assertEquals(listOf(WordByWordSegment("你", 0, 400), WordByWordSegment("们", 400, 800),
-            WordByWordSegment("好", 800, 1000)), updated.segments)
+        assertEquals(
+            listOf(
+                WordByWordSegment("你", 0, 400), WordByWordSegment("们", 400, 800),
+                WordByWordSegment("好", 800, 1000),
+            ), updated.segments,
+        )
         assertValid(updated)
     }
 
     @Test fun editingOneTimestampOnlyUpdatesThatWordBoundary() {
-        val updated = WordByWordTextEditor.parseRawLine(line,
-            WordByWordTextEditor.rawLine(line).replace("<00:02.202>", "<00:02.500>"))!!
+        val updated = WordByWordTextEditor.parseRawLine(
+            line,
+            WordByWordTextEditor.rawLine(line).replace("<00:02.202>", "<00:02.500>"),
+        )!!
         assertEquals(line.segments.first(), updated.segments.first())
         assertEquals(line.segments.last(), updated.segments.last())
         assertEquals(line.segments[1].copy(startMs = 2500), updated.segments[1])
@@ -92,15 +104,21 @@ class WordByWordTextEditorTest {
     }
 
     @Test fun rawRoundTripsPreserveWhitespaceUnicodeAndOverlappingWordEnds() {
-        val segments = listOf(WordByWordSegment("  e\u0301 ", 0, 700),
-            WordByWordSegment("👨‍👩‍👧‍👦! ", 500, 1000))
+        val segments = listOf(
+            WordByWordSegment("  e\u0301 ", 0, 700),
+            WordByWordSegment("👨‍👩‍👧‍👦! ", 500, 1000),
+        )
         val source = WordByWordLine(0, 1000, segments.joinToString("") { it.text }, segments)
         assertEquals(source, WordByWordTextEditor.parseRawLine(source, WordByWordTextEditor.rawLine(source)))
     }
 
     @Test fun pastedEnhancedLrcMayKeepAnExplicitLineStartTag() {
-        assertEquals(line, WordByWordTextEditor.parseRawLine(line,
-            "[00:01.000]" + WordByWordTextEditor.rawLine(line)))
+        assertEquals(
+            line, WordByWordTextEditor.parseRawLine(
+                line,
+                "[00:01.000]" + WordByWordTextEditor.rawLine(line),
+            ),
+        )
     }
 
     @Test fun malformedOrIncompleteRawInputCannotSilentlyDropTextOrInventTimes() {
@@ -111,7 +129,7 @@ class WordByWordTextEditorTest {
             "<00:01.000>Hello<oops><00:02.000>", "[00:09.000]<00:01.000>Hello<00:02.000>",
             "<00:01.000>Hello<00:02.000>lost text", "<00:01.000>A<00:02.000>\n<00:02.000>B<00:03.000>",
             "<00:05.000><00:01.000>Hello<00:02.000>", "<00:01.000>Hello<00:02.000><00:03.000>",
-            "<00:01.000>A<00:02.000><00:02.100><00:02.200>B<00:03.000>"
+            "<00:01.000>A<00:02.000><00:02.100><00:02.200>B<00:03.000>",
         )) assertNull(raw, WordByWordTextEditor.parseRawLine(line, raw))
     }
 

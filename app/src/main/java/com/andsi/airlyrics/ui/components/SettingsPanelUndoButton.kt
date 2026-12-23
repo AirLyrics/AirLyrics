@@ -35,18 +35,18 @@ import kotlin.math.ceil
 internal data class SettingsUndoTarget(
     val label: String,
     val value: String,
-    val color: Int? = null
+    val color: Int? = null,
 )
 
 internal data class SettingsUndoAction(
     val description: String,
-    val target: SettingsUndoTarget? = null
+    val target: SettingsUndoTarget? = null,
 )
 
 @SuppressLint("ViewConstructor")
 internal class SettingsPanelUndoButton(
     private val host: MainUiHost,
-    onUndo: () -> Unit
+    onUndo: () -> Unit,
 ) : FrameLayout(host) {
     private val horizontalPadding = host.dp(AirUiTokens.Space.Xl)
     private val gap = host.dp(AirUiTokens.Space.Lg)
@@ -76,9 +76,11 @@ internal class SettingsPanelUndoButton(
     private val arrow = FrameLayout(host).apply {
         clipChildren = false
         addView(arrowIcon, LayoutParams(arrowSize, arrowSize, Gravity.CENTER))
-        addView(trail, LayoutParams(host.dp(7), host.dp(8), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            marginEnd = -host.dp(6)
-        })
+        addView(
+            trail, LayoutParams(host.dp(7), host.dp(8), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                marginEnd = -host.dp(6)
+            },
+        )
     }
     private val fill = GradientDrawable().apply {
         cornerRadius = host.dp(AirUiTokens.Radius.Sm).toFloat()
@@ -87,8 +89,10 @@ internal class SettingsPanelUndoButton(
     private var returnAnimator: ValueAnimator? = null
 
     val labelWidth: Int
-        get() = maxOf(minimumWidth, arrowSize + gap + horizontalPadding * 2 +
-            ceil(Layout.getDesiredWidth(label.text, label.paint)).toInt())
+        get() = maxOf(
+            minimumWidth, arrowSize + gap + (horizontalPadding * 2) +
+            ceil(Layout.getDesiredWidth(label.text, label.paint)).toInt(),
+        )
 
     val maxTargetExtraWidth: Int = host.dp(48) + gap
 
@@ -99,24 +103,27 @@ internal class SettingsPanelUndoButton(
         isFocusable = true
         setTag(R.id.interaction_anchor, "floating.panel.undo")
         val wrap = LayoutParams.WRAP_CONTENT
-        addView(LinearLayout(host).apply {
-            gravity = Gravity.CENTER
-            clipChildren = false
-            clipToPadding = false
-            isDuplicateParentStateEnabled = true
-            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            minimumWidth = host.dp(AirUiTokens.Layout.IconTouchSize)
-            minimumHeight = host.dp(AirUiTokens.Layout.DialogCloseSize)
-            val verticalPadding = host.dp(AirUiTokens.Space.Sm)
-            setPaddingRelative(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding)
-            background = RippleDrawable(
-                ColorStateList.valueOf(ColorUtils.setAlphaComponent(host.colorTextMuted, 36)), fill, null
-            )
-            addView(arrow, LinearLayout.LayoutParams(arrowSize, arrowSize))
-            addView(label, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = gap })
-            addView(targetText, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = gap })
-            addView(swatch, LinearLayout.LayoutParams(swatchSize, swatchSize).apply { marginStart = gap })
-        }, LayoutParams(wrap, wrap, Gravity.CENTER))
+        addView(
+            LinearLayout(host).apply {
+                gravity = Gravity.CENTER
+                clipChildren = false
+                clipToPadding = false
+                isDuplicateParentStateEnabled = true
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                minimumWidth = host.dp(AirUiTokens.Layout.IconTouchSize)
+                minimumHeight = host.dp(AirUiTokens.Layout.DialogCloseSize)
+                val verticalPadding = host.dp(AirUiTokens.Space.Sm)
+                setPaddingRelative(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding)
+                background = RippleDrawable(
+                    ColorStateList.valueOf(ColorUtils.setAlphaComponent(host.colorTextMuted, 36)), fill, null,
+                )
+                addView(arrow, LinearLayout.LayoutParams(arrowSize, arrowSize))
+                addView(label, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = gap })
+                addView(targetText, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = gap })
+                addView(swatch, LinearLayout.LayoutParams(swatchSize, swatchSize).apply { marginStart = gap })
+            },
+            LayoutParams(wrap, wrap, Gravity.CENTER),
+        )
         enableSoftPressFeedback()
         setOnClickListener { if (isEnabled) onUndo() }
         updateAction(null)
@@ -129,8 +136,8 @@ internal class SettingsPanelUndoButton(
         label.visibility = if (showLabel) VISIBLE else GONE
         val color = target?.color
         val textWidth = ceil(Layout.getDesiredWidth(targetText.text, targetText.paint)).toInt()
-        val hasRoomForText = showLabel && color == null && textWidth > 0 && textWidth + gap <= targetBudget
-        val hasRoomForSwatch = showLabel && color != null && swatchSize + gap <= targetBudget
+        val hasRoomForText = showLabel && color == null && textWidth > 0 && (textWidth + gap) <= targetBudget
+        val hasRoomForSwatch = showLabel && color != null && (swatchSize + gap) <= targetBudget
         targetText.visibility = if (hasRoomForText) VISIBLE else GONE
         swatch.visibility = if (hasRoomForSwatch) VISIBLE else GONE
     }
@@ -157,7 +164,7 @@ internal class SettingsPanelUndoButton(
             keyframes("shift", 0f to 0f, .20f to 2f * shift, .50f to -4f * shift, .80f to shift, 1f to 0f),
             keyframes("angle", 0f to 0f, .20f to 8f * direction, .50f to -14f * direction, .80f to 0f, 1f to 0f),
             keyframes("trail", 0f to 0f, .20f to 0f, .38f to .85f, .80f to 0f, 1f to 0f),
-            keyframes("trailWidth", 0f to .25f, .45f to 1f, .85f to .25f, 1f to .25f)
+            keyframes("trailWidth", 0f to .25f, .45f to 1f, .85f to .25f, 1f to .25f),
         ).apply {
             duration = AirUiTokens.Motion.UndoArrowMs
             interpolator = LinearInterpolator()
@@ -203,9 +210,11 @@ internal class SettingsPanelUndoButton(
     }
 
     private fun keyframes(property: String, vararg points: Pair<Float, Float>): PropertyValuesHolder =
-        PropertyValuesHolder.ofKeyframe(property, *points.map { (fraction, value) ->
-            Keyframe.ofFloat(fraction, value).apply { interpolator = floatingPanelEaseOut }
-        }.toTypedArray())
+        PropertyValuesHolder.ofKeyframe(
+            property, *points.map { (fraction, value) ->
+                Keyframe.ofFloat(fraction, value).apply { interpolator = floatingPanelEaseOut }
+            }.toTypedArray(),
+        )
 }
 
 @SuppressLint("ViewConstructor")

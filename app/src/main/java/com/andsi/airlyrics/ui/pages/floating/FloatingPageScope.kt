@@ -40,7 +40,7 @@ import com.andsi.airlyrics.ui.refs.FloatingPageRefs
 import com.andsi.airlyrics.ui.state.FloatingPanelId
 
 internal class FloatingPageScope(
-    internal val host: MainUiHost
+    internal val host: MainUiHost,
 ) {
     private val rootFrame = FrameLayout(host).apply { isMotionEventSplittingEnabled = false }
     internal val tileBin = FloatingTileBin(this, rootFrame)
@@ -90,7 +90,7 @@ internal class FloatingPageScope(
             plainPreviewText = { previewLyricsText(style()) },
             wordByWordPreviewText = { wordByWordPreviewText(style()) },
             onPlaybackChanged = ::syncPreviewAnimations,
-            onExpansionFrame = { backgroundPage?.renderHeaderExpansion() }
+            onExpansionFrame = { backgroundPage?.renderHeaderExpansion() },
         )
         previewHandle = createdPreviewHandle
         val isLyricPreviewVisible = {
@@ -110,13 +110,13 @@ internal class FloatingPageScope(
                 val previewStyle = previewStyleForAnimation ?: style()
                 AirColorUtils.multiplyAlpha(
                     previewStyle.wordByWordHighlightColor,
-                    Color.alpha(previewStyle.textColor)
+                    Color.alpha(previewStyle.textColor),
                 )
             },
             progressForLine = host::classicPreviewProgressForLine,
             onPositionChanged = { position -> host.updateFloatingPreviewPlayback(createdPreviewHandle.lyricTextView, position) },
             shouldRepeat = shouldRepeatLyrics,
-            isVisible = isLyricPreviewVisible
+            isVisible = isLyricPreviewVisible,
         )
         previewSwitchLoop = FloatingPreviewSwitchLoop(
             view = createdPreviewHandle.lyricTextView,
@@ -127,7 +127,7 @@ internal class FloatingPageScope(
             },
             play = ::playPreviewSwitchAnimation,
             shouldRepeat = shouldRepeatLyrics,
-            isVisible = isLyricPreviewVisible
+            isVisible = isLyricPreviewVisible,
         )
         createdPreviewHandle.cardView.setTag(R.id.interaction_anchor, "floating.preview")
         val list = pageContainer(host, animateChanges = false).apply {
@@ -148,12 +148,14 @@ internal class FloatingPageScope(
             pinnedHeader = ResponsivePage.Header(
                 view = createdPreviewHandle.cardView,
                 isExpanded = createdPreviewHandle.isExpanded,
-                expansionFraction = createdPreviewHandle.expansionFraction
-            )
+                expansionFraction = createdPreviewHandle.expansionFraction,
+            ),
         )
         backgroundPage = page
-        rootFrame.addView(page,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        rootFrame.addView(
+            page,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
 
         tileBin.install(page, list)
         val overlay = FloatingPanelOverlay(host).apply {
@@ -161,7 +163,7 @@ internal class FloatingPageScope(
             isClickable = true
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.MATCH_PARENT,
             )
         }
         focusOverlay = overlay
@@ -268,32 +270,36 @@ internal class FloatingPageScope(
             host.getString(R.string.ui_auto_hide_when_paused)
                 .takeIf { host.autoHideWhenPausedEnabled() },
             host.getString(R.string.ui_auto_hide_when_lyrics_unavailable)
-                .takeIf { host.autoHideWhenLyricsUnavailableEnabled() }
+                .takeIf { host.autoHideWhenLyricsUnavailableEnabled() },
         ).joinToString(" · ").ifEmpty { host.getString(R.string.ui_off) }
     }
 
     internal fun previewLyricsText(previewStyle: FloatingLyricsStyle): CharSequence {
         val lines = visiblePreviewLyricLines()
-        val result = SpannableStringBuilder(formattedPreviewLyrics(
-            mode = contentDisplayMode(),
-            lines = lines,
-            textColor = previewStyle.textColor,
-            scriptPreference = scriptPreference()
-        ))
+        val result = SpannableStringBuilder(
+            formattedPreviewLyrics(
+                mode = contentDisplayMode(),
+                lines = lines,
+                textColor = previewStyle.textColor,
+                scriptPreference = scriptPreference(),
+            ),
+        )
         if (switchAnimationMode() != LyricsSwitchAnimationMode.SPICY && !previewStyle.glow.enabled) return result
         val currentIndex = lines.indexOfFirst { it.isCurrent }
         var cursor = 0
         for ((index, line) in lines.withIndex()) {
             val rendered = com.andsi.airlyrics.core.text.LyricsDisplayPolicy.render(
-                contentDisplayMode(), line.original, line.translation, scriptPreference()
+                contentDisplayMode(), line.original, line.translation, scriptPreference(),
             )
             rendered.forEachDisplayPart { partIndex, part ->
                 val start = result.indexOf(part, cursor)
                 if (start >= 0) {
-                    host.applyAnimatedFloatingPreviewLine(result, start, start + part.length,
+                    host.applyAnimatedFloatingPreviewLine(
+                        result, start, start + part.length,
                         index - currentIndex, partIndex,
                         AirColorUtils.multiplyAlpha(previewStyle.wordByWordHighlightColor, Color.alpha(previewStyle.textColor)),
-                        animated = switchAnimationMode() == LyricsSwitchAnimationMode.SPICY)
+                        animated = switchAnimationMode() == LyricsSwitchAnimationMode.SPICY,
+                    )
                     cursor = start + part.length
                 }
             }
@@ -309,8 +315,8 @@ internal class FloatingPageScope(
                 mode = contentDisplayMode(),
                 lines = visibleLines,
                 textColor = previewStyle.textColor,
-                scriptPreference = scriptPreference()
-            )
+                scriptPreference = scriptPreference(),
+            ),
         )
         if (contentDisplayMode() != LyricsContentDisplayMode.TRANSLATION_ONLY) {
             val currentLineStart = result.toString().indexOf(currentLine.original)
@@ -323,7 +329,7 @@ internal class FloatingPageScope(
                     currentLine.original,
                     currentLineStart,
                     AirColorUtils.multiplyAlpha(previewStyle.wordByWordHighlightColor, Color.alpha(previewStyle.textColor)),
-                    mode = mode
+                    mode = mode,
                 )
             }
         }
@@ -334,13 +340,13 @@ internal class FloatingPageScope(
         val previous = FloatingPreviewLyricLine(
             original = host.getString(R.string.ui_previous_lyric_preview),
             translation = host.getString(R.string.ui_previous_lyric_preview_translation),
-            isCurrent = false
+            isCurrent = false,
         )
         val current = currentPreviewLyricLine()
         val next = FloatingPreviewLyricLine(
             original = host.getString(R.string.ui_next_lyric_preview),
             translation = host.getString(R.string.ui_next_lyric_preview_translation),
-            isCurrent = false
+            isCurrent = false,
         )
         return when (lineDisplayMode()) {
             LyricsLineDisplayMode.CURRENT_ONLY -> listOf(current)
@@ -354,7 +360,7 @@ internal class FloatingPageScope(
         return FloatingPreviewLyricLine(
             original = host.getString(R.string.ui_this_is_a_lyric_preview),
             translation = host.getString(R.string.ui_this_is_a_lyric_preview_translation),
-            isCurrent = true
+            isCurrent = true,
         )
     }
 
@@ -375,7 +381,7 @@ internal class FloatingPageScope(
         subtitle: String,
         iconRes: Int,
         enabled: Boolean = true,
-        onClick: (View) -> Unit
+        onClick: (View) -> Unit,
     ): FloatingSettingTile {
         return FloatingSettingTile(
             title = title,
@@ -401,7 +407,7 @@ internal class FloatingPageScope(
                 if (title == host.getString(R.string.ui_display_control)) {
                     pageRefs.displayControlSubtitle = subtitleView
                 }
-            }
+            },
         )
     }
 
@@ -433,7 +439,7 @@ internal class FloatingPageScope(
         updateFloatingTileSubtitle(host.getString(R.string.ui_display_control), host.floatingDisplaySummary())
         updateFloatingTileSubtitle(
             host.getString(R.string.ui_auto_hide),
-            autoHideSummary()
+            autoHideSummary(),
         )
         updateFloatingTileSubtitle(host.getString(R.string.ui_display_scope), host.displayScopeSummary())
         activeStylePanel?.updateActions(latestStyle)
@@ -442,7 +448,7 @@ internal class FloatingPageScope(
     private fun refreshDisplayScopeControls() {
         updateFloatingTileSubtitle(
             host.getString(R.string.ui_display_scope),
-            host.displayScopeSummary()
+            host.displayScopeSummary(),
         )
         activeDisplayScopePanelRefresh?.invoke()
     }
@@ -520,7 +526,7 @@ internal class FloatingPageScope(
         previewStyleForAnimation = latestStyle
         previewHandle?.updateText(
             if (wordByWordLyricsEnabled()) wordByWordPreviewText(latestStyle)
-            else previewLyricsText(latestStyle)
+            else previewLyricsText(latestStyle),
         )
         applyPreviewAppearance(latestStyle)
         syncPreviewAnimations()
@@ -537,7 +543,7 @@ internal class FloatingPageScope(
             preview.playback.syncVisibility(
                 visible = preview.isPreviewVisible(),
                 interludeEnabled = host.lyricsInterludeSettings().enabled,
-                collapsing = !preview.isExpanded() && (preview.expansionFraction() > 0f)
+                collapsing = !preview.isExpanded() && (preview.expansionFraction() > 0f),
             )
         }
         previewClassicLoop?.sync()

@@ -30,14 +30,14 @@ abstract class MainViewModelTestBase {
         foreground: ForegroundSnapshotReader = FakeForegroundSnapshotReader(),
         fontImporter: FloatingFontImportOperation =
             FakeFontImportOperation(FloatingFontImportOutcome.ReadFailed),
-        ioDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher
+        ioDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
     ): MainViewModel {
         return MainViewModel(
             savedStateHandle = handle,
             lyricsController = lyrics,
             foregroundStateReader = foreground,
             floatingFontImporter = fontImporter,
-            ioDispatcher = ioDispatcher
+            ioDispatcher = ioDispatcher,
         )
     }
 
@@ -54,7 +54,7 @@ abstract class MainViewModelTestBase {
         var documentValidation: LyricsDocumentValidation = LyricsDocumentValidation.Valid
         var availability = LyricsImportAvailability(
             plainImportEnabled = true,
-            wordByWordImportEnabled = true
+            wordByWordImportEnabled = true,
         )
         var currentDeleteResult: LyricsStorage.DeleteLocalLyricsItemResult = LyricsStorage.DeleteLocalLyricsItemResult.NotFound
         var deleteAllResult = LyricsStorage.DeleteAllSavedLyricsResult.NOTHING_TO_DELETE
@@ -78,13 +78,13 @@ abstract class MainViewModelTestBase {
             uri: Uri,
             target: SongIdentity,
             overwrite: Boolean,
-            importAsWordByWord: Boolean
+            importAsWordByWord: Boolean,
         ): LyricsImportOutcome {
             importRequests += ImportRequest(uri, target, overwrite, importAsWordByWord)
             return if (importOutcomes.isEmpty()) {
                 LyricsImportOutcome.Finished(
                     LyricsStorage.ImportLyricsResult.Saved,
-                    importAsWordByWord
+                    importAsWordByWord,
                 )
             } else {
                 importOutcomes.removeAt(0)
@@ -93,7 +93,7 @@ abstract class MainViewModelTestBase {
 
         override fun deleteLyricsForCurrentMedia(
             media: CurrentMediaInfo,
-            mode: LyricsStorage.DeleteMode
+            mode: LyricsStorage.DeleteMode,
         ): LyricsStorage.DeleteLocalLyricsItemResult {
             currentDeleteRequests += media to mode
             return currentDeleteResult
@@ -125,7 +125,7 @@ abstract class MainViewModelTestBase {
     }
 
     internal class FakeFontImportOperation(
-        var outcome: FloatingFontImportOutcome
+        var outcome: FloatingFontImportOutcome,
     ) : FloatingFontImportOperation {
         val requests = mutableListOf<Uri>()
 
@@ -139,25 +139,25 @@ abstract class MainViewModelTestBase {
         val uri: Uri,
         val target: SongIdentity,
         val overwrite: Boolean,
-        val wordByWord: Boolean
+        val wordByWord: Boolean,
     )
 
     internal data class ImportResultCase(
         val result: LyricsStorage.ImportLyricsResult,
         val wordByWord: Boolean = false,
-        val expected: MainUiEffect
+        val expected: MainUiEffect,
     )
 
     internal data class DeleteCase(
         val deleted: Boolean,
         val mode: LyricsStorage.DeleteMode,
-        val messageRes: Int
+        val messageRes: Int,
     )
 
     internal data class FloatingFontCase(
         val outcome: FloatingFontImportOutcome,
         val expected: MainUiEffect,
-        val incrementsRevision: Boolean = false
+        val incrementsRevision: Boolean = false,
     )
 
     internal fun media(song: SongIdentity): CurrentMediaInfo {
@@ -168,7 +168,7 @@ abstract class MainViewModelTestBase {
             album = song.album,
             durationMs = song.durationMs,
             isPlaying = true,
-            positionMs = 1_000L
+            positionMs = 1_000L,
         )
     }
 
@@ -178,8 +178,8 @@ abstract class MainViewModelTestBase {
             originalFailureCause =
                 LyricsStorage.WordByWordImportFailureCause.IO_OPERATION_RETURNED_FALSE,
             failedRollbackSteps = listOf(
-                LyricsStorage.WordByWordRollbackFailureStep.RESTORE_INDEX
-            )
+                LyricsStorage.WordByWordRollbackFailureStep.RESTORE_INDEX,
+            ),
         )
     }
 

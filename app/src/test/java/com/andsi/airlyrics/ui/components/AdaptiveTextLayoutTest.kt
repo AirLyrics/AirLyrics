@@ -39,8 +39,10 @@ class AdaptiveTextLayoutTest {
         .also { controller = it }.get().graph.uiHost
 
     private fun layout(view: View, width: Int, height: Int = 0) {
-        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, if (height == 0) View.MeasureSpec.UNSPECIFIED else View.MeasureSpec.AT_MOST))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, if (height == 0) View.MeasureSpec.UNSPECIFIED else View.MeasureSpec.AT_MOST),
+        )
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
     }
 
@@ -216,7 +218,7 @@ class AdaptiveTextLayoutTest {
         var resets = 0
         var closes = 0
         val panel = host.floatingFocusBubble(
-            "Tamaño de fuente de los subtítulos", "", { resets++ }, { closes++ }, onUndo = {}
+            "Tamaño de fuente de los subtítulos", "", { resets++ }, { closes++ }, onUndo = {},
         ) {
             addView(TextView(host).apply { text = "Contenido de configuración\n".repeat(30); textSize = 18f })
         }
@@ -241,10 +243,12 @@ class AdaptiveTextLayoutTest {
     @Test fun selectedOptionReflowsWithoutLosingItsSelectionOrClickHandler() {
         val host = host()
         var selected = "first"
-        val grid = host.liveOptionGrid(listOf(
-            com.andsi.airlyrics.ui.model.KeyedOptionItem("first", "Restaurar configuración", true) { selected = "first" },
-            com.andsi.airlyrics.ui.model.KeyedOptionItem("second", "Mostrar subtítulos traducidos", false) { selected = "second" }
-        )) as AdaptiveGridLayout
+        val grid = host.liveOptionGrid(
+            listOf(
+                com.andsi.airlyrics.ui.model.KeyedOptionItem("first", "Restaurar configuración", selected = true) { selected = "first" },
+                com.andsi.airlyrics.ui.model.KeyedOptionItem("second", "Mostrar subtítulos traducidos", selected = false) { selected = "second" },
+            ),
+        ) as AdaptiveGridLayout
         layout(grid, host.dp(200))
         assertEquals(1, grid.columns)
         val second = grid.getChildAt(1)
@@ -265,7 +269,7 @@ class AdaptiveTextLayoutTest {
             positiveText = "Guardar selección",
             negativeText = "Cancelar",
             useOuterScroll = false,
-            body = { addView(listViewport) }
+            body = { addView(listViewport) },
         )
         val scroll = descendants(requireNotNull(dialog.window).decorView)
             .filterIsInstance<androidx.core.widget.NestedScrollView>().single()
@@ -286,8 +290,8 @@ class AdaptiveTextLayoutTest {
         var details: CharSequence? = null
         val feedback = com.andsi.airlyrics.ui.feedback.SnackbarAirFeedback(
             activity, { anchor }, activity.graph.crossWindowFeedback, { true },
-            { com.andsi.airlyrics.ui.theme.AirLyricsTheme.palette(false, com.andsi.airlyrics.core.model.ThemeAccent.DEFAULT) },
-            showLongMessage = { details = it }
+            { com.andsi.airlyrics.ui.theme.AirLyricsTheme.palette(isDark = false, com.andsi.airlyrics.core.model.ThemeAccent.DEFAULT) },
+            showLongMessage = { details = it },
         )
         val message = "Long message with all its details\n".repeat(100)
         feedback.showMessage(message)

@@ -5,7 +5,6 @@ import com.andsi.airlyrics.R
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -26,6 +25,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.StringRes
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import com.andsi.airlyrics.ui.model.MainUiHost
 import com.andsi.airlyrics.ui.components.enableSoftPressFeedback
 import com.andsi.airlyrics.ui.components.setAirTopIcon
@@ -231,7 +232,7 @@ internal fun createBottomTabs(activity: MainUiHost): View = with(activity) {
     val shell = TabBar(this).apply {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         minimumHeight = dp(AirUiTokens.Layout.BottomBarHeight)
         setPadding(dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), dp(AirUiTokens.Space.Xl), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs))
@@ -243,7 +244,7 @@ internal fun createBottomTabs(activity: MainUiHost): View = with(activity) {
                 dp(AirUiTokens.Radius.Card).toFloat(), dp(AirUiTokens.Radius.Card).toFloat(),
                 dp(AirUiTokens.Radius.Card).toFloat(), dp(AirUiTokens.Radius.Card).toFloat(),
                 0f, 0f,
-                0f, 0f
+                0f, 0f,
             )
         }
     }
@@ -254,7 +255,7 @@ internal fun createBottomTabs(activity: MainUiHost): View = with(activity) {
         bindAppearance(this) { it.setAccentColor(colorAccent) }
         layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
+            ViewGroup.LayoutParams.MATCH_PARENT,
         )
     }
 
@@ -266,7 +267,7 @@ internal fun createBottomTabs(activity: MainUiHost): View = with(activity) {
         layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER
+            Gravity.CENTER,
         )
     }
     tabRow = bar
@@ -290,7 +291,7 @@ internal fun addTab(
     activity: MainUiHost,
     parent: LinearLayout,
     page: Page,
-    @StringRes titleRes: Int
+    @StringRes titleRes: Int,
 ) = with(activity) addTab@ {
     val slot = TabSlot(this).apply {
         layoutParams = if (parent.orientation == LinearLayout.VERTICAL) {
@@ -322,7 +323,7 @@ internal fun addTab(
         layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER
+            Gravity.CENTER,
         )
     }
 
@@ -335,21 +336,23 @@ internal fun addTab(
     }
     tabViews[page] = tab
     slot.addView(tab)
-    slot.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(v: View) = Unit
-        override fun onViewDetachedFromWindow(v: View) {
-            removeQuickStatusLayer(slot)
-            slot.replaceRetiringLabel(null)
-            tab.alpha = if (page == currentPage) AirUiTokens.Motion.RestScale else AirUiTokens.Layout.TabUnselectedAlpha
-        }
-    })
+    slot.addOnAttachStateChangeListener(
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) {
+                removeQuickStatusLayer(slot)
+                slot.replaceRetiringLabel(null)
+                tab.alpha = if (page == currentPage) AirUiTokens.Motion.RestScale else AirUiTokens.Layout.TabUnselectedAlpha
+            }
+        },
+    )
     parent.addView(slot)
 }
 
 @StringRes
 private fun quickFloatingTabLabelRes(
     visible: Boolean,
-    overlayPermissionGranted: Boolean
+    overlayPermissionGranted: Boolean,
 ): Int {
     return when {
         !overlayPermissionGranted -> R.string.ui_permit
@@ -377,7 +380,7 @@ private data class TabContent(
     val textSize: Float,
     val textColor: Int,
     val iconColor: Int,
-    val alpha: Float
+    val alpha: Float,
 )
 
 private fun MainUiHost.tabContent(page: Page): TabContent {
@@ -396,7 +399,7 @@ private fun MainUiHost.tabContent(page: Page): TabContent {
         textSize = if (quick) AirUiTokens.Layout.BottomTabLabelTextSp.toFloat() else AirUiTokens.TextSize.Button,
         textColor = if (selected) colorOnAccent else colorTextMuted,
         iconColor = if (selected) colorIconOnAccent else colorTextMuted,
-        alpha = if (selected) AirUiTokens.Motion.RestAlpha else AirUiTokens.Layout.TabUnselectedAlpha
+        alpha = if (selected) AirUiTokens.Motion.RestAlpha else AirUiTokens.Layout.TabUnselectedAlpha,
     )
 }
 
@@ -412,7 +415,7 @@ private fun TextView.showTabContent(activity: MainUiHost, target: TabContent) {
 internal fun updateTabs(
     activity: MainUiHost,
     animate: Boolean = true,
-    animateQuickStatus: Boolean = false
+    animateQuickStatus: Boolean = false,
 ): Unit = with(activity) {
     val inFlight = tabBar?.selectionMotion
     val animatorsEnabled = ValueAnimator.areAnimatorsEnabled()
@@ -476,8 +479,10 @@ internal fun updateTabs(
     val quickStatusStillAnimating = tabViews[Page.FLOATING]?.parent
         ?.let { it as? FrameLayout }
         ?.let(::findQuickStatusLayer) != null
-    updateTabHighlight(activity, animate = motion || quickStatusStillAnimating || tabHighlight?.isAnimating == true ||
-        animateQuickStatus && ValueAnimator.areAnimatorsEnabled())
+    updateTabHighlight(
+        activity, animate = motion || quickStatusStillAnimating || tabHighlight?.isAnimating == true ||
+        (animateQuickStatus && ValueAnimator.areAnimatorsEnabled()),
+    )
 }
 
 @SuppressLint("ViewConstructor")
@@ -513,7 +518,7 @@ private fun copyQuickStatusLabel(activity: MainUiHost, source: TextView, iconRes
         layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER
+            Gravity.CENTER,
         )
     }
 
@@ -523,7 +528,7 @@ private fun playQuickStatusSwap(
     tab: TextView,
     outgoing: TextView,
     incomingIconRes: Int?,
-    finalAlpha: Float
+    finalAlpha: Float,
 ) {
     // Motion Prompt #060 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#060
     val incoming = copyQuickStatusLabel(activity, tab, incomingIconRes)
@@ -531,7 +536,7 @@ private fun playQuickStatusSwap(
         layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             tab.height,
-            Gravity.CENTER
+            Gravity.CENTER,
         )
         clipChildren = true
         clipToPadding = true
@@ -582,16 +587,20 @@ private fun MainUiHost.highlightBounds(): RectF? {
     val targetHeight = maxOf(dp(baseHeight), selectedTab.height).coerceAtMost(highlight.height)
     val centerX = row.left + slot.left - highlight.left + slot.width / 2f
     val centerY = row.top + slot.top - highlight.top + slot.height / 2f
-    return RectF(centerX - targetWidth / 2f, centerY - targetHeight / 2f,
-        centerX + targetWidth / 2f, centerY + targetHeight / 2f)
+    return RectF(
+        centerX - targetWidth / 2f, centerY - targetHeight / 2f,
+        centerX + targetWidth / 2f, centerY + targetHeight / 2f,
+    )
 }
 
 private fun MainUiHost.positionTabHighlight(animate: Boolean) {
     if (tabBar?.dragging == true) return
     val bounds = highlightBounds() ?: return
     val highlight = tabHighlight ?: return
-    highlight.moveTo(bounds.centerX(), bounds.centerY(), bounds.width(), bounds.height(),
-        animate && highlight.hasPosition, tabRow?.orientation == LinearLayout.VERTICAL)
+    highlight.moveTo(
+        bounds.centerX(), bounds.centerY(), bounds.width(), bounds.height(),
+        animate && highlight.hasPosition, tabRow?.orientation == LinearLayout.VERTICAL,
+    )
 }
 
 internal fun MainUiHost.prepareTabSelection(): TabSelectionMotion? {
@@ -657,7 +666,7 @@ private class MovingTabLabel(
     host: MainUiHost,
     private val slot: TabSlot,
     private val label: TextView,
-    private val target: TabContent
+    private val target: TabContent,
 ) {
     private val row = slot.parent as View
     private val oldLeft = row.left + slot.left
@@ -676,9 +685,9 @@ private class MovingTabLabel(
         val changesContent = label.text.toString() != target.text || label.tag != target.icon ||
             slot.retiringLabel != null || findQuickStatusLayer(slot) != null
         retiring = if (changesContent && slot.isLaidOut && slot.width > 0 && slot.height > 0) {
-            val bitmap = Bitmap.createBitmap(slot.width, slot.height, Bitmap.Config.ARGB_8888)
+            val bitmap = createBitmap(slot.width, slot.height)
             slot.draw(Canvas(bitmap))
-            BitmapDrawable(slot.resources, bitmap).apply { setBounds(0, 0, slot.width, slot.height) }
+            bitmap.toDrawable(slot.resources).apply { setBounds(0, 0, slot.width, slot.height) }
         } else null
         slot.replaceRetiringLabel(retiring)
         removeQuickStatusLayer(slot)
@@ -697,8 +706,10 @@ private class MovingTabLabel(
         offsetX = oldX - (left + label.left + label.width / 2f)
         offsetY = oldY - (top + label.top + label.height / 2f)
         retiring?.let { image ->
-            image.setBounds(oldLeft - left, oldTop - top,
-                oldLeft - left + image.bitmap.width, oldTop - top + image.bitmap.height)
+            image.setBounds(
+                oldLeft - left, oldTop - top,
+                oldLeft - left + image.bitmap.width, oldTop - top + image.bitmap.height,
+            )
         }
     }
 

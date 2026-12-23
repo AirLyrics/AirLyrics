@@ -50,7 +50,7 @@ internal fun FloatingLyricsService.scheduleSelectedCurrentMediaInfoRefresh() {
     if (shouldObserveSelectedMedia()) {
         syncHandler.postDelayed(
             currentMediaRefreshRunnable,
-            FloatingLyricsService.CURRENT_MEDIA_REFRESH_INTERVAL_MS
+            FloatingLyricsService.CURRENT_MEDIA_REFRESH_INTERVAL_MS,
         )
     }
 }
@@ -145,7 +145,7 @@ internal fun CurrentMediaInfo.playbackLyricsKey(): PlaybackLyricsKey {
 internal fun CurrentMediaInfo.lyricsLookupRequestKey(nonce: String? = null): LyricsLookupRequestKey {
     val playbackKey = playbackLyricsKey()
     return LyricsLookupRequestKey(
-        listOfNotNull(playbackKey.value, spotifyTrackId?.let { "spotify:$it" }, nonce).joinToString("|")
+        listOfNotNull(playbackKey.value, spotifyTrackId?.let { "spotify:$it" }, nonce).joinToString("|"),
     )
 }
 
@@ -181,14 +181,14 @@ internal fun FloatingLyricsService.restoreCurrentMediaOrRetry() {
 internal fun FloatingLyricsService.readSelectedCurrentMediaInfo(): CurrentMediaInfo? {
     return CurrentMediaReader.readSelectedCurrentMedia(
         context = this,
-        selectedPackage = selectedSourcePackage
+        selectedPackage = selectedSourcePackage,
     )
 }
 
 internal fun FloatingLyricsService.requestNotificationListenerRebind() {
     val component = ComponentName(
         this,
-        MediaNotificationListenerService::class.java
+        MediaNotificationListenerService::class.java,
     )
 
     runCatching {
@@ -204,7 +204,7 @@ internal fun FloatingLyricsService.handleMediaSourceLost(sourcePackage: String) 
 
     currentMedia = currentMedia.copy(
         isPlaying = false,
-        positionMs = playbackClock.pause()
+        positionMs = playbackClock.pause(),
     )
     renderer.refresh()
     reevaluateAutoHide()
@@ -228,7 +228,7 @@ internal fun FloatingLyricsService.syncSelectedMediaSource() {
                 R.string.ui_no_media_source_status
             } else {
                 R.string.ui_media_source_waiting_status
-            }
+            },
         )
     }
 

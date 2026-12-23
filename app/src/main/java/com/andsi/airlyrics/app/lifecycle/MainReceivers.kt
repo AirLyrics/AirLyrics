@@ -13,7 +13,7 @@ internal class MainReceivers(
     private val context: Context,
     private val onMediaChanged: (Intent) -> Unit,
     private val onFloatingStateChanged: (Intent) -> Unit,
-    private val onLyricsChanged: (LyricsChange) -> Unit
+    private val onLyricsChanged: (LyricsChange) -> Unit,
 ) {
     private val mediaReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -42,19 +42,19 @@ internal class MainReceivers(
             context,
             floatingReceiver,
             FloatingWindowStateBroadcast.windowStateFilter(),
-            ContextCompat.RECEIVER_NOT_EXPORTED
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         ContextCompat.registerReceiver(
             context,
             mediaReceiver,
             CurrentMediaBroadcast.mediaStatusFilter(),
-            ContextCompat.RECEIVER_NOT_EXPORTED
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         ContextCompat.registerReceiver(
             context,
             lyricsChangedReceiver,
             LyricsChangedBroadcast.lyricsChangedFilter(),
-            ContextCompat.RECEIVER_NOT_EXPORTED
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
 
         registered = true

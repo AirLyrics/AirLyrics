@@ -70,7 +70,7 @@ class AppleMusicWebClientTest {
         url: URL,
         private val status: Int,
         private val body: String = "",
-        private val location: String? = null
+        private val location: String? = null,
     ) : HttpURLConnection(url) {
         override fun connect() = Unit
         override fun disconnect() = Unit

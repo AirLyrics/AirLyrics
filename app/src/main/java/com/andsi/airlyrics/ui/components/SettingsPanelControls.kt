@@ -38,7 +38,7 @@ internal class SettingsSliderRow(
     private val host: MainUiHost,
     private val title: String,
     initialValue: String,
-    compact: Boolean = false
+    compact: Boolean = false,
 ) : LinearLayout(host) {
     val valueView = AppCompatButton(host).apply {
         text = initialValue
@@ -77,12 +77,12 @@ internal class SettingsSliderRow(
         format: (Int) -> String,
         onPreview: (Int) -> Unit,
         onCommit: (Int) -> Unit,
-        onCancel: (() -> Unit)? = null
+        onCancel: (() -> Unit)? = null,
     ) {
         val values = min..max step step
         val labelWidth = maxOf(
             valueView.paint.measureText(format(values.first)),
-            valueView.paint.measureText(format(values.last))
+            valueView.paint.measureText(format(values.last)),
         )
         valueView.minWidth = maxOf(host.dp(AirUiTokens.Layout.IconTouchSize), kotlin.math.ceil(labelWidth).toInt())
         seekBar.max = (values.last - values.first) / values.step
@@ -166,15 +166,19 @@ internal class SettingsSliderRow(
         }
         valueView.setOnClickListener { range?.openValueEditor() }
         if (compact) {
-            addView(AdaptiveSliderLayout(host, label, seekBar, valueView),
-                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            addView(
+                AdaptiveSliderLayout(host, label, seekBar, valueView),
+                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+            )
         } else {
-            addView(AdaptiveLabelValueLayout(
-                host, label, valueView,
-                horizontalGapPx = host.dp(AirUiTokens.SettingsPanel.ControlGap),
-                verticalGapPx = host.dp(AirUiTokens.Space.Sm),
-                trailingGapPx = 0
-            ), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            addView(
+                AdaptiveLabelValueLayout(
+                    host, label, valueView,
+                    horizontalGapPx = host.dp(AirUiTokens.SettingsPanel.ControlGap),
+                    verticalGapPx = host.dp(AirUiTokens.Space.Sm),
+                    trailingGapPx = 0,
+                ), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+            )
             addView(seekBar, LayoutParams(LayoutParams.MATCH_PARENT, host.dp(AirUiTokens.Layout.IconTouchSize)))
         }
     }
@@ -184,7 +188,7 @@ internal class SettingsSliderRow(
         private val format: (Int) -> String,
         private val onPreview: (Int) -> Unit,
         private val onCommit: (Int) -> Unit,
-        private val onCancel: (() -> Unit)?
+        private val onCancel: (() -> Unit)?,
     ) : SeekBar.OnSeekBarChangeListener {
         private var targetProgress = 0
         private var tracking = false
@@ -207,7 +211,7 @@ internal class SettingsSliderRow(
                         valueDialog = null
                         if (valueView.isShown) valueView.requestFocus()
                     }
-                }
+                },
             ) { next ->
                 val progress = (next - values.first) / values.step
                 if (range === this && valueView.isShown && progress != targetProgress) {
@@ -355,7 +359,7 @@ internal fun panelSwitch(
     host: MainUiHost,
     text: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
 ): SwitchCompat = settingSwitch(host, text, checked, onCheckedChange).apply {
     minHeight = host.dp(AirUiTokens.SettingsPanel.SwitchMinHeight)
     switchPadding = host.dp(AirUiTokens.Space.ButtonH)

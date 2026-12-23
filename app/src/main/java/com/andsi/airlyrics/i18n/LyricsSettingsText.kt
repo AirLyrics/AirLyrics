@@ -12,15 +12,15 @@ import com.andsi.airlyrics.core.model.LyricsSwitchAnimationMode
 import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 
 internal fun Context.localizedLyricsSourceTitle(
-    lyricsSearchSource: LyricsSearchSource
+    lyricsSearchSource: LyricsSearchSource,
 ): String = getString(lyricsSourceTitleRes(lyricsSearchSource))
 
 internal fun Context.localizedLyricsSourceCompactTitle(
-    lyricsSearchSource: LyricsSearchSource
+    lyricsSearchSource: LyricsSearchSource,
 ): String = getString(lyricsSourceCompactTitleRes(lyricsSearchSource))
 
 internal fun Context.localizedLyricsSourceList(
-    lyricsSearchSources: List<LyricsSearchSource>
+    lyricsSearchSources: List<LyricsSearchSource>,
 ): String {
     val sourceTitles = lyricsSearchSources.distinct().map(::localizedLyricsSourceTitle)
     return ListFormatter.getInstance(resources.configuration.locales[0]).format(sourceTitles)

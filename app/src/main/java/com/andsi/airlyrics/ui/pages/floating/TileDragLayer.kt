@@ -135,9 +135,9 @@ internal class TileDragLayer(
                 }
                 val distance = hypot(targetX - px, targetY - py)
                 val approach = (1.8f - (distance / bin.width)).coerceIn(0f, 1f)
-                dock = approach * approach * (3 - 2 * approach)
-                x = px + (targetX - px) * dock
-                y = py + (targetY - bin.height - py) * dock
+                dock = approach * approach * (3 - (2 * approach))
+                x = px + ((targetX - px) * dock)
+                y = py + ((targetY - bin.height - py) * dock)
                 if (animated) swing(vx, vy)
                 val inside = inTarget(px, py)
                 if (inside != hovering) {
@@ -160,14 +160,14 @@ internal class TileDragLayer(
         }
     }
 
-    private fun inTarget(px: Float, py: Float) = hypot(targetX - px, targetY - py) <= bin.width * .82f
+    private fun inTarget(px: Float, py: Float) = hypot(targetX - px, targetY - py) <= (bin.width * .82f)
 
     private fun thrownAtBin(dx: Float, dy: Float, vx: Float, vy: Float): Boolean {
         val speed = hypot(vx, vy)
-        if (speed < 850f * pxPerDp) return false
-        val forward = (dx * vx + dy * vy) / speed
-        val miss = abs(dx * vy - dy * vx) / speed
-        return forward > 0 && forward < speed * .55f && miss < bin.width * .65f + forward * .13f
+        if (speed < (850f * pxPerDp)) return false
+        val forward = ((dx * vx) + (dy * vy)) / speed
+        val miss = abs((dx * vy) - (dy * vx)) / speed
+        return forward > 0 && forward < (speed * .55f) && miss < (bin.width * .65f) + (forward * .13f)
     }
 
     private fun swing(vx: Float, vy: Float) {
@@ -183,7 +183,7 @@ internal class TileDragLayer(
 
     fun cancelHold(): Boolean {
         if (!busy) return false
-        if (stage == Stage.DRAGGING) release(false, 0f, 0f) else finish()
+        if (stage == Stage.DRAGGING) release(drop = false, 0f, 0f) else finish()
         return true
     }
 

@@ -59,11 +59,11 @@ class WordByWordLyricsJsonCodecTest {
                     text = "hi",
                     segments = listOf(
                         WordByWordSegment("h", 5_000L, 5_300L),
-                        WordByWordSegment("i", 5_300L, 6_000L)
-                    )
-                )
+                        WordByWordSegment("i", 5_300L, 6_000L),
+                    ),
+                ),
             ),
-            document.wordByWordLines
+            document.wordByWordLines,
         )
     }
 
@@ -76,9 +76,9 @@ class WordByWordLyricsJsonCodecTest {
                 text = "hi",
                 segments = listOf(
                     WordByWordSegment("h", 5_000L, 5_300L),
-                    WordByWordSegment("i", 5_300L, 6_000L)
-                )
-            )
+                    WordByWordSegment("i", 5_300L, 6_000L),
+                ),
+            ),
         )
         val metadataLines = listOf("[ar:Artist]", "[ti:Title]")
 
@@ -109,14 +109,14 @@ class WordByWordLyricsJsonCodecTest {
                     WordByWordSegment(
                         text = specialText,
                         startMs = 7_000L,
-                        endMs = 8_000L
-                    )
-                )
-            )
+                        endMs = 8_000L,
+                    ),
+                ),
+            ),
         )
 
         val parsedWordByWordLines = WordByWordLyricsJsonCodec.parseWordByWordLinesJson(
-            WordByWordLyricsJsonCodec.wordByWordLinesToJson(originalWordByWordLines)
+            WordByWordLyricsJsonCodec.wordByWordLinesToJson(originalWordByWordLines),
         )
 
         assertEquals(originalWordByWordLines, parsedWordByWordLines)
@@ -132,19 +132,19 @@ class WordByWordLyricsJsonCodecTest {
                 segments = listOf(
                     WordByWordSegment("I ", 10_000L, 10_300L),
                     WordByWordSegment("love ", 10_300L, 10_600L),
-                    WordByWordSegment("you", 10_600L, 11_000L)
-                )
-            )
+                    WordByWordSegment("you", 10_600L, 11_000L),
+                ),
+            ),
         )
 
         val parsedWordByWordLines = WordByWordLyricsJsonCodec.parseWordByWordLinesJson(
-            WordByWordLyricsJsonCodec.wordByWordLinesToJson(originalWordByWordLines)
+            WordByWordLyricsJsonCodec.wordByWordLinesToJson(originalWordByWordLines),
         )
 
         assertEquals(originalWordByWordLines, parsedWordByWordLines)
         assertEquals(
             "[00:10.00]<00:10.00>I <00:10.30>love <00:10.60>you<00:11.00>",
-            WordByWordLrcParser.wordByWordLinesToWordByWordLrc(parsedWordByWordLines)
+            WordByWordLrcParser.wordByWordLinesToWordByWordLrc(parsedWordByWordLines),
         )
     }
 
@@ -175,7 +175,7 @@ class WordByWordLyricsJsonCodecTest {
         wordByWordSegmentJson: JSONObject,
         expectedText: String,
         expectedStartMs: Long,
-        expectedEndMs: Long
+        expectedEndMs: Long,
     ) {
         assertEquals(expectedText, wordByWordSegmentJson.getString("text"))
         assertEquals(expectedStartMs, wordByWordSegmentJson.getLong("startMs"))

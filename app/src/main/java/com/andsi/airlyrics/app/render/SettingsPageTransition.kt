@@ -61,13 +61,12 @@ internal class SettingsPageTransition {
         incoming: View,
         route: SettingsNavigation,
         @ColorInt surfaceColor: Int,
-        dp: (Int) -> Int
+        dp: (Int) -> Int,
     ) {
         val firstLevel = route.depth == 1
         val durationMs = 240L
         val exitMs = 120L
-        val retreat = dp(8).toFloat()
-        val entrance = retreat
+        val slideDistance = dp(8).toFloat()
         val recessedScale = if (firstLevel) 0.985f else 0.99f
         val forward = if (container.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1f else 1f
         val pushing = route.direction == SettingsNavigationDirection.PUSH
@@ -88,9 +87,9 @@ internal class SettingsPageTransition {
         val outgoingStartAlpha = outgoing.alpha
         val outgoingStartX = outgoing.translationX
         val outgoingStartScale = outgoing.scaleX
-        val outgoingEndX = if (pushing) -forward * retreat else forward * entrance
+        val outgoingEndX = if (pushing) -forward * slideDistance else forward * slideDistance
         val outgoingEndScale = if (pushing) recessedScale else 1f
-        val incomingStartX = if (pushing) forward * entrance else -forward * retreat
+        val incomingStartX = if (pushing) forward * slideDistance else -forward * slideDistance
         val incomingStartScale = if (pushing) 1f else recessedScale
 
         outgoing.findFocus()?.clearFocus()
@@ -102,7 +101,7 @@ internal class SettingsPageTransition {
         container.addView(
             shield,
             container.indexOfChild(incoming),
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
         this.outgoing = outgoing
         touchShield = shield
@@ -127,26 +126,28 @@ internal class SettingsPageTransition {
                 reveal(exit)
                 if (elapsed < exitMs) {
                     outgoing.alpha = outgoingStartAlpha * (1f - exit)
-                    outgoing.translationX = outgoingStartX + (outgoingEndX - outgoingStartX) * exit
-                    val scale = outgoingStartScale + (outgoingEndScale - outgoingStartScale) * exit
+                    outgoing.translationX = outgoingStartX + ((outgoingEndX - outgoingStartX) * exit)
+                    val scale = outgoingStartScale + ((outgoingEndScale - outgoingStartScale) * exit)
                     outgoing.scaleX = scale
                     outgoing.scaleY = scale
                 } else {
                     removeRetiring()
                 }
                 incoming.translationX = incomingStartX * (1f - enter)
-                val scale = incomingStartScale + (1f - incomingStartScale) * enter
+                val scale = incomingStartScale + ((1f - incomingStartScale) * enter)
                 incoming.scaleX = scale
                 incoming.scaleY = scale
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator !== animation) return
-                    removeRetiring()
-                    settleIncoming()
-                    animator = null
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (animator !== animation) return
+                        removeRetiring()
+                        settleIncoming()
+                        animator = null
+                    }
+                },
+            )
             start()
         }
     }
@@ -379,8 +380,10 @@ internal class SettingsCardMotion(
             clipOutPath(clip)
             container.drawPage(this, home)
         }
-        shape.setBounds(bounds.left.roundToInt(), bounds.top.roundToInt(),
-            bounds.right.roundToInt(), bounds.bottom.roundToInt())
+        shape.setBounds(
+            bounds.left.roundToInt(), bounds.top.roundToInt(),
+            bounds.right.roundToInt(), bounds.bottom.roundToInt(),
+        )
         shape.cornerRadius = corner
         shape.setColor(ColorUtils.blendARGB(cardColor, pageColor, p))
         shape.setStroke(strokeWidth, ColorUtils.blendARGB(strokeColor, pageColor, p))
@@ -389,8 +392,10 @@ internal class SettingsCardMotion(
             clipPath(clip)
             if (home.alpha > 0f && card != null) {
                 translate(start.left.toFloat(), start.top.toFloat())
-                val layer = saveLayerAlpha(0f, 0f, card.width.toFloat(), card.height.toFloat(),
-                    (home.alpha * 255).roundToInt())
+                val layer = saveLayerAlpha(
+                    0f, 0f, card.width.toFloat(), card.height.toFloat(),
+                    (home.alpha * 255).roundToInt(),
+                )
                 card.draw(this)
                 restoreToCount(layer)
             } else if (detail.alpha > 0f) {
@@ -454,8 +459,10 @@ internal class SettingsCardMotion(
                 if (arrow != null && arrowBounds != null && detail.alpha > 0f) {
                     withSave {
                         translate(arrowBounds.left - to.x, arrowBounds.top - to.y)
-                        val layer = saveLayerAlpha(0f, 0f, arrow.width.toFloat(), arrow.height.toFloat(),
-                            (detail.alpha * 255).roundToInt())
+                        val layer = saveLayerAlpha(
+                            0f, 0f, arrow.width.toFloat(), arrow.height.toFloat(),
+                            (detail.alpha * 255).roundToInt(),
+                        )
                         arrow.draw(this)
                         restoreToCount(layer)
                     }

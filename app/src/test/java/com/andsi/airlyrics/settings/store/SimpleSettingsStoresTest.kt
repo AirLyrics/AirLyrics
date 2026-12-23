@@ -34,11 +34,11 @@ class SimpleSettingsStoresTest : SettingsStoreTestBase() {
     fun themeSettingsStore_roundTripsExplicitThemeChoice() {
         assertNull(ThemeSettingsStore.getDarkModeOverride(context))
 
-        ThemeSettingsStore.setDark(context, true)
+        ThemeSettingsStore.setDark(context, enabled = true)
         assertTrue(ThemeSettingsStore.isDark(context))
         assertEquals(true, ThemeSettingsStore.getDarkModeOverride(context))
 
-        ThemeSettingsStore.setDark(context, false)
+        ThemeSettingsStore.setDark(context, enabled = false)
         assertFalse(ThemeSettingsStore.isDark(context))
         assertEquals(false, ThemeSettingsStore.getDarkModeOverride(context))
     }
@@ -53,7 +53,7 @@ class SimpleSettingsStoresTest : SettingsStoreTestBase() {
         assertEquals(
             ThemeAccent.BLUE.preferenceValue,
             context.getSharedPreferences("app_theme", Context.MODE_PRIVATE)
-                .getString("accent", null)
+                .getString("accent", null),
         )
     }
 
@@ -76,7 +76,7 @@ class SimpleSettingsStoresTest : SettingsStoreTestBase() {
         assertEquals(
             ButtonStyle.SOLID.preferenceValue,
             context.getSharedPreferences("app_theme", Context.MODE_PRIVATE)
-                .getString("button_style", null)
+                .getString("button_style", null),
         )
 
         ThemeSettingsStore.setButtonStyle(context, ButtonStyle.TRANSPARENT)
@@ -129,7 +129,7 @@ class SimpleSettingsStoresTest : SettingsStoreTestBase() {
             "zh-CN" to R.string.ui_chinese_simplified,
             "zh-TW" to R.string.ui_chinese_traditional,
             "zh-Hant" to R.string.ui_chinese_traditional,
-            "zh-HK" to R.string.ui_chinese_traditional
+            "zh-HK" to R.string.ui_chinese_traditional,
         )) {
             val actualNameRes = LanguageSettingsStore.languageNameRes(Locale.forLanguageTag(tag))
             assertEquals("Language name for $tag", expectedNameRes, actualNameRes)
@@ -140,23 +140,23 @@ class SimpleSettingsStoresTest : SettingsStoreTestBase() {
     fun languageSettingsStore_mapsSystemLanguageTagsToSupportedModes() {
         assertEquals(
             LanguageSettingsStore.MODE_SYSTEM,
-            LanguageSettingsStore.modeFromLanguageTags("")
+            LanguageSettingsStore.modeFromLanguageTags(""),
         )
         assertEquals(
             LanguageSettingsStore.MODE_EN,
-            LanguageSettingsStore.modeFromLanguageTags("en-US")
+            LanguageSettingsStore.modeFromLanguageTags("en-US"),
         )
         assertEquals(
             LanguageSettingsStore.MODE_ZH_CN,
-            LanguageSettingsStore.modeFromLanguageTags("zh-Hans-CN")
+            LanguageSettingsStore.modeFromLanguageTags("zh-Hans-CN"),
         )
         assertEquals(
             LanguageSettingsStore.MODE_ZH_TW,
-            LanguageSettingsStore.modeFromLanguageTags("zh-Hant-TW")
+            LanguageSettingsStore.modeFromLanguageTags("zh-Hant-TW"),
         )
         assertEquals(
             LanguageSettingsStore.MODE_ZH_TW,
-            LanguageSettingsStore.modeFromLanguageTags("zh-HK")
+            LanguageSettingsStore.modeFromLanguageTags("zh-HK"),
         )
     }
 

@@ -59,7 +59,7 @@ internal object LyricsFileStore {
     fun readTextFromUriWithResult(
         context: Context,
         uri: Uri,
-        maxBytes: Int = MAX_IMPORTED_LYRICS_BYTES
+        maxBytes: Int = MAX_IMPORTED_LYRICS_BYTES,
     ): ReadTextResult {
         val bytes = runCatching {
             context.contentResolver.openInputStream(uri)?.use { input ->
@@ -71,7 +71,7 @@ internal object LyricsFileStore {
                     val read = input.read(buffer)
                     if (read == -1) break
 
-                    if (read > maxBytes - total) return ReadTextResult.TooLarge
+                    if (read > (maxBytes - total)) return ReadTextResult.TooLarge
                     output.write(buffer, 0, read)
                     total += read
                 }
@@ -102,7 +102,7 @@ internal object LyricsFileStore {
 
         return ReadTextResult.Success(
             runCatching { bytes.toString(Charset.forName("GB18030")) }
-                .getOrElse { utf8 }
+                .getOrElse { utf8 },
         )
     }
 

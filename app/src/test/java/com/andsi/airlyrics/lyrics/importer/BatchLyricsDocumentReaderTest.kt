@@ -27,8 +27,10 @@ class BatchLyricsDocumentReaderTest {
 
     @Test fun emptyAndUntimedFilesAreRejected() {
         for (text in listOf("", "hello", "[ti:Song]")) {
-            assertEquals(BatchLyricsDocumentReader.Failure.INVALID,
-                BatchLyricsDocumentReader.parse("file.lrc", text, LyricsDocumentFormat.LRC).failure)
+            assertEquals(
+                BatchLyricsDocumentReader.Failure.INVALID,
+                BatchLyricsDocumentReader.parse("file.lrc", text, LyricsDocumentFormat.LRC).failure,
+            )
         }
     }
 
@@ -52,8 +54,10 @@ class BatchLyricsDocumentReaderTest {
         for (text in listOf("[00:01.00][00:03.00]chorus", "[00:01.00]first[00:03.00]second")) {
             assertTrue(BatchLyricsDocumentReader.parse("Song.lrc", text, LyricsDocumentFormat.LRC).document!!.words.isEmpty())
         }
-        assertEquals(BatchLyricsDocumentReader.Failure.INVALID,
-            BatchLyricsDocumentReader.parse("Song.lrc", "[00:02.00]bad[00:01.00]", LyricsDocumentFormat.LRC).failure)
+        assertEquals(
+            BatchLyricsDocumentReader.Failure.INVALID,
+            BatchLyricsDocumentReader.parse("Song.lrc", "[00:02.00]bad[00:01.00]", LyricsDocumentFormat.LRC).failure,
+        )
     }
 
 }

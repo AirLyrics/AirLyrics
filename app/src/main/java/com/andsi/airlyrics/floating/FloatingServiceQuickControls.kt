@@ -13,14 +13,14 @@ internal fun FloatingLyricsService.refreshQuickControls(feedback: String? = null
 }
 
 internal fun FloatingLyricsService.currentQuickControlState(
-    feedback: String? = null
+    feedback: String? = null,
 ): FloatingServiceNotification.QuickControlState {
     return FloatingServiceNotification.QuickControlState(
         visible = isWindowControllerReady() && windowController.isVisible,
         desiredVisible = QuickFloatingStore.isDesiredVisible(this),
         locked = FloatingLyricsStyleStore.isLocked(this),
         clickThrough = FloatingLyricsStyleStore.isClickThrough(this),
-        feedback = feedback
+        feedback = feedback,
     )
 }
 
@@ -32,7 +32,7 @@ internal fun FloatingLyricsService.broadcastWindowVisibility(visible: Boolean) {
     val state = FloatingWindowStateBroadcast.State(
         visible = visible,
         locked = FloatingLyricsStyleStore.isLocked(this),
-        clickThrough = FloatingLyricsStyleStore.isClickThrough(this)
+        clickThrough = FloatingLyricsStyleStore.isClickThrough(this),
     )
     FloatingWindowRuntimeState.update(state)
     val intent = FloatingWindowStateBroadcast.windowVisibilityChangedIntent(this, state)
@@ -43,7 +43,7 @@ internal fun FloatingLyricsService.broadcastQuickControlState() {
     val state = FloatingWindowStateBroadcast.State(
         visible = isWindowControllerReady() && windowController.isVisible,
         locked = FloatingLyricsStyleStore.isLocked(this),
-        clickThrough = FloatingLyricsStyleStore.isClickThrough(this)
+        clickThrough = FloatingLyricsStyleStore.isClickThrough(this),
     )
     FloatingWindowRuntimeState.update(state)
     val intent = FloatingWindowStateBroadcast.quickControlChangedIntent(this, state)

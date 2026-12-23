@@ -42,17 +42,19 @@ internal class OffsetSlider(
         max = CENTER * 2
         keyProgressIncrement = 1
         host.bindAppearance(this) { it.invalidate() }
-        setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
-            override fun onStartTrackingTouch(bar: SeekBar) = Unit
-            override fun onStopTrackingTouch(bar: SeekBar) = Unit
-            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                invalidate()
-                if (fromUser && commit == null) {
-                    host.uiActions.beginOffsetEdit()?.invoke(offsetMs())
-                    refresh()
+        setOnSeekBarChangeListener(
+            object : OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                    invalidate()
+                    if (fromUser && commit == null) {
+                        host.uiActions.beginOffsetEdit()?.invoke(offsetMs())
+                        refresh()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     fun show(ms: Long?, description: String) {

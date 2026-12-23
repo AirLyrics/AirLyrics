@@ -35,7 +35,7 @@ internal fun FloatingLyricsService.applyDisplayScopeSetting() {
     val previousBlockReason = displayScopeBlockReason
     if (isDisplayScopeBlockingWindow()) {
         hideLyricsForDisplayScope(
-            refreshEvenIfAlreadyHidden = previousBlockReason != displayScopeBlockReason
+            refreshEvenIfAlreadyHidden = previousBlockReason != displayScopeBlockReason,
         )
     } else if (autoHiddenForDisplayScope) {
         restoreAfterDisplayScopeAllows()
@@ -45,7 +45,7 @@ internal fun FloatingLyricsService.applyDisplayScopeSetting() {
 }
 
 internal fun FloatingLyricsService.applyDisplayScopeSnapshot(
-    snapshot: DisplayScopeVisibilitySnapshot
+    snapshot: DisplayScopeVisibilitySnapshot,
 ) {
     displayScopeUsageAccessGranted = snapshot.usageAccessGranted
     displayScopeVisiblePackages = snapshot.visiblePackages
@@ -59,7 +59,7 @@ internal fun FloatingLyricsService.applyDisplayScopeSnapshot(
     val previousBlockReason = displayScopeBlockReason
     if (isDisplayScopeBlockingWindow()) {
         hideLyricsForDisplayScope(
-            refreshEvenIfAlreadyHidden = previousBlockReason != displayScopeBlockReason
+            refreshEvenIfAlreadyHidden = previousBlockReason != displayScopeBlockReason,
         )
     } else {
         restoreAfterDisplayScopeAllows()
@@ -73,7 +73,7 @@ internal fun FloatingLyricsService.isDisplayScopeBlockingWindow(): Boolean {
         usageAccessGranted = displayScopeUsageAccessGranted,
         visibilitySnapshotAvailable = displayScopeVisibilitySnapshotAvailable,
         selectedPackages = DisplayScopeStore.selectedPackages(this),
-        visiblePackages = displayScopeVisiblePackages
+        visiblePackages = displayScopeVisiblePackages,
     )
     displayScopeBlockReason = decision.blockReason
     return !decision.allowsDisplay
@@ -107,7 +107,7 @@ internal fun FloatingLyricsService.prepareDisplayScopeStateForServiceStart() {
 }
 
 internal fun FloatingLyricsService.hideLyricsForDisplayScope(
-    refreshEvenIfAlreadyHidden: Boolean = false
+    refreshEvenIfAlreadyHidden: Boolean = false,
 ) {
     if (!QuickFloatingStore.isDesiredVisible(this)) return
     val alreadyHidden = autoHiddenForDisplayScope &&

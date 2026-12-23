@@ -43,11 +43,13 @@ class MainActivityMediaEmptyStateTest {
 
             assertTrue(anchor(page(host), "media.notification_access")!!.performClick())
             ShadowLooper.idleMainLooper()
-            assertEquals(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
-                shadowOf(activity).nextStartedActivity.action)
+            assertEquals(
+                Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
+                shadowOf(activity).nextStartedActivity.action,
+            )
 
             controller.pause().stop()
-            setNotificationAccess(activity, true)
+            setNotificationAccess(activity, granted = true)
             controller.start().resume()
             ShadowLooper.idleMainLooper()
             assertTrue(host.hasNotificationListenerAccess())
@@ -57,12 +59,12 @@ class MainActivityMediaEmptyStateTest {
             assertEquals(RefreshState.REFRESHING, host.mediaRefreshState)
             ShadowLooper.idleMainLooper(
                 AirUiTokens.Layout.MediaRefreshingMs + AirUiTokens.Layout.MediaDoneRefreshMs,
-                TimeUnit.MILLISECONDS
+                TimeUnit.MILLISECONDS,
             )
             assertEmptyPage(host, accessGranted = true)
 
             controller.pause().stop()
-            setNotificationAccess(activity, false)
+            setNotificationAccess(activity, granted = false)
             controller.start().resume()
             ShadowLooper.idleMainLooper()
             assertFalse(host.hasNotificationListenerAccess())
@@ -83,13 +85,17 @@ class MainActivityMediaEmptyStateTest {
                 val controller = MediaController(activity, session.sessionToken)
                 shadowOf(controller).setPackageName("test.player")
                 @Suppress("UsePropertyAccessSyntax")
-                shadowOf(controller).setMetadata(MediaMetadata.Builder()
+                shadowOf(controller).setMetadata(
+                    MediaMetadata.Builder()
                     .putString(MediaMetadata.METADATA_KEY_TITLE, "Song")
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, "Artist")
-                    .build())
+                    .build(),
+                )
                 fun playback(state: Int) {
-                    shadowOf(controller).setPlaybackState(PlaybackState.Builder()
-                        .setState(state, 0L, 1f).build())
+                    shadowOf(controller).setPlaybackState(
+                        PlaybackState.Builder()
+                        .setState(state, 0L, 1f).build(),
+                    )
                     host.refreshMediaContent()
                 }
 
@@ -150,7 +156,7 @@ class MainActivityMediaEmptyStateTest {
                 host.windowLayout = WindowLayoutSpec(widthDp.toFloat(), 720f, fontScale)
                 page.measure(
                     View.MeasureSpec.makeMeasureSpec(host.dp(widthDp), View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(host.dp(720), View.MeasureSpec.EXACTLY)
+                    View.MeasureSpec.makeMeasureSpec(host.dp(720), View.MeasureSpec.EXACTLY),
                 )
                 page.layout(0, 0, page.measuredWidth, page.measuredHeight)
                 val refresh = anchor(page, "media.refresh")!!
@@ -161,8 +167,10 @@ class MainActivityMediaEmptyStateTest {
                 assertEquals(parent.indexOfChild(card) + 1, parent.indexOfChild(refresh))
                 val cardParams = card.layoutParams as ViewGroup.MarginLayoutParams
                 val refreshParams = refresh.layoutParams as ViewGroup.MarginLayoutParams
-                assertEquals(cardParams.bottomMargin + refreshParams.topMargin,
-                    refresh.top - card.bottom)
+                assertEquals(
+                    cardParams.bottomMargin + refreshParams.topMargin,
+                    refresh.top - card.bottom,
+                )
                 val layout = title.layout
                 assertEquals(title.text.length, layout.getLineEnd(layout.lineCount - 1))
                 assertTrue((0 until layout.lineCount).all { layout.getEllipsisCount(it) == 0 })
@@ -180,7 +188,7 @@ class MainActivityMediaEmptyStateTest {
 
     private fun withEmptyMediaPage(
         accessGranted: Boolean,
-        block: (ActivityController<MainActivity>) -> Unit
+        block: (ActivityController<MainActivity>) -> Unit,
     ) {
         val context = RuntimeEnvironment.getApplication()
         val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
@@ -197,8 +205,10 @@ class MainActivityMediaEmptyStateTest {
 
     private fun setNotificationAccess(context: Context, granted: Boolean) {
         val listener = ComponentName(context, MediaNotificationListenerService::class.java)
-        Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners",
-            if (granted) listener.flattenToString() else "")
+        Settings.Secure.putString(
+            context.contentResolver, "enabled_notification_listeners",
+            if (granted) listener.flattenToString() else "",
+        )
     }
 
     private fun page(host: MainUiHost): View = host.contentContainer!!.getChildAt(0)
@@ -217,7 +227,7 @@ class MainActivityMediaEmptyStateTest {
             listOf("当前媒体", "未检测到音乐…至少现在")
         } else {
             listOf("当前媒体", "未检测到播放器")
-        }
+        },
     ) {
         val page = page(host)
         assertEquals(expectedCardTexts, cardTexts(page))

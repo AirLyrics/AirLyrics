@@ -13,20 +13,20 @@ class LyricsFileNamingTest {
             title = "Song",
             artist = "Artist",
             album = "Album",
-            durationMs = 180_000L
+            durationMs = 180_000L,
         )
 
         assertEquals(
             "2e421c87b90fd468.lrc",
-            LyricsFileNaming.managedLyricsTextFileName(identity)
+            LyricsFileNaming.managedLyricsTextFileName(identity),
         )
         assertEquals(
             "2e421c87b90fd468.karaoke.json",
-            LyricsFileNaming.managedWordByWordFileName(identity)
+            LyricsFileNaming.managedWordByWordFileName(identity),
         )
         assertEquals(
             "lyrics/2e421c87b90fd468.lrc",
-            LyricsFileNaming.managedRelativePath("2e421c87b90fd468.lrc")
+            LyricsFileNaming.managedRelativePath("2e421c87b90fd468.lrc"),
         )
     }
 
@@ -37,8 +37,8 @@ class LyricsFileNamingTest {
             LyricsFileNaming.legacyPlainFileName(
                 title = "Bad/Name?",
                 artist = "",
-                durationMs = 180_000L
-            )
+                durationMs = 180_000L,
+            ),
         )
     }
 

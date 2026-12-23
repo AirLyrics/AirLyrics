@@ -21,14 +21,14 @@ object AppleMusicTokens {
     fun jwtExpiryEpochSeconds(jwt: String): Long? {
         val payload = jwt.split('.').getOrNull(1) ?: return null
         val decoded = runCatching {
-            Base64.getUrlDecoder().decode(payload + "=".repeat((4 - payload.length % 4) % 4))
+            Base64.getUrlDecoder().decode(payload + "=".repeat((4 - (payload.length % 4)) % 4))
         }.getOrNull() ?: return null
         return EXP_PATTERN.find(decoded.toString(Charsets.UTF_8))?.groupValues?.getOrNull(1)?.toLongOrNull()
     }
 
     fun isJwtFresh(jwt: String, nowEpochSeconds: Long, minRemainingSeconds: Long = 86_400): Boolean {
         val expiry = jwtExpiryEpochSeconds(jwt) ?: return false
-        return expiry - nowEpochSeconds > minRemainingSeconds
+        return (expiry - nowEpochSeconds) > minRemainingSeconds
     }
 
     fun pickScriptPath(html: String): String? = SCRIPT_SRC_PATTERN.find(html)?.groupValues?.getOrNull(1)

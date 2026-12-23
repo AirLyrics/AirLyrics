@@ -8,7 +8,7 @@ import java.time.format.DateTimeParseException
 internal data class AppReleaseNotes(
     val version: String,
     val date: LocalDate? = null,
-    val notes: String = ""
+    val notes: String = "",
 )
 
 private val releaseHeader = Regex("""^v(\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})$""", RegexOption.MULTILINE)
@@ -24,7 +24,7 @@ internal fun parseAppReleaseNotes(text: String): List<AppReleaseNotes> {
             } catch (_: DateTimeParseException) {
                 null
             },
-            text.substring(header.range.last + 1, headers.getOrNull(index + 1)?.range?.first ?: text.length).trim()
+            text.substring(header.range.last + 1, headers.getOrNull(index + 1)?.range?.first ?: text.length).trim(),
         )
     }
 }

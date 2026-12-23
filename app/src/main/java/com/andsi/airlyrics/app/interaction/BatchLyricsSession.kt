@@ -36,7 +36,7 @@ internal data class BatchLyricsRow(
     val wordByWord: Boolean,
     val target: LocalLyricsUiItem? = null,
     val problem: BatchLyricsProblem? = null,
-    val accessRetained: Boolean = true
+    val accessRetained: Boolean = true,
 )
 internal data class BatchLyricsState(
     val stage: BatchLyricsStage,
@@ -47,7 +47,7 @@ internal data class BatchLyricsState(
     val failures: List<BatchLyricsFailure> = emptyList(),
     val interrupted: Boolean = false,
     val exporting: Boolean = false,
-    val exportFailed: Boolean = false
+    val exportFailed: Boolean = false,
 )
 
 internal class BatchLyricsSession(
@@ -58,7 +58,7 @@ internal class BatchLyricsSession(
     private val readDocument: (Context, Uri) -> BatchLyricsDocumentReader.Result = BatchLyricsDocumentReader::read,
     private val replaceDocument: (Context, LyricsStorage.LocalLyricsItem, BatchLyricsDocument) -> LyricsReplacementOps.Result = LyricsStorage::replaceSavedLyrics,
     private val publisher: LyricsChangedPublisher = BroadcastLyricsChangedPublisher(context),
-    private val access: BatchLyricsAccess = AndroidBatchLyricsAccess(context)
+    private val access: BatchLyricsAccess = AndroidBatchLyricsAccess(context),
 ) {
     private val context = context.applicationContext
     private val current = MutableStateFlow<BatchLyricsState?>(null)
@@ -103,8 +103,10 @@ internal class BatchLyricsSession(
         if (current.value?.stage == BatchLyricsStage.PICKING) dismiss()
         if (current.value != null || items.isEmpty()) return false
         restored = true
-        current.value = BatchLyricsState(if (delete) BatchLyricsStage.DELETE else BatchLyricsStage.PICKING,
-            items.distinctBy { it.indexKey.ifBlank { it.name } }, LyricsStorage.getLyricsDirRawPath(context))
+        current.value = BatchLyricsState(
+            if (delete) BatchLyricsStage.DELETE else BatchLyricsStage.PICKING,
+            items.distinctBy { it.indexKey.ifBlank { it.name } }, LyricsStorage.getLyricsDirRawPath(context),
+        )
         persist()
         return true
     }
@@ -112,9 +114,11 @@ internal class BatchLyricsSession(
     fun beginExport(items: List<LocalLyricsUiItem>): Boolean {
         if (current.value != null || items.isEmpty()) return false
         restored = true
-        current.value = BatchLyricsState(BatchLyricsStage.EXPORT_PICKING,
+        current.value = BatchLyricsState(
+            BatchLyricsStage.EXPORT_PICKING,
             items.distinctBy { it.indexKey.ifBlank { "root:${it.name}" } },
-            LyricsStorage.getLyricsDirRawPath(context), exporting = true)
+            LyricsStorage.getLyricsDirRawPath(context), exporting = true,
+        )
         persist()
         return true
     }
@@ -136,10 +140,12 @@ internal class BatchLyricsSession(
                 val result = withContext(ioDispatcher) {
                     BatchLyricsExporter.export(context, snapshot.items.map { it.toStorageItem() }, snapshot.directory, uri)
                 }
-                current.value = snapshot.copy(stage = BatchLyricsStage.FINISHED, completed = result.exported,
+                current.value = snapshot.copy(
+                    stage = BatchLyricsStage.FINISHED, completed = result.exported,
                     exportFailed = result.writeFailed, failures = result.failures.map {
                         BatchLyricsFailure(it.name, BatchLyricsProblem.valueOf(it.problem.name))
-                    })
+                    },
+                )
                 persist()
             } finally {
                 if (ownedGrant) {
@@ -183,21 +189,27 @@ internal class BatchLyricsSession(
             val rows = withContext(ioDispatcher) {
                 val read = uniqueUris.map { uri ->
                     val result = readDocument(context, uri)
-                    BatchLyricsRow(uri, result.name, result.document?.matchInfo ?: BatchLyricsMatcher.Document(result.name),
+                    BatchLyricsRow(
+                        uri, result.name, result.document?.matchInfo ?: BatchLyricsMatcher.Document(result.name),
                         result.fingerprint, result.document?.words?.isNotEmpty() == true,
                         problem = result.failure?.let { BatchLyricsProblem.valueOf(it.name) },
-                        accessRetained = uri !in unretained)
+                        accessRetained = uri !in unretained,
+                    )
                 }
                 val targets = snapshot.items.filter { it.indexKey.isNotBlank() && it.title.isNotBlank() }
                     .groupBy { SongIdentity(it.title, it.artist, it.album, it.durationMs).storageKey() }
                     .values.map { group -> group.firstOrNull { it.provenance != LyricsStorage.PROVENANCE_PROVIDER_CACHE } ?: group.first() }
-                val matches = BatchLyricsMatcher.match(read.map { it.info }, targets.map {
-                    BatchLyricsMatcher.Target(it.indexKey, SongIdentity(it.title, it.artist, it.album, it.durationMs))
-                })
+                val matches = BatchLyricsMatcher.match(
+                    read.map { it.info }, targets.map {
+                        BatchLyricsMatcher.Target(it.indexKey, SongIdentity(it.title, it.artist, it.album, it.durationMs))
+                    },
+                )
                 read.mapIndexed { index, row ->
                     val match = matches[index]
-                    row.copy(target = if (row.problem == null) targets.find { it.indexKey == match.target?.key } else null,
-                        problem = row.problem ?: match.problem?.let { BatchLyricsProblem.valueOf(it.name) })
+                    row.copy(
+                        target = if (row.problem == null) targets.find { it.indexKey == match.target?.key } else null,
+                        problem = row.problem ?: match.problem?.let { BatchLyricsProblem.valueOf(it.name) },
+                    )
                 }
             }
             current.value = snapshot.copy(stage = BatchLyricsStage.PREVIEW, rows = rows)

@@ -33,8 +33,12 @@ class UntimedLyricsTest : LyricsStorageTestBase() {
     private fun token() = LyricsLookupCancellationToken(song.storageKey(), 1)
     private fun result() = LyricsProviderResult("lrclib", "LRCLIB", "", untimedLyrics = UntimedLyrics(text, "Translation\n\n译文"))
     private fun timed() = LyricsProviderResult("netease", "NetEase", "[00:01.00]Timed")
-    private fun local() = LocalLyricsProvider.fetch(LyricsLookupRequest(context, song.title, song.artist,
-        song.album, song.durationMs)).getOrThrow()!!
+    private fun local() = LocalLyricsProvider.fetch(
+        LyricsLookupRequest(
+            context, song.title, song.artist,
+            song.album, song.durationMs,
+        ),
+    ).getOrThrow()!!
 
     @Test fun staticParsingKeepsParagraphsCreditsAndAnExplicitTextType() {
         val parsed = SpicyLyricsParser.parse(staticSpicyFixture(text = text), "key", 100)!!
@@ -66,15 +70,24 @@ class UntimedLyricsTest : LyricsStorageTestBase() {
         val fetched = service.fetchCandidateLyrics(candidate, song, token()) as ManualLyricsFetchResult.Available
         assertEquals(text, fetched.lyrics.untimedLyrics!!.text)
         val provider = LrclibLyricsProvider.mapNativeLyricsResultJson(
-            JSONObject().put("ok",true).put("untimed_text",text).toString(), song.title, song.artist, song.album, song.durationMs)
+            JSONObject().put("ok",true).put("untimed_text",text).toString(), song.title, song.artist, song.album, song.durationMs,
+        )
         assertEquals(text, LrclibLyricsProvider.toProviderResult(provider)!!.untimedLyrics!!.text)
     }
 
     @Test fun applyAndReloadUseTxtAndDoNotAttachOldWords() {
-        assertTrue(seedLegacyWordLyrics(context, song.title, song.artist, song.durationMs,
-            listOf(WordByWordLine(1000, 2000, "Old", listOf(WordByWordSegment("Old",1000,2000))))))
-        assertTrue(seedPlainLyrics(context, song.title, song.artist, song.durationMs,
-            "[00:01.00]Old", provenance = LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK))
+        assertTrue(
+            seedLegacyWordLyrics(
+                context, song.title, song.artist, song.durationMs,
+                listOf(WordByWordLine(1000, 2000, "Old", listOf(WordByWordSegment("Old",1000,2000)))),
+            ),
+        )
+        assertTrue(
+            seedPlainLyrics(
+                context, song.title, song.artist, song.durationMs,
+                "[00:01.00]Old", provenance = LyricsStorage.PROVENANCE_WORD_BY_WORD_FALLBACK,
+            ),
+        )
         val service = ManualLyricsSearch(context)
         assertFalse(service.apply(song, result(), token(), null))
         assertTrue(service.apply(song, result(), token(), service.protectedRevision(song)))
@@ -109,16 +122,22 @@ class UntimedLyricsTest : LyricsStorageTestBase() {
     }
 
     @Test fun txtImportEditExportAndReplacementPreserveRawText() {
-        assertTrue(LyricsStorage.importLyricsTextFromUriWithResult(context, writeImportFile("Song.txt", text),
-            song.title, song.artist, song.durationMs) is LyricsStorage.ImportLyricsResult.Saved)
+        assertTrue(
+            LyricsStorage.importLyricsTextFromUriWithResult(
+                context, writeImportFile("Song.txt", text),
+                song.title, song.artist, song.durationMs,
+            ) is LyricsStorage.ImportLyricsResult.Saved,
+        )
         var item = LyricsStorage.listAllLyrics(context).single()
         assertTrue(item.isUntimed)
         val edited = "$text\n\nLast paragraph"
         assertTrue(LyricsStorage.updateLyricsItemTextWithResult(context, item, edited).saved)
         item = LyricsStorage.listAllLyrics(context).single()
         val destination = File(context.cacheDir, "export.zip")
-        val exported = BatchLyricsExporter.export(context, listOf(item), LyricsStorage.getLyricsDirRawPath(context),
-            android.net.Uri.fromFile(destination))
+        val exported = BatchLyricsExporter.export(
+            context, listOf(item), LyricsStorage.getLyricsDirRawPath(context),
+            android.net.Uri.fromFile(destination),
+        )
         assertEquals(1, exported.exported)
         ZipInputStream(destination.inputStream()).use {
             val entry = it.nextEntry!!
@@ -148,19 +167,35 @@ class UntimedLyricsTest : LyricsStorageTestBase() {
     }
 
     @Test fun textTypeSurvivesSeparateWordCacheWritesAndNeverFallsBackToLegacyLrc() {
-        assertTrue(seedPlainLyrics(context, song.title, song.artist, song.durationMs,
-            text, isUntimed = true, untimedTranslation = "Translation"))
-        assertTrue(seedLegacyWordLyrics(context, song.title, song.artist, song.durationMs,
-            listOf(WordByWordLine(1000, 2000, "Old", listOf(WordByWordSegment("Old", 1000, 2000))))))
+        assertTrue(
+            seedPlainLyrics(
+                context, song.title, song.artist, song.durationMs,
+                text, isUntimed = true, untimedTranslation = "Translation",
+            ),
+        )
+        assertTrue(
+            seedLegacyWordLyrics(
+                context, song.title, song.artist, song.durationMs,
+                listOf(WordByWordLine(1000, 2000, "Old", listOf(WordByWordSegment("Old", 1000, 2000)))),
+            ),
+        )
         assertTrue(local().isUntimed)
         assertEquals("Translation", local().untimedLyrics!!.translatedText)
         assertTrue(local().wordByWordLines.isEmpty())
         val entry = LyricsIndexStore.find(context, song.title, song.artist, song.durationMs)!!
         assertTrue(LyricsFileStore.deleteManagedLyrics(context, entry.lyricsTextFile))
-        File(LyricsStoragePaths.fallbackLyricsDir(context),
-            LyricsFileNaming.legacyPlainFileName(song.title, song.artist, song.durationMs)).writeText("[00:01.00]Legacy")
-        assertNull(LocalLyricsProvider.fetch(LyricsLookupRequest(context, song.title, song.artist,
-            song.album, song.durationMs)).getOrThrow())
+        File(
+            LyricsStoragePaths.fallbackLyricsDir(context),
+            LyricsFileNaming.legacyPlainFileName(song.title, song.artist, song.durationMs),
+        ).writeText("[00:01.00]Legacy")
+        assertNull(
+            LocalLyricsProvider.fetch(
+                LyricsLookupRequest(
+                    context, song.title, song.artist,
+                    song.album, song.durationMs,
+                ),
+            ).getOrThrow(),
+        )
     }
 
     @Test fun malformedTimedContentIsNotReinterpretedAsText() {

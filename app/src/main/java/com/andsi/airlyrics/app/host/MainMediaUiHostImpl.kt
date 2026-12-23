@@ -89,7 +89,7 @@ internal fun MainUiHost.refreshMediaButtonImpl(): View {
         setPadding(dp(AirUiTokens.Space.ButtonH), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), dp(AirUiTokens.Space.ButtonH), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs))
         val params = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         params.setMargins(0, dp(AirUiTokens.Space.Xxl), 0, 0)
         layoutParams = params
@@ -118,15 +118,21 @@ internal fun MainUiHost.startMediaRefreshFeedbackImpl(onStateChanged: () -> Unit
     uiActions.setMediaRefreshState(RefreshState.REFRESHING)
     onStateChanged()
 
-    mediaRefreshHandler.postDelayed({
-        uiActions.setMediaRefreshState(RefreshState.DONE)
-        onStateChanged()
-        mediaRefreshHandler.postDelayed({
-            if (currentPage == Page.MEDIA) {
-                refreshMediaContent()
-            }
-        }, AirUiTokens.Layout.MediaDoneRefreshMs)
-    }, AirUiTokens.Layout.MediaRefreshingMs)
+    mediaRefreshHandler.postDelayed(
+        {
+            uiActions.setMediaRefreshState(RefreshState.DONE)
+            onStateChanged()
+            mediaRefreshHandler.postDelayed(
+                {
+                    if (currentPage == Page.MEDIA) {
+                        refreshMediaContent()
+                    }
+                },
+                AirUiTokens.Layout.MediaDoneRefreshMs,
+            )
+        },
+        AirUiTokens.Layout.MediaRefreshingMs,
+    )
 }
 
 internal fun MainUiHost.updateMediaSourceSelectionVisualsImpl(selectedPackage: String) {

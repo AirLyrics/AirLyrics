@@ -57,7 +57,7 @@ internal object LyricsStoragePaths {
 
     fun listDocumentChildren(context: Context, directory: Uri): List<ChildDocument> {
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
-            directory, DocumentsContract.getDocumentId(directory)
+            directory, DocumentsContract.getDocumentId(directory),
         )
         val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
         // DocumentFile can report an empty list when the provider cannot list the folder.
@@ -69,11 +69,13 @@ internal object LyricsStoragePaths {
             val type = cursor.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
             buildList {
                 while (cursor.moveToNext()) {
-                    add(ChildDocument(
-                        cursor.getString(name),
-                        DocumentsContract.buildDocumentUriUsingTree(directory, cursor.getString(id)),
-                        cursor.getString(type),
-                    ))
+                    add(
+                        ChildDocument(
+                            cursor.getString(name),
+                            DocumentsContract.buildDocumentUriUsingTree(directory, cursor.getString(id)),
+                            cursor.getString(type),
+                        ),
+                    )
                 }
             }
         }

@@ -195,7 +195,7 @@ internal class ChoiceMenu(host: MainUiHost, private var selected: Int) : LinearL
         alpha = (elapsed / AirUiTokens.Motion.MenuFadeMs).coerceIn(0f, 1f)
         for (index in 0 until childCount) {
             val order = if (above) childCount - index - 1 else index
-            val delay = 25 + order.coerceAtMost(7) * AirUiTokens.Motion.MenuStaggerMs
+            val delay = 25 + (order.coerceAtMost(7) * AirUiTokens.Motion.MenuStaggerMs)
             val progress = ((elapsed - delay) / 130f).coerceIn(0f, 1f)
             getChildAt(index).apply {
                 alpha = progress

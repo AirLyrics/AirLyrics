@@ -34,8 +34,14 @@ class LyricsSearchSessionTest {
         var detailLoads=0
         var downloads=0
         var details:(ManualWordRecording,LyricsLookupCancellationToken)->ManualWordDetails = { r,_ ->
-            ManualWordDetails(listOf(ManualWordVersion(r.id,r.source,r.song,
-                LyricsProviderResult(r.source.key,r.source.key,"[00:01.00]Line"))))
+            ManualWordDetails(
+                listOf(
+                    ManualWordVersion(
+                        r.id,r.source,r.song,
+                        LyricsProviderResult(r.source.key,r.source.key,"[00:01.00]Line"),
+                    ),
+                ),
+            )
         }
         var download:(ManualWordOption,LyricsLookupCancellationToken)->ManualWordDetails = { _,_->ManualWordDetails() }
         var appliedLyrics: LyricsProviderResult? = null
@@ -101,9 +107,11 @@ class LyricsSearchSessionTest {
             return true
         }
     }
-    private fun TestScope.withSession(sources:Set<LyricsSearchSource> = setOf(source),
+    private fun TestScope.withSession(
+        sources:Set<LyricsSearchSource> = setOf(source),
         target:SongIdentity = song, spotifyId:String? = null, computation:CoroutineDispatcher?=null,
-        block: TestScope.(LyricsSearchSession,FakeAccess)->Unit) {
+        block: TestScope.(LyricsSearchSession,FakeAccess)->Unit,
+    ) {
         val dispatcher=StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         try {
@@ -112,11 +120,20 @@ class LyricsSearchSessionTest {
         } finally { Dispatchers.resetMain() }
     }
     private fun wordVersion(source:ManualWordSource, query:SongIdentity, id:String="42"):ManualWordVersion {
-        val lines=listOf(WordByWordLine(1000,2000,"你好",listOf(
-            WordByWordSegment("你",1000,1400),WordByWordSegment("好",1400,2000))))
-        return ManualWordVersion(id,source,query,
-            LyricsProviderResult(source.key,source.key,"[00:01.000]你好",
-                wordByWordLines=lines,matchedTitle=query.title))
+        val lines=listOf(
+            WordByWordLine(
+                1000,2000,"你好",listOf(
+                    WordByWordSegment("你",1000,1400),WordByWordSegment("好",1400,2000),
+                ),
+            ),
+        )
+        return ManualWordVersion(
+            id,source,query,
+            LyricsProviderResult(
+                source.key,source.key,"[00:01.000]你好",
+                wordByWordLines=lines,matchedTitle=query.title,
+            ),
+        )
     }
     private class QueuedComputation:CoroutineDispatcher() {
         private val tasks=ArrayDeque<Runnable>()
@@ -128,7 +145,8 @@ class LyricsSearchSessionTest {
         val worker=QueuedComputation()
         withSession(computation=worker) { session,access ->
             access.catalogue={ q,s,p,_ -> ManualWordPage(
-                listOf(ManualWordRecording(s,"low",q,related=false)),p,hasMore=true) }
+                listOf(ManualWordRecording(s,"low",q,related=false)),p,hasMore=true,
+            ) }
             session.searchWordLyrics(song);runCurrent()
             assertTrue(session.state.value.results.getValue(source).loading)
             assertTrue(session.state.value.results.getValue(source).candidates.isEmpty())
@@ -217,7 +235,8 @@ class LyricsSearchSessionTest {
     @Test fun pageTwoAndLowRelatedRecordingsRemainDiscoverableWithoutDownloads()=runTest {
         withSession { session,access ->
             access.catalogue={ q,s,p,_ -> ManualWordPage(
-                (1..20).map { ManualWordRecording(s,"$p:$it",q,related=it!=20) },p,p==1,"fixed keyword") }
+                (1..20).map { ManualWordRecording(s,"$p:$it",q,related=it!=20) },p,p==1,"fixed keyword",
+            ) }
             session.searchWordLyrics(song);runCurrent()
             assertEquals(20*ManualWordSource.entries.size,session.state.value.results.getValue(source).candidates.size)
             session.moreWordRecordings(ManualWordSource.NETEASE)
@@ -234,7 +253,8 @@ class LyricsSearchSessionTest {
                 val weak=ManualWordRecording(s,"weak",q,score=0.1,related=false)
                 val songs=if(p==1) listOf(weak,ManualWordRecording(s,"best",q,score=0.6)) else listOf(
                     weak,ManualWordRecording(s,"new-low",q,score=0.8),
-                    ManualWordRecording(s,"new-high",q,score=1.0))
+                    ManualWordRecording(s,"new-high",q,score=1.0),
+                )
                 ManualWordPage(songs,p,hasMore=p==1)
             }
             session.searchWordLyrics(song);runCurrent()
@@ -249,9 +269,11 @@ class LyricsSearchSessionTest {
             runCurrent()
             val more=session.state.value.results.getValue(source).candidates
             assertEquals(first,more.take(first.size))
-            assertEquals(ManualWordSource.entries.map { "recording:${it.key}:new-high" }+
+            assertEquals(
+                ManualWordSource.entries.map { "recording:${it.key}:new-high" }+
                 ManualWordSource.entries.map { "recording:${it.key}:new-low" },
-                more.drop(first.size).map { it.id })
+                more.drop(first.size).map { it.id },
+            )
             assertEquals(more.size,more.map { it.id }.toSet().size)
             assertEquals(0,access.detailLoads)
 
@@ -291,8 +313,10 @@ class LyricsSearchSessionTest {
             }
             session.searchWordLyrics(song);runCurrent()
             val result=session.state.value.results.getValue(source)
-            assertEquals(ManualWordSource.entries.filter { it!=failed }.map { it.key }.toSet(),
-                result.candidates.map { it.providerKey }.toSet())
+            assertEquals(
+                ManualWordSource.entries.filter { it!=failed }.map { it.key }.toSet(),
+                result.candidates.map { it.providerKey }.toSet(),
+            )
             assertNotNull(result.wordResults.getValue(failed).error)
             assertEquals(0,access.detailLoads)
             session.preview(result.candidates.first());runCurrent()
@@ -317,9 +341,12 @@ class LyricsSearchSessionTest {
     }
     @Test fun lineAndWordVersionsSurvivePartialErrorsAndReuseCachedDetails()=runTest {
         withSession { session,access ->
-            access.details={ r,_ -> ManualWordDetails(listOf(
-                ManualWordVersion(r.id,r.source,r.song,LyricsProviderResult(r.source.key,r.source.key,"[00:01.00]Line")),
-                wordVersion(r.source,r.song,r.id)),partialError=IllegalStateException("translation failed")) }
+            access.details={ r,_ -> ManualWordDetails(
+                listOf(
+                    ManualWordVersion(r.id,r.source,r.song,LyricsProviderResult(r.source.key,r.source.key,"[00:01.00]Line")),
+                    wordVersion(r.source,r.song,r.id),
+                ),partialError=IllegalStateException("translation failed"),
+            ) }
             session.searchWordLyrics(song);runCurrent()
             val row=session.state.value.results.getValue(source).candidates.first()
             session.preview(row);runCurrent()
@@ -336,9 +363,11 @@ class LyricsSearchSessionTest {
     }
     @Test fun kugouListsEveryLyricCandidateAndDownloadsOnlyTheChosenOne()=runTest {
         withSession { session,access ->
-            access.details={ r,_ -> ManualWordDetails(options=(1..12).map {
-                ManualWordOption(r,it.toString(),r.song,"key","Creator $it")
-            }) }
+            access.details={ r,_ -> ManualWordDetails(
+                options=(1..12).map {
+                    ManualWordOption(r,it.toString(),r.song,"key","Creator $it")
+                },
+            ) }
             access.download={ o,_ -> ManualWordDetails(listOf(wordVersion(o.recording.source,o.song,o.key))) }
             session.searchWordLyrics(song);runCurrent()
             val kg=session.state.value.results.getValue(source).candidates.single { it.providerKey=="kugou" }
@@ -398,7 +427,7 @@ class LyricsSearchSessionTest {
 
     @Test fun failedLyricDoesNotBlockAnotherOptionAndSwitchCancelsDownload()=runTest {
         withSession { session,access ->
-            access.details={ r,_ -> ManualWordDetails(options=(1..4).map { ManualWordOption(r,"$it",r.song,"key") }) }
+            access.details={ r,_ -> ManualWordDetails(options=(1..4).map { ManualWordOption(r, it.toString(), r.song, "key") }) }
             session.searchWordLyrics(song);runCurrent()
             session.preview(session.state.value.results.getValue(source).candidates.single { it.providerKey=="kugou" });runCurrent()
             val rows=session.state.value.results.getValue(source).candidates
@@ -644,7 +673,7 @@ class LyricsSearchSessionTest {
             }
             access.searchResults[alternative.title]=listOf(
                 LyricsCandidate(source,"international-other",alternative.copy(artist="Other"),0.99),
-                LyricsCandidate(source,"nanatsukaze-aria",alternative.copy(album="Aria"),0.4)
+                LyricsCandidate(source,"nanatsukaze-aria",alternative.copy(album="Aria"),0.4),
             )
             session.search();runCurrent()
             assertEquals(listOf(original,alternative),access.searchQueries)

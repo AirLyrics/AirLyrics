@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicLong
 class LyricsLookupCancellationToken internal constructor(
     val requestKey: String,
     val generation: Long,
-    val nativeLookupId: Long = nextNativeLookupId()
+    val nativeLookupId: Long = nextNativeLookupId(),
 ) {
     private val lock = Any()
     private val cancellationCallbacks = mutableListOf<() -> Unit>()
@@ -83,7 +83,7 @@ class LyricsLookupCancellationToken internal constructor(
 }
 
 internal class LyricsLookupCancellationRegistration(
-    private val disposeAction: () -> Unit
+    private val disposeAction: () -> Unit,
 ) {
     fun dispose() {
         disposeAction()
@@ -92,7 +92,7 @@ internal class LyricsLookupCancellationRegistration(
 
 class LyricsLookupHandle internal constructor(
     private val token: LyricsLookupCancellationToken,
-    private val future: Future<*>
+    private val future: Future<*>,
 ) {
     internal val isDone: Boolean
         get() = future.isDone
@@ -121,7 +121,7 @@ internal fun createLyricsLookupExecutor(threadNamePrefix: String): ThreadPoolExe
         TimeUnit.SECONDS,
         LinkedBlockingDeque(DEFAULT_LOOKUP_QUEUE_CAPACITY),
         namedThreadFactory(threadNamePrefix),
-        ThreadPoolExecutor.AbortPolicy()
+        ThreadPoolExecutor.AbortPolicy(),
     )
 }
 
@@ -137,7 +137,7 @@ private fun namedThreadFactory(prefix: String): ThreadFactory {
 class LyricsLookupRunner(
     threadNamePrefix: String,
     private val callbackDispatcher: LyricsLookupCallbackDispatcher = mainThreadDispatcher(),
-    private val executor: ExecutorService = createLyricsLookupExecutor(threadNamePrefix)
+    private val executor: ExecutorService = createLyricsLookupExecutor(threadNamePrefix),
 ) {
     private val lock = Any()
     private var nextGeneration = 0L
@@ -148,12 +148,12 @@ class LyricsLookupRunner(
     fun <T> submit(
         requestKey: String,
         lookup: (LyricsLookupCancellationToken) -> Result<T>,
-        callback: (requestKey: String, result: Result<T>) -> Unit
+        callback: (requestKey: String, result: Result<T>) -> Unit,
     ): LyricsLookupHandle {
         val token = synchronized(lock) {
             LyricsLookupCancellationToken(
                 requestKey = requestKey,
-                generation = ++nextGeneration
+                generation = ++nextGeneration,
             )
         }
         val task = FutureTask lookupWorker@{

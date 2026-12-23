@@ -8,7 +8,7 @@ internal enum class TtmlTimingMode {
 
 internal data class ParsedTtmlDocument(
     val lines: List<ParsedTtmlLine>,
-    val timingMode: TtmlTimingMode = TtmlTimingMode.UNSPECIFIED
+    val timingMode: TtmlTimingMode = TtmlTimingMode.UNSPECIFIED,
 )
 
 internal data class ParsedTtmlLine(
@@ -17,11 +17,11 @@ internal data class ParsedTtmlLine(
     val text: String,
     val segments: List<ParsedTtmlSegment> = emptyList(),
     val translations: List<String> = emptyList(),
-    val key: String? = null
+    val key: String? = null,
 )
 
 internal data class ParsedTtmlSegment(
     val text: String,
     val startMs: Long,
-    val endMs: Long
+    val endMs: Long,
 )

@@ -12,18 +12,18 @@ class SettingsNavigationTest {
             SettingsSubPage.HOME to SettingsSubPage.SYSTEM,
             SettingsSubPage.HOME to SettingsSubPage.ABOUT,
             SettingsSubPage.LYRICS to SettingsSubPage.SAVED_LYRICS,
-            SettingsSubPage.LYRICS to SettingsSubPage.APPLE_ACCOUNT
+            SettingsSubPage.LYRICS to SettingsSubPage.APPLE_ACCOUNT,
         )
 
         routes.forEach { (parent, child) ->
             val expectedDepth = if (parent == SettingsSubPage.HOME) 1 else 2
             assertEquals(
                 SettingsNavigation(parent, child, SettingsNavigationDirection.PUSH, expectedDepth),
-                SettingsNavigation.between(parent, child)
+                SettingsNavigation.between(parent, child),
             )
             assertEquals(
                 SettingsNavigation(child, parent, SettingsNavigationDirection.POP, expectedDepth),
-                SettingsNavigation.between(child, parent)
+                SettingsNavigation.between(child, parent),
             )
         }
     }

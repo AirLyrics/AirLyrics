@@ -55,11 +55,13 @@ class LyricsDisplaySegmentsTest {
             WordByWordSegment("妳)", 1_600, 1_800),
         )
 
-        assertEquals(listOf(
-            WordByWordSegment("想你", 1_000, 1_500),
-            WordByWordSegment(" （想", 1_400, 1_600),
-            WordByWordSegment("你）", 1_600, 1_800),
-        ), conversionSegments("想你 （想你）", original))
+        assertEquals(
+            listOf(
+                WordByWordSegment("想你", 1_000, 1_500),
+                WordByWordSegment(" （想", 1_400, 1_600),
+                WordByWordSegment("你）", 1_600, 1_800),
+            ), conversionSegments("想你 （想你）", original),
+        )
         assertEquals(
             listOf(WordByWordSegment("想你", 1_000, 1_500)),
             conversionSegments("想你", original),

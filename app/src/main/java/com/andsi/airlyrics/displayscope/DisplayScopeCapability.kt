@@ -17,7 +17,7 @@ internal object DisplayScopeCapability {
         return appOps.unsafeCheckOpNoThrow(
             AppOpsManager.OPSTR_GET_USAGE_STATS,
             Process.myUid(),
-            context.packageName
+            context.packageName,
         ) == AppOpsManager.MODE_ALLOWED
     }
 }

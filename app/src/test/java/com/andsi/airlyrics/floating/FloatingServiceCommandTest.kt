@@ -40,7 +40,7 @@ class FloatingServiceCommandTest {
             FloatingServiceCommand.ApplyDisplayScope,
             FloatingServiceCommand.ApplyStyle,
             FloatingServiceCommand.ReloadLyrics,
-            FloatingServiceCommand.SyncMediaSource
+            FloatingServiceCommand.SyncMediaSource,
         )
 
         commands.forEach { command ->

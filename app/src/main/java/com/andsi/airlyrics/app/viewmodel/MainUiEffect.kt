@@ -18,22 +18,22 @@ internal sealed interface MainUiEffect {
 
     data class ShowMessage(
         @param:StringRes val messageRes: Int,
-        val error: Boolean = false
+        val error: Boolean = false,
     ) : MainUiEffect
 
     data class ShowImportFormatError(
         val invalidLineNumbers: List<Int>,
-        val wordByWord: Boolean
+        val wordByWord: Boolean,
     ) : MainUiEffect
 
     data class ShowLyricsImportChoices(
         val target: SongIdentity,
         val plainImportEnabled: Boolean,
-        val wordByWordImportEnabled: Boolean
+        val wordByWordImportEnabled: Boolean,
     ) : MainUiEffect
 
     data class FloatingFontImported(
         val displayName: String,
-        val fontId: String = "custom"
+        val fontId: String = "custom",
     ) : MainUiEffect
 }

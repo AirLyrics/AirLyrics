@@ -34,7 +34,7 @@ internal fun MainUiHost.settingGridImpl(vararg items: FloatingSettingTile): Line
     val gap = dp(AirUiTokens.Layout.SettingGap)
     return AdaptiveGridLayout(
         this, 4, gap, gap,
-        columnPolicy = floatingTileColumnBreakpoints
+        columnPolicy = floatingTileColumnBreakpoints,
     ).apply {
         items.forEach { addView(floatingTile(it)) }
         setPadding(0, 0, 0, dp(AirUiTokens.Layout.SettingGap))
@@ -50,14 +50,14 @@ internal fun MainUiHost.floatingFocusBubbleImpl(
     onClose: () -> Unit,
     onUndo: (() -> Unit)?,
     onInteraction: (() -> Unit)?,
-    content: LinearLayout.() -> Unit
+    content: LinearLayout.() -> Unit,
 ): FloatingFocusBubbleHandle {
     val activity = this
     val contentInset = dp(AirUiTokens.Space.PageH)
     val header = SettingsPanelHeader(activity, title, subtitle, onUndo, onClose).apply {
         setPaddingRelative(
             dp(AirUiTokens.Space.PageH), dp(AirUiTokens.Space.Xxl),
-            dp(AirUiTokens.Space.Xl), dp(AirUiTokens.Space.Xl)
+            dp(AirUiTokens.Space.Xl), dp(AirUiTokens.Space.Xl),
         )
     }
     val contentContainer = LinearLayout(activity).apply {
@@ -150,6 +150,6 @@ internal fun MainUiHost.floatingFocusBubbleImpl(
                 it.visibility = if (hideReset) View.GONE else View.VISIBLE
                 contentContainer.setPaddingRelative(contentInset, 0, contentInset, if (hideReset) contentInset else 0)
             }
-        }
+        },
     )
 }

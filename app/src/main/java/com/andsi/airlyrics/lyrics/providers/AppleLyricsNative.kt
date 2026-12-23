@@ -10,7 +10,7 @@ object AppleLyricsNative {
         mediaUserToken: String,
         developerToken: String,
         storefront: String,
-        lookupId: Long
+        lookupId: Long,
     ): String
 
     external fun fetchLyricsJson(
@@ -21,6 +21,6 @@ object AppleLyricsNative {
         mediaUserToken: String,
         developerToken: String,
         storefront: String,
-        lookupId: Long
+        lookupId: Long,
     ): String
 }

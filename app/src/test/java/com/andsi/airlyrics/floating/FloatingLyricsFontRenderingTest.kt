@@ -33,7 +33,7 @@ class FloatingLyricsFontRenderingTest {
         File(context.filesDir, "floating_fonts").deleteRecursively()
         for ((id, resource) in listOf(
             "swei_gothic_sc" to R.font.font_preview_swei_gothic_sc,
-            "wenkai" to R.font.font_preview_wenkai
+            "wenkai" to R.font.font_preview_wenkai,
         )) {
             val temporary = File.createTempFile("render-font-", ".ttf", context.cacheDir)
             try {
@@ -78,8 +78,10 @@ class FloatingLyricsFontRenderingTest {
                 assertFalse("$label: rounded must change CJK glyphs", system.matches(rounded))
                 assertFalse("$label: handwriting must change CJK glyphs", system.matches(handwriting))
                 assertFalse("$label: rounded and handwriting must differ", rounded.matches(handwriting))
-                assertTrue("$label: switching back must restore system glyphs",
-                    system.matches(ink(FloatingLyricsFontFamily.SYSTEM_DEFAULT)))
+                assertTrue(
+                    "$label: switching back must restore system glyphs",
+                    system.matches(ink(FloatingLyricsFontFamily.SYSTEM_DEFAULT)),
+                )
             }
         }
     }
@@ -90,7 +92,7 @@ class FloatingLyricsFontRenderingTest {
             FloatingLyricsFontFamily.SYSTEM_DEFAULT to "System default",
             FloatingLyricsFontFamily.SERIF to "Serif",
             FloatingLyricsFontFamily.ROUNDED to "Swei Gothic SC",
-            FloatingLyricsFontFamily.HANDWRITING to "LXGW WenKai"
+            FloatingLyricsFontFamily.HANDWRITING to "LXGW WenKai",
         )
         val bitmap = Bitmap.createBitmap(760, families.size * 96, Bitmap.Config.ARGB_8888)
         try {
@@ -129,23 +131,23 @@ class FloatingLyricsFontRenderingTest {
             text = if (rendering == Rendering.PLAIN) sample else SpannableString(sample).apply {
                 val span = when (rendering) {
                     Rendering.SPICY_LINE -> SpicyLineSpan(
-                        SpicyLineTiming(0, 0, 0, 1000), Color.BLACK
+                        SpicyLineTiming(0, 0, 0, 1000), Color.BLACK,
                     )
                     Rendering.SPICY_WORD -> SpicyLyricsSpan(
                         SpicyTiming(0, length, 0, 1000, emphasized = false, motion = false),
-                        Color.BLACK
+                        Color.BLACK,
                     )
                     Rendering.PLAIN -> error("Plain text does not need a drawing span")
                 }
                 setSpan(span, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            if (rendering != Rendering.PLAIN) updateSpicyPlayback({ 5000L }, false)
+            if (rendering != Rendering.PLAIN) updateSpicyPlayback({ 5000L }, playing = false)
         }
 
     private fun render(view: View): Bitmap {
         view.measure(
             View.MeasureSpec.makeMeasureSpec(560, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY)
+            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY),
         )
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
         return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {

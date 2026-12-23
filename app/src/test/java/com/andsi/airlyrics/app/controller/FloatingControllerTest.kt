@@ -69,7 +69,7 @@ class FloatingControllerTest {
         assertTrue(state.quickFloatingDesiredVisible)
         assertEquals(
             FloatingServiceCommand.Show,
-            FloatingServiceCommand.fromIntent(commands.single())
+            FloatingServiceCommand.fromIntent(commands.single()),
         )
     }
 
@@ -80,7 +80,7 @@ class FloatingControllerTest {
         val controller = FloatingController(
             context = context,
             state = state,
-            serviceStarter = { false }
+            serviceStarter = { false },
         )
 
         val outcome = controller.showLyrics()
@@ -94,7 +94,7 @@ class FloatingControllerTest {
     fun toggleWithRevokedPermission_preservesShowIntentDespiteStaleVisibleState() {
         val state = FakeFloatingState(
             quickFloatingVisible = true,
-            overlayPermissionGranted = true
+            overlayPermissionGranted = true,
         )
         val commands = mutableListOf<Intent>()
         val controller = controller(state, commands)
@@ -112,7 +112,7 @@ class FloatingControllerTest {
         val state = FakeFloatingState(
             quickFloatingVisible = false,
             quickFloatingDesiredVisible = true,
-            overlayPermissionGranted = true
+            overlayPermissionGranted = true,
         )
         QuickFloatingStore.setDesiredVisible(context, true)
         val commands = mutableListOf<Intent>()
@@ -125,7 +125,7 @@ class FloatingControllerTest {
         assertFalse(QuickFloatingStore.isDesiredVisible(context))
         assertEquals(
             FloatingServiceCommand.Hide,
-            FloatingServiceCommand.fromIntent(commands.single())
+            FloatingServiceCommand.fromIntent(commands.single()),
         )
     }
 
@@ -160,14 +160,14 @@ class FloatingControllerTest {
         commands.forEach { intent ->
             assertEquals(
                 FloatingServiceCommand.ApplyAutoHideSettings,
-                FloatingServiceCommand.fromIntent(intent)
+                FloatingServiceCommand.fromIntent(intent),
             )
         }
     }
 
     private fun controller(
         state: FakeFloatingState,
-        commands: MutableList<Intent>
+        commands: MutableList<Intent>,
     ): FloatingController {
         return FloatingController(
             context = context,
@@ -175,7 +175,7 @@ class FloatingControllerTest {
             serviceStarter = { intent ->
                 commands += intent
                 true
-            }
+            },
         )
     }
 
@@ -184,14 +184,14 @@ class FloatingControllerTest {
         override var clickThrough: Boolean = false,
         override var quickFloatingVisible: Boolean = false,
         override var quickFloatingDesiredVisible: Boolean = false,
-        override var overlayPermissionGranted: Boolean = false
+        override var overlayPermissionGranted: Boolean = false,
     ) : MainFloatingState {
         override fun updateFloatingState(
             visible: Boolean?,
             desiredVisible: Boolean?,
             overlayGranted: Boolean?,
             locked: Boolean?,
-            clickThrough: Boolean?
+            clickThrough: Boolean?,
         ) {
             visible?.let { quickFloatingVisible = it }
             desiredVisible?.let { quickFloatingDesiredVisible = it }

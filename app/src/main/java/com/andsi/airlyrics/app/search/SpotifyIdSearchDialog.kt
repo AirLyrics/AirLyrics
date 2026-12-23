@@ -35,27 +35,36 @@ class SpotifyIdSearchDialog : DialogFragment() {
         val palette = AirLyricsTheme.palette(isDark, ThemeSettingsStore.getAccent(requireContext()))
         val body = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(AirUiTokens.Space.DialogH), dp(AirUiTokens.Space.DialogTop),
-                dp(AirUiTokens.Space.DialogH), dp(AirUiTokens.Space.DialogBottom))
+            setPadding(
+                dp(AirUiTokens.Space.DialogH), dp(AirUiTokens.Space.DialogTop),
+                dp(AirUiTokens.Space.DialogH), dp(AirUiTokens.Space.DialogBottom),
+            )
         }
-        body.addView(TextView(requireContext()).apply {
-            text = getString(R.string.search_spotify_id)
-            textSize = AirUiTokens.TextSize.DialogTitle
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(palette.textStrong)
-            ViewCompat.setAccessibilityHeading(this, true)
-        })
+        body.addView(
+            TextView(requireContext()).apply {
+                text = getString(R.string.search_spotify_id)
+                textSize = AirUiTokens.TextSize.DialogTitle
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(palette.textStrong)
+                ViewCompat.setAccessibilityHeading(this, true)
+            },
+        )
         val field = TextInputLayout(requireContext()).apply {
             hint = getString(R.string.search_spotify_id_input)
             boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
             boxBackgroundColor = palette.surfaceLight
-            setBoxCornerRadii(dp(AirUiTokens.Radius.Sm).toFloat(), dp(AirUiTokens.Radius.Sm).toFloat(),
-                dp(AirUiTokens.Radius.Sm).toFloat(), dp(AirUiTokens.Radius.Sm).toFloat())
+            setBoxCornerRadii(
+                dp(AirUiTokens.Radius.Sm).toFloat(), dp(AirUiTokens.Radius.Sm).toFloat(),
+                dp(AirUiTokens.Radius.Sm).toFloat(), dp(AirUiTokens.Radius.Sm).toFloat(),
+            )
             boxStrokeWidth = dp(AirUiTokens.Stroke.Hairline)
             boxStrokeWidthFocused = dp(AirUiTokens.Stroke.Selected)
-            setBoxStrokeColorStateList(ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
-                intArrayOf(palette.accent, palette.stroke)))
+            setBoxStrokeColorStateList(
+                ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+                    intArrayOf(palette.accent, palette.stroke),
+                ),
+            )
             defaultHintTextColor = ColorStateList.valueOf(palette.textMuted)
             hintTextColor = ColorStateList.valueOf(palette.accent)
             setErrorTextColor(ColorStateList.valueOf(palette.danger))
@@ -81,8 +90,8 @@ class SpotifyIdSearchDialog : DialogFragment() {
         val actions = AdaptiveGridLayout(requireContext(), 2, dp(8), dp(8)).apply {
             setPadding(0, dp(20), 0, 0)
         }
-        val cancel = actionButton(R.string.ui_cancel, false).apply { id = android.R.id.button2 }
-        val search = actionButton(R.string.ui_search, true).apply {
+        val cancel = actionButton(R.string.ui_cancel, primary = false).apply { id = android.R.id.button2 }
+        val search = actionButton(R.string.ui_search, primary = true).apply {
             id = android.R.id.button1
             setIconResource(R.drawable.ic_air_search)
             iconSize = dp(18)
@@ -93,8 +102,10 @@ class SpotifyIdSearchDialog : DialogFragment() {
         body.addView(actions, LinearLayout.LayoutParams(-1, -2))
 
         val registry = (activity as? LyricsSearchActivity)?.interactionUi
-        val window = LyricsSearchInputDialog(requireContext(), palette, isDark, body,
-            registry?.maxShowingDimAmount() ?: 0f, animateEntry = savedInstanceState == null)
+        val window = LyricsSearchInputDialog(
+            requireContext(), palette, isDark, body,
+            registry?.maxShowingDimAmount() ?: 0f, animateEntry = savedInstanceState == null,
+        )
         window.setTitle(R.string.search_spotify_id)
         registry?.register(window, window::dismissImmediately)
         if (savedInstanceState == null) registry?.recede(requireActivity().findViewById(android.R.id.content))

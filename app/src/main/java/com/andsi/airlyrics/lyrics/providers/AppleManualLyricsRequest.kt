@@ -21,22 +21,26 @@ internal object AppleManualLyricsRequest {
             withNativeLyricsCancellation(cancellation) { lookup ->
                 AppleLyricsNative.requestManualJson(raw, user, developer, storefront, lookup)
             }
-        }
+        },
     ): String {
         token.throwIfCancellationRequested()
         val session = loadSession() ?: throw LyricsLookupException(
-            "apple", "Apple Music", LyricsLookupErrorType.NeedCredential, "Apple Music is not signed in"
+            "apple", "Apple Music", LyricsLookupErrorType.NeedCredential, "Apple Music is not signed in",
         )
         val developer = developerToken().getOrElse {
             token.throwIfCancellationRequested()
-            throw LyricsLookupException("apple", "Apple Music", LyricsLookupErrorType.NetworkError,
-                "Apple Music credentials unavailable", it)
+            throw LyricsLookupException(
+                "apple", "Apple Music", LyricsLookupErrorType.NetworkError,
+                "Apple Music credentials unavailable", it,
+            )
         }
         token.throwIfCancellationRequested()
         // Logout while obtaining the developer token invalidates this operation too.
         if (loadSession()?.mediaUserToken != session.mediaUserToken) {
-            throw LyricsLookupException("apple", "Apple Music", LyricsLookupErrorType.NeedCredential,
-                "Apple Music session changed")
+            throw LyricsLookupException(
+                "apple", "Apple Music", LyricsLookupErrorType.NeedCredential,
+                "Apple Music session changed",
+            )
         }
         val json = JSONObject(request)
         val storefront = if (json.getString("operation") == "fetch") {
@@ -47,8 +51,10 @@ internal object AppleManualLyricsRequest {
                 token.throwIfCancellationRequested()
             }
         } catch (error: LinkageError) {
-            throw LyricsLookupException("apple", "Apple Music", LyricsLookupErrorType.NativeError,
-                "Apple Music native library unavailable", error)
+            throw LyricsLookupException(
+                "apple", "Apple Music", LyricsLookupErrorType.NativeError,
+                "Apple Music native library unavailable", error,
+            )
         }
     }
 }

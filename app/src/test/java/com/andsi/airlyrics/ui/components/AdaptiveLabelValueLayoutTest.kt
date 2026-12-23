@@ -36,7 +36,7 @@ class AdaptiveLabelValueLayoutTest {
 
         assertTrue(
             "label=${row.labelView.measuredWidth}, value=${row.valueView.measuredWidth}, row=${row.width}",
-            row.isStacked
+            row.isStacked,
         )
         assertEquals(label, (row.labelView as TextView).text.toString())
         assertTrue(row.labelView.measuredWidth > 0)
@@ -64,14 +64,14 @@ class AdaptiveLabelValueLayoutTest {
         val trailingAction = View(host).apply {
             layoutParams = ViewGroup.LayoutParams(
                 host.dp(AirUiTokens.Layout.CompactIconButtonSize),
-                host.dp(AirUiTokens.Layout.CompactIconButtonSize)
+                host.dp(AirUiTokens.Layout.CompactIconButtonSize),
             )
         }
         val row = settingRow(
             activity = host,
             name = "Word-by-word lyrics",
             value = "Available · local word-by-word lyrics ".repeat(6),
-            trailingView = trailingAction
+            trailingView = trailingAction,
         ) as AdaptiveLabelValueLayout
 
         measureAndLayout(row, host.dp(280))
@@ -79,7 +79,7 @@ class AdaptiveLabelValueLayoutTest {
         assertTrue(
             "label=${row.labelView.measuredWidth}, value=${row.valueView.measuredWidth}, " +
                 "action=${trailingAction.measuredWidth}, row=${row.width}",
-            row.isStacked
+            row.isStacked,
         )
         assertTrue(row.labelView.bottom <= row.valueView.top)
         assertTrue(row.valueView.right < trailingAction.left)
@@ -98,7 +98,7 @@ class AdaptiveLabelValueLayoutTest {
             activity = host,
             name = "Word-by-word lyrics",
             value = "Available · local word-by-word lyrics ".repeat(6),
-            trailingView = trailingAction
+            trailingView = trailingAction,
         ) as AdaptiveLabelValueLayout
         row.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
@@ -121,13 +121,13 @@ class AdaptiveLabelValueLayoutTest {
     private fun measureAndLayout(view: View, width: Int) {
         view.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
         )
         view.layout(0, 0, width, view.measuredHeight)
     }
 
     private fun assertContainedHorizontally(parent: View, child: View) {
         assertTrue(child.left >= parent.paddingLeft)
-        assertTrue(child.right <= parent.width - parent.paddingRight)
+        assertTrue(child.right <= (parent.width - parent.paddingRight))
     }
 }

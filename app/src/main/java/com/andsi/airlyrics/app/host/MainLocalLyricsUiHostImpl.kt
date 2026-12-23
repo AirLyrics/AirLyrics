@@ -157,7 +157,7 @@ private fun MainActivityUiHost.showLyricsFormatErrorDialog(invalidLineNumbers: L
     showAirDialog(
         title = getString(R.string.ui_invalid_format),
         message = plainLyricsFormatErrorMessage(invalidLineNumbers),
-        positiveText = getString(R.string.ui_back_to_edit)
+        positiveText = getString(R.string.ui_back_to_edit),
     )
 }
 
@@ -165,6 +165,6 @@ private fun MainActivityUiHost.showWordByWordLyricsFormatErrorDialog(invalidLine
     showAirDialog(
         title = getString(R.string.ui_invalid_format),
         message = wordByWordLyricsFormatErrorMessage(invalidLineNumbers),
-        positiveText = getString(R.string.ui_back_to_edit)
+        positiveText = getString(R.string.ui_back_to_edit),
     )
 }

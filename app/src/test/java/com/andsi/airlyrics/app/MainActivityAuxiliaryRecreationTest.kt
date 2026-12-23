@@ -90,11 +90,15 @@ class MainActivityAuxiliaryRecreationTest {
             assertTrue(pill.compoundDrawablesRelative.all { it == null })
             val download = MutableStateFlow<AppUpdateDownloadState>(AppUpdateDownloadState.Idle)
             val newer = AppReleaseNotes("9.0.0", notes = "Improved\n- Browse release notes by version.")
-            host.showAppUpdateDialog(AboutVersionUpdate(newer, download, onCancel = {
-                download.value = AppUpdateDownloadState.Idle
-            }) {
-                download.value = AppUpdateDownloadState.Progress(0)
-            })
+            host.showAppUpdateDialog(
+                AboutVersionUpdate(
+                    newer, download, onCancel = {
+                        download.value = AppUpdateDownloadState.Idle
+                    },
+                ) {
+                    download.value = AppUpdateDownloadState.Progress(0)
+                },
+            )
             val available = host.auxiliaryDialogs.getValue(APP_UPDATE_DIALOG)
             val availableRoot = available.window!!.decorView
             previewVersionLayout(availableRoot, "available-en")
@@ -239,38 +243,44 @@ class MainActivityAuxiliaryRecreationTest {
         assumeTrue(BuildConfig.APP_UPDATE_INSTALLER_ENABLED)
         Robolectric.buildActivity(MainActivity::class.java).use { controller ->
             val activity = controller.get()
-            val release = requireNotNull(AppUpdateRelease.create(
-                AppUpdateVersion(9, 0, 0), 3L, "0".repeat(64), LocalDate.of(2026, 11, 20),
-                "### Improved\n* Browse release notes by version."
-            ))
+            val release = requireNotNull(
+                AppUpdateRelease.create(
+                    AppUpdateVersion(9, 0, 0), 3L, "0".repeat(64), LocalDate.of(2026, 11, 20),
+                    "### Improved\n* Browse release notes by version.",
+                ),
+            )
             val response = AtomicReference(CompletableDeferred<AppUpdateRelease?>().apply { complete(null) })
             val downloaded = MutableStateFlow(0)
             var attempts = 0
             var installs = 0
-            val model = ViewModelProvider(activity, viewModelFactory {
-                initializer {
-                    AppUpdateModel(
-                        activity.applicationContext,
-                        AppUpdateChecker(activity.applicationContext) { response.get().await() },
-                        prepareApk = { candidate, onProgress ->
-                            assertEquals(release, candidate)
-                            if (++attempts == 1) throw IOException("Offline")
-                            downloaded.takeWhile { it < 100 }.collect { onProgress(it) }
-                        },
-                        installApk = { owner, candidate ->
-                            assertEquals(release, candidate)
-                            when (++installs) {
-                                1 -> AppUpdateInstallResult.PermissionRequired(Intent(
-                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.fromParts("package", owner.packageName, null)
-                                ))
-                                2 -> AppUpdateInstallResult.Cancelled
-                                else -> AppUpdateInstallResult.Installed
-                            }
-                        }
-                    )
-                }
-            })[AppUpdateModel::class.java]
+            val model = ViewModelProvider(
+                activity, viewModelFactory {
+                    initializer {
+                        AppUpdateModel(
+                            activity.applicationContext,
+                            AppUpdateChecker(activity.applicationContext) { response.get().await() },
+                            prepareApk = { candidate, onProgress ->
+                                assertEquals(release, candidate)
+                                if (++attempts == 1) throw IOException("Offline")
+                                downloaded.takeWhile { it < 100 }.collect { onProgress(it) }
+                            },
+                            installApk = { owner, candidate ->
+                                assertEquals(release, candidate)
+                                when (++installs) {
+                                    1 -> AppUpdateInstallResult.PermissionRequired(
+                                        Intent(
+                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            Uri.fromParts("package", owner.packageName, null),
+                                        ),
+                                    )
+                                    2 -> AppUpdateInstallResult.Cancelled
+                                    else -> AppUpdateInstallResult.Installed
+                                }
+                            },
+                        )
+                    }
+                },
+            )[AppUpdateModel::class.java]
             controller.setup().visible()
             val host = activity.graph.uiHost
             assertSame(model.availableUpdate, host.appUpdates?.availableUpdate)
@@ -495,7 +505,7 @@ class MainActivityAuxiliaryRecreationTest {
         settleMs: Long = 350,
         overlay: View? = null,
         widthDp: Int = root.resources.configuration.screenWidthDp,
-        heightDp: Int = root.resources.configuration.screenHeightDp
+        heightDp: Int = root.resources.configuration.screenHeightDp,
     ) {
         var remaining = settleMs
         do {

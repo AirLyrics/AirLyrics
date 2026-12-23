@@ -7,45 +7,43 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SongIdentityTest {
-    @Suppress("SpellCheckingInspection")
     @Test
     fun normalizeText_trimsLowercasesAndCollapsesWhitespace() {
         assertEquals(
             "hello world",
-            SongIdentity.normalizeText("  HeLLo   World  ")
+            SongIdentity.normalizeText("  HeLLo   World  "),
         )
     }
 
-    @Suppress("SpellCheckingInspection")
     @Test
     fun storageKey_matchesPersistedGoldenValuesAfterNormalization() {
         val first = SongIdentity(
             title = "  Song   Title ",
             artist = " ArTist ",
-            durationMs = 180_900L
+            durationMs = 180_900L,
         )
         val second = SongIdentity(
             title = "song title",
             artist = "artist",
-            durationMs = 180_100L
+            durationMs = 180_100L,
         )
         val differentDuration = second.copy(durationMs = 181_000L)
 
         assertEquals(
             "f9437329871a3de588700c6ddd8e6388e14991db",
-            first.storageKey()
+            first.storageKey(),
         )
         assertEquals(
             "f9437329871a3de588700c6ddd8e6388e14991db",
-            second.storageKey()
+            second.storageKey(),
         )
         assertEquals(
             "f9437329871a3de588700c6ddd8e6388e14991db",
-            SongIdentity.storageKeyForDurationSeconds("song title", "artist", 180L)
+            SongIdentity.storageKeyForDurationSeconds("song title", "artist", 180L),
         )
         assertEquals(
             "47da3b64c239323357933145eb285ef513aa8774",
-            differentDuration.storageKey()
+            differentDuration.storageKey(),
         )
     }
 
@@ -55,20 +53,20 @@ class SongIdentityTest {
         val identity = SongIdentity(
             title = "INDIGO",
             artist = "ARTIST",
-            durationMs = 180_900L
+            durationMs = 180_900L,
         )
 
         try {
             Locale.setDefault(Locale.US)
             assertEquals(
                 "a11e82c8fbfbe4a976ab8e497d003f8728ab3e98",
-                identity.storageKey()
+                identity.storageKey(),
             )
 
             Locale.setDefault(Locale.forLanguageTag("tr-TR"))
             assertEquals(
                 "a11e82c8fbfbe4a976ab8e497d003f8728ab3e98",
-                identity.storageKey()
+                identity.storageKey(),
             )
         } finally {
             Locale.setDefault(originalLocale)
@@ -80,18 +78,18 @@ class SongIdentityTest {
         val identity = SongIdentity(
             title = "INDIGO",
             artist = "ARTIST",
-            durationMs = 180_900L
+            durationMs = 180_900L,
         )
 
         assertEquals(
             listOf(
                 "2c38d002d54afdbf7ca9281fe90d7ae261cff2be",
-                "a11e82c8fbfbe4a976ab8e497d003f8728ab3e98"
+                "a11e82c8fbfbe4a976ab8e497d003f8728ab3e98",
             ),
             identity.legacyStorageKeysAtDurationSeconds(
                 durationSeconds = listOf(180L),
-                currentLocale = Locale.forLanguageTag("tr-TR")
-            )
+                currentLocale = Locale.forLanguageTag("tr-TR"),
+            ),
         )
     }
 

@@ -44,7 +44,7 @@ class MediaNotificationListenerService : NotificationListenerService() {
                         Log.e(TAG, message, error)
                     }
                 }
-            }
+            },
         )
     }
 
@@ -91,7 +91,7 @@ class MediaNotificationListenerService : NotificationListenerService() {
     private fun requestNotificationListenerRebind() {
         val component = ComponentName(
             this,
-            MediaNotificationListenerService::class.java
+            MediaNotificationListenerService::class.java,
         )
 
         runCatching {
@@ -117,7 +117,7 @@ class MediaNotificationListenerService : NotificationListenerService() {
                 TAG,
                 "media: source=${media.sourcePackage} title=${media.title} artist=${media.artist} " +
                         "duration=${media.durationMs} position=${media.positionMs} playing=${media.isPlaying} " +
-                        "sequence=${media.snapshotSequence}"
+                        "sequence=${media.snapshotSequence}",
             )
         }
 

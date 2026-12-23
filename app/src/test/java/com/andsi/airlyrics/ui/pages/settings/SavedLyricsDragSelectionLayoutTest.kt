@@ -44,13 +44,16 @@ class SavedLyricsDragSelectionLayoutTest {
             val row = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 addView(CheckBox(activity).apply { setOnClickListener { clicks++ } }, LinearLayout.LayoutParams(60, 80))
-                addView(TextView(activity).apply {
-                    text = "Song $index"
-                    setOnClickListener { clicks++ }
-                }, LinearLayout.LayoutParams(0, 80, 1f))
+                addView(
+                    TextView(activity).apply {
+                        text = "Song $index"
+                        setOnClickListener { clicks++ }
+                    },
+                    LinearLayout.LayoutParams(0, 80, 1f),
+                )
             }
             body.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 80))
-            rows += SavedLyricsDragItem("$index", row)
+            rows += SavedLyricsDragItem(index.toString(), row)
         }
         scroll = ScrollView(activity).apply { addView(body) }
         root = SavedLyricsDragSelectionLayout(
@@ -59,7 +62,7 @@ class SavedLyricsDragSelectionLayoutTest {
                 selecting = true
                 selected.clear()
                 selected.addAll(keys)
-            }
+            },
         ).apply {
             orientation = LinearLayout.VERTICAL
             addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -215,7 +218,7 @@ class SavedLyricsDragSelectionLayoutTest {
         root.dispatchTouchEvent(event)
         event.recycle()
     }
-    private fun hold() = advance(ViewConfiguration.getLongPressTimeout() / 16 + 2)
+    private fun hold() = advance((ViewConfiguration.getLongPressTimeout() / 16) + 2)
     private fun advance(frames: Int) {
         repeat(frames) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
     }

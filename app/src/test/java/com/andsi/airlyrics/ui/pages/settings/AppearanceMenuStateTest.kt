@@ -24,7 +24,7 @@ class AppearanceMenuStateTest {
             AppearanceMenu.ACCENT,
             AppearanceMenu.BUTTON_STYLE,
             AppearanceMenu.BUTTON_STYLE,
-            AppearanceMenu.ACCENT
+            AppearanceMenu.ACCENT,
         )
         val results = taps.map(state::toggle)
 
@@ -35,9 +35,9 @@ class AppearanceMenuStateTest {
                 AppearanceMenu.ACCENT,
                 AppearanceMenu.BUTTON_STYLE,
                 AppearanceMenu.NONE,
-                AppearanceMenu.ACCENT
+                AppearanceMenu.ACCENT,
             ),
-            results
+            results,
         )
         assertEquals(AppearanceMenu.ACCENT, state.openMenu)
     }
@@ -47,7 +47,7 @@ class AppearanceMenuStateTest {
         for (step in 0..10) {
             val progress = step / 10f
             val (accent, buttonStyle) = menuCrossfadeAlphas(
-                1f, 0f, AppearanceMenu.BUTTON_STYLE, progress
+                1f, 0f, AppearanceMenu.BUTTON_STYLE, progress,
             )
             assertEquals(1f, accent + buttonStyle, 0.0001f)
         }
@@ -60,11 +60,11 @@ class AppearanceMenuStateTest {
 
         assertEquals(
             interrupted,
-            menuCrossfadeAlphas(interrupted.first, interrupted.second, AppearanceMenu.ACCENT, 0f)
+            menuCrossfadeAlphas(interrupted.first, interrupted.second, AppearanceMenu.ACCENT, 0f),
         )
         assertEquals(
             1f to 0f,
-            menuCrossfadeAlphas(interrupted.first, interrupted.second, AppearanceMenu.ACCENT, 1f)
+            menuCrossfadeAlphas(interrupted.first, interrupted.second, AppearanceMenu.ACCENT, 1f),
         )
     }
 }

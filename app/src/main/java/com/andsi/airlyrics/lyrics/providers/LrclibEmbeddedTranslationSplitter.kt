@@ -5,7 +5,7 @@ import java.util.Locale
 
 internal data class LrclibEmbeddedLyricsTracks(
     val originalLrc: String,
-    val translatedLrc: String?
+    val translatedLrc: String?,
 )
 
 /**
@@ -49,11 +49,11 @@ internal fun splitLrclibEmbeddedTranslations(lrc: String): LrclibEmbeddedLyricsT
     candidates.forEach { candidate ->
         val firstSystem = dominantWritingSystem(
             texts = listOf(candidate.original.text),
-            minimumLetters = MIN_LOCAL_SCRIPT_LETTERS
+            minimumLetters = MIN_LOCAL_SCRIPT_LETTERS,
         )
         val secondSystem = dominantWritingSystem(
             texts = listOf(candidate.translation.text),
-            minimumLetters = MIN_LOCAL_SCRIPT_LETTERS
+            minimumLetters = MIN_LOCAL_SCRIPT_LETTERS,
         )
 
         if (firstSystem == translatedSystem && secondSystem == originalSystem) {
@@ -84,7 +84,7 @@ internal fun splitLrclibEmbeddedTranslations(lrc: String): LrclibEmbeddedLyricsT
 
     return LrclibEmbeddedLyricsTracks(
         originalLrc = originalLrc,
-        translatedLrc = translatedLrc
+        translatedLrc = translatedLrc,
     )
 }
 
@@ -92,12 +92,12 @@ private data class LrclibTimedLine(
     val index: Int,
     val timeMs: Long,
     val text: String,
-    val isEligibleLyric: Boolean
+    val isEligibleLyric: Boolean,
 )
 
 private data class LrclibTranslationCandidate(
     val original: LrclibTimedLine,
-    val translation: LrclibTimedLine
+    val translation: LrclibTimedLine,
 )
 
 private enum class LrclibWritingSystem {
@@ -135,12 +135,12 @@ private fun parseLrclibTimedLine(index: Int, rawLine: String): LrclibTimedLine? 
         text = text,
         isEligibleLyric = text.isNotBlank() &&
             !lrclibMetadataTextRegex.matches(text) &&
-            !lrclibKeyValueTextRegex.containsMatchIn(text)
+            !lrclibKeyValueTextRegex.containsMatchIn(text),
     )
 }
 
 private fun toTranslationCandidate(
-    timestampLines: List<LrclibTimedLine>
+    timestampLines: List<LrclibTimedLine>,
 ): LrclibTranslationCandidate? {
     if (timestampLines.size != 2 || timestampLines.any { !it.isEligibleLyric }) return null
 
@@ -153,7 +153,7 @@ private fun toTranslationCandidate(
 
 private fun dominantWritingSystem(
     texts: List<String>,
-    minimumLetters: Int = MIN_AGGREGATE_SCRIPT_LETTERS
+    minimumLetters: Int = MIN_AGGREGATE_SCRIPT_LETTERS,
 ): LrclibWritingSystem? {
     val counts = EnumMap<LrclibWritingSystem, Int>(LrclibWritingSystem::class.java)
     var letterCount = 0
@@ -170,7 +170,8 @@ private fun dominantWritingSystem(
             letterCount++
             when (Character.UnicodeScript.of(codePoint)) {
                 Character.UnicodeScript.HIRAGANA,
-                Character.UnicodeScript.KATAKANA -> kanaCount++
+                Character.UnicodeScript.KATAKANA,
+                -> kanaCount++
                 Character.UnicodeScript.HAN -> hanCount++
                 Character.UnicodeScript.HANGUL -> counts.increment(LrclibWritingSystem.HANGUL)
                 Character.UnicodeScript.LATIN -> counts.increment(LrclibWritingSystem.LATIN)

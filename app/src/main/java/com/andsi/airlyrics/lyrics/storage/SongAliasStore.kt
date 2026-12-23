@@ -25,7 +25,7 @@ internal object SongAliasStore {
         val aliasArtist: String,
         val source: String,
         val confidence: Double,
-        val confirmedAt: Long
+        val confirmedAt: Long,
     ) {
         fun toJson(): JSONObject = JSONObject()
             .put("original_title", originalTitle)
@@ -56,7 +56,7 @@ internal object SongAliasStore {
                     aliasArtist = doc.optString("alias_artist"),
                     source = doc.optString("source", SOURCE_USER),
                     confidence = doc.optDouble("confidence", 1.0),
-                    confirmedAt = doc.optLong("confirmed_at", 0L)
+                    confirmedAt = doc.optLong("confirmed_at", 0L),
                 )
             }
         }
@@ -65,7 +65,7 @@ internal object SongAliasStore {
     private fun directory(context: Context) = File(context.noBackupFilesDir, "song-aliases")
 
     private fun file(context: Context, song: SongIdentity) = AtomicFile(
-        File(directory(context), song.storageKey() + ".json")
+        File(directory(context), song.storageKey() + ".json"),
     )
 
     private fun readAlias(file: AtomicFile): Alias? {

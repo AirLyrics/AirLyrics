@@ -8,9 +8,11 @@ internal fun SettingsSubPage.parentPage(): SettingsSubPage? {
     return when (this) {
         SettingsSubPage.HOME -> null
         SettingsSubPage.APPLE_ACCOUNT,
-        SettingsSubPage.SAVED_LYRICS -> SettingsSubPage.LYRICS
+        SettingsSubPage.SAVED_LYRICS,
+        -> SettingsSubPage.LYRICS
         SettingsSubPage.SYSTEM,
         SettingsSubPage.LYRICS,
-        SettingsSubPage.ABOUT -> SettingsSubPage.HOME
+        SettingsSubPage.ABOUT,
+        -> SettingsSubPage.HOME
     }
 }

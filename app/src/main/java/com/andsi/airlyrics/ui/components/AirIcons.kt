@@ -14,7 +14,7 @@ import com.andsi.airlyrics.ui.model.MainUiHost
 internal fun MainUiHost.airIconView(
     @DrawableRes iconRes: Int,
     @ColorInt tint: Int,
-    contentDescription: CharSequence? = null
+    contentDescription: CharSequence? = null,
 ): ImageView {
     return ImageView(this).apply {
         setImageResource(iconRes)
@@ -34,7 +34,7 @@ internal fun TextView.setAirStartIcon(
     @DrawableRes iconRes: Int?,
     @ColorInt tint: Int,
     paddingDp: Int = AirUiTokens.Space.Lg,
-    sizeDp: Int = AirUiTokens.Layout.IconSize
+    sizeDp: Int = AirUiTokens.Layout.IconSize,
 ) {
     val icon = iconRes?.let { host.airIconDrawable(it, tint, sizeDp) }
     setCompoundDrawablesRelative(icon, null, null, null)
@@ -45,7 +45,7 @@ internal fun TextView.setAirTopIcon(
     host: MainUiHost,
     @DrawableRes iconRes: Int?,
     @ColorInt tint: Int,
-    paddingDp: Int = AirUiTokens.Space.Sm
+    paddingDp: Int = AirUiTokens.Space.Sm,
 ) {
     val icon = iconRes?.let { host.airIconDrawable(it, tint) }
     setCompoundDrawablesRelative(null, icon, null, null)
@@ -55,7 +55,7 @@ internal fun TextView.setAirTopIcon(
 private fun MainUiHost.airIconDrawable(
     @DrawableRes iconRes: Int,
     @ColorInt tint: Int,
-    sizeDp: Int = AirUiTokens.Layout.IconSize
+    sizeDp: Int = AirUiTokens.Layout.IconSize,
 ): Drawable {
     val drawable = requireNotNull(AppCompatResources.getDrawable(this, iconRes)).mutate()
     DrawableCompat.setTint(drawable, tint)

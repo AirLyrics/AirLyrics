@@ -41,9 +41,9 @@ internal class FloatingColorSaveButton(private val host: MainUiHost, onSave: () 
     private val savedLabel = host.getString(R.string.ui_saved)
     private val before = letters(saveLabel)
     private val after = letters(savedLabel)
-    private val dotStart = maxOf(170L, 40L + (before.size - 1) * 23L + 80L)
+    private val dotStart = maxOf(170L, 40L + ((before.size - 1) * 23L) + 80L)
     private val minimumWait = maxOf(740L, dotStart + 300L)
-    private val revealDuration = maxOf(620L, 200L + (after.size - 1) * 25L + 380L)
+    private val revealDuration = maxOf(620L, 200L + ((after.size - 1) * 25L) + 380L)
     private val exitCurve = PathInterpolator(0.4f, 0f, 0.8f, 0.3f)
     private val fillCurve = PathInterpolator(0.22f, 0.8f, 0.18f, 1f)
     private val hopCurve = PathInterpolator(0.45f, 0f, 0.35f, 1f)
@@ -68,12 +68,14 @@ internal class FloatingColorSaveButton(private val host: MainUiHost, onSave: () 
         textSize = AirUiTokens.TextSize.Button
         typeface = Typeface.DEFAULT_BOLD
         minimumHeight = host.dp(AirUiTokens.Layout.IconTouchSize)
-        setPadding(host.dp(AirUiTokens.Space.ButtonH),
+        setPadding(
+            host.dp(AirUiTokens.Space.ButtonH),
             host.dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
             host.dp(AirUiTokens.Space.ButtonH),
-            host.dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs))
+            host.dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
+        )
         layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = host.dp(AirUiTokens.Space.Xxl) }
         isFocusable = true
         setTag(R.id.interaction_anchor, "floating.color.save")
@@ -88,15 +90,19 @@ internal class FloatingColorSaveButton(private val host: MainUiHost, onSave: () 
 
     fun render(next: ColorSaveStatus, canSave: Boolean) {
         isEnabled = canSave
-        contentDescription = host.getString(when (next) {
-            ColorSaveStatus.SAVED -> R.string.ui_saved
-            ColorSaveStatus.SAVING -> R.string.ui_saving
-            else -> R.string.ui_save_color_swatch
-        })
-        ViewCompat.setStateDescription(this, when (next) {
-            ColorSaveStatus.FAILED -> host.getString(R.string.ui_save_failed)
-            else -> null
-        })
+        contentDescription = host.getString(
+            when (next) {
+                ColorSaveStatus.SAVED -> R.string.ui_saved
+                ColorSaveStatus.SAVING -> R.string.ui_saving
+                else -> R.string.ui_save_color_swatch
+            },
+        )
+        ViewCompat.setStateDescription(
+            this, when (next) {
+                ColorSaveStatus.FAILED -> host.getString(R.string.ui_save_failed)
+                else -> null
+            },
+        )
         if (status == next) return
         val previous = status
         status = next
@@ -148,11 +154,13 @@ internal class FloatingColorSaveButton(private val host: MainUiHost, onSave: () 
                 }
                 invalidate()
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator === animation) settle()
-                }
-            })
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (animator === animation) settle()
+                    }
+                },
+            )
         }
         animator = clock
         clock.start()
@@ -219,7 +227,7 @@ internal class FloatingColorSaveButton(private val host: MainUiHost, onSave: () 
                 revealMask.rewind()
                 revealMask.addCircle(
                     buttonWidth / 2f, buttonHeight / 2f,
-                    hypot(buttonWidth / 2f, buttonHeight / 2f) * progress, Path.Direction.CW
+                    hypot(buttonWidth / 2f, buttonHeight / 2f) * progress, Path.Direction.CW,
                 )
                 withClip(revealMask) {
                     drawColor(SUCCESS_FILL)
@@ -242,7 +250,7 @@ internal class FloatingColorSaveButton(private val host: MainUiHost, onSave: () 
 
     private fun drawLetters(
         canvas: Canvas, textLayout: Layout, letters: List<Letter>, left: Float,
-        entering: Boolean, static: Boolean = false
+        entering: Boolean, static: Boolean = false,
     ) {
         val top = paddingTop + ((height - paddingTop - paddingBottom - textLayout.height).coerceAtLeast(0)) / 2f
         paint.color = if (entering) SUCCESS_INK else currentTextColor
@@ -272,8 +280,10 @@ internal class FloatingColorSaveButton(private val host: MainUiHost, onSave: () 
             canvas.withTranslation(y = dy) {
                 scale(scale, scale, x + paint.measureText(textLayout.text, letter.start, letter.end) / 2f, y - textSize * 0.35f)
                 paint.alpha = (alpha * 255).toInt()
-                drawTextRun(textLayout.text, letter.start, letter.end,
-                    textLayout.getLineStart(line), textLayout.getLineEnd(line), x, y, rtl, paint)
+                drawTextRun(
+                    textLayout.text, letter.start, letter.end,
+                    textLayout.getLineStart(line), textLayout.getLineEnd(line), x, y, rtl, paint,
+                )
             }
         }
         paint.alpha = 255
@@ -288,7 +298,8 @@ internal class FloatingColorSaveButton(private val host: MainUiHost, onSave: () 
         repeat(3) { index ->
             val phase = ((waitingMs - dotStart - index * 90L).coerceAtLeast(0L) % 460L) / 460f
             val hop = if (animator == null) 0f else hopCurve.getInterpolation(
-                if (phase < 0.45f) phase / 0.45f else (1f - phase) / 0.55f)
+                if (phase < 0.45f) phase / 0.45f else (1f - phase) / 0.55f,
+            )
             val x = width / 2f + dp((index - 1) * 12f) * (1f - collapsing)
             val y = height / 2f - dp(5f) * hop * (1f - collapsing)
             val size = dp(3f)
@@ -304,7 +315,7 @@ internal class FloatingColorSaveButton(private val host: MainUiHost, onSave: () 
         val icon = dp(18f)
         val gap = dp(8f)
         val available = (width - paddingLeft - paddingRight - icon - gap).toInt().coerceAtLeast(1)
-        val labelWidth = paint.measureText(savedLabel).toInt().plus(1).coerceAtMost(available)
+        val labelWidth = (paint.measureText(savedLabel).toInt() + 1).coerceAtMost(available)
         if (successLayout == null || successLayoutWidth != labelWidth) {
             successLayoutWidth = labelWidth
             successLayout = StaticLayout.Builder.obtain(savedLabel, 0, savedLabel.length, paint, labelWidth)

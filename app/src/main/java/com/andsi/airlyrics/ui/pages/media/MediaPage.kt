@@ -23,7 +23,7 @@ internal class MediaPageBinding(
     val view: View,
     private val packages: Set<String>,
     private val currentMedia: CurrentMediaBinding?,
-    private val players: List<MediaSourceCardBinding>
+    private val players: List<MediaSourceCardBinding>,
 ) {
     fun update(state: MediaPageState): Boolean {
         if (state.controllers.mapTo(mutableSetOf()) { it.packageName } != packages ||
@@ -47,7 +47,7 @@ internal class CurrentMediaBinding(
     private val host: MainUiHost,
     private val title: MediaRollingTextSlot,
     private val artist: MediaRollingTextSlot,
-    private val artwork: MediaArtworkSwap
+    private val artwork: MediaArtworkSwap,
 ) {
     fun update(state: MediaPageState) = with(host) {
         val controller = state.selectedController ?: return@with
@@ -55,8 +55,10 @@ internal class CurrentMediaBinding(
         val artistText = state.selectedArtist ?: getString(R.string.ui_unknown_artist)
         val appName = getAppName(controller.packageName)
         artist.show("$artistText · $appName", delayMs = 45L, stableSuffix = " · $appName")
-        artwork.show(state.selectedArtworkBitmap, state.selectedArtworkUri,
-            "${controller.packageName}\u0000${state.selectedTitle}\u0000${state.selectedArtist}")
+        artwork.show(
+            state.selectedArtworkBitmap, state.selectedArtworkUri,
+            "${controller.packageName}\u0000${state.selectedTitle}\u0000${state.selectedArtist}",
+        )
     }
 
     fun finish() {
@@ -72,7 +74,7 @@ internal fun createMediaPage(
     pageState: MediaPageState = activity.mediaPageState(),
     playerEntrance: MediaPlayerEntranceMotion? = null,
     artworkMotion: MediaArtworkMotionState = MediaArtworkMotionState(),
-    onBound: ((MediaPageBinding) -> Unit)? = null
+    onBound: ((MediaPageBinding) -> Unit)? = null,
 ): View = with(activity) createMediaPage@ {
     val container = pageContainer(activity, animateChanges = animateContent)
     val controllers = pageState.controllers
@@ -82,9 +84,11 @@ internal fun createMediaPage(
     var currentMedia: CurrentMediaBinding? = null
     val players = mutableListOf<MediaSourceCardBinding>()
 
-    container.addView(sectionTitle(activity, getString(R.string.ui_media)).apply {
-        setTag(R.id.interaction_anchor, "media.heading")
-    })
+    container.addView(
+        sectionTitle(activity, getString(R.string.ui_media)).apply {
+            setTag(R.id.interaction_anchor, "media.heading")
+        },
+    )
 
     val current = card(activity) {
         addView(label(activity, getString(R.string.ui_current_media), colorTextMuted))
@@ -100,40 +104,52 @@ internal fun createMediaPage(
             val titleView = MediaRollingTextSlot(activity, bigText(activity, title), MediaRollingRole.TITLE)
             val artistView = MediaRollingTextSlot(activity, normalText(activity, "$artist · $appName"))
             val artworkView = MediaArtworkSwap(activity, artworkMotion)
-            addView(LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-                addView(LinearLayout(activity).apply {
-                    orientation = LinearLayout.VERTICAL
+            addView(
+                LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
                     layoutParams = LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
                     )
-                    addView(titleView)
-                    addView(artistView)
-                })
-                addView(artworkView)
-            })
-            artworkView.show(artworkBitmap, artworkUri,
-                "${selectedController.packageName}\u0000${pageState.selectedTitle}\u0000${pageState.selectedArtist}")
+                    addView(
+                        LinearLayout(activity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            layoutParams = LinearLayout.LayoutParams(
+                                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+                            )
+                            addView(titleView)
+                            addView(artistView)
+                        },
+                    )
+                    addView(artworkView)
+                },
+            )
+            artworkView.show(
+                artworkBitmap, artworkUri,
+                "${selectedController.packageName}\u0000${pageState.selectedTitle}\u0000${pageState.selectedArtist}",
+            )
             currentMedia = CurrentMediaBinding(activity, titleView, artistView, artworkView)
         } else {
-            addView(bigText(activity, getString(
-                if (notificationAccessGranted) R.string.ui_media_no_music
-                else R.string.ui_media_no_player
-            )))
+            addView(
+                bigText(
+                    activity, getString(
+                        if (notificationAccessGranted) R.string.ui_media_no_music
+                        else R.string.ui_media_no_player,
+                    ),
+                ),
+            )
         }
     }.apply { setTag(R.id.interaction_anchor, "media.current") }
     container.addView(current)
 
     if (selectedController != null) {
         container.addView(spacer(activity, 12))
-        container.addView(label(activity, getString(R.string.ui_active_players), colorTextMuted).apply {
-            setTag(R.id.interaction_anchor, "media.players.heading")
-        })
+        container.addView(
+            label(activity, getString(R.string.ui_active_players), colorTextMuted).apply {
+                setTag(R.id.interaction_anchor, "media.players.heading")
+            },
+        )
         controllers.forEach { controller ->
             val source = mediaSourceCard(controller, controller.packageName == selectedPackage)
             players += source
@@ -144,10 +160,12 @@ internal fun createMediaPage(
                 layoutParams = sourceCard.layoutParams
                 clipChildren = false
                 clipToPadding = false
-                addView(sourceCard, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ))
+                addView(
+                    sourceCard, FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ),
+                )
             }
             playerEntrance?.bind(controller.packageName, cardHolder, dp(AirUiTokens.Motion.MediaPlayerEnterRiseDp).toFloat())
             container.addView(cardHolder)

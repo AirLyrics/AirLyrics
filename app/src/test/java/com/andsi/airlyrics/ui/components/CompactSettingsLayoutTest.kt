@@ -78,7 +78,7 @@ class CompactSettingsLayoutTest {
         val host = host()
         val sizes = listOf(
             Triple(1f, 240, 1), Triple(1f, 320, 2), Triple(1f, 700, 3), Triple(1f, 900, 4),
-            Triple(1.3f, 430, 2), Triple(2f, 320, 1), Triple(2f, 600, 2)
+            Triple(1.3f, 430, 2), Triple(2f, 320, 1), Triple(2f, 600, 2),
         )
         for ((scale, width, columns) in sizes) {
             RuntimeEnvironment.setFontScale(scale)
@@ -158,8 +158,12 @@ class CompactSettingsLayoutTest {
                 assertEquals(host.dp(48), close.width)
                 val height = header.height
                 val description = "Restaurar la tipografía personalizada para los subtítulos"
-                header.updateUndoAction(SettingsUndoAction(description,
-                    SettingsUndoTarget("Tipografía", "Una tipografía personalizada para los subtítulos")))
+                header.updateUndoAction(
+                    SettingsUndoAction(
+                        description,
+                        SettingsUndoTarget("Tipografía", "Una tipografía personalizada para los subtítulos"),
+                    ),
+                )
                 layout(header, host.dp(width))
                 assertTrue(undo.isEnabled)
                 assertEquals(description, undo.contentDescription)
@@ -224,8 +228,10 @@ class CompactSettingsLayoutTest {
     }
 
     @Test fun localizedSettingsKeepBoundSubtitlesReadableAndClickableAtLargeFontScale() {
-        val titleIds = listOf(R.string.ui_font, R.string.ui_text_color, R.string.ui_font_size,
-            R.string.ui_font_opacity, R.string.ui_display_control, R.string.ui_auto_hide, R.string.ui_display_scope)
+        val titleIds = listOf(
+            R.string.ui_font, R.string.ui_text_color, R.string.ui_font_size,
+            R.string.ui_font_opacity, R.string.ui_display_control, R.string.ui_auto_hide, R.string.ui_display_scope,
+        )
         for (qualifier in listOf("en-rUS", "es", "zh-rCN", "zh-rTW")) {
             RuntimeEnvironment.setQualifiers("$qualifier-w360dp-h800dp-mdpi")
             RuntimeEnvironment.setFontScale(2f)
@@ -233,10 +239,12 @@ class CompactSettingsLayoutTest {
             try {
                 val subtitles = mutableListOf<TextView>()
                 val clicked = mutableListOf<Int>()
-                val grid = host.settingGrid(*titleIds.mapIndexed { index, title ->
-                    tile(host.getString(title), "100%", onClick = { clicked += index })
-                        .copy(onSubtitleViewCreated = subtitles::add)
-                }.toTypedArray()) as AdaptiveGridLayout
+                val grid = host.settingGrid(
+                    *titleIds.mapIndexed { index, title ->
+                        tile(host.getString(title), "100%", onClick = { clicked += index })
+                            .copy(onSubtitleViewCreated = subtitles::add)
+                    }.toTypedArray(),
+                ) as AdaptiveGridLayout
                 layout(grid, host.dp(320))
                 assertEquals(qualifier, 1, grid.columns)
                 assertEquals(titleIds.size, subtitles.size)
@@ -407,8 +415,10 @@ class CompactSettingsLayoutTest {
         assertTrue(translationFirst.performClick())
         assertEquals("translation_with_original", LyricsSettingsStore.getContentDisplayMode(host).key)
         assertEquals(listOf(translationFirst), options.filter { it.isSelected })
-        assertTrue(descendants(page).filterIsInstance<TextView>()
-            .any { it.text.toString().startsWith("Translation + original ·") })
+        assertTrue(
+            descendants(page).filterIsInstance<TextView>()
+            .any { it.text.toString().startsWith("Translation + original ·") },
+        )
         layoutPage(page, 360, 640)
         capturePanel(page, "content-translation-first-en")
 
@@ -431,9 +441,11 @@ class CompactSettingsLayoutTest {
 
         assertEquals(LyricsScriptPreference.TRADITIONAL, LyricsSettingsStore.getScriptPreference(host))
         assertTrue(visibleOptions(R.string.ui_script_traditional).isEmpty())
-        assertTrue(descendants(scriptRow).filterIsInstance<TextView>().any {
-            it.text == host.getText(R.string.ui_script_traditional)
-        })
+        assertTrue(
+            descendants(scriptRow).filterIsInstance<TextView>().any {
+                it.text == host.getText(R.string.ui_script_traditional)
+            },
+        )
         layoutPage(page, 360, 640)
         scriptRow.performClick()
         assertTrue(visibleOptions(R.string.ui_script_traditional).single().isSelected)
@@ -477,10 +489,12 @@ class CompactSettingsLayoutTest {
             val player = MediaController(host, session.sessionToken)
             shadowOf(player).setPackageName("test.offset.player")
             fun showSong(title: String) {
-                shadowOf(player).setMetadata(MediaMetadata.Builder()
+                shadowOf(player).setMetadata(
+                    MediaMetadata.Builder()
                     .putString(MediaMetadata.METADATA_KEY_TITLE, title)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, 180_000L)
-                    .build())
+                    .build(),
+                )
             }
             showSong("First song")
             shadowOf(host.getSystemService(MediaSessionManager::class.java)).addController(player)
@@ -631,7 +645,7 @@ class CompactSettingsLayoutTest {
 
     @Test fun reorganizedFloatingPanelsFitEnglishAndLargeChineseText() {
         val app = RuntimeEnvironment.getApplication()
-        ThemeSettingsStore.setDark(app, true)
+        ThemeSettingsStore.setDark(app, enabled = true)
         try {
             for ((locale, width) in listOf("en-rUS" to 360, "zh-rCN" to 320)) {
                 RuntimeEnvironment.setQualifiers("$locale-w${width}dp-h640dp-mdpi")
@@ -639,7 +653,7 @@ class CompactSettingsLayoutTest {
                 val host = host()
                 try {
                     for (id in listOf(
-                        FloatingPanelId.DISPLAY_CONTROL, FloatingPanelId.OFFSET, FloatingPanelId.LINE_RANGE, FloatingPanelId.CONTENT
+                        FloatingPanelId.DISPLAY_CONTROL, FloatingPanelId.OFFSET, FloatingPanelId.LINE_RANGE, FloatingPanelId.CONTENT,
                     )) {
                         val (page, panel) = openFloatingPanel(host, id, width)
                         assertTrue(panel.width in 1..width)
@@ -786,6 +800,7 @@ class CompactSettingsLayoutTest {
             RuntimeEnvironment.setQualifiers("$locale-w${width}dp-h640dp-mdpi")
             val host = host()
             try {
+                host.setFloatingPreviewExpanded(true)
                 FloatingLyricsStyleStore.setTextSize(host, 18f)
                 val scope = FloatingPageScope(host)
                 val page = scope.createView()
@@ -797,7 +812,7 @@ class CompactSettingsLayoutTest {
                 val slider = descendants(panel).filterIsInstance<SettingsSliderRow>().single()
                 val seekBar = slider.seekBar
                 val touch = MotionEvent.obtain(
-                    0, 0, MotionEvent.ACTION_DOWN, seekBar.paddingLeft.toFloat(), seekBar.height / 2f, 0
+                    0, 0, MotionEvent.ACTION_DOWN, seekBar.paddingLeft.toFloat(), seekBar.height / 2f, 0,
                 )
                 try {
                     assertTrue(seekBar.dispatchTouchEvent(touch))
@@ -817,7 +832,7 @@ class CompactSettingsLayoutTest {
 
                 val preview = requireNotNull(scope.previewHandle)
                 val sizePx = TypedValue.applyDimension(
-                    TypedValue.COMPLEX_UNIT_SP, 4f, host.resources.displayMetrics
+                    TypedValue.COMPLEX_UNIT_SP, 4f, host.resources.displayMetrics,
                 )
                 assertEquals(View.VISIBLE, preview.bodyView.visibility)
                 assertEquals(sizePx, preview.lyricTextView.textSize, 0.01f)
@@ -839,6 +854,7 @@ class CompactSettingsLayoutTest {
             host.windowLayout = WindowLayoutSpec(width.toFloat(), height.toFloat(), 1f)
             try {
                 host.setFloatingPreviewExpanded(true)
+                host.setLyricsContentDisplayMode(LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION)
                 val scope = FloatingPageScope(host)
                 val page = scope.createView() as ViewGroup
                 layoutPage(page, width, height)
@@ -933,8 +949,10 @@ class CompactSettingsLayoutTest {
     private fun layoutPage(view: View, width: Int, height: Int) {
         // Detached renders need an explicit direction to resolve relative icon drawables.
         descendants(view).forEach { it.layoutDirection = View.LAYOUT_DIRECTION_LTR }
-        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+        )
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
     }
 

@@ -113,7 +113,7 @@ internal fun FloatingLyricsService.reloadCurrentLyrics(isNetworkRetry: Boolean =
 
     val playbackLyricsKey = currentMedia.playbackLyricsKey()
     val lookupRequestKey = currentMedia.lyricsLookupRequestKey(
-        nonce = "reload|${SystemClock.uptimeMillis()}"
+        nonce = "reload|${SystemClock.uptimeMillis()}",
     )
     lastPlaybackLyricsKey = playbackLyricsKey
     lastLookupSpotifyTrackId = currentMedia.spotifyTrackId
@@ -121,7 +121,7 @@ internal fun FloatingLyricsService.reloadCurrentLyrics(isNetworkRetry: Boolean =
     loadLyricsForSong(
         media = currentMedia,
         lookupRequestKey = lookupRequestKey,
-        isNetworkRetry = isNetworkRetry
+        isNetworkRetry = isNetworkRetry,
     )
 }
 
@@ -190,7 +190,7 @@ internal fun FloatingLyricsService.loadLyricsForSong(
                     }
                 }
             }
-        }
+        },
     )
 }
 
@@ -203,7 +203,7 @@ private fun FloatingLyricsService.retryLyricsIfStillPlaying(key: PlaybackLyricsK
 
 internal fun FloatingLyricsService.applyLyricsResult(
     result: Result<LyricsProviderResult?>,
-    media: CurrentMediaInfo
+    media: CurrentMediaInfo,
 ) {
     val lyricsResult = result.getOrNull()
     if (lyricsResult?.isUntimed == true) {
@@ -220,7 +220,7 @@ internal fun FloatingLyricsService.applyLyricsResult(
             lineLrc = lineLrc,
             translatedLrc = lyricsResult.translatedLrc,
             wordByWordLines = lyricsResult.wordByWordLines,
-            emptyText = { getString(R.string.ui_parsed_lyrics_are_empty) + "\n" + media.displayText }
+            emptyText = { getString(R.string.ui_parsed_lyrics_are_empty) + "\n" + media.displayText },
         )
         if (availability == ParsedLyricsAvailability.AVAILABLE) {
             markLyricsAvailable(media.playbackLyricsKey())
@@ -238,7 +238,7 @@ internal fun FloatingLyricsService.applyLyricsResult(
 
 private fun FloatingLyricsService.showUntimedLyricsStatus(
     media: CurrentMediaInfo,
-    access: com.andsi.airlyrics.lyrics.LyricsAccess? = null
+    access: com.andsi.airlyrics.lyrics.LyricsAccess? = null,
 ) {
     stopLyricsSync()
     renderer.clear()
@@ -267,7 +267,7 @@ internal fun FloatingLyricsService.notFoundText(media: CurrentMediaInfo): String
 }
 
 internal fun FloatingLyricsService.isAutomaticOnlineLookupSuppressed(
-    media: CurrentMediaInfo
+    media: CurrentMediaInfo,
 ): Boolean {
     return automaticOnlineLookupSuppressedSong
         ?.matchesRecording(media.toSongIdentity()) == true
@@ -279,8 +279,10 @@ internal fun FloatingLyricsService.showManualLyricsSearch(song: SongIdentity) {
     lyricsLookupRunner.cancelActive()
     activeLyricsLookupRequestKey = null
     renderer.show {
-        getString(if (mode == LyricsSearchMode.International)
-            R.string.ui_searching_international_title else R.string.ui_searching_online_again) + "\n" + currentMedia.displayText
+        getString(
+            if (mode == LyricsSearchMode.International)
+            R.string.ui_searching_international_title else R.string.ui_searching_online_again,
+        ) + "\n" + currentMedia.displayText
     }
     markLyricsLoading(currentMedia.playbackLyricsKey())
 }

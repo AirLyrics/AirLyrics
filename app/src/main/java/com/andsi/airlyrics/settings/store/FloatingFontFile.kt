@@ -46,9 +46,11 @@ internal object FloatingFontFile {
                     }
                 }) return@use null
             }
-            Inspection(isCollection, directories.mapIndexed { index, directory ->
-                Face(index, directory.tables[NAME]?.let { faceName(input, it) })
-            })
+            Inspection(
+                isCollection, directories.mapIndexed { index, directory ->
+                    Face(index, directory.tables[NAME]?.let { faceName(input, it) })
+                },
+            )
         }
     }.getOrNull()
 
@@ -87,7 +89,7 @@ internal object FloatingFontFile {
         input.seek(0L)
         val signature = input.readInt()
         if (signature != TTC) {
-            return if (supported(signature)) Header(false, listOf(0L), 0L) else null
+            return if (supported(signature)) Header(collection = false, listOf(0L), 0L) else null
         }
         val version = input.readInt()
         if (version != 0x00010000 && version != 0x00020000) return null
@@ -104,7 +106,7 @@ internal object FloatingFontFile {
             if (length > 0L && (tag != 0x44534947 || offset < end ||
                     offset > input.length() - length)) return null
         }
-        return Header(true, offsets, end)
+        return Header(collection = true, offsets, end)
     }
 
     private fun directory(input: RandomAccessFile, offset: Long, headerEnd: Long): Directory? {

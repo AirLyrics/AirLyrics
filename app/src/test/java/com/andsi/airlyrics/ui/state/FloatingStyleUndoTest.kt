@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 class FloatingStyleUndoTest {
     @Test fun highlightResetCanBeUndoneWithoutRevertingOtherStyleEdits() {
         val defaults = FloatingLyricsStyleStore.getPresetDefaults(FloatingLyricsStyleStore.PRESET_BUBBLE)
-        val original = defaults.copy(wordByWordHighlightColor = Color.MAGENTA, glow = LyricsGlowStyle(false, 160, 180))
+        val original = defaults.copy(wordByWordHighlightColor = Color.MAGENTA, glow = LyricsGlowStyle(enabled = false, 160, 180))
         val reset = original.copy(wordByWordHighlightColor = defaults.wordByWordHighlightColor, glow = defaults.glow)
         val snapshot = original.undoChangesTo(reset)
         val later = reset.copy(textSizeSp = 36f)
@@ -28,6 +28,6 @@ class FloatingStyleUndoTest {
         val reset = original.copy(glow = defaults.glow)
         val restored = reset.copy(glow = defaults.glow.copy(strengthPercent = 180))
             .restoreFields(original.undoChangesTo(reset))
-        assertEquals(LyricsGlowStyle(false, 180, 100), restored.glow)
+        assertEquals(LyricsGlowStyle(enabled = false, 180, 100), restored.glow)
     }
 }

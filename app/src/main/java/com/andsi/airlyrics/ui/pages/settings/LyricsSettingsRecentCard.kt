@@ -55,19 +55,22 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
     listBody.addView(normalText(activity, getString(R.string.ui_loading)))
 
     fun createRow(item: LocalLyricsUiItem, badgeText: String? = null): LocalLyricsRowView =
-        localLyricsRow(item, onLyricsChanged = { change ->
-            header.closeHint()
-            if (change == LocalLyricsUiChange.SAVED) {
-                playLocalRefreshFeedback(activity, listBody, feedback, getString(R.string.ui_applied), animateTarget = false)
-            }
-        }, badgeText = badgeText) as LocalLyricsRowView
+        localLyricsRow(
+            item, onLyricsChanged = { change ->
+                header.closeHint()
+                if (change == LocalLyricsUiChange.SAVED) {
+                    playLocalRefreshFeedback(activity, listBody, feedback, getString(R.string.ui_applied), animateTarget = false)
+                }
+            },
+            badgeText = badgeText,
+        ) as LocalLyricsRowView
 
     fun createFallback(media: CurrentMediaUiInfo?): LinearLayout = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), dp(AirUiTokens.Space.Xxl), dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs), dp(AirUiTokens.Space.Xxl))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply {
             setMargins(0, dp(AirUiTokens.Space.Xxl), 0, 0)
         }
@@ -76,26 +79,32 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
             setColor(colorSurfaceLight)
             setStroke(dp(AirUiTokens.Stroke.Hairline), colorStroke)
         }
-        addView(TextView(activity).apply {
-            setText(R.string.ui_now_playing)
-            textSize = AirUiTokens.TextSize.Tiny
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(colorAccentText)
-            setPadding(0, 0, 0, dp(AirUiTokens.Space.Sm))
-        })
-        addView(TextView(activity).apply {
-            text = media?.displayText ?: getString(R.string.ui_no_active_media_found_short)
-            textSize = AirUiTokens.TextSize.Body
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(colorTextStrong)
-            fallbackMediaText = this
-        })
-        addView(TextView(activity).apply {
-            setText(R.string.ui_no_plain_lrc_bound_to_song)
-            textSize = AirUiTokens.TextSize.Caption
-            setTextColor(colorTextMuted)
-            setPadding(0, dp(AirUiTokens.Space.Sm), 0, 0)
-        })
+        addView(
+            TextView(activity).apply {
+                setText(R.string.ui_now_playing)
+                textSize = AirUiTokens.TextSize.Tiny
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(colorAccentText)
+                setPadding(0, 0, 0, dp(AirUiTokens.Space.Sm))
+            },
+        )
+        addView(
+            TextView(activity).apply {
+                text = media?.displayText ?: getString(R.string.ui_no_active_media_found_short)
+                textSize = AirUiTokens.TextSize.Body
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(colorTextStrong)
+                fallbackMediaText = this
+            },
+        )
+        addView(
+            TextView(activity).apply {
+                setText(R.string.ui_no_plain_lrc_bound_to_song)
+                textSize = AirUiTokens.TextSize.Caption
+                setTextColor(colorTextMuted)
+                setPadding(0, dp(AirUiTokens.Space.Sm), 0, 0)
+            },
+        )
     }
 
     val viewAll = LinearLayout(activity).apply {
@@ -110,17 +119,21 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
             header.closeHint()
             uiActions.openSettingsSubPage(SettingsSubPage.SAVED_LYRICS)
         }
-        addView(TextView(activity).apply {
-            setText(R.string.ui_view_all)
-            textSize = AirUiTokens.TextSize.Body
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(colorAccentText)
-        })
-        addView(airIconView(R.drawable.ic_air_chevron_right, colorAccentText).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(AirUiTokens.Layout.IconSize), dp(AirUiTokens.Layout.IconSize)).apply {
-                setMargins(dp(AirUiTokens.Space.Sm), 0, 0, 0)
-            }
-        })
+        addView(
+            TextView(activity).apply {
+                setText(R.string.ui_view_all)
+                textSize = AirUiTokens.TextSize.Body
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(colorAccentText)
+            },
+        )
+        addView(
+            airIconView(R.drawable.ic_air_chevron_right, colorAccentText).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(AirUiTokens.Layout.IconSize), dp(AirUiTokens.Layout.IconSize)).apply {
+                    setMargins(dp(AirUiTokens.Space.Sm), 0, 0, 0)
+                }
+            },
+        )
     }
 
     fun renderLyricsList(state: RecentLyricsUiState) {
@@ -234,7 +247,7 @@ internal fun createRecentLyricsCard(activity: MainUiHost): RefreshableSettingsCa
     cardView = createdCard
     return RefreshableSettingsCard(
         view = createdCard,
-        refreshContent = { populateRecentLyrics() }
+        refreshContent = { populateRecentLyrics() },
     )
 }
 

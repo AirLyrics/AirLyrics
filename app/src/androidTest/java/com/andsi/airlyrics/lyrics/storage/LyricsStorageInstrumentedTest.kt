@@ -54,8 +54,8 @@ class LyricsStorageInstrumentedTest {
                 lineLrc = lineLrc,
                 album = "Test Album",
                 provenance = LyricsStorage.PROVENANCE_DOWNLOADED,
-                providerId = "unit-provider"
-            )
+                providerId = "unit-provider",
+            ),
         )
 
         assertEquals(lineLrc, LyricsStorage.readLyricsText(context, title, artist, durationMs))
@@ -93,9 +93,9 @@ class LyricsStorageInstrumentedTest {
                 text = "sing",
                 segments = listOf(
                     WordByWordSegment("si", 1_000L, 1_500L),
-                    WordByWordSegment("ng", 1_500L, 2_000L)
-                )
-            )
+                    WordByWordSegment("ng", 1_500L, 2_000L),
+                ),
+            ),
         )
 
         val song = SongIdentity(title, artist, durationMs = durationMs)
@@ -141,7 +141,7 @@ class LyricsStorageInstrumentedTest {
                     artist = "AndSi",
                     durationMs = 400_000L + index,
                     lineLrc = "[00:01.00]line $index",
-                    providerId = "concurrent-test"
+                    providerId = "concurrent-test",
                 )
             }
         }

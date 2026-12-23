@@ -14,7 +14,7 @@ internal object LyricsNativeCancellation {
 
 internal fun <T> withNativeLyricsCancellation(
     token: LyricsLookupCancellationToken?,
-    block: (Long) -> T
+    block: (Long) -> T,
 ): T {
     val lookupId = token?.nativeLookupId ?: 0L
     val cancellationRegistration = token?.invokeOnCancellation {

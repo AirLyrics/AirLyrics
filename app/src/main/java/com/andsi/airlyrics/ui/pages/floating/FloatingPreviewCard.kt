@@ -41,7 +41,7 @@ internal data class FloatingPreviewCardHandle(
     val setRotationDegrees: (Int) -> Unit,
     val setWidthPercent: (Int) -> Unit,
     val isExpanded: () -> Boolean,
-    val expansionFraction: () -> Float
+    val expansionFraction: () -> Float,
 ) {
     val lyricTextView: TextView get() = playback.view
 
@@ -59,7 +59,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
     plainPreviewText: () -> CharSequence,
     wordByWordPreviewText: () -> CharSequence,
     onPlaybackChanged: () -> Unit = {},
-    onExpansionFrame: () -> Unit = {}
+    onExpansionFrame: () -> Unit = {},
 ): FloatingPreviewCardHandle {
     lateinit var previewPlayback: FloatingPreviewPlayback
     lateinit var lyricLayout: RotatingContentLayout
@@ -172,13 +172,13 @@ internal fun MainUiHost.createFloatingPreviewCard(
         minimumHeight = toggleSize
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         val previewStyle = style()
         previewPlayback = createFloatingPreviewPlayback(
             if (isWordByWordLyricsEnabled()) wordByWordPreviewText() else plainPreviewText(),
             previewStyle,
-            onPlaybackChanged
+            onPlaybackChanged,
         )
         val lyricView = previewPlayback.view.apply {
             maxLines = Int.MAX_VALUE
@@ -192,7 +192,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 lyricLayout.limitPreviewHeight(
                     if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) null
-                    else (MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom).coerceAtLeast(0)
+                    else (MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom).coerceAtLeast(0),
                 )
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             }
@@ -209,7 +209,7 @@ internal fun MainUiHost.createFloatingPreviewCard(
             applyAirScrollbar(this@createFloatingPreviewCard)
             addView(
                 lyricLayout,
-                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
         }
         addView(lyricBody)
@@ -219,9 +219,11 @@ internal fun MainUiHost.createFloatingPreviewCard(
             background = InsetDrawable(toggleSurface, toggleInset)
             setPadding(0, 0, 0, 0)
             scaleType = ImageView.ScaleType.CENTER
-            setImageDrawable(AppCompatResources.getDrawable(context, R.drawable.ic_air_chevron_right)?.mutate()?.apply {
-                isAutoMirrored = false
-            })
+            setImageDrawable(
+                AppCompatResources.getDrawable(context, R.drawable.ic_air_chevron_right)?.mutate()?.apply {
+                    isAutoMirrored = false
+                },
+            )
             bindAppearance(this) { button ->
                 button.imageTintList = ColorStateList.valueOf(colorTextMuted)
                 toggleSurface.setColor(AirColorUtils.withAlpha(colorSurfaceLight, 153))
@@ -249,6 +251,6 @@ internal fun MainUiHost.createFloatingPreviewCard(
         setRotationDegrees = { lyricLayout.rotationDegrees = it },
         setWidthPercent = { lyricLayout.previewWidthPercent = it },
         isExpanded = ::expanded,
-        expansionFraction = { expansionFraction }
+        expansionFraction = { expansionFraction },
     )
 }

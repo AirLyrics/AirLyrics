@@ -26,8 +26,10 @@ import org.robolectric.util.ReflectionHelpers
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SpicyLyricsTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-    private fun line(text: String, duration: Long = 1500) = WordByWordLine(0, duration, text,
-        listOf(WordByWordSegment(text, 0, duration)))
+    private fun line(text: String, duration: Long = 1500) = WordByWordLine(
+        0, duration, text,
+        listOf(WordByWordSegment(text, 0, duration)),
+    )
 
     @Test fun graphemesAreNeverSplitAndEmphasisUsesOneSecondThreshold() {
         val text = "e\u0301👨‍👩‍👧‍👦好"
@@ -39,8 +41,11 @@ class SpicyLyricsTest {
     }
 
     @Test fun repeatedWordsMapForwardAndInvalidMappingFallsBack() {
-        val line = WordByWordLine(0, 1000, "go go", listOf(
-            WordByWordSegment("go", 0, 400), WordByWordSegment("go", 500, 1000)))
+        val line = WordByWordLine(
+            0, 1000, "go go", listOf(
+                WordByWordSegment("go", 0, 400), WordByWordSegment("go", 500, 1000),
+            ),
+        )
         assertEquals(listOf(0, 3), spicyTimings(line, line.text).map { it.start })
         assertTrue(spicyTimings(line, "go").isEmpty())
         assertTrue(spicyTimings(line("bad", 0), "bad").isEmpty())
@@ -74,10 +79,12 @@ class SpicyLyricsTest {
         }
         var now = 1L
         val playbackClock = PlaybackClock { now }
-        val renderer = FloatingLyricsRenderer(textViewProvider = { view }, playbackClock = playbackClock,
+        val renderer = FloatingLyricsRenderer(
+            textViewProvider = { view }, playbackClock = playbackClock,
             wordByWordLyricsEnabledProvider = { true },
-            wordByWordAnimationModeProvider = { WordByWordAnimationMode.SPICY })
-        playbackClock.update(0, true)
+            wordByWordAnimationModeProvider = { WordByWordAnimationMode.SPICY },
+        )
+        playbackClock.update(0, isPlaying = true)
         renderer.updateSpicyPlayback()
         renderer.parseAndShow("", wordByWordLines = listOf(line("Hello world")), emptyText = "")
         view.measure(exact(200), exact(150)); view.layout(0, 0, 200, 150)
@@ -90,12 +97,12 @@ class SpicyLyricsTest {
         renderer.tick()
         assertSame(originalText, view.text)
         assertSame(originalLayout, view.layout)
-        playbackClock.update(750, false)
+        playbackClock.update(750, isPlaying = false)
         renderer.updateSpicyPlayback()
         val paused = pixels(view)
         now = 1001
         assertArrayEquals(paused, pixels(view))
-        playbackClock.update(0, false)
+        playbackClock.update(0, isPlaying = false)
         renderer.updateSpicyPlayback()
         assertFalse(paused.contentEquals(pixels(view)))
     }
@@ -109,7 +116,7 @@ class SpicyLyricsTest {
                 text = SpannableString(words).apply {
                     for (timing in spicyTimings(line(words), words)) setSpan(SpicyLyricsSpan(timing, Color.CYAN), timing.start, timing.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
-                updateSpicyPlayback({ 700L }, false)
+                updateSpicyPlayback({ 700L }, playing = false)
                 measure(exact(130), exact(200)); layout(0, 0, 130, 200)
             }
             assertTrue(pixels(view).any { Color.alpha(it) > 0 })
@@ -121,16 +128,20 @@ class SpicyLyricsTest {
             val animated = FloatingLyricsTextView(context).apply {
                 textSize = 24f; setTextColor(Color.argb(opacity, 255, 255, 255))
                 text = SpannableString(words).apply {
-                    for (timing in spicyTimings(line(words), words)) setSpan(SpicyLyricsSpan(timing, Color.argb(opacity, 255, 255, 255)),
-                        timing.start, timing.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    for (timing in spicyTimings(line(words), words)) setSpan(
+                        SpicyLyricsSpan(timing, Color.argb(opacity, 255, 255, 255)),
+                        timing.start, timing.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
                 }
-                updateSpicyPlayback({ 2000L }, false)
+                updateSpicyPlayback({ 2000L }, playing = false)
                 measure(exact(400), exact(100)); layout(0, 0, 400, 100)
             }
             val native = FloatingLyricsTextView(context).apply {
                 textSize = 24f; setTextColor(Color.argb(opacity, 255, 255, 255)); text = words
-                setPadding(animated.compoundPaddingLeft, animated.compoundPaddingTop,
-                    animated.compoundPaddingRight, animated.compoundPaddingBottom)
+                setPadding(
+                    animated.compoundPaddingLeft, animated.compoundPaddingTop,
+                    animated.compoundPaddingRight, animated.compoundPaddingBottom,
+                )
                 measure(exact(400), exact(100)); layout(0, 0, 400, 100)
             }
             val expected = pixels(native)
@@ -148,10 +159,12 @@ class SpicyLyricsTest {
         var mode = WordByWordAnimationMode.CLASSIC
         var now = 10_000L
         val playbackClock = PlaybackClock { now }
-        val renderer = FloatingLyricsRenderer(textViewProvider = { view }, playbackClock = playbackClock,
+        val renderer = FloatingLyricsRenderer(
+            textViewProvider = { view }, playbackClock = playbackClock,
             wordByWordLyricsEnabledProvider = { true },
-            wordByWordAnimationModeProvider = { mode })
-        playbackClock.update(500, true)
+            wordByWordAnimationModeProvider = { mode },
+        )
+        playbackClock.update(500, isPlaying = true)
         renderer.updateSpicyPlayback()
         renderer.parseAndShow("", wordByWordLines = listOf(line("Hello world", 5000)), emptyText = "")
         fun layout() { view.measure(exact(400), exact(150)); view.layout(0, 0, 400, 150) }
@@ -168,7 +181,7 @@ class SpicyLyricsTest {
         layout()
         val restored = pixels(view)
         assertFalse(classic.contentEquals(restored))
-        playbackClock.update(500, false)
+        playbackClock.update(500, isPlaying = false)
         renderer.updateSpicyPlayback()
         renderer.tick()
         layout()
@@ -184,11 +197,13 @@ class SpicyLyricsTest {
             maxHeight = 500
             text = SpannableString("Hello world").apply {
                 for (timing in spicyTimings(line(toString()), toString())) {
-                    setSpan(SpicyLyricsSpan(timing, Color.CYAN), timing.start, timing.end,
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(
+                        SpicyLyricsSpan(timing, Color.CYAN), timing.start, timing.end,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
                 }
             }
-            updateSpicyPlayback({ position }, false)
+            updateSpicyPlayback({ position }, playing = false)
             measure(exact(400), View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.AT_MOST))
             layout(0, 0, measuredWidth, measuredHeight)
         }
@@ -233,7 +248,7 @@ class SpicyLyricsTest {
                 val timing = spicyTimings(line("Hey", 800), "Hey").single()
                 setSpan(SpicyLyricsSpan(timing, Color.CYAN), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            updateSpicyPlayback({ position }, false)
+            updateSpicyPlayback({ position }, playing = false)
             measure(exact(300), exact(150)); layout(0, 0, 300, 150)
         }
         fun redPixels(image: IntArray) = image.count {
@@ -250,11 +265,13 @@ class SpicyLyricsTest {
 
     @Test fun sixSevenLiftsTheCurrentWordAndDipsOnlyItsPredecessor() {
         val lyric = "M    M    M"
-        val line = WordByWordLine(0, 3000, lyric, listOf(
-            WordByWordSegment("M", 500, 1000),
-            WordByWordSegment("    M", 1000, 1500),
-            WordByWordSegment("    M", 1500, 2000)
-        ))
+        val line = WordByWordLine(
+            0, 3000, lyric, listOf(
+                WordByWordSegment("M", 500, 1000),
+                WordByWordSegment("    M", 1000, 1500),
+                WordByWordSegment("    M", 1500, 2000),
+            ),
+        )
         for (hideUnsung in listOf(false, true)) {
             val view = FloatingLyricsTextView(context).apply {
                 layoutParams = android.view.ViewGroup.LayoutParams(400, 160)
@@ -346,22 +363,28 @@ class SpicyLyricsTest {
                 setSystemAnimationScale(systemScale)
             }
 
-            val outOfOrder = line.copy(segments = listOf(
-                WordByWordSegment("M", 500, 1000),
-                WordByWordSegment("    M", 1500, 2000),
-                WordByWordSegment("    M", 1000, 1500),
-            ))
+            val outOfOrder = line.copy(
+                segments = listOf(
+                    WordByWordSegment("M", 500, 1000),
+                    WordByWordSegment("    M", 1500, 2000),
+                    WordByWordSegment("    M", 1000, 1500),
+                ),
+            )
             show(outOfOrder)
             val reordered = centers(frameAt(1120))
             assertEquals("A later word cannot dip before its onset", waiting[1], reordered[1])
             assertTrue("Pair by singing order", requireNotNull(reordered[0]) > resting[0])
             assertTrue(requireNotNull(reordered[2]) < resting[2])
 
-            show(line.copy(text = "M    !    M", segments = listOf(
-                WordByWordSegment("M", 500, 1000),
-                WordByWordSegment("    !", 1000, 1500),
-                WordByWordSegment("    M", 1500, 2000),
-            )))
+            show(
+                line.copy(
+                    text = "M    !    M", segments = listOf(
+                        WordByWordSegment("M", 500, 1000),
+                        WordByWordSegment("    !", 1000, 1500),
+                        WordByWordSegment("    M", 1500, 2000),
+                    ),
+                ),
+            )
             val punctuationRest = centers(frameAt(2400))
             assertEquals("A punctuation mark has no beat", punctuationRest[1], centers(frameAt(1120))[1])
             val afterMark = centers(frameAt(1620))
@@ -391,7 +414,7 @@ class SpicyLyricsTest {
                 glowStyleProvider = { LyricsGlowStyle(enabled = false) },
                 hideUnsungWordsProvider = { hideUnsungWords },
             )
-            clock.update(startMs - 1, false)
+            clock.update(startMs - 1, isPlaying = false)
             renderer.parseAndShow("[00:00.00]$lyric", wordByWordLines = listOf(line), emptyText = "")
             view.measure(exact(400), exact(180))
             view.layout(0, 0, 400, 180)
@@ -399,7 +422,7 @@ class SpicyLyricsTest {
             val layout = view.layout
 
             fun frameAt(positionMs: Long): IntArray {
-                clock.update(positionMs, false)
+                clock.update(positionMs, isPlaying = false)
                 renderer.tick()
                 assertSame(text, view.text)
                 assertSame(layout, view.layout)
@@ -420,8 +443,10 @@ class SpicyLyricsTest {
             val rest = frameAt(startMs + 220)
             if (hideUnsungWords) {
                 assertTrue("The unsung word must have no visible ink", before.all { Color.alpha(it) == 0 })
-                assertTrue("The reveal must start at a clearly smaller size",
-                    inkHeight(start) in 1 until inkHeight(rest) / 2)
+                assertTrue(
+                    "The reveal must start at a clearly smaller size",
+                    inkHeight(start) in 1 until inkHeight(rest) / 2,
+                )
                 assertTrue(inkHeight(growing) > inkHeight(start))
             } else {
                 assertArrayEquals("The visible word must keep its size at the start", before, start)
@@ -456,10 +481,12 @@ class SpicyLyricsTest {
     @Test fun hideUnsungWordsFollowsPlaybackEvenOnEllipsizedLines() {
         for (mode in WordByWordAnimationMode.entries) for (ellipsized in listOf(false, true)) {
             val lyric = "AA      MMMMMMMMMM"
-            val line = WordByWordLine(500, 3500, lyric, listOf(
-                WordByWordSegment("AA", 500, 1100),
-                WordByWordSegment("      MMMMMMMMMM", 1500, 3500)
-            ))
+            val line = WordByWordLine(
+                500, 3500, lyric, listOf(
+                    WordByWordSegment("AA", 500, 1100),
+                    WordByWordSegment("      MMMMMMMMMM", 1500, 3500),
+                ),
+            )
             val view = FloatingLyricsTextView(context).apply {
                 layoutParams = android.view.ViewGroup.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
@@ -469,7 +496,7 @@ class SpicyLyricsTest {
                 setTextColor(Color.WHITE)
                 setShadowLayer(3f, 3f, 2f, Color.RED)
                 if (ellipsized) {
-                    setSingleLine(true)
+                    isSingleLine = true
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 }
             }
@@ -497,11 +524,11 @@ class SpicyLyricsTest {
                 return image.indices.any { it % view.width >= x && Color.alpha(image[it]) > 0 }
             }
             fun seek(positionMs: Long) {
-                clock.update(positionMs, false)
+                clock.update(positionMs, isPlaying = false)
                 renderer.tick()
             }
 
-            clock.update(700, false)
+            clock.update(700, isPlaying = false)
             renderer.parseAndShow("[00:00.50]$lyric", wordByWordLines = listOf(line), emptyText = "")
             layoutLyrics()
             if (ellipsized) assertTrue("The narrow $mode fixture must truncate the lyric", view.layout.getEllipsisCount(0) > 0)
@@ -509,13 +536,15 @@ class SpicyLyricsTest {
             val startOfSecond = view.compoundPaddingLeft + view.layout.getPrimaryHorizontal(lyric.indexOf('M'))
 
             hideUnsungWords = true
-            clock.update(499, false)
+            clock.update(499, isPlaying = false)
             renderer.refresh(preserveTextAnimation = true)
             layoutLyrics()
             val layout = view.layout
             assertEquals(startOfSecond, view.compoundPaddingLeft + layout.getPrimaryHorizontal(lyric.indexOf('M')))
-            assertTrue("The first timed line starts without glyphs or shadows in $mode",
-                pixels(view).all { Color.alpha(it) == 0 })
+            assertTrue(
+                "The first timed line starts without glyphs or shadows in $mode",
+                pixels(view).all { Color.alpha(it) == 0 },
+            )
 
             seek(700)
             assertTrue("The first segment must be visible in $mode", pixels(view).any { Color.alpha(it) > 0 })

@@ -16,7 +16,7 @@ import com.andsi.airlyrics.media.MediaSourceStore
 
 internal class MediaSourceController(
     private val context: Context,
-    private val floatingSourceNotifier: FloatingSourceNotifier
+    private val floatingSourceNotifier: FloatingSourceNotifier,
 ) : MediaControllerProvider {
     fun isMediaStatusBroadcast(intent: Intent): Boolean {
         return CurrentMediaBroadcast.isMediaStatusIntent(intent)

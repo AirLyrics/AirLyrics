@@ -24,31 +24,31 @@ val releaseStoreFile = signingValue(
     "airlyrics.release.storeFile",
     "AIRLYRICS_RELEASE_STORE_FILE",
     "RELEASE_STORE_FILE",
-    "STORE_FILE"
+    "STORE_FILE",
 )
 val releaseStorePassword = signingValue(
     "airlyrics.release.storePassword",
     "AIRLYRICS_RELEASE_STORE_PASSWORD",
     "RELEASE_STORE_PASSWORD",
-    "STORE_PASSWORD"
+    "STORE_PASSWORD",
 )
 val releaseKeyAlias = signingValue(
     "airlyrics.release.keyAlias",
     "AIRLYRICS_RELEASE_KEY_ALIAS",
     "RELEASE_KEY_ALIAS",
-    "KEY_ALIAS"
+    "KEY_ALIAS",
 )
 val releaseKeyPassword = signingValue(
     "airlyrics.release.keyPassword",
     "AIRLYRICS_RELEASE_KEY_PASSWORD",
     "RELEASE_KEY_PASSWORD",
-    "KEY_PASSWORD"
+    "KEY_PASSWORD",
 )
 val releaseSigningValues = listOf(
     releaseStoreFile,
     releaseStorePassword,
     releaseKeyAlias,
-    releaseKeyPassword
+    releaseKeyPassword,
 )
 val hasReleaseSigning = releaseSigningValues.all { !it.isNullOrBlank() }
 val hasPartialReleaseSigning = releaseSigningValues.any { !it.isNullOrBlank() } && !hasReleaseSigning
@@ -79,7 +79,7 @@ gradle.taskGraph.whenReady {
         throw GradleException(
             "Incomplete release signing configuration. Please set all four values: " +
                 "airlyrics.release.storeFile, airlyrics.release.storePassword, " +
-                "airlyrics.release.keyAlias, airlyrics.release.keyPassword."
+                "airlyrics.release.keyAlias, airlyrics.release.keyPassword.",
         )
     }
 
@@ -139,7 +139,7 @@ android {
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
     }
@@ -158,7 +158,7 @@ android {
         error += "UnusedResources"
         disable += setOf(
             "OldTargetApi",
-            "ChromeOsAbiSupport"
+            "ChromeOsAbiSupport",
         )
     }
 
@@ -266,7 +266,7 @@ fun gitCommitTimestamp(repositoryDir: File): String? = runCatching {
         repositoryDir.absolutePath,
         "log",
         "-1",
-        "--format=%ct"
+        "--format=%ct",
     )
         .redirectError(ProcessBuilder.Redirect.DISCARD)
         .start()
@@ -300,14 +300,14 @@ tasks.register<Exec>("buildRustLyrics") {
         // timestamp without a release-specific hard-coded metadata override.
         val sourceDateEpoch = normalizedUnixTimestamp(
             "airlyrics.sourceDateEpoch",
-            providers.gradleProperty("airlyrics.sourceDateEpoch").orNull
+            providers.gradleProperty("airlyrics.sourceDateEpoch").orNull,
         ) ?: normalizedUnixTimestamp(
             "SOURCE_DATE_EPOCH",
-            environment["SOURCE_DATE_EPOCH"]?.toString()
+            environment["SOURCE_DATE_EPOCH"]?.toString(),
         ) ?: gitCommitTimestamp(rootProject.projectDir)
         ?: throw GradleException(
             "Unable to determine SOURCE_DATE_EPOCH. Build from a Git checkout, " +
-                "set SOURCE_DATE_EPOCH, or pass -Pairlyrics.sourceDateEpoch=<unix-seconds>."
+                "set SOURCE_DATE_EPOCH, or pass -Pairlyrics.sourceDateEpoch=<unix-seconds>.",
         )
 
         environment("SOURCE_DATE_EPOCH", sourceDateEpoch)
@@ -316,17 +316,17 @@ tasks.register<Exec>("buildRustLyrics") {
         val cargoHome = resolvedEnvironmentPath(
             environment["CARGO_HOME"],
             File(System.getProperty("user.home"), ".cargo"),
-            lyricsCoreDir
+            lyricsCoreDir,
         )
         val rustupHome = resolvedEnvironmentPath(
             environment["RUSTUP_HOME"],
             File(System.getProperty("user.home"), ".rustup"),
-            lyricsCoreDir
+            lyricsCoreDir,
         )
         val cargoTargetDir = resolvedEnvironmentPath(
             environment["CARGO_TARGET_DIR"],
             layout.buildDirectory.dir("cargo-target").get().asFile,
-            lyricsCoreDir
+            lyricsCoreDir,
         ).canonicalFile
 
         // rustc and the linker also create scratch files outside CARGO_TARGET_DIR by default.
@@ -353,7 +353,7 @@ tasks.register<Exec>("buildRustLyrics") {
             rootProject.projectDir.canonicalFile.path.replace(File.separatorChar, '/') to "/airlyrics",
             rustupHome.canonicalFile.path.replace(File.separatorChar, '/') to "/rustup-home",
             cargoHome.canonicalFile.path.replace(File.separatorChar, '/') to "/cargo-home",
-            cargoTargetDir.canonicalFile.path.replace(File.separatorChar, '/') to "/cargo-target"
+            cargoTargetDir.canonicalFile.path.replace(File.separatorChar, '/') to "/cargo-target",
         )
         val remapFlags = pathRemaps.flatMap { (from, to) ->
             listOf("--remap-path-prefix", "$from=$to")
@@ -371,7 +371,7 @@ tasks.register<Exec>("buildRustLyrics") {
 
         environment(
             "CARGO_ENCODED_RUSTFLAGS",
-            (inheritedRustFlags + remapFlags).joinToString(rustFlagsSeparator.toString())
+            (inheritedRustFlags + remapFlags).joinToString(rustFlagsSeparator.toString()),
         )
     }
 
@@ -392,8 +392,8 @@ tasks.register<Exec>("buildRustLyrics") {
                 "-o", relativeJniOutputDir,
                 "build",
                 "--release",
-                "--locked"
-            )
+                "--locked",
+            ),
     )
 }
 
@@ -413,7 +413,7 @@ val checkArchitecture = tasks.register<Exec>("checkArchitecture") {
     doFirst {
         commandLine(
             listOf("python3", "-B", "scripts/architecture/check.py", "--self-test", "--classes") +
-                tasks.named("bundleDebugClassesToCompileJar").get().outputs.files.files.map { it.absolutePath }
+                tasks.named("bundleDebugClassesToCompileJar").get().outputs.files.files.map { it.absolutePath },
         )
     }
 }
@@ -433,7 +433,7 @@ abstract class WriteLyricsBenchmarkClasspath : DefaultTask() {
         destination.parentFile.mkdirs()
         destination.writeText(
             groovy.json.JsonOutput.toJson(classpath.files.map { it.absolutePath }),
-            Charsets.UTF_8
+            Charsets.UTF_8,
         )
     }
 }

@@ -17,10 +17,18 @@ class EditableLrcDocumentTest {
     @Test fun movingAWordLineKeepsItsSeparateTranslationTrackAligned() {
         val line = WordByWordLine(1001, 3789, "Hello", listOf(WordByWordSegment("Hello", 1001, 3789)))
         val translations = "[ar:Artist]\r\n[00:01.001]你好\r\n[00:08.000]下一行"
-        val document = EditableLrcDocument.fromWords(EditableWordByWordDocument(listOf(line),
-            translatedLrc = translations).serialize())
-        document.updateWord(document.rows.single(), line.copy(startMs = 5001, endMs = 7789,
-            segments = listOf(WordByWordSegment("Hello", 5001, 7789))))
+        val document = EditableLrcDocument.fromWords(
+            EditableWordByWordDocument(
+                listOf(line),
+                translatedLrc = translations,
+            ).serialize(),
+        )
+        document.updateWord(
+            document.rows.single(), line.copy(
+                startMs = 5001, endMs = 7789,
+                segments = listOf(WordByWordSegment("Hello", 5001, 7789)),
+            ),
+        )
         val updated = EditableWordByWordDocument.parse(document.serialize())
         assertEquals("[ar:Artist]\r\n[00:05.001]你好\r\n[00:08.000]下一行", updated.translatedLrc)
     }
@@ -29,13 +37,23 @@ class EditableLrcDocumentTest {
         val line = WordByWordLine(1001, 3789, "Hello", listOf(WordByWordSegment("Hello", 1001, 3789)))
         for (background in listOf(false, true)) {
             val second = line.copy(isBackground = background)
-            val document = EditableLrcDocument.fromWords(EditableWordByWordDocument(listOf(line, second),
-                translatedLrc = "[00:01.001]你好").serialize())
-            document.updateWord(document.rows.last(), second.copy(startMs = 5001, endMs = 7789,
-                segments = listOf(WordByWordSegment("Hello", 5001, 7789))))
+            val document = EditableLrcDocument.fromWords(
+                EditableWordByWordDocument(
+                    listOf(line, second),
+                    translatedLrc = "[00:01.001]你好",
+                ).serialize(),
+            )
+            document.updateWord(
+                document.rows.last(), second.copy(
+                    startMs = 5001, endMs = 7789,
+                    segments = listOf(WordByWordSegment("Hello", 5001, 7789)),
+                ),
+            )
             val track = EditableWordByWordDocument.parse(document.serialize()).translatedLrc!!
-            assertEquals(if (background) listOf(1001L) else listOf(1001L, 5001L),
-                LrcParser.parse(track).map { it.timeMs })
+            assertEquals(
+                if (background) listOf(1001L) else listOf(1001L, 5001L),
+                LrcParser.parse(track).map { it.timeMs },
+            )
         }
     }
 
@@ -139,15 +157,15 @@ class EditableLrcDocumentTest {
         assertNull(EditableLrcDocument.normalizedTimestamp("00:05.1234"))
         assertEquals(
             LrcParser.TimeTagValidation.SECONDS_OUT_OF_RANGE,
-            LrcParser.validateTimeTag(EditableLrcDocument.timeTagInput("00:72.10"))
+            LrcParser.validateTimeTag(EditableLrcDocument.timeTagInput("00:72.10")),
         )
         assertEquals(
             LrcParser.TimeTagValidation.INVALID_FORMAT,
-            LrcParser.validateTimeTag(EditableLrcDocument.timeTagInput("00:05.1234"))
+            LrcParser.validateTimeTag(EditableLrcDocument.timeTagInput("00:05.1234")),
         )
         assertEquals(
             LrcParser.TimeTagValidation.VALID,
-            LrcParser.validateTimeTag(EditableLrcDocument.timeTagInput("00:42.10"))
+            LrcParser.validateTimeTag(EditableLrcDocument.timeTagInput("00:42.10")),
         )
     }
 

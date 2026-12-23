@@ -107,7 +107,7 @@ internal object WordByWordTextEditor {
     fun withSegments(
         source: WordByWordLine,
         segments: List<WordByWordSegment>,
-        lineStart: Long? = null
+        lineStart: Long? = null,
     ): WordByWordLine {
         if (segments.isEmpty()) {
             return if (source.isLineOnly) source else source.copy(text = "", segments = emptyList())
@@ -128,7 +128,7 @@ internal object WordByWordTextEditor {
             text = if (segments == source.segments) source.text else segments.joinToString("") { it.text },
             segments = segments,
             translatedSegments = translated,
-            isLineOnly = false
+            isLineOnly = false,
         )
     }
 

@@ -12,7 +12,7 @@ class LrcParserTest {
             [00:20.00]second
             [00:10.00][00:12.50]shared
             [00:05.25]first
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(listOf(5_250L, 10_000L, 12_500L, 20_000L), lines.map { it.timeMs })
@@ -55,7 +55,7 @@ class LrcParserTest {
             [00:00.00]作词 : 七条レタス
             [00:00.28]作曲 : 宇佐美宏 / 哈哇哇
             [00:00.56]はわわ
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(3, lines.size)
@@ -176,7 +176,7 @@ class LrcParserTest {
     fun mergeOriginalAndTranslationForStorage_preservesTranslationOnlyRows() {
         val stored = LrcParser.mergeOriginalAndTranslationForStorage(
             lineLrc = "",
-            translatedLrc = "[00:01.00]重复 / 重复 / 第二行"
+            translatedLrc = "[00:01.00]重复 / 重复 / 第二行",
         )
         val parsed = LrcParser.parse(stored)
 
@@ -193,7 +193,7 @@ class LrcParserTest {
             [ar:Artist]
             [00:02:5]two point five
             [00:01.00]one / 一
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals("[ar:Artist]\n[00:01.00]one / 一\n[00:02.50]two point five", normalized)
@@ -202,7 +202,7 @@ class LrcParserTest {
     @Test
     fun normalizeForStorage_preservesTimedEmptyLines() {
         val normalized = LrcParser.normalizeForStorage(
-            "[04:45.03]final lyric\n[04:48.92] "
+            "[04:45.03]final lyric\n[04:48.92] ",
         )
 
         assertEquals("[04:45.03]final lyric\n[04:48.92]", normalized)
@@ -211,12 +211,12 @@ class LrcParserTest {
     @Test
     fun normalizeForStorage_keepsTimedEmptyLineSeparateAtSameTimestamp() {
         val normalized = LrcParser.normalizeForStorage(
-            "[00:10.00]\n[00:10.00]original\n[00:10.00]translation"
+            "[00:10.00]\n[00:10.00]original\n[00:10.00]translation",
         )
 
         assertEquals(
             "[00:10.00]\n[00:10.00]original / translation",
-            normalized
+            normalized,
         )
     }
 
@@ -227,12 +227,12 @@ class LrcParserTest {
             [00:00.00]作词 : 七条レタス
             [00:00.00]はわわ
             [00:00.00]哈哇哇
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(
             "[00:00.00]作词 : 七条レタス\n[00:00.00]はわわ / 哈哇哇",
-            normalized
+            normalized,
         )
     }
 
@@ -254,7 +254,7 @@ class LrcParserTest {
 
             [ti:Title]
             [00:01.00]hello
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(2, lines.size)
@@ -272,7 +272,7 @@ class LrcParserTest {
             """
             [00:60.00]bad
             [01:00.00]good
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(listOf("good"), lines.map { it.text })
@@ -286,7 +286,7 @@ class LrcParserTest {
             not timed
             [00:01.00]valid
             [bad]also invalid
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(false, result.isValid)
@@ -299,13 +299,13 @@ class LrcParserTest {
             """
             [ar:Artist]
             [ti:Title]
-            """.trimIndent()
+            """.trimIndent(),
         )
         val withLyric = LrcParser.validateForStorage(
             """
             [ar:Artist]
             [00:01.00]valid
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(false, metadataOnly.isValid)
@@ -325,7 +325,7 @@ class LrcParserTest {
                 [00:20.00]次の原文
                 [00:20.00]下一句翻译
                 """.trimIndent(),
-                "[00:10.00]君の背中 / 你的背影\n[00:20.00]次の原文 / 下一句翻译"
+                "[00:10.00]君の背中 / 你的背影\n[00:20.00]次の原文 / 下一句翻译",
             ),
             Triple(
                 "unsorted input",
@@ -334,13 +334,13 @@ class LrcParserTest {
                 [00:10.00]君の背中
                 [00:10.00]你的背影
                 """.trimIndent(),
-                "[00:10.00]君の背中 / 你的背影\n[00:20.00]次の原文"
+                "[00:10.00]君の背中 / 你的背影\n[00:20.00]次の原文",
             ),
             Triple(
                 "compact export",
                 "[00:10.00]君の背中[00:10.00]你的背影",
-                "[00:10.00]君の背中 / 你的背影"
-            )
+                "[00:10.00]君の背中 / 你的背影",
+            ),
         )
 
         cases.forEach { (name, input, expected) ->
@@ -354,7 +354,7 @@ class LrcParserTest {
             """
             [00:10.00]君の背中
             [00:10.00]你的背影
-            """.trimIndent()
+            """.trimIndent(),
         )
 
         assertEquals(2, lines.size)

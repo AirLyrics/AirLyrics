@@ -83,7 +83,7 @@ internal class FloatingLyricsWindow(
     }
     private val refreshDragInsets = Runnable {
         dragInsetsRefreshPosted = false
-        scheduleLayout(refreshArea = true)
+        scheduleLayout()
     }
     private val commitMeasuredSize = ViewTreeObserver.OnPreDrawListener {
         val frame = content ?: return@OnPreDrawListener true
@@ -112,25 +112,25 @@ internal class FloatingLyricsWindow(
     fun onConfigurationChanged() {
         gestureActive = false
         dragRelayoutPending = false
-        scheduleLayout(remap = true, refreshArea = true)
+        scheduleLayout(remap = true)
     }
 
     private fun onInsetsApplied() {
         val mayBeFromDrag = gestureActive && (dragRelayoutPending || dragInsetsRefreshPosted)
         dragRelayoutPending = false
         if (!mayBeFromDrag) {
-            scheduleLayout(refreshArea = true)
+            scheduleLayout()
         } else if (!areaRefreshPending && !dragInsetsRefreshPosted) {
             // A move and a display inset change can share one dispatch, and local insets can clip the change.
             dragInsetsRefreshPosted = lyricsView?.postDelayed(refreshDragInsets, DRAG_INSETS_REFRESH_DELAY_MS) == true
         }
     }
 
-    private fun scheduleLayout(remap: Boolean = false, refreshArea: Boolean = false) {
+    private fun scheduleLayout(remap: Boolean = false) {
         val view = lyricsView ?: return
         remapPending = remapPending || remap
-        areaRefreshPending = areaRefreshPending || refreshArea
-        if (refreshArea && dragInsetsRefreshPosted) {
+        areaRefreshPending = true
+        if (dragInsetsRefreshPosted) {
             view.removeCallbacks(refreshDragInsets)
             dragInsetsRefreshPosted = false
         }
@@ -181,11 +181,11 @@ internal class FloatingLyricsWindow(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             windowFlagsForCurrentBehavior(),
-            PixelFormat.TRANSLUCENT
+            PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             if (Build.VERSION.SDK_INT >= 30) {
-                setFitInsetsIgnoringVisibility(true)
+                isFitInsetsIgnoringVisibility = true
             }
         }
 
@@ -207,8 +207,8 @@ internal class FloatingLyricsWindow(
                     frame,
                     ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    ),
                 )
                 applyStyle(frame, style)
                 window.decorView.setPadding(0, 0, 0, 0)
@@ -398,12 +398,12 @@ internal class FloatingLyricsWindow(
                 }
                 if (!isLocked && dragging) saveDraggedPosition(p)
                 gestureActive = false
-                if (dragInsetsRefreshPosted) scheduleLayout(refreshArea = true)
+                if (dragInsetsRefreshPosted) scheduleLayout()
                 true
             }
 
             MotionEvent.ACTION_CANCEL -> {
-                if (gestureActive) scheduleLayout(remap = true, refreshArea = true)
+                if (gestureActive) scheduleLayout(remap = true)
                 gestureActive = false
                 true
             }
@@ -510,7 +510,7 @@ internal class FloatingLyricsWindow(
             val axisAligned = frame.layout.isAxisAligned
             frame.setObliqueBlur(
                 radius = if (axisAligned) 0 else radius,
-                cornerRadius = dp(frame.layout.cornerRadiusDp).toFloat()
+                cornerRadius = dp(frame.layout.cornerRadiusDp).toFloat(),
             )
             window.setBackgroundBlurRadius(if (axisAligned) radius else 0)
         }
@@ -572,7 +572,7 @@ internal class FloatingLyricsWindow(
         if (Build.VERSION.SDK_INT >= 30) {
             val metrics = windowManager.currentWindowMetrics
             return FloatingWindowArea.fromInsets(
-                metrics.bounds.width(), metrics.bounds.height(), metrics.windowInsets
+                metrics.bounds.width(), metrics.bounds.height(), metrics.windowInsets,
             )
         }
         // Before WindowMetrics, the attached view exposes the display frame fitted by WM.
@@ -589,7 +589,7 @@ internal class FloatingLyricsWindow(
 
     private fun measureGeometry(frame: OverlayContent, area: FloatingWindowArea): FloatingWindowGeometry {
         val width = FloatingWindowGeometry.width(
-            area.width, frame.layout.maxWidthPercent
+            area.width, frame.layout.maxWidthPercent,
         )
         val view = frame.lyrics
         if (view.maxHeight != area.height) view.maxHeight = area.height
@@ -716,7 +716,7 @@ internal class FloatingLyricsWindow(
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             obliqueBlur?.measure(
                 MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY),
             )
         }
 

@@ -12,7 +12,7 @@ internal data class WordByWordHighlightProgress(
     val completedEnd: Int = 0,
     val activeStart: Int = 0,
     val activeEnd: Int = 0,
-    val activeFraction: Float = 0f
+    val activeFraction: Float = 0f,
 ) {
     val hasActiveCharacter: Boolean
         get() = activeEnd > activeStart && activeFraction > 0f
@@ -23,7 +23,7 @@ internal fun wordByWordHighlightProgress(
     displayText: String,
     positionMs: Long,
     displaySegments: List<WordByWordSegment> = line.segments,
-    clearAtLineEnd: Boolean = false
+    clearAtLineEnd: Boolean = false,
 ): WordByWordHighlightProgress {
     if (displayText.isBlank() || positionMs <= line.startMs) {
         return WordByWordHighlightProgress()
@@ -58,7 +58,7 @@ internal fun wordByWordHighlightProgress(
                     rangeStart = segmentStart,
                     rangeEnd = segmentEnd,
                     progress = progress,
-                    completedBeforeRange = completedEnd.coerceAtLeast(segmentStart)
+                    completedBeforeRange = completedEnd.coerceAtLeast(segmentStart),
                 )
             }
 
@@ -78,7 +78,7 @@ internal fun wordByWordHighlightProgress(
         rangeStart = 0,
         rangeEnd = displayText.length,
         progress = progress,
-        completedBeforeRange = 0
+        completedBeforeRange = 0,
     )
 }
 
@@ -87,7 +87,7 @@ private fun progressWithinRange(
     rangeStart: Int,
     rangeEnd: Int,
     progress: Float,
-    completedBeforeRange: Int
+    completedBeforeRange: Int,
 ): WordByWordHighlightProgress {
     val boundaries = codePointBoundaries(text, rangeStart, rangeEnd)
     val characterCount = boundaries.lastIndex
@@ -108,7 +108,7 @@ private fun progressWithinRange(
         completedEnd = completedEnd,
         activeStart = boundaries[completedCharacters],
         activeEnd = boundaries[completedCharacters + 1],
-        activeFraction = activeFraction
+        activeFraction = activeFraction,
     )
 }
 

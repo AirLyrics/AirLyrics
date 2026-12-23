@@ -34,7 +34,7 @@ import com.andsi.airlyrics.ui.theme.colorTextMuted
 import com.andsi.airlyrics.ui.theme.colorTextStrong
 
 internal class MainLyricsWorkflow(
-    private val graph: MainGraph
+    private val graph: MainGraph,
 ) {
     private val activity
         get() = graph.activity
@@ -70,7 +70,7 @@ internal class MainLyricsWorkflow(
                 R.string.ui_word_by_word_overwrite_message
             } else {
                 R.string.ui_overwrite_plain_lyrics_msg
-            }
+            },
         )
         overwriteDialog = uiHost.showAirConfirmDialog(
             title = activity.getString(
@@ -78,7 +78,7 @@ internal class MainLyricsWorkflow(
                     R.string.ui_overwrite_local_word_by_word_lyrics
                 } else {
                     R.string.ui_overwrite_plain_lyrics
-                }
+                },
             ),
             message = overwriteMessage,
             positiveText = activity.getString(R.string.ui_overwrite),
@@ -87,7 +87,7 @@ internal class MainLyricsWorkflow(
             },
             onNegative = {
                 if (!activity.isDestroyed) graph.viewModel.clearPendingLyricsOverwrite(request)
-            }
+            },
         )
     }
 
@@ -95,7 +95,7 @@ internal class MainLyricsWorkflow(
         val permissionGranted = runCatching {
             activity.contentResolver.takePersistableUriPermission(
                 uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
         }.isSuccess
 
@@ -144,7 +144,7 @@ internal class MainLyricsWorkflow(
     fun showImportLyricsDialog(
         target: SongIdentity,
         plainImportEnabled: Boolean,
-        wordByWordImportEnabled: Boolean
+        wordByWordImportEnabled: Boolean,
     ) {
         if (importDialog?.isShowing == true) return
         uiHost.interactions.write("importChoices") {
@@ -164,44 +164,52 @@ internal class MainLyricsWorkflow(
                 uiHost.dp(AirUiTokens.Space.PageH),
                 uiHost.dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
                 uiHost.dp(AirUiTokens.Space.PageH),
-                uiHost.dp(AirUiTokens.Space.Sm)
+                uiHost.dp(AirUiTokens.Space.Sm),
             )
 
-            addView(TextView(activity).apply {
-                text = target.displayText
-                textSize = AirUiTokens.TextSize.Button
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(uiHost.colorTextStrong)
-                setPadding(0, 0, 0, uiHost.dp(AirUiTokens.Space.Xl))
-            })
-
-            addView(importLyricsChoiceRow(
-                title = activity.getString(R.string.ui_lyrics_import_formats),
-                subtitle = if (plainImportEnabled) {
-                    null
-                } else {
-                    activity.getString(R.string.ui_plain_lrc_blocked_by_word_by_word)
+            addView(
+                TextView(activity).apply {
+                    text = target.displayText
+                    textSize = AirUiTokens.TextSize.Button
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(uiHost.colorTextStrong)
+                    setPadding(0, 0, 0, uiHost.dp(AirUiTokens.Space.Xl))
                 },
-                primary = true,
-                rowEnabled = plainImportEnabled
-            ) { launchImport(LyricsImportType.PLAIN) })
+            )
 
-            addView(importLyricsChoiceRow(
-                title = activity.getString(R.string.ui_word_by_word_lyrics_lrc_file),
-                subtitle = if (wordByWordImportEnabled) {
-                    null
-                } else {
-                    activity.getString(R.string.ui_word_by_word_blocked_by_plain_lrc)
-                },
-                primary = false,
-                rowEnabled = wordByWordImportEnabled
-            ) { launchImport(LyricsImportType.WORD_BY_WORD) })
+            addView(
+                importLyricsChoiceRow(
+                    title = activity.getString(R.string.ui_lyrics_import_formats),
+                    subtitle = if (plainImportEnabled) {
+                        null
+                    } else {
+                        activity.getString(R.string.ui_plain_lrc_blocked_by_word_by_word)
+                    },
+                    primary = true,
+                    rowEnabled = plainImportEnabled,
+                ) { launchImport(LyricsImportType.PLAIN) },
+            )
 
-            addView(importLyricsChoiceRow(
-                title = activity.getString(R.string.ui_lyrics_format_guide),
-                subtitle = activity.getString(R.string.ui_view_lrc_examples_hint),
-                primary = false
-            ) { showLyricsFormatGuideDialog() })
+            addView(
+                importLyricsChoiceRow(
+                    title = activity.getString(R.string.ui_word_by_word_lyrics_lrc_file),
+                    subtitle = if (wordByWordImportEnabled) {
+                        null
+                    } else {
+                        activity.getString(R.string.ui_word_by_word_blocked_by_plain_lrc)
+                    },
+                    primary = false,
+                    rowEnabled = wordByWordImportEnabled,
+                ) { launchImport(LyricsImportType.WORD_BY_WORD) },
+            )
+
+            addView(
+                importLyricsChoiceRow(
+                    title = activity.getString(R.string.ui_lyrics_format_guide),
+                    subtitle = activity.getString(R.string.ui_view_lrc_examples_hint),
+                    primary = false,
+                ) { showLyricsFormatGuideDialog() },
+            )
         }
 
         dialog = uiHost.showAirDialog(
@@ -209,7 +217,7 @@ internal class MainLyricsWorkflow(
             positiveText = null,
             negativeText = activity.getString(R.string.ui_cancel),
             body = { addView(content) },
-            onUserDismiss = { uiHost.interactions.remove("importChoices") }
+            onUserDismiss = { uiHost.interactions.remove("importChoices") },
         )
         importDialog = dialog
     }
@@ -219,7 +227,7 @@ internal class MainLyricsWorkflow(
         subtitle: String?,
         primary: Boolean,
         rowEnabled: Boolean = true,
-        onClick: () -> Unit
+        onClick: () -> Unit,
     ): TextView {
         return TextView(activity).apply {
             text = subtitle?.let {
@@ -235,18 +243,18 @@ internal class MainLyricsWorkflow(
                     !rowEnabled -> uiHost.colorTextMuted
                     usePrimary -> uiHost.colorOnAccent
                     else -> uiHost.colorTextStrong
-                }
+                },
             )
             setLineSpacing(uiHost.dp(AirUiTokens.Space.Xxs).toFloat(), 1f)
             setPadding(
                 uiHost.dp(AirUiTokens.Space.ButtonH),
                 uiHost.dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
                 uiHost.dp(AirUiTokens.Space.ButtonH),
-                uiHost.dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs)
+                uiHost.dp(AirUiTokens.Space.Xxl + AirUiTokens.Space.Xxs),
             )
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply {
                 setMargins(0, uiHost.dp(AirUiTokens.Space.Xl), 0, 0)
             }
@@ -273,16 +281,16 @@ internal class MainLyricsWorkflow(
         if (formatDialog?.isShowing == true) return
         val lrcGuide = activity.localizedAssetText(
             baseName = "help/lyrics_format",
-            fallback = activity.getString(R.string.ui_lyrics_format_lrc_guide_body)
+            fallback = activity.getString(R.string.ui_lyrics_format_lrc_guide_body),
         )
         val ttmlGuide = activity.localizedAssetText(
             baseName = "help/lyrics_format_ttml",
-            fallback = activity.getString(R.string.ui_lyrics_format_ttml_guide_body)
+            fallback = activity.getString(R.string.ui_lyrics_format_ttml_guide_body),
         )
 
         formatDialog = uiHost.showLyricsFormatGuideDialog(
             lrcGuide = lrcGuide,
-            ttmlGuide = ttmlGuide
+            ttmlGuide = ttmlGuide,
         )
     }
 }

@@ -30,6 +30,6 @@ internal fun LyricsIndexEntry.toSongIdentity(): SongIdentity {
         title = title,
         artist = artist,
         album = album,
-        durationMs = durationMs
+        durationMs = durationMs,
     )
 }
