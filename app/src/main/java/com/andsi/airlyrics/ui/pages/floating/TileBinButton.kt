@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import androidx.core.graphics.withSave
 import com.andsi.airlyrics.R
@@ -83,7 +84,7 @@ internal class TileBinButton(private val host: MainUiHost) : View(host) {
     fun hideForScroll() {
         if (hasFocus()) return
         removeCallbacks(reappear)
-        postDelayed(reappear, 160)
+        postDelayed(reappear, 220)
         if (scrolling) return
         scrolling = true
         isClickable = false
@@ -103,13 +104,18 @@ internal class TileBinButton(private val host: MainUiHost) : View(host) {
             applyReveal(target)
             return
         }
+        val returningFromScroll = (target == 0f) && (reveal < 0f)
         slide = ValueAnimator.ofFloat(reveal, target).apply {
             duration = when (target) {
                 -1f -> 145
-                0f -> 235
+                0f -> if (returningFromScroll) 260 else 235
                 else -> 265
             }
-            if (target >= 0f) interpolator = OvershootInterpolator(1.2f)
+            if (returningFromScroll) {
+                interpolator = DecelerateInterpolator()
+            } else if (target >= 0f) {
+                interpolator = OvershootInterpolator(1.2f)
+            }
             if ((target == 0f) && (bounce?.isRunning == true)) startDelay = 105
             addUpdateListener { applyReveal(it.animatedValue as Float) }
             start()

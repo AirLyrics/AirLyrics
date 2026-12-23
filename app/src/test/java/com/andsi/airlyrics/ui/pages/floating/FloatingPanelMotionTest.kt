@@ -674,6 +674,25 @@ class FloatingPanelMotionTest {
         assertFalse(binBubble().isShown)
     }
 
+    @Test fun binBubbleIsVisibleBeforeItTravelsHalfwayAndContentsFollow() {
+        visiblePresetTile()
+        assertTrue(binButton().performClick())
+        frame()
+        val sheet = binBubble() as ViewGroup
+        val panel = sheet.parent as View
+        repeat(20) {
+            advanceFrames(1)
+            if (sheet.alpha * panel.alpha >= .4f) {
+                assertTrue("Bubble first became clear at scale ${sheet.scaleX}", sheet.scaleX < .6f)
+                assertEquals(0f, sheet.getChildAt(0).alpha, 0f)
+                settle()
+                assertEquals(1f, sheet.getChildAt(0).alpha, 0f)
+                return
+            }
+        }
+        error("Trash bubble never appeared")
+    }
+
     @Test fun binGlyphFitsTheVisibleTabAndStaysInsideTheDiscAsTheLidOpens() {
         visiblePresetTile()
         val bin = binButton()
@@ -687,7 +706,8 @@ class FloatingPanelMotionTest {
                 ink.none { it % bin.width == bin.width - 1 },
             )
             assertTrue(
-                "Keep the lid inside the backplate", ink.all { i ->
+                "Keep the lid inside the backplate",
+                ink.all { i ->
                     i >= bin.width * 2 && Color.alpha(colors[i - bin.width * 2]) > 0
                 },
             )
@@ -731,6 +751,10 @@ class FloatingPanelMotionTest {
         assertFalse(bin.isClickable)
         assertTrue(bin.alpha in 0f..<.68f)
         assertEquals(0f, bin.translationY, 0f)
+        repeat(26) {
+            advanceFrames(1)
+            assertTrue("Scroll recovery should not expand the tab", bin.alpha <= .68f)
+        }
         settle()
         settle()
         assertArrayEquals(idle, pixels(bin))

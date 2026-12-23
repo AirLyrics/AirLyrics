@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
+import android.view.animation.PathInterpolator
 import androidx.core.animation.doOnEnd
 import androidx.core.graphics.withSave
 import androidx.core.view.children
@@ -26,8 +27,8 @@ internal class TileBinMotion(
     private var progress = 0f
     private var resize: ValueAnimator? = null
     private var transition: ValueAnimator? = null
-    private val horizontal = OvershootInterpolator(.9f)
-    private val vertical = OvershootInterpolator(1.35f)
+    private val tileReturnEase = OvershootInterpolator(.9f)
+    private val unfoldEase = PathInterpolator(.32f, .08f, .24f, 1.04f)
     private val bubble get() = panel.getChildAt(0) as ViewGroup
 
     init {
@@ -77,7 +78,7 @@ internal class TileBinMotion(
         cancelTransition()
         render(progress)
         transition = ValueAnimator.ofFloat(progress, end).apply {
-            duration = ((if (open) 285 else 225) * distance).toLong().coerceAtLeast(1)
+            duration = ((if (open) 300 else 240) * distance).toLong().coerceAtLeast(1)
             interpolator = if (open) LinearInterpolator() else DecelerateInterpolator(1.2f)
             addUpdateListener { render(it.animatedValue as Float) }
             doOnEnd {
@@ -104,20 +105,18 @@ internal class TileBinMotion(
 
     private fun render(fraction: Float) {
         progress = fraction
-        val unfold = ((fraction - .12f) / .88f).coerceIn(0f, 1f)
-        val widthProgress = horizontal.getInterpolation(unfold)
-        val heightProgress = vertical.getInterpolation(unfold)
-        panel.alpha = (unfold * 2.5f).coerceAtMost(1f)
+        val unfold = ((fraction - .15f) / .85f).coerceIn(0f, 1f)
+        val expansion = unfoldEase.getInterpolation(unfold)
+        panel.background.alpha = (255 * fraction).toInt()
         val sheet = bubble
-        sheet.scaleX = .16f + (.84f * widthProgress)
-        sheet.scaleY = .1f + (.9f * heightProgress)
+        sheet.alpha = (unfold / .3f).coerceAtMost(1f)
+        sheet.scaleX = .16f + (.84f * expansion)
+        sheet.scaleY = .1f + (.9f * expansion)
         val dx = (button.left - sheet.left) + ((button.width - sheet.width) / 2f)
         val dy = (button.top - sheet.top) + ((button.height - sheet.height) / 2f)
-        sheet.translationX = dx * (1f - widthProgress)
-        sheet.translationY = dy * (1f - heightProgress)
-        sheet.rotation = -5f * (1f - widthProgress)
-        sheet.alpha = (unfold * 3f).coerceAtMost(1f)
-        val contents = ((unfold - .1f) * 2.5f).coerceIn(0f, 1f)
+        sheet.translationX = dx * (1f - expansion)
+        sheet.translationY = dy * (1f - expansion)
+        val contents = ((fraction - .45f) / .45f).coerceIn(0f, 1f)
         for (i in 0 until sheet.childCount) sheet.getChildAt(i).alpha = contents
     }
 
@@ -157,7 +156,7 @@ internal class TileBinMotion(
                     view.translationY += before.top - after.top
                 }
                 view.animate().translationX(0f).translationY(0f).alpha(1f)
-                    .setDuration(245).setInterpolator(horizontal).start()
+                    .setDuration(245).setInterpolator(tileReturnEase).start()
             }
             val destination = tile.boundsInRoot()
             val visible = last && tile.getLocalVisibleRect(Rect())
