@@ -226,7 +226,7 @@ class CompactSettingsLayoutTest {
     @Test fun localizedSettingsKeepBoundSubtitlesReadableAndClickableAtLargeFontScale() {
         val titleIds = listOf(R.string.ui_font, R.string.ui_text_color, R.string.ui_font_size,
             R.string.ui_font_opacity, R.string.ui_display_control, R.string.ui_auto_hide, R.string.ui_display_scope)
-        for (qualifier in listOf("en-rUS", "es", "zh-rCN", "zh-rTW")) {
+        for (qualifier in listOf("en-rUS", "es", "ja-rJP", "zh-rCN", "zh-rTW")) {
             RuntimeEnvironment.setQualifiers("$qualifier-w360dp-h800dp-mdpi")
             RuntimeEnvironment.setFontScale(2f)
             val host = host()

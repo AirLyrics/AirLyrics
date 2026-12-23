@@ -29,7 +29,7 @@ class LyricsEditorTitleResourcesTest : LyricsStorageTestBase() {
 
         val originalQualifiers = RuntimeEnvironment.getQualifiers()
         try {
-            for (qualifier in listOf("en-rUS", "es-rES", "zh-rCN", "zh-rTW")) {
+            for (qualifier in listOf("en-rUS", "es-rES", "ja-rJP", "zh-rCN", "zh-rTW")) {
                 RuntimeEnvironment.setQualifiers("$qualifier-w400dp-h900dp-mdpi")
                 Robolectric.buildActivity(MainActivity::class.java).setup().visible().use { controller ->
                     val activity = controller.get()

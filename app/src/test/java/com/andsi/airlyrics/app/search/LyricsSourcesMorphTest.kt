@@ -95,6 +95,7 @@ class LyricsSourcesMorphTest {
     fun selectionCountKeepsLocalizedTextInThePanelAndSourceButton() {
         val configurations = listOf(
             Triple("en-rUS", 400, "%d selected"),
+            Triple("ja-rJP", 320, "%d件選択中"),
             Triple("zh-rCN", 320, "已选 %d 个"),
             Triple("zh-rTW", 320, "已選 %d 個"),
             Triple("es", 400, "Selección: %d")

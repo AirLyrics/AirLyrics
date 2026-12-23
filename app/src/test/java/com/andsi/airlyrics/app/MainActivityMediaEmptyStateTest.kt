@@ -129,6 +129,7 @@ class MainActivityMediaEmptyStateTest {
         try {
             assertEmptyTitleLayout("zh-rCN", listOf("当前媒体", "未检测到音乐…至少现在"))
             assertEmptyTitleLayout("zh-rTW", listOf("目前媒體", "未偵測到音樂…至少現在"))
+            assertEmptyTitleLayout("ja-rJP", listOf("現在のメディア", "まだ音楽が検出されていません"))
             assertEmptyTitleLayout("en-rUS", listOf("Current media", "No music detected…not yet"))
         } finally {
             RuntimeEnvironment.setQualifiers(originalQualifiers)

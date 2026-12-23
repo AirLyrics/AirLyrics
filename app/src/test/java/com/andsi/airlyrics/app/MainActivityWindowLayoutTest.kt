@@ -437,6 +437,10 @@ class MainActivityWindowLayoutTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun mainPagesReflowWithTraditionalChineseLabels() = verifyMainPages("zh-TW")
 
+    @Config(qualifiers = "ja-rJP-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun mainPagesReflowWithJapaneseLabels() = verifyMainPages("ja-JP")
+
     private fun verifyMainPages(locale: String) {
         val windows = listOf(
             Window(1240, 775, rail = 104, tiles = 4),
@@ -833,6 +837,7 @@ class MainActivityWindowLayoutTest {
                 fun labels(row: View) = descendants(row).filterIsInstance<TextView>().map { it.text.toString() }.toList()
                 val system = host.getString(R.string.ui_follow_system)
                 assertTrue(rows.any { labels(it) == listOf(system, host.getString(R.string.ui_english)) })
+                assertTrue(rows.any { labels(it) == listOf("日本語") })
                 val selected = rows.single { it.isSelected }
                 assertEquals(listOf(host.getString(R.string.ui_spanish)), labels(selected))
                 selected.performClick()

@@ -18,6 +18,7 @@ object LanguageSettingsStore {
     const val MODE_ZH_TW = "zh-TW"
     const val MODE_EN = "en"
     const val MODE_ES = "es"
+    const val MODE_JA = "ja"
 
     private const val PREFS = "airlyrics_language_settings"
     private const val KEY_MODE = "language_mode"
@@ -56,14 +57,14 @@ object LanguageSettingsStore {
 
     private fun storedMode(context: Context): String {
         return when (val stored = store(context).getString(KEY_MODE, MODE_SYSTEM)) {
-            MODE_ZH_CN, MODE_ZH_TW, MODE_EN, MODE_ES -> stored
+            MODE_ZH_CN, MODE_ZH_TW, MODE_EN, MODE_ES, MODE_JA -> stored
             else -> MODE_SYSTEM
         }
     }
 
     fun setMode(context: Context, mode: String) {
         val normalized = when (mode) {
-            MODE_ZH_CN, MODE_ZH_TW, MODE_EN, MODE_ES -> mode
+            MODE_ZH_CN, MODE_ZH_TW, MODE_EN, MODE_ES, MODE_JA -> mode
             else -> MODE_SYSTEM
         }
         store(context).setString(KEY_MODE, normalized)
@@ -110,6 +111,8 @@ object LanguageSettingsStore {
                 primaryTag.startsWith("en-", ignoreCase = true) -> MODE_EN
             primaryTag.equals(MODE_ES, ignoreCase = true) ||
                 primaryTag.startsWith("es-", ignoreCase = true) -> MODE_ES
+            primaryTag.equals(MODE_JA, ignoreCase = true) ||
+                primaryTag.startsWith("ja-", ignoreCase = true) -> MODE_JA
             primaryTag.startsWith("zh-", ignoreCase = true) -> {
                 val locale = Locale.forLanguageTag(primaryTag)
                 if (locale.usesTraditionalChinese()) MODE_ZH_TW else MODE_ZH_CN
@@ -125,6 +128,7 @@ object LanguageSettingsStore {
                 MODE_ZH_CN -> R.string.ui_chinese_simplified
                 MODE_ZH_TW -> R.string.ui_chinese_traditional
                 MODE_ES -> R.string.ui_spanish
+                MODE_JA -> R.string.ui_japanese
                 else -> R.string.ui_english
             }
             return context.getString(languageRes)
@@ -150,6 +154,10 @@ object LanguageSettingsStore {
     internal fun languageNameRes(locale: Locale): Int {
         if (locale.language.equals(MODE_ES, ignoreCase = true)) {
             return R.string.ui_spanish
+        }
+
+        if (locale.language.equals(MODE_JA, ignoreCase = true)) {
+            return R.string.ui_japanese
         }
 
         if (!locale.isChineseLanguage()) {

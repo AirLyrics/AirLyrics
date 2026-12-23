@@ -643,6 +643,10 @@ internal class MainActivityUiHost(
                 LanguageOptionUiItem(
                     mode = LanguageSettingsStore.MODE_ES,
                     title = getString(R.string.ui_spanish)
+                ),
+                LanguageOptionUiItem(
+                    mode = LanguageSettingsStore.MODE_JA,
+                    title = getString(R.string.ui_japanese)
                 )
             )
         )

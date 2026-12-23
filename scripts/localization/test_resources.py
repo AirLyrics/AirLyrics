@@ -7,7 +7,7 @@ import unittest
 
 
 CHECKER = Path(__file__).with_name('check.py').resolve()
-LOCALES = ('values-es', 'values-zh-rCN', 'values-zh-rTW')
+LOCALES = ('values-es', 'values-ja', 'values-zh-rCN', 'values-zh-rTW')
 
 
 class ResourceChecksTest(unittest.TestCase):

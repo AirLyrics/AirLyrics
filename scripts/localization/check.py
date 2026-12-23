@@ -16,6 +16,7 @@ CJK_RE = re.compile(r'[\u4e00-\u9fff]')
 DEFAULT_RESOURCE_CJK_ALLOWLIST = {
     'ui_chinese_simplified',
     'ui_chinese_traditional',
+    'ui_japanese',
     'ui_next_lyric_preview',
     'ui_previous_lyric_preview',
     'ui_this_is_a_lyric_preview',
@@ -50,6 +51,7 @@ print('Checking Android string resources...')
 resource_paths = [
     Path('app/src/main/res/values/strings.xml'),
     Path('app/src/main/res/values-es/strings.xml'),
+    Path('app/src/main/res/values-ja/strings.xml'),
     Path('app/src/main/res/values-zh-rCN/strings.xml'),
     Path('app/src/main/res/values-zh-rTW/strings.xml'),
 ]

@@ -119,6 +119,10 @@ class SimpleSettingsStoresTest : SettingsStoreTestBase() {
         LanguageSettingsStore.setMode(context, LanguageSettingsStore.MODE_ZH_TW)
         assertEquals(LanguageSettingsStore.MODE_ZH_TW, LanguageSettingsStore.getMode(context))
 
+        LanguageSettingsStore.setMode(context, LanguageSettingsStore.MODE_JA)
+        assertEquals(LanguageSettingsStore.MODE_JA, LanguageSettingsStore.getMode(context))
+        assertEquals("日本語", LanguageSettingsStore.currentDisplayName(context))
+
         LanguageSettingsStore.setMode(context, "other")
         assertEquals(LanguageSettingsStore.MODE_SYSTEM, LanguageSettingsStore.getMode(context))
     }
@@ -146,6 +150,11 @@ class SimpleSettingsStoresTest : SettingsStoreTestBase() {
             LanguageSettingsStore.MODE_EN,
             LanguageSettingsStore.modeFromLanguageTags("en-US")
         )
+        assertEquals(
+            LanguageSettingsStore.MODE_JA,
+            LanguageSettingsStore.modeFromLanguageTags("ja-JP,en-US")
+        )
+        assertEquals(R.string.ui_japanese, LanguageSettingsStore.languageNameRes(Locale.JAPAN))
         assertEquals(
             LanguageSettingsStore.MODE_ZH_CN,
             LanguageSettingsStore.modeFromLanguageTags("zh-Hans-CN")

@@ -70,6 +70,7 @@ class ServiceLocaleTest {
                 Triple("zh-TW", "顯示", "已隱藏"),
                 Triple("zh-CN", "显示", "已隐藏"),
                 Triple("es", "Mostrar", "Oculto"),
+                Triple("ja", "表示", "非表示"),
                 Triple("en", "Show", "Hidden"),
                 Triple("zh-TW", "顯示", "已隱藏"),
                 Triple("system", "Show", "Hidden")
