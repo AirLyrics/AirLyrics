@@ -449,6 +449,7 @@
     <string name="ui_view_current_setup">檢視目前設定</string>
     <string name="ui_view_lrc_examples_hint">LRC 與 TTML 範例</string>
     <string name="ui_vinyl_bubble">黑膠</string>
+    <string name="ui_recommended_preset">推薦</string>
     <string name="ui_waiting_for_current_song">等待目前歌曲</string>
     <string name="ui_usage_access">使用情況存取權</string>
     <string name="ui_usage_access_description">辨識前景應用程式</string>

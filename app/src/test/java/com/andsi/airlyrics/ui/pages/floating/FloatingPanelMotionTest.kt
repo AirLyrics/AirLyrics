@@ -1017,19 +1017,21 @@ class FloatingPanelMotionTest {
     @Test fun newPresetKeepsOneSelectionOnNarrowScreensWithoutAnimations() {
         val (_, panel) = openVisiblePresetTile()
         withoutAnimations {
+            val initial = host.floatingStyle()
             val create = presetButton("新建")
             create.isFocusableInTouchMode = true
             assertTrue(create.requestFocus())
             assertTrue(create.performClick())
             frame()
             val first = host.floatingStyle()
+            assertEquals(initial.copy(presetName = first.presetName), first)
             assertTrue(presetButton("预设 1").isFocused)
             host.applyFloatingStyle(first.copy(textSizeSp = 33f))
             assertTrue(presetButton("新建").performClick())
             frame()
             val second = host.floatingStyle()
             assertNotEquals(first.presetName, second.presetName)
-            val buttons = listOf("纯净", "黑胶", "预设 1", "预设 2", "新建").map(::presetButton)
+            val buttons = listOf("纯净", "黑胶", "推荐", "预设 1", "预设 2", "新建").map(::presetButton)
             assertEquals("预设 2", buttons.single { it.isSelected }.text)
             buttons.forEach { button ->
                 val visible = Rect()

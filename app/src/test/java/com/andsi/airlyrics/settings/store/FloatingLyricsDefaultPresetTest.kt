@@ -35,6 +35,23 @@ class FloatingLyricsDefaultPresetTest : SettingsStoreTestBase() {
         assertDefaultAppearance(style)
     }
 
+    @Test
+    fun appliesRecommendedPhoneStyle() = with(FloatingLyricsStyleStore) {
+        val recommended = presets(context).single { it.key == "recommended" }
+        applyPreset(context, recommended.key)
+        with(getStyle(context)) {
+            assertEquals(recommended.key, presetName)
+            assertEquals(14f, textSizeSp)
+            assertEquals(300, fontWeight)
+            assertEquals(Color.argb(204, 38, 198, 218), textColor)
+            assertEquals(Color.rgb(236, 64, 122), wordByWordHighlightColor)
+            assertFalse(backgroundEnabled)
+            assertTrue(glow.enabled)
+            assertEquals(100, glow.strengthPercent)
+            assertEquals(100, glow.spreadPercent)
+        }
+    }
+
     private fun assertDefaultAppearance(style: FloatingLyricsStyle) {
         assertEquals(18f, style.textSizeSp)
         assertEquals(Color.WHITE, style.textColor)

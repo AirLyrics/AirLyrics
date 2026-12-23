@@ -82,6 +82,14 @@ object FloatingLyricsStyleStore {
     private val builtIns = mapOf(
         FloatingLyricsPreset.Clean to bubble.copy(presetName = PRESET_SUBTITLE, backgroundEnabled = false),
         FloatingLyricsPreset.Vinyl to bubble,
+        FloatingLyricsPreset.Recommended to bubble.copy(
+            presetName = FloatingLyricsPreset.Recommended.key,
+            textSizeSp = 14f,
+            fontWeight = 300,
+            textColor = Color.argb(204, 38, 198, 218),
+            wordByWordHighlightColor = Color.rgb(236, 64, 122),
+            backgroundEnabled = false,
+        ),
     )
 
     private fun prefs(context: Context) = preferenceStore(context, PREFS_NAME)
@@ -111,6 +119,7 @@ object FloatingLyricsStyleStore {
             writeStyle(snapshot, savedAs = saved)
             putInt(KEY_LAST_PRESET_NUMBER, saved.number)
             putString(KEY_PRESET, saved.key)
+            putBoolean(KEY_BACKGROUND_ENABLED, snapshot.backgroundEnabled)
         }
         saved
     }
@@ -253,16 +262,19 @@ object FloatingLyricsStyleStore {
         val store = prefs(context)
         val selected = store.resolvePreset(preset)
         val defaults = store.defaultsFor(selected)
-        val target = if (selected is FloatingLyricsPreset.Saved) defaults else {
-            val current = store.readStyle()
-            defaults.copy(
-                textSizeSp = current.textSizeSp,
-                textColor = AirColorUtils.withAlpha(defaults.textColor, Color.alpha(current.textColor)),
-                fontFamily = current.fontFamily,
-                customFontId = current.customFontId,
-                fontWeight = current.fontWeight,
-                rotationDegrees = current.rotationDegrees,
-            )
+        val target = when (selected) {
+            FloatingLyricsPreset.Recommended, is FloatingLyricsPreset.Saved -> defaults
+            FloatingLyricsPreset.Clean, FloatingLyricsPreset.Vinyl -> {
+                val current = store.readStyle()
+                defaults.copy(
+                    textSizeSp = current.textSizeSp,
+                    textColor = AirColorUtils.withAlpha(defaults.textColor, Color.alpha(current.textColor)),
+                    fontFamily = current.fontFamily,
+                    customFontId = current.customFontId,
+                    fontWeight = current.fontWeight,
+                    rotationDegrees = current.rotationDegrees,
+                )
+            }
         }
         setStyle(context, target)
     }

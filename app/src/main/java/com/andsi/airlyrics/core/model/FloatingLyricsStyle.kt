@@ -104,6 +104,7 @@ object FloatingLyricsFontWeight {
 sealed class FloatingLyricsPreset(val key: String) {
     data object Clean : FloatingLyricsPreset("subtitle")
     data object Vinyl : FloatingLyricsPreset("bubble")
+    data object Recommended : FloatingLyricsPreset("recommended")
     data class Saved(val number: Int) : FloatingLyricsPreset("$SAVED_PREFIX$number")
 
     companion object {
@@ -112,6 +113,7 @@ sealed class FloatingLyricsPreset(val key: String) {
         fun fromKey(key: String?): FloatingLyricsPreset = when (key) {
             Clean.key -> Clean
             Vinyl.key -> Vinyl
+            Recommended.key -> Recommended
             else -> key?.removePrefix(SAVED_PREFIX)?.toIntOrNull()
                 ?.takeIf { it > 0 }?.let(::Saved)?.takeIf { it.key == key } ?: Vinyl
         }

@@ -12,6 +12,7 @@ internal fun Context.localizedFloatingPresetTitle(key: String): String =
     when (val preset = FloatingLyricsPreset.fromKey(key)) {
         FloatingLyricsPreset.Clean -> getString(R.string.ui_clean_letters)
         FloatingLyricsPreset.Vinyl -> getString(R.string.ui_vinyl_bubble)
+        FloatingLyricsPreset.Recommended -> getString(R.string.ui_recommended_preset)
         is FloatingLyricsPreset.Saved -> getString(R.string.ui_saved_preset_name, preset.number)
     }
 

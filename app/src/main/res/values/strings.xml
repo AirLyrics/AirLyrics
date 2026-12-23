@@ -455,6 +455,7 @@ Word-timed TTML:
     <string name="ui_view_current_setup">View current setup</string>
     <string name="ui_view_lrc_examples_hint">LRC and TTML examples</string>
     <string name="ui_vinyl_bubble">Vinyl</string>
+    <string name="ui_recommended_preset">Recommended</string>
     <string name="ui_waiting_for_current_song">Waiting for current song</string>
     <string name="ui_usage_access">Usage access</string>
     <string name="ui_usage_access_description">Detect foreground apps</string>

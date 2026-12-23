@@ -150,7 +150,7 @@ class FloatingLyricsStyleStoreTest : SettingsStoreTestBase() {
 
         removePreset(context, first)
         assertEquals(other, getStyle(context))
-        assertEquals(listOf(PRESET_SUBTITLE, PRESET_BUBBLE, second.key), presets(context).map { it.key })
+        assertEquals(listOf(PRESET_SUBTITLE, PRESET_BUBBLE, "recommended", second.key), presets(context).map { it.key })
         setStyle(context, expected)
         assertEquals(DEFAULT_PRESET, getStyle(context).presetName)
     }

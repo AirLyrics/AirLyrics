@@ -451,6 +451,7 @@ TTML de tiempo por palabra:
     <string name="ui_view_current_setup">Ver configuración actual</string>
     <string name="ui_view_lrc_examples_hint">Ejemplos de LRC y TTML</string>
     <string name="ui_vinyl_bubble">Vinilo</string>
+    <string name="ui_recommended_preset">Recomendado</string>
     <string name="ui_waiting_for_current_song">Esperando la canción actual</string>
     <string name="ui_usage_access">Acceso de uso</string>
     <string name="ui_usage_access_description">Detectar apps en primer plano</string>
