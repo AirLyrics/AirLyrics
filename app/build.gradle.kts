@@ -83,7 +83,6 @@ gradle.taskGraph.whenReady {
         )
     }
 
-
     if (requiresReleaseSigning && hasReleaseSigning) {
         val resolvedStoreFile = releaseSigningStoreFile(releaseStoreFile!!)
         if (!resolvedStoreFile.isFile) {
@@ -209,7 +208,54 @@ androidComponents {
     }
 }
 
+val ktlint = configurations.create("ktlint") {
+    isCanBeConsumed = false
+    attributes {
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+    }
+}
+
+val kotlinQualityPatterns = listOf("app/src/**/*.kt", "app/src/**/*.kts", "*.gradle.kts", "app/*.gradle.kts")
+val kotlinQualityFiles = rootProject.fileTree(rootDir) { include(kotlinQualityPatterns) }
+
+fun JavaExec.configureKtlint() {
+    group = "verification"
+    classpath = ktlint
+    mainClass.set("com.pinterest.ktlint.Main")
+    workingDir = rootDir
+    args("--relative")
+}
+
+val checkKotlinQuality = tasks.register<JavaExec>("checkKotlinQuality") {
+    description = "Check Kotlin sources, tests and build scripts without changing them."
+    configureKtlint()
+    inputs.files(kotlinQualityFiles).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.file(".editorconfig"))
+    val baseline = rootProject.file("config/ktlint-baseline.xml")
+    inputs.file(baseline)
+    val report = layout.buildDirectory.file("reports/ktlint/checkstyle.xml")
+    outputs.file(report)
+    args("--baseline=$baseline", "--reporter=plain", "--reporter=checkstyle,output=${report.get().asFile.absolutePath}")
+    args(kotlinQualityPatterns)
+}
+
+tasks.register<JavaExec>("formatKotlin") {
+    description = "Format one Kotlin file specified by -PkotlinFile=<project-relative path>."
+    configureKtlint()
+    val target = providers.gradleProperty("kotlinFile").orNull?.let { rootProject.file(it) }
+    val sources = kotlinQualityFiles
+    doFirst {
+        requireNotNull(target) { "Specify a Kotlin file with -PkotlinFile=<project-relative path>" }
+        require(target in sources) { "File is outside the Kotlin quality check: $target" }
+        args("--format", target.relativeTo(workingDir).invariantSeparatorsPath)
+    }
+}
+
 tasks.withType<Test>().configureEach {
+    dependsOn(checkKotlinQuality)
     maxHeapSize = "1g"
     if (!appleLyricsAuditEnabled) {
         exclude("com/andsi/airlyrics/lyrics/providers/AppleLyricsAuditTest.class")
@@ -223,6 +269,7 @@ kotlin {
 }
 
 dependencies {
+    ktlint(libs.ktlint.cli)
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.dynamicanimation)
     implementation(libs.androidx.appcompat)
@@ -244,7 +291,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }
-
 
 val lyricsCoreManifest = rootProject.layout.projectDirectory.file("lyrics-core/Cargo.toml")
 val lyricsCoreDir = rootProject.layout.projectDirectory.dir("lyrics-core").asFile
@@ -417,7 +463,7 @@ val checkArchitecture = tasks.register<Exec>("checkArchitecture") {
         )
     }
 }
-tasks.named("check") { dependsOn(checkArchitecture) }
+tasks.named("check") { dependsOn(checkArchitecture, checkKotlinQuality) }
 
 abstract class WriteLyricsBenchmarkClasspath : DefaultTask() {
     @get:InputFiles
@@ -442,8 +488,10 @@ val lyricsBenchmarkDependencies = providers.provider {
     configurations.getByName("debugUnitTestRuntimeClasspath").incoming.artifactView {
         componentFilter { component ->
             component is ModuleComponentIdentifier &&
-                ((component.group == "org.json" && component.module == "json") ||
-                    (component.group == "org.jetbrains.kotlin" && component.module.startsWith("kotlin-stdlib")))
+                (
+                    (component.group == "org.json" && component.module == "json") ||
+                        (component.group == "org.jetbrains.kotlin" && component.module.startsWith("kotlin-stdlib"))
+                )
         }
     }.files
 }

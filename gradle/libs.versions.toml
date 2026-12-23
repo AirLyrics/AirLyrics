@@ -12,6 +12,7 @@ activityKtx = "1.13.0"
 documentfile = "1.1.0"
 lifecycle = "2.11.0"
 junit = "4.13.2"
+ktlint = "1.8.0"
 json = "20261213"
 androidxTestJunit = "1.3.0"
 androidxTestRunner = "1.7.0"
@@ -32,6 +33,7 @@ androidx-documentfile = { group = "androidx.documentfile", name = "documentfile"
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
 json = { group = "org.json", name = "json", version.ref = "json" }
 androidx-test-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestJunit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
