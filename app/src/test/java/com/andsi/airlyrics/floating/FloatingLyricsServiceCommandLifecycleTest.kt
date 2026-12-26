@@ -100,6 +100,69 @@ class FloatingLyricsServiceCommandLifecycleTest {
     }
 
     @Test
+    fun stickyRestartWithNullIntent_restoresOnlyOneWindowWhenDesiredVisible() {
+        val controller = Robolectric.buildService(FloatingLyricsService::class.java)
+            .create()
+            .also { serviceController = it }
+        val service = controller.get()
+        val initialWindows = shadowWindowManager(service).views.toSet()
+        send(service, FloatingServiceCommand.Show)
+        val oldRoot = requireNotNull(service.lyricsView).rootView
+        val oldWindowManager = shadowWindowManager(service)
+        assertEquals(initialWindows + oldRoot, oldWindowManager.views.toSet())
+
+        controller.destroy()
+        serviceController = null
+
+        assertEquals(initialWindows, oldWindowManager.views.toSet())
+        assertTrue(QuickFloatingStore.isDesiredVisible(application))
+
+        val recreated = Robolectric.buildService(FloatingLyricsService::class.java)
+            .create()
+            .also { serviceController = it }
+            .get()
+        assertNull(recreated.lyricsView)
+        assertEquals(initialWindows, shadowWindowManager(recreated).views.toSet())
+
+        assertEquals(Service.START_STICKY, recreated.onStartCommand(null, 0, 1))
+
+        val newRoot = requireNotNull(recreated.lyricsView).rootView
+        val restoredWindows = shadowWindowManager(recreated).views
+        assertTrue(recreated.windowController.isVisible)
+        assertFalse(restoredWindows.any { it === oldRoot })
+        assertEquals(initialWindows.size + 1, restoredWindows.size)
+        assertEquals(initialWindows + newRoot, restoredWindows.toSet())
+        assertTrue(QuickFloatingStore.isDesiredVisible(application))
+    }
+
+    @Test
+    fun stickyRestartWithNullIntent_keepsWindowHiddenWhenDesiredHidden() {
+        val controller = Robolectric.buildService(FloatingLyricsService::class.java)
+            .create()
+            .also { serviceController = it }
+        val service = controller.get()
+        val initialWindows = shadowWindowManager(service).views.toSet()
+        send(service, FloatingServiceCommand.Hide)
+        controller.destroy()
+        serviceController = null
+        assertFalse(QuickFloatingStore.isDesiredVisible(application))
+
+        val recreated = Robolectric.buildService(FloatingLyricsService::class.java)
+            .create()
+            .also { serviceController = it }
+            .get()
+        assertNull(recreated.lyricsView)
+        assertEquals(initialWindows, shadowWindowManager(recreated).views.toSet())
+
+        assertEquals(Service.START_STICKY, recreated.onStartCommand(null, 0, 1))
+
+        assertFalse(recreated.windowController.isVisible)
+        assertNull(recreated.lyricsView)
+        assertEquals(initialWindows, shadowWindowManager(recreated).views.toSet())
+        assertFalse(QuickFloatingStore.isDesiredVisible(application))
+    }
+
+    @Test
     fun serviceCommands_lockAndClickThrough_updateWindowFlagsAndState() {
         val controller = Robolectric.buildService(FloatingLyricsService::class.java)
             .create()
