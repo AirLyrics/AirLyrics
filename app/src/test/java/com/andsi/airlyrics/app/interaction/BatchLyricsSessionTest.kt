@@ -3,6 +3,8 @@ package com.andsi.airlyrics.app.interaction
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.testutil.seedPlainLyrics
 import android.content.Context
+import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+import android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 import android.net.Uri
 import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
@@ -26,6 +28,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.util.zip.ZipInputStream
 
 @RunWith(RobolectricTestRunner::class)
 class BatchLyricsSessionTest {
@@ -37,6 +43,9 @@ class BatchLyricsSessionTest {
     private var reads = 0
     private var writes = 0
     private var failTitle: String? = null
+    private val destination = Uri.parse("content://session/export.zip")
+    private val writeGrant = Grant(destination, FLAG_GRANT_WRITE_URI_PERMISSION)
+    private val readGrant = Grant(destination, FLAG_GRANT_READ_URI_PERMISSION)
 
     @Before fun setup() {
         context = ApplicationProvider.getApplicationContext()
@@ -204,13 +213,151 @@ class BatchLyricsSessionTest {
         assertEquals("[00:01.00]old One", content("One"))
     }
 
+    @Test fun exportPreservesAnExistingWriteGrant() {
+        checkExport(ExportAccess(existing = setOf(writeGrant)), attempts = emptyList(), releases = emptyList())
+    }
+
+    @Test fun exportWithOnlyReadAccessTakesAndReleasesOnlyWriteAccess() {
+        checkExport(ExportAccess(existing = setOf(readGrant)), attempts = listOf(writeGrant), releases = listOf(writeGrant))
+    }
+
+    @Test fun exportUsesTemporaryAccessWhenPersistentWriteIsDenied() {
+        checkExport(ExportAccess(denied = true), attempts = listOf(writeGrant), releases = emptyList())
+    }
+
+    @Test fun exportReleasesItsWriteGrantAfterClosingTheArchive() {
+        checkExport(ExportAccess(), attempts = listOf(writeGrant), releases = listOf(writeGrant))
+    }
+
+    @Test fun failedWriteClosesTheStreamBeforeReleasingTheExportGrant() {
+        checkExport(ExportAccess(), attempts = listOf(writeGrant), releases = listOf(writeGrant), failWrite = true)
+    }
+
+    @Test fun restoredExportReportsInterruptionAndIgnoresRepeatedRestoreAndLateSelection() {
+        val originalAccess = ExportAccess()
+        val output = observeDestination(originalAccess)
+        val original = startExport(originalAccess)
+        assertEquals(listOf(writeGrant), originalAccess.attempts)
+        val saved = original.handle.keys().associateWith {
+            requireNotNull(original.handle.get<Bundle>(it)).deepCopy()
+        }
+        val snapshot = SavedStateHandle(saved)
+        original.owner.cancel()
+        original.scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf(writeGrant), originalAccess.released)
+        assertEquals(0, output.opens)
+
+        val restoredAccess = ExportAccess()
+        val restored = fixture(snapshot, restoredAccess)
+        restored.session.restore()
+        val interrupted = requireNotNull(restored.session.state.value)
+        assertEquals(BatchLyricsStage.FINISHED, interrupted.stage)
+        assertTrue(interrupted.exporting)
+        assertTrue(interrupted.interrupted)
+        assertEquals(0, interrupted.completed)
+        assertEquals(listOf(writeGrant), restoredAccess.released)
+
+        restored.session.restore()
+        restored.session.exportDestinationSelected(destination)
+        restored.scope.testScheduler.advanceUntilIdle()
+        assertEquals(interrupted, restored.session.state.value)
+        assertTrue(restoredAccess.attempts.isEmpty())
+        restored.owner.cancel()
+        restored.scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf(writeGrant), restoredAccess.released)
+        assertEquals(0, output.opens)
+        assertEquals(0, output.size())
+    }
+
+    private fun startExport(grants: ExportAccess): Fixture = fixture(access = grants).also {
+        assertTrue(it.session.beginExport(items()))
+        assertEquals(BatchLyricsStage.EXPORT_PICKING, it.session.state.value?.stage)
+        it.session.exportDestinationSelected(destination)
+        assertEquals(BatchLyricsStage.EXPORTING, it.session.state.value?.stage)
+        assertEquals(listOf(writeGrant), grants.checked)
+        assertTrue(grants.released.isEmpty())
+    }
+
+    private fun checkExport(grants: ExportAccess, attempts: List<Grant>, releases: List<Grant>, failWrite: Boolean = false) {
+        val output = observeDestination(grants, failWrite)
+        val f = startExport(grants)
+        assertEquals(attempts, grants.attempts)
+        assertEquals(0, output.opens)
+        f.scope.testScheduler.advanceUntilIdle()
+        val result = requireNotNull(f.session.state.value)
+        assertEquals(BatchLyricsStage.FINISHED, result.stage)
+        assertTrue(result.exporting)
+        assertFalse(result.interrupted)
+        assertTrue(result.failures.isEmpty())
+        assertEquals(failWrite, result.exportFailed)
+        assertEquals(if (failWrite) 0 else 2, result.completed)
+        assertEquals(1, output.opens)
+        assertEquals(1, output.closes)
+        assertTrue(output.releasesAtClose.isEmpty())
+        if (failWrite) {
+            assertEquals(0, output.size())
+        } else {
+            ZipInputStream(output.toByteArray().inputStream()).use { zip ->
+                val names = generateSequence { zip.nextEntry?.name }.toList()
+                assertEquals(listOf("Artist - One.lrc", "Artist - Two.lrc"), names.sorted())
+            }
+        }
+        assertEquals(releases, grants.released)
+        f.owner.cancel()
+        f.scope.testScheduler.advanceUntilIdle()
+        assertEquals(releases, grants.released)
+        assertEquals(attempts, grants.attempts)
+    }
+
+    private fun observeDestination(grants: ExportAccess, failWrite: Boolean = false): ExportStream {
+        val output = ExportStream(grants, failWrite)
+        shadowOf(context.contentResolver).registerOutputStreamSupplier(destination) {
+            output.opens++
+            output
+        }
+        return output
+    }
+
+    private class ExportStream(private val grants: ExportAccess, private val failWrite: Boolean) : ByteArrayOutputStream() {
+        var opens = 0
+        var closes = 0
+        val releasesAtClose = mutableListOf<Grant>()
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            if (failWrite) throw IOException("Destination full")
+            super.write(bytes, offset, length)
+        }
+        override fun close() {
+            releasesAtClose += grants.released
+            closes++
+            super.close()
+        }
+    }
+
+    private data class Grant(val uri: Uri, val flags: Int)
+
+    private class ExportAccess(private val existing: Set<Grant> = emptySet(), private val denied: Boolean = false) : BatchLyricsAccess {
+        val checked = mutableListOf<Grant>()
+        val attempts = mutableListOf<Grant>()
+        val released = mutableListOf<Grant>()
+        override fun held(uri: Uri, flags: Int): Boolean {
+            val grant = Grant(uri, flags)
+            checked += grant
+            return grant in existing
+        }
+        override fun take(uri: Uri, flags: Int): Boolean {
+            attempts += Grant(uri, flags)
+            return !denied
+        }
+        override fun release(uri: Uri, flags: Int) { released += Grant(uri, flags) }
+    }
+
     private fun preview(): Fixture = fixture().also {
         it.session.begin(items(), delete = false)
         it.session.filesSelected(listOf(uri("One"), uri("Two")))
         it.scope.testScheduler.advanceUntilIdle()
         assertEquals(BatchLyricsStage.PREVIEW, it.session.state.value!!.stage)
     }
-    private fun fixture(handle: SavedStateHandle = SavedStateHandle()): Fixture {
+    private fun fixture(handle: SavedStateHandle = SavedStateHandle(), access: BatchLyricsAccess = this.access): Fixture {
         val scope = TestScope()
         val dispatcher = StandardTestDispatcher(scope.testScheduler)
         val owner = CoroutineScope(SupervisorJob() + dispatcher)

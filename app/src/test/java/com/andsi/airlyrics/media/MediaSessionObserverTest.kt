@@ -31,38 +31,13 @@ import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.PAUSED)
-class MediaSessionObserverTest {
+class MediaSessionObserverTest : MediaSessionTestFixture() {
 
-    private lateinit var context: Context
-    private lateinit var mainHandler: Handler
-    private lateinit var receiver: BroadcastReceiver
-    private val receivedIntents = mutableListOf<Intent>()
     private var observer: MediaSessionObserver? = null
 
-    @Before
-    fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
-        mainHandler = Handler(Looper.getMainLooper())
-        receiver =
-            object : BroadcastReceiver() {
-                override fun onReceive(context: Context?, intent: Intent?) {
-                    intent?.let { receivedIntents += Intent(it) }
-                }
-            }
-        ContextCompat.registerReceiver(
-            context,
-            receiver,
-            CurrentMediaBroadcast.mediaStatusFilter(),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
-    }
-
     @After
-    fun tearDown() {
+    fun stopObserver() {
         observer?.stop()
-        mediaSessionManagerShadow().clearControllers()
-        idleMainLooper()
-        context.unregisterReceiver(receiver)
     }
 
     @Test
@@ -355,7 +330,7 @@ class MediaSessionObserverTest {
     private fun createBroadcastingObserver(): MediaSessionObserver =
         MediaSessionObserver(
             context = context,
-            handler = mainHandler,
+            handler = Handler(Looper.getMainLooper()),
             listener =
                 object : MediaSessionObserver.Listener {
                     override fun onCurrentMediaChanged(media: CurrentMediaInfo) {
@@ -374,8 +349,38 @@ class MediaSessionObserverTest {
                     }
                 },
         )
+}
 
-    private fun createController(
+abstract class MediaSessionTestFixture {
+    protected lateinit var context: Context
+    private lateinit var receiver: BroadcastReceiver
+    protected val receivedIntents = mutableListOf<Intent>()
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    intent?.let { receivedIntents += Intent(it) }
+                }
+            }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            CurrentMediaBroadcast.mediaStatusFilter(),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    @After
+    fun tearDown() {
+        mediaSessionManagerShadow().clearControllers()
+        idleMainLooper()
+        context.unregisterReceiver(receiver)
+    }
+
+    protected fun createController(
         packageName: String,
         metadata: MediaMetadata,
         playbackState: PlaybackState,
@@ -405,36 +410,36 @@ class MediaSessionObserverTest {
         return controller
     }
 
-    private fun metadata(title: String): MediaMetadata =
+    protected fun metadata(title: String): MediaMetadata =
         MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, "Artist")
             .build()
 
-    private fun playbackState(state: Int): PlaybackState =
+    protected fun playbackState(state: Int): PlaybackState =
         PlaybackState.Builder()
             .setState(state, 12_345L, 1f)
             .build()
 
-    private fun idleMainLooper() {
+    protected fun idleMainLooper() {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    private fun mediaSessionManagerShadow(): ShadowMediaSessionManager {
+    protected fun mediaSessionManagerShadow(): ShadowMediaSessionManager {
         val manager =
             context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         return Shadow.extract(manager)
     }
 
-    private fun mediaUpdates(): List<CurrentMediaInfo> =
+    protected fun mediaUpdates(): List<CurrentMediaInfo> =
         receivedIntents.mapNotNull(CurrentMediaBroadcast::readMediaUpdate)
 
-    private fun lostPackages(): List<String> =
+    protected fun lostPackages(): List<String> =
         receivedIntents.mapNotNull(CurrentMediaBroadcast::readMediaSourceLost)
 
     companion object {
-        private const val TEST_PACKAGE = "com.example.fixture"
-        private const val SECOND_PACKAGE = "com.example.fixture.second"
+        const val TEST_PACKAGE = "com.example.fixture"
+        const val SECOND_PACKAGE = "com.example.fixture.second"
         private val nextTokenId = AtomicInteger(10_000)
     }
 }

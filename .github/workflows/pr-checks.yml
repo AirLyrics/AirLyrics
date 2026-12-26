@@ -21,6 +21,8 @@ jobs:
     env:
       UPDATER_TEST_CLASS: com.andsi.airlyrics.app.MainActivityAuxiliaryRecreationTest
       UPDATER_TEST_METHOD: narrowChineseUpdaterChecksDownloadsAndInstalls
+      INSTALLER_TEST_CLASS: com.andsi.airlyrics.app.update.AppUpdateBackendTest
+      INSTALLER_TEST_METHOD: installationPermissionAndPrivateReceiverAreOptIn
 
     steps:
       - name: Checkout
@@ -105,18 +107,21 @@ jobs:
             app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
 
-      - name: Run updater-enabled JVM test
+      - name: Run updater-enabled JVM tests
         id: updater-test
         run: >-
           ./gradlew :app:testDebugUnitTest -Pairlyrics.skipRustBuild=true
           -Pairlyrics.enableAppUpdateInstaller=true
-          --tests "$UPDATER_TEST_CLASS.$UPDATER_TEST_METHOD" --stacktrace
+          --tests "$UPDATER_TEST_CLASS.$UPDATER_TEST_METHOD"
+          --tests "$INSTALLER_TEST_CLASS.$INSTALLER_TEST_METHOD" --stacktrace
 
-      - name: Summarize updater-enabled JVM result
+      - name: Summarize updater-enabled JVM results
         if: ${{ always() && (steps.updater-test.outcome == 'success' || steps.updater-test.outcome == 'failure') }}
         run: >-
           python3 -B scripts/test_reports/summary.py app/build/test-results/testDebugUnitTest-updater-enabled
-          --strict --min-tests 1 --require-test "$UPDATER_TEST_CLASS#$UPDATER_TEST_METHOD"
+          --strict --min-tests 2
+          --require-test "$UPDATER_TEST_CLASS#$UPDATER_TEST_METHOD"
+          --require-test "$INSTALLER_TEST_CLASS#$INSTALLER_TEST_METHOD"
 
       - name: Upload updater-enabled JVM test reports
         if: always()
