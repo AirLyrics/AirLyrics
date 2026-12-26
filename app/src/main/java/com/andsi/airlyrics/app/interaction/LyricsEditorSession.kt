@@ -78,7 +78,9 @@ internal class LyricsEditorSession(
     private var restored = false
     private var expiryJob: Job? = null
     private var bulkValidation: CachedBulkValidation? = null
-    private val history = ArrayDeque<EditorSession>()
+    data class UndoEntry(val session: EditorSession, val removedText: IntRange?)
+
+    private val history = ArrayDeque<UndoEntry>()
     val canUndo: Boolean get() = history.isNotEmpty()
 
     init { drafts.prune(interactions.read("editor")?.getString("id")) }
@@ -204,9 +206,10 @@ internal class LyricsEditorSession(
         }
         if (next == old) return
         if (next.text != old.text) {
-            history.addLast(old)
+            val removedText = changeStart?.let { it until (it + removed) }
+            history.addLast(UndoEntry(old, removedText))
             while ((history.size > MAX_UNDO_STEPS) ||
-                ((history.size > 1) && (history.sumOf { entry -> entry.text.length } > MAX_UNDO_CHARS))
+                ((history.size > 1) && (history.sumOf { entry -> entry.session.text.length } > MAX_UNDO_CHARS))
             ) {
                 history.removeFirst()
             }
@@ -220,15 +223,15 @@ internal class LyricsEditorSession(
         }
     }
 
-    fun undo(): EditorSession? {
+    fun undo(): UndoEntry? {
         val active = current.value ?: return null
         if (active.busy || active.finished != null) return null
-        val previous = history.removeLastOrNull() ?: return null
+        val (previous, removedText) = history.removeLastOrNull() ?: return null
         val restored = previous.copy(timelineTimes = active.timelineTimes, notice = null, invalidLines = emptyList())
         bulkValidation = null
         current.value = restored
         flush()
-        return restored
+        return UndoEntry(restored, removedText)
     }
 
     fun toggleTimelineTimes(): Boolean? {

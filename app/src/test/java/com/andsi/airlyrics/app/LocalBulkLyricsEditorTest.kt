@@ -3,6 +3,8 @@ package com.andsi.airlyrics.app
 import com.andsi.airlyrics.testutil.seedLegacyWordLyrics
 import com.andsi.airlyrics.testutil.seedPlainLyrics
 import android.animation.ValueAnimator
+import android.text.TextPaint
+import android.text.style.CharacterStyle
 import android.app.Dialog
 import android.graphics.Bitmap
 import android.graphics.Insets
@@ -55,6 +57,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -277,6 +280,11 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         val delete = descendants(requireNotNull(dialog.window).decorView).single {
             it.contentDescription == activity.getString(R.string.ui_delete_saved_lyrics_action, "Voyager")
         }
+        val undo = views().single { it.getTag(R.id.interaction_anchor) == "lyrics.editor.undo" }
+        assertSame(delete.parent, undo.parent)
+        assertTrue(undo.isShown && undo.right <= delete.left && undo.width >= 48)
+        val touchSize = 48 * undo.resources.displayMetrics.density
+        assertTrue(undo.width >= touchSize && undo.height >= touchSize)
         assertTrue(delete.performClick())
         await { dialogOrNull()?.let { it !== dialog } == true }
         assertTrue(requireNotNull(textLabel(activity.getString(R.string.ui_delete))).performClick())
@@ -493,8 +501,9 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         save()
         assertTrue(LyricsStorage.listAllLyrics(context).single().hasWordByWordLyrics)
         assertEquals(
-            2000L, WordByWordLyricsStorageOps.readWordByWordLyrics(context, "Song", "Artist", 10000)
-            .single().segments.last().startMs,
+            2000L,
+            WordByWordLyricsStorageOps.readWordByWordLyrics(context, "Song", "Artist", 10000)
+                .single().segments.last().startMs,
         )
     }
 
@@ -539,9 +548,38 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
         assertEquals("[00:02.125]Changed", activity.graph.uiHost.editorSession.state.value?.text)
         views().single { it.contentDescription == activity.getString(R.string.ui_undo_last_change) }.performClick()
         assertEquals("First\nChanged", editor().text.toString())
+        assertTrue(opacity(0) < 255)
+        assertEquals(255, opacity(6))
         editor().text.delete(0, 6)
         save()
         assertEquals("[00:02.12]Changed", LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
+    }
+
+    private fun opacity(offset: Int): Int {
+        val paint = TextPaint()
+        editor().text.getSpans(offset, offset + 1, CharacterStyle::class.java).forEach { it.updateDrawState(paint) }
+        return paint.alpha
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun undoRevealsOnlyTheSelectedCopyOfRepeatedText() {
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, "哈哈哈", isUntimed = true))
+        openEditor()
+        val input = editor()
+        for (offset in listOf(2, 0)) {
+            input.setSelection(offset, offset + 1)
+            input.text.delete(offset, offset + 1)
+            assertEquals("哈哈", input.text.toString())
+            views().single { it.contentDescription == activity.getString(R.string.ui_undo_last_change) }.performClick()
+            assertEquals("哈哈哈", input.text.toString())
+            assertEquals(offset, input.selectionStart)
+            assertEquals(offset + 1, input.selectionEnd)
+            assertTrue("Restored character at $offset must fade in", opacity(offset) < 255)
+            for (index in 0..2) if (index != offset) assertEquals(255, opacity(index))
+        }
+        save()
+        assertEquals("哈哈哈", LyricsStorage.readLyricsText(context, "Song", "Artist", 10000))
     }
 
     @Test
@@ -853,6 +891,56 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
 
     @Test
     @Config(sdk = [35], qualifiers = "en-rUS-w844dp-h390dp-land-mdpi")
+    fun landscapeKeyboardKeepsCaretUndoAndSaveReachable() {
+        assertTrue(seedPlainLyrics(context, "Song", "Artist", 10000, "First", isUntimed = true))
+        openEditor()
+        val dialog = requireNotNull(dialogOrNull())
+        val viewport = dialog.findViewById<FrameLayout>(MaterialR.id.container)
+        val input = editor()
+        val scroller = textScroller()
+        fun keyboard(height: Int) {
+            viewport.dispatchApplyWindowInsets(
+                WindowInsets.Builder().setFrame(844, 390)
+                    .setInsets(WindowInsets.Type.statusBars(), Insets.of(0, 24, 0, 0))
+                    .setVisible(WindowInsets.Type.statusBars(), true)
+                    .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, height))
+                    .setVisible(WindowInsets.Type.ime(), height > 0)
+                    .build(),
+            )
+            ShadowLooper.idleMainLooper(450, TimeUnit.MILLISECONDS)
+        }
+        keyboard(0)
+        val originalHeight = scroller.height
+        input.requestFocus()
+        input.setSelection(input.length())
+        keyboard(146)
+        assertTrue(requireNotNull(input.onCreateInputConnection(EditorInfo())).commitText("!", 1))
+        ShadowLooper.idleMainLooper(120, TimeUnit.MILLISECONDS)
+        assertEquals("First!", input.text.toString())
+        capture("editor-landscape-ime-en-844")
+        val bounds = Rect()
+        assertTrue("Editor height ${scroller.height}", scroller.getGlobalVisibleRect(bounds))
+        val layout = requireNotNull(input.layout)
+        val line = layout.getLineForOffset(input.selectionEnd)
+        val top = IntArray(2).also(input::getLocationOnScreen)[1] + input.totalPaddingTop
+        assertTrue(top + layout.getLineTop(line) >= bounds.top)
+        assertTrue(top + layout.getLineBottom(line) <= bounds.bottom)
+        val undo = views().single { it.contentDescription == activity.getString(R.string.ui_undo_last_change) }
+        val save = requireNotNull(textLabel(activity.getString(R.string.ui_save_changes)))
+        for (button in listOf(undo, save)) {
+            assertTrue(button.isEnabled && button.isClickable && button.getGlobalVisibleRect(bounds))
+            assertEquals(button.height, bounds.height())
+            assertEquals(button.width, bounds.width())
+            assertTrue(bounds.bottom <= 390 - 146)
+        }
+        assertTrue(undo.performClick())
+        assertEquals("First", input.text.toString())
+        keyboard(0)
+        assertEquals(originalHeight, scroller.height)
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w844dp-h390dp-land-mdpi")
     fun openEditorUsesTheResizedWindowForItsAvailableWidthAndHeight() {
         val lyrics = (1..24).joinToString("\n") { "[00:%02d.00]Lyric %02d".format(java.util.Locale.ROOT, it, it) }
         assertTrue(seedPlainLyrics(context, "Song", "Artist", 30_000, lyrics))
@@ -1026,6 +1114,20 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
             }
             assertTrue("positions $frames", frames.any { it > end && it < start })
             assertEquals(end, item(0).y, 0.01f)
+            views().single { it.contentDescription == activity.getString(R.string.ui_undo_last_change) }.performClick()
+            assertEquals("[00:01.00]first\n[00:02.00]last", activity.graph.uiHost.editorSession.state.value?.text)
+            val offsets = mutableListOf<Float>()
+            val restored = List(24) {
+                ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+                offsets += item(0).translationY
+                assertEquals(0f, item(1).translationY, 0f)
+                assertEquals(1f, item(1).alpha, 0f)
+                item(0).alpha
+            }
+            assertTrue("opacity $restored", restored.any { it > 0f && it < 1f })
+            assertTrue("offsets $offsets", offsets.any { it > 0f })
+            assertEquals(0f, offsets.last(), 0f)
+            assertEquals(1f, restored.last(), 0f)
         }
     }
 

@@ -13,7 +13,10 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.InputType
+import android.text.NoCopySpan
 import android.text.Spanned
+import android.text.TextPaint
+import android.text.style.CharacterStyle
 import android.text.style.ForegroundColorSpan
 import android.transition.ChangeBounds
 import android.transition.Fade
@@ -30,6 +33,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.animation.doOnEnd
 import androidx.core.graphics.ColorUtils
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
@@ -37,6 +41,7 @@ import androidx.core.text.scale
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.doOnNextLayout
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.core.widget.doBeforeTextChanged
@@ -121,9 +126,26 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         }
     }
     val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+    lateinit var undoEdit: () -> Unit
+    val undo = SettingsPanelUndoButton(this) { undoEdit() }.apply {
+        setPresentation(showLabel = false, targetBudget = 0)
+        setTag(R.id.interaction_anchor, "lyrics.editor.undo")
+    }
+    val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+    val handle = View(this).apply {
+        background = roundedFill(colorStroke, dp(2))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
     val content = object : LinearLayout(this) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            header.isVisible = !showingText || (MeasureSpec.getSize(heightMeasureSpec) >= dp(400))
+            val compact = showingText && MeasureSpec.getSize(heightMeasureSpec) < dp(400)
+            header.isVisible = !compact
+            handle.isVisible = !compact
+            val destination = if (compact) toolbar else header
+            if (undo.parent !== destination) {
+                (undo.parent as ViewGroup).removeView(undo)
+                destination.addView(undo, 1)
+            }
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
     }.apply {
@@ -131,12 +153,8 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         setPadding(dp(20), dp(10), dp(20), dp(20))
     }
     sheet.addView(content, FrameLayout.LayoutParams(-1, -2))
-
     content.addView(
-        View(this).apply {
-            background = roundedFill(colorStroke, dp(2))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        },
+        handle,
         LinearLayout.LayoutParams(dp(34), dp(4)).apply {
             gravity = Gravity.CENTER_HORIZONTAL
             bottomMargin = dp(16)
@@ -152,6 +170,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         ViewCompat.setAccessibilityHeading(this, true)
     }
     header.addView(songTitle, LinearLayout.LayoutParams(0, -2, 1f))
+    header.addView(undo, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(8) })
     val buttons = mutableListOf<View>()
     if (session.item.canDelete) {
         val delete = airIconView(
@@ -176,8 +195,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
 
     val timelineAvailable = !session.item.isUntimed
     val modeSwitch = LyricsEditorModeSwitch(this, mode, timelineAvailable)
-    val toolbar = LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL
+    toolbar.apply {
         addView(modeSwitch.view, LinearLayout.LayoutParams(0, -2, 1f))
         content.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
@@ -205,10 +223,6 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         clipToPadding = false
     }
     val save = sheetButton(getString(R.string.ui_save_changes), AirTonalButtonTone.SELECTED)
-    lateinit var undoEdit: () -> Unit
-    val undo = SettingsPanelUndoButton(this) { undoEdit() }.apply {
-        setTag(R.id.interaction_anchor, "lyrics.editor.undo")
-    }
     val undoAction = SettingsUndoAction(getString(R.string.ui_undo_last_change))
     fun updateUndo(busy: Boolean) {
         undo.updateAction(if (!busy && editorSession.canUndo) undoAction else null)
@@ -355,14 +369,6 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     }
     buttons += cancel
     buttons += save
-    val undoSlot = object : FrameLayout(this) {
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            undo.setPresentation(showLabel = MeasureSpec.getSize(widthMeasureSpec) >= undo.labelWidth, targetBudget = 0)
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        }
-    }
-    undoSlot.addView(undo, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))
-    footer.addView(undoSlot, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
     footer.addView(cancel)
     footer.addView(save, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
     content.addView(footer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
@@ -485,7 +491,12 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     var changedStart = 0
     var changedEnd = 0
     var removedCount = 0
-    rawInput.doBeforeTextChanged { _, _, _, _ -> saveTextPosition.run() }
+    var textReveal: ValueAnimator? = null
+    rawInput.doBeforeTextChanged { _, _, _, _ ->
+        textReveal?.cancel()
+        textReveal = null
+        saveTextPosition.run()
+    }
     rawInput.doOnTextChanged { _, start, before, count ->
         removedCount = before
         changedStart = start
@@ -534,7 +545,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     }
     interactionUi.snapshot(list, ::captureTimelinePosition)
 
-    fun renderDraft(next: EditorSession) {
+    fun renderDraft(next: EditorSession, undoing: Boolean = false) {
         val paneChanged = showingText != next.showsTextEditor
         val switchingTimes = showingText && next.showsTextEditor && mode != next.mode
         mode = next.mode
@@ -566,7 +577,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
             list.visibility = View.VISIBLE
             if (timelineText != next.text) {
                 timelineText = next.text
-                rows.replaceDocument(timelineDocument(next.text))
+                rows.replaceDocument(timelineDocument(next.text), undoing && !paneChanged)
                 (list.layoutManager as LinearLayoutManager).scrollToPosition(0)
                 restoreTimelineScroll(next.timelineScrollY)
             }
@@ -604,8 +615,10 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
     undoEdit = {
         if (!lineEditor.isOpen && editorSession.state.value?.id == session.id) {
             textPane.removeCallbacks(saveTextPosition)
-            editorSession.undo()?.let { next ->
-                renderDraft(next)
+            editorSession.undo()?.let { (next, removedText) ->
+                val reveal = showingText && next.mode == mode && ValueAnimator.areAnimatorsEnabled()
+                renderDraft(next, undoing = true)
+                if (reveal && removedText != null) textReveal = rawInput.revealRestoredText(removedText)
                 undo.animateUndo()
             }
         }
@@ -657,6 +670,7 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
         }
     }
     dialog.setOnDismissListener {
+        textReveal?.cancel()
         undo.finishAnimation()
         animatedPane?.animate()?.cancel()
         textMotion.finish()
@@ -693,6 +707,40 @@ internal fun MainActivityUiHost.showLocalLyricsEditorSheet(
 private val sourceNewline = Regex("\\r\\n|\\n|\\r")
 
 private class SourceTagSpan(color: Int) : ForegroundColorSpan(color)
+
+private inline fun restoredRange(before: Int, after: Int, equal: (Int, Int) -> Boolean): IntRange {
+    val limit = minOf(before, after)
+    var start = 0
+    while (start < limit && equal(start, start)) start++
+    var suffix = 0
+    while (suffix < limit - start && equal(before - suffix - 1, after - suffix - 1)) suffix++
+    return start until (after - suffix)
+}
+
+private class RestoredTextSpan : CharacterStyle(), NoCopySpan {
+    var progress = 0f
+
+    override fun updateDrawState(tp: TextPaint) {
+        tp.alpha = (tp.alpha * progress).roundToInt()
+    }
+}
+
+private fun TextView.revealRestoredText(range: IntRange): ValueAnimator? {
+    val current = editableText
+    if (range.isEmpty() || range.first < 0 || range.last >= current.length) return null
+    val span = RestoredTextSpan()
+    current.setSpan(span, range.first, range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    return ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = AirUiTokens.Motion.LayoutChangeMs
+        interpolator = EntranceMotion.ease
+        addUpdateListener {
+            span.progress = it.animatedValue as Float
+            invalidate()
+        }
+        doOnEnd { current.removeSpan(span) }
+        start()
+    }
+}
 
 private fun tintEditorTags(text: Editable, editStart: Int, editEnd: Int, color: Int) {
     var start = editStart.coerceIn(0, text.length)
@@ -777,11 +825,32 @@ private class LrcRowsAdapter(
     }
 
     @SuppressLint("NotifyDataSetChanged")
-    fun replaceDocument(replacement: EditableLrcDocument) {
+    fun replaceDocument(replacement: EditableLrcDocument, undoing: Boolean) {
+        val next = replacement.rows.filter(EditableLrcDocument.Row::isVisible)
+        if (undoing && ValueAnimator.areAnimatorsEnabled()) {
+            val restored = restoredRange(visibleRows.size, next.size) { a, b ->
+                val old = visibleRows[a]
+                val new = next[b]
+                old.timestamp == new.timestamp && old.lyric == new.lyric && old.wordLine == new.wordLine
+            }
+            list?.doOnPreDraw {
+                val recycler = list ?: return@doOnPreDraw
+                if (document !== replacement || !recycler.isShown || !ValueAnimator.areAnimatorsEnabled()) return@doOnPreDraw
+                for (index in 0 until recycler.childCount) {
+                    val row = recycler.getChildAt(index)
+                    if (recycler.getChildAdapterPosition(row) !in restored) continue
+                    row.alpha = 0f
+                    row.translationY = host.dp(6).toFloat()
+                    row.animate().alpha(1f).translationY(0f)
+                        .setDuration(AirUiTokens.Motion.LayoutChangeMs)
+                        .setInterpolator(EntranceMotion.ease).start()
+                }
+            }
+        }
         list?.itemAnimator = null
         document = replacement
         visibleRows.clear()
-        replacement.rows.filterTo(visibleRows, EditableLrcDocument.Row::isVisible)
+        visibleRows.addAll(next)
         expanded = null
         pendingInserted.clear()
         notifyDataSetChanged()
@@ -1077,6 +1146,9 @@ private class LrcRowsAdapter(
         }
 
         fun stopAnimation() {
+            itemView.animate().cancel()
+            itemView.alpha = 1f
+            itemView.translationY = 0f
             startInsertion?.let(itemView::removeCallbacks)
             startInsertion = null
             insertionAnimator?.removeAllListeners()
@@ -1426,7 +1498,8 @@ private class FloatingLineEditor(
                     tokens.remove(fields)
                     if (form.isLaidOut && ValueAnimator.areAnimatorsEnabled()) {
                         TransitionManager.beginDelayedTransition(
-                            form, TransitionSet().apply {
+                            form,
+                            TransitionSet().apply {
                                 addTransition(Fade(Fade.OUT).addTarget(container))
                                 addTransition(ChangeBounds())
                                 duration = AirUiTokens.Motion.LayoutChangeMs
@@ -1438,7 +1511,8 @@ private class FloatingLineEditor(
                     tokens.forEachIndexed(::numberToken)
                     syncWholeText()
                     validate()
-                }.apply { minHeight = host.dp(48) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = host.dp(4) },
+                }.apply { minHeight = host.dp(48) },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = host.dp(4) },
             )
             tokens += fields
             tokenList.addView(container, LinearLayout.LayoutParams(-1, -2))
@@ -1615,11 +1689,13 @@ private class FloatingLineEditor(
                 )
                 fields.start.showError(
                     if (tokenStart == null) formatError else if (
-                    tokenStart < previousStart) rangeError else null,
+                        tokenStart < previousStart
+                    ) rangeError else null,
                 )
                 fields.end.showError(
                     if (tokenEnd == null) formatError else if (
-                    tokenStart != null && tokenEnd <= tokenStart) rangeError else null,
+                        tokenStart != null && tokenEnd <= tokenStart
+                    ) rangeError else null,
                 )
                 if (tokenStart != null) previousStart = tokenStart
             }
@@ -1662,7 +1738,8 @@ private class FloatingLineEditor(
         overlay.alpha = 0f
         val cardWidth = (sheet.width - host.dp(32)).coerceAtLeast(1).coerceAtMost(host.dp(304))
         overlay.addView(
-            editorCard, FrameLayout.LayoutParams(cardWidth, -2, Gravity.TOP or Gravity.END).apply {
+            editorCard,
+            FrameLayout.LayoutParams(cardWidth, -2, Gravity.TOP or Gravity.END).apply {
                 rightMargin = host.dp(16)
             },
         )
@@ -1890,7 +1967,8 @@ private class ValidatedLineField(
     init {
         view.addView(input, FrameLayout.LayoutParams(-1, -2))
         view.addView(
-            errorIcon, FrameLayout.LayoutParams(host.dp(38), host.dp(38), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            errorIcon,
+            FrameLayout.LayoutParams(host.dp(38), host.dp(38), Gravity.END or Gravity.CENTER_VERTICAL).apply {
                 rightMargin = host.dp(2)
             },
         )
