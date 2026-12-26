@@ -680,7 +680,7 @@ impl<'a> AppleClient<'a> {
             }));
         };
 
-        let (mut result, _) = parse_native(&ttml);
+        let mut result = native_result(&parse_ttml(&ttml));
         if manual && result["ok"] != true {
             return Ok(crate::manual::unavailable(
                 crate::manual::UnavailableReason::NoUsableLines,
@@ -834,7 +834,11 @@ pub(crate) fn parse_native(ttml: &str) -> (Value, Value) {
             })
         })
         .collect::<Vec<_>>();
-    let result = if parsed.lines.is_empty() {
+    (native_result(&parsed), Value::Array(trace))
+}
+
+fn native_result(parsed: &ParsedTtml) -> Value {
+    if parsed.lines.is_empty() {
         failure("ParseError", "TTML 里没有可解析的歌词行")
     } else {
         json!({
@@ -844,13 +848,44 @@ pub(crate) fn parse_native(ttml: &str) -> (Value, Value) {
             "merged_lrc": Value::Null,
             "word_by_word": word_by_word_json(&parsed.lines, &parsed.translations),
         })
-    };
-    (result, json!(trace))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn audit_preserves_the_production_result_with_and_without_translations() {
+        for raw in [
+            SAMPLE,
+            PARTIAL_TRANSLATIONS,
+            r#"<p begin="1" end="2">Hello</p>"#,
+            "<bad>",
+        ] {
+            assert_eq!(
+                native_result(&parse_ttml(raw)),
+                crate::audit_apple_ttml(raw).0
+            );
+        }
+    }
+
+    #[test]
+    fn audit_keeps_the_complete_untranslated_line_and_failure_payloads() {
+        let (result, trace) = parse_native(r#"<p begin="1" end="2">Hello</p>"#);
+        assert_eq!(result["ok"], true);
+        assert_eq!(
+            trace,
+            json!([{
+                "lineIndex":1,"sourceIndex":1,"key":null,"begin":"1","end":"2",
+                "startMs":1000,"endMs":2000,"rawText":"Hello","echoText":"Hello",
+                "translatedText":null,"translationState":"missing","reason":"missing_line_key"
+            }])
+        );
+        let (failure, trace) = parse_native("<bad>");
+        assert_eq!(failure["error_type"], "ParseError");
+        assert_eq!(trace, json!([]));
+    }
 
     #[test]
     fn audit_trace_preserves_non_word_lines_and_source_indices() {

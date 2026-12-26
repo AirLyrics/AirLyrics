@@ -142,4 +142,55 @@ class SpicyLyricsCacheTest {
         cache.prune()
         assertTrue(folder.root.listFiles()!!.isEmpty())
     }
+
+    @Test fun pruneRecoversBackupsAndOnlyDiscardsExpiredFutureOrBrokenDocuments() {
+        val cache = cache()
+        fun seed(title: String, raw: String = spicyFixture()): String {
+            val id = SpicyLyricsCache.key(title, "Artist", 10000)
+            assertNotNull(cache.save(id, title, "Artist", "", 10000, raw))
+            return id
+        }
+        fun file(id: String) = folder.root.resolve("$id.json")
+        fun sidecar(id: String, suffix: String) = folder.root.resolve("$id.json.$suffix")
+
+        val expired = seed("At deadline")
+        now++
+        val live = seed("One millisecond left")
+        now += SpicyLyricsParser.RETENTION_MS
+        val future = seed("Clock rollback")
+        now--
+        val edited = seed("Edited", spicyFixture("Line", "spotify"))
+        assertTrue(cache.editPlain(edited, "[00:01.00]Correction").saved)
+        val invalidRaw = seed("Unreadable payload")
+        file(invalidRaw).apply { writeText(JSONObject(readText()).put("raw", "broken").toString()) }
+        val backupOnly = seed("Backup only")
+        val interrupted = seed("Interrupted write")
+        val unrelated = folder.root.resolve("A".repeat(64) + ".json").apply { writeText("unrelated") }
+        val kept = listOf(live, edited, invalidRaw, backupOnly, interrupted).map(::file) + unrelated
+        val expected = kept.associate { it.name to it.readBytes() }
+
+        assertTrue(file(backupOnly).renameTo(sidecar(backupOnly, "bak")))
+        file(interrupted).copyTo(sidecar(interrupted, "bak"))
+        file(interrupted).writeText("incomplete")
+        sidecar(interrupted, "new").writeText("unfinished")
+        val broken = "b".repeat(64)
+        val orphan = "c".repeat(64)
+        file(broken).writeText("broken")
+        sidecar(orphan, "new").writeText("uncommitted")
+        val keys = listOf(expired, live, future, edited, invalidRaw, backupOnly, interrupted, broken, orphan)
+        assertEquals(keys.sorted(), cache.keys().sorted())
+
+        repeat(2) { pass ->
+            val revision = LyricsStorage.currentRevision()
+            cache.prune()
+            assertEquals(if (pass == 0) 4L else 0L, LyricsStorage.currentRevision() - revision)
+            assertEquals(expected.keys, folder.root.list()!!.toSet())
+            expected.forEach { (name, bytes) -> assertArrayEquals(name, bytes, folder.root.resolve(name).readBytes()) }
+        }
+
+        assertNull(cache.read(invalidRaw))
+        assertEquals("[00:01.00]Correction", cache.read(edited)?.lineLrc)
+        assertEquals(3, cache.read(live)?.wordByWordLines?.single()?.segments?.size)
+        assertEquals(setOf(live, edited, backupOnly, interrupted), cache.list().map { it.indexKey.removePrefix("spicy:") }.toSet())
+    }
 }

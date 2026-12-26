@@ -34,6 +34,15 @@ internal object WordByWordBulkText {
 
     private fun visibleLine(line: WordByWordLine) = line.text.replace('\n', ' ').replace('\r', ' ')
 
+    private fun String.countNewlines(start: Int, end: Int): Int {
+        require(start >= 0 && end in start..length)
+        var count = 0
+        for (index in start until end) {
+            if (this[index] == '\n') count++
+        }
+        return count
+    }
+
     fun applyEdit(
         source: EditableWordByWordDocument,
         previous: String,
@@ -47,8 +56,8 @@ internal object WordByWordBulkText {
         val end = start + removed
         if (end > right) {
             if ((previous.length - removed) == text.length) {
-                val first = previous.subSequence(0, start).count { it == '\n' }
-                val count = previous.subSequence(start, end).count { it == '\n' }
+                val first = previous.countNewlines(0, start)
+                val count = previous.countNewlines(start, end)
                 val from = when {
                     start == left && previous[end - 1] == '\n' -> first
                     start == right && (end == previous.length || previous[end] == '\n') -> first + 1
@@ -64,7 +73,7 @@ internal object WordByWordBulkText {
         }
         val value = text.substring(left, right + text.length - previous.length)
         if ('\n' in value || '\r' in value) return editLyrics(source, text).document ?: source
-        val index = previous.subSequence(0, left).count { it == '\n' }
+        val index = previous.countNewlines(0, left)
         val line = source.lines.getOrNull(index) ?: return source
         if (visibleLine(line) != previous.substring(left, right)) return editLyrics(source, text).document ?: source
         val updated = WordByWordTextEditor.editPlain(line, value, start - left, removed) ?: return source
@@ -76,7 +85,7 @@ internal object WordByWordBulkText {
     fun mapOffset(plain: String, codes: String, offset: Int, toCodes: Boolean): Int {
         val rows = codeRow.findAll(codes).map { it.range }.toList()
         if (rows.isEmpty()) return offset.coerceIn(0, if (toCodes) codes.length else plain.length)
-        val index = if (toCodes) plain.take(offset).count { it == '\n' }.coerceAtMost(rows.lastIndex)
+        val index = if (toCodes) plain.countNewlines(0, offset.coerceAtMost(plain.length)).coerceAtMost(rows.lastIndex)
             else rows.indexOfLast { it.first <= offset }.coerceAtLeast(0)
         var plainStart = 0
         repeat(index) { plainStart = plain.indexOf('\n', plainStart) + 1 }

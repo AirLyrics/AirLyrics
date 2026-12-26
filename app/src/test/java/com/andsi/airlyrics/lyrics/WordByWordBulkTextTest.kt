@@ -81,4 +81,20 @@ class WordByWordBulkTextTest {
         assertNull(document)
         assertEquals(listOf(3), invalidLines)
     }
+
+    @Test fun deletingWholeRowsAndReplacingAcrossRowsKeepSurvivingTimingsAndTranslation() {
+        val lines = listOf("one", "two", "three").mapIndexed { i, text ->
+            WordByWordLine(i * 1000L, (i + 1) * 1000L, text, isLineOnly = true)
+        }
+        val doc = EditableWordByWordDocument(lines, translatedLrc = "[00:00.00]first")
+        fun edit(text: String, start: Int, removed: Int) =
+            WordByWordBulkText.applyEdit(doc, "one\ntwo\nthree", text, start, removed)
+
+        assertEquals(doc.copy(lines = listOf(lines[0], lines[2])), edit("one\nthree", 4, 4))
+        assertEquals(doc.copy(lines = listOf(lines[0])), edit("one", 3, 10))
+        assertEquals(
+            doc.copy(lines = listOf(lines[0].copy(text = "onX"), lines[1].copy(text = "Ywo"), lines[2])),
+            edit("onX\nYwo\nthree", 2, 3),
+        )
+    }
 }

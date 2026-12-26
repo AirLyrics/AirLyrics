@@ -28,9 +28,10 @@ object LineLyricsDisplayFormatter {
         scriptPreference: LyricsScriptPreference = LyricsScriptPreference.default,
         lineMode: LyricsLineDisplayMode,
         noTranslationText: String = NO_TRANSLATION_TEXT,
-    ): String = formatWithTiming(
+    ): String = render(
         plainLines, currentIndex, contentMode, scriptPreference, lineMode, noTranslationText,
-    ).text
+        durationMs = 0L, ranges = null,
+    )
 
     fun formatWithTiming(
         plainLines: List<LrcLine>,
@@ -41,27 +42,42 @@ object LineLyricsDisplayFormatter {
         noTranslationText: String = NO_TRANSLATION_TEXT,
         durationMs: Long = 0L,
     ): FormattedPlainLyrics {
-        if (currentIndex !in plainLines.indices) return FormattedPlainLyrics("", emptyList())
-        val text = StringBuilder()
         val ranges = mutableListOf<PlainLyricsTextRange>()
-        for (index in lineMode.indexesAround(currentIndex).filter { it in plainLines.indices }) {
+        val text = render(
+            plainLines, currentIndex, contentMode, scriptPreference, lineMode, noTranslationText,
+            durationMs, ranges,
+        )
+        return FormattedPlainLyrics(text, ranges)
+    }
+
+    private fun render(
+        plainLines: List<LrcLine>,
+        currentIndex: Int,
+        contentMode: LyricsContentDisplayMode,
+        scriptPreference: LyricsScriptPreference,
+        lineMode: LyricsLineDisplayMode,
+        noTranslationText: String,
+        durationMs: Long,
+        ranges: MutableList<PlainLyricsTextRange>?,
+    ): String {
+        if (currentIndex !in plainLines.indices) return ""
+        val text = StringBuilder()
+        for (index in lineMode.indexesAround(currentIndex)) {
+            if (index !in plainLines.indices) continue
             val line = plainLines[index]
             val rendered = if (line.isMetadata) {
                 LyricsDisplayPolicy.Rendered(line.text.trim())
             } else {
                 LyricsDisplayPolicy.render(contentMode, line.text, line.translation, scriptPreference)
             }
-            // Same-time originals/translations never shorten a line to zero duration.
-            // Explicit blank timestamps still end the preceding lyric.
-            val endMs = plainLines.asSequence().drop(index + 1)
-                .firstOrNull { !it.isMetadata && it.timeMs > line.timeMs }?.timeMs
-                ?: durationMs.takeIf { it > line.timeMs }
-                ?: (line.timeMs + LAST_LINE_MS)
+            val endMs = if (ranges != null && !line.isMetadata) {
+                endTime(plainLines, index, line.timeMs, durationMs)
+            } else 0L
             rendered.forEachDisplayPart { partIndex, part ->
                 if (text.isNotEmpty()) text.append('\n')
                 val start = text.length
                 text.append(part)
-                if (!line.isMetadata) {
+                if (ranges != null && !line.isMetadata) {
                     ranges += PlainLyricsTextRange(start, text.length, index, partIndex, line.timeMs, endMs)
                 }
             }
@@ -69,7 +85,16 @@ object LineLyricsDisplayFormatter {
         if (text.isEmpty() && contentMode == LyricsContentDisplayMode.TRANSLATION_ONLY) {
             text.append(noTranslationText)
         }
-        return FormattedPlainLyrics(text.toString(), ranges)
+        return text.toString()
+    }
+
+    private fun endTime(lines: List<LrcLine>, index: Int, startMs: Long, durationMs: Long): Long {
+        // Equal timestamps share their end. Explicit blank timestamps still end a line.
+        for (next in index + 1 until lines.size) {
+            val line = lines[next]
+            if (!line.isMetadata && line.timeMs > startMs) return line.timeMs
+        }
+        return if (durationMs > startMs) durationMs else startMs + LAST_LINE_MS
     }
 
     private fun LyricsLineDisplayMode.indexesAround(currentIndex: Int): List<Int> = when (this) {

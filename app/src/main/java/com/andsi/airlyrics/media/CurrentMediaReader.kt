@@ -43,7 +43,21 @@ object CurrentMediaReader {
         controllers: List<MediaController>,
         selectedPackage: String?,
     ): MediaController? {
-        return selectedCandidate(controllers.map { it.toCandidate() }, selectedPackage)?.value
+        if (selectedPackage.isNullOrBlank()) return null
+        val candidates = controllers.mapNotNull { controller ->
+            if (controller.packageName != selectedPackage) return@mapNotNull null
+            val metadata = controller.metadata
+            val state = controller.playbackState
+            ControllerCandidate(
+                value = controller,
+                packageName = selectedPackage,
+                hasMetadata = metadata != null,
+                hasPlaybackState = state != null,
+                hasMediaTitle = !resolveMediaSongMetadata(selectedPackage, metadata).title.isNullOrBlank(),
+                isPlaying = state?.state == PlaybackState.STATE_PLAYING,
+            )
+        }
+        return selectedCandidate(candidates, selectedPackage)?.value
     }
 
     fun selectedControllersByPackage(

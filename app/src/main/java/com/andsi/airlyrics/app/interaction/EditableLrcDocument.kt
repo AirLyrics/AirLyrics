@@ -32,7 +32,7 @@ internal object LrcTextWithoutTimes {
         val insertedEnd = edited.length - (visible.length - end)
         val replacement = edited.substring(start, insertedEnd)
         val from = mapOffset(source, start, toCodes = true)
-        val to = mapOffset(source, end, toCodes = true)
+        val to = if (removed == 0) from else mapOffset(source, end, toCodes = true)
         // Deleting entire lines keeps the next surviving line's own timestamp.
         if (replacement.isEmpty() && visible.getOrNull(end - 1) == '\n' &&
             (start == 0 || visible[start - 1] == '\n')

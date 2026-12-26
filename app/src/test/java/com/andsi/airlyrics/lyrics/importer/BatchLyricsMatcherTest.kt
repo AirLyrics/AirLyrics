@@ -67,6 +67,70 @@ class BatchLyricsMatcherTest {
         )
     }
 
+    @Test fun explicitKeysKeepTheFirstEligibleTargetAndRequireExactKeys() {
+        val targets = listOf(target("one", " \t", ""), first, target("one", "Other", "Artist"), second)
+        val docs = listOf(
+            BatchLyricsMatcher.Document("Song One.lrc", targetKey = "two"),
+            BatchLyricsMatcher.Document("Song Two.lrc", "Other", "Unknown", "one"),
+            BatchLyricsMatcher.Document("Song One.lrc", targetKey = "ONE"),
+            BatchLyricsMatcher.Document("Song Two.lrc", targetKey = " two "),
+        )
+        assertEquals(
+            listOf(
+                BatchLyricsMatcher.Match(second),
+                BatchLyricsMatcher.Match(first),
+                BatchLyricsMatcher.Match(problem = BatchLyricsMatcher.Problem.NO_MATCH),
+                BatchLyricsMatcher.Match(problem = BatchLyricsMatcher.Problem.NO_MATCH),
+            ),
+            BatchLyricsMatcher.match(docs, targets),
+        )
+    }
+
+    @Test fun oneFileMapsDirectlyOnlyWhenOneDistinctEligibleTargetRemains() {
+        val docs = listOf(BatchLyricsMatcher.Document("unrelated.lrc", "Other", "Unknown"))
+        val targets = listOf(target("blank", " ", ""), first, target("one", "Other", "Unknown"))
+        assertEquals(listOf(BatchLyricsMatcher.Match(first)), BatchLyricsMatcher.match(docs, targets))
+        assertEquals(
+            listOf(BatchLyricsMatcher.Match(problem = BatchLyricsMatcher.Problem.NO_MATCH)),
+            BatchLyricsMatcher.match(docs, targets + second),
+        )
+    }
+
+    @Test fun mixedKeysAndFilenamesShareDuplicatesWithoutConsumingAmbiguousCandidates() {
+        val alternate = target("live", "Song One", "Artist", 240_000)
+        val docs = listOf(
+            BatchLyricsMatcher.Document("ignored.lrc", targetKey = "two"),
+            BatchLyricsMatcher.Document("Song One.lrc"),
+            BatchLyricsMatcher.Document(" ARTIST\t-  song\nTWO.ttml", targetKey = " \t"),
+            BatchLyricsMatcher.Document("ignored.lrc", targetKey = "one"),
+        )
+        assertEquals(
+            listOf(
+                BatchLyricsMatcher.Match(problem = BatchLyricsMatcher.Problem.DUPLICATE),
+                BatchLyricsMatcher.Match(problem = BatchLyricsMatcher.Problem.AMBIGUOUS),
+                BatchLyricsMatcher.Match(problem = BatchLyricsMatcher.Problem.DUPLICATE),
+                BatchLyricsMatcher.Match(first),
+            ),
+            BatchLyricsMatcher.match(docs, listOf(first, alternate, second)),
+        )
+    }
+
+    @Test fun oneFileAmongManyMatchesNormalizedTagsAndDoesNotInventAnArtist() {
+        val solo = target("solo", "  Solo\tSong ", " ")
+        val targets = listOf(first, solo, second)
+        fun match(document: BatchLyricsMatcher.Document) = BatchLyricsMatcher.match(listOf(document), targets).single()
+
+        assertEquals(
+            BatchLyricsMatcher.Match(second),
+            match(BatchLyricsMatcher.Document("Song One.lrc", " song\nTWO ", "ARTIST")),
+        )
+        assertEquals(BatchLyricsMatcher.Match(solo), match(BatchLyricsMatcher.Document("solo  song.lrc")))
+        assertEquals(
+            BatchLyricsMatcher.Match(problem = BatchLyricsMatcher.Problem.NO_MATCH),
+            match(BatchLyricsMatcher.Document("Solo Song - .lrc")),
+        )
+    }
+
     private fun target(key: String, title: String, artist: String, duration: Long = 180_000) =
         BatchLyricsMatcher.Target(key, SongIdentity(title, artist, durationMs = duration))
 }

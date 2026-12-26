@@ -299,8 +299,9 @@ fn timed_text(raw: &str) -> Result<Option<String>, String> {
     if !lines.is_empty() {
         return Ok(Some(lrc(&lines)));
     }
-    let line_re = Regex::new(r"(?m)^\[(\d+),(\d+)\](.*)\r?$").unwrap();
-    let rows: Vec<_> = line_re.captures_iter(raw).map(|line| {
+    static LINE_RE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?m)^\[(\d+),(\d+)\](.*)\r?$").unwrap());
+    let rows: Vec<_> = LINE_RE.captures_iter(raw).map(|line| {
         Ok(json!({"startMs":line[1].parse::<u64>().map_err(|_|"ParseError")?,"text":line[3].trim_end_matches('\r')}))
     }).collect::<Result<_,String>>()?;
     if !rows.is_empty() {
@@ -309,17 +310,18 @@ fn timed_text(raw: &str) -> Result<Option<String>, String> {
     Ok(crate::matching::normalize_usable_lrc(raw.into()))
 }
 fn parse_qrc(raw: &str) -> Result<Vec<Value>, String> {
-    let line_re = Regex::new(r"^\[(\d+),(\d+)\](.*)$").unwrap();
-    let word_re = Regex::new(r"\((\d+),(\d+)\)").unwrap();
+    static LINE_RE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^\[(\d+),(\d+)\](.*)$").unwrap());
+    static WORD_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\((\d+),(\d+)\)").unwrap());
     if !raw
         .lines()
-        .any(|line| line_re.is_match(line) && word_re.is_match(line))
+        .any(|line| LINE_RE.is_match(line) && WORD_RE.is_match(line))
     {
         return Ok(Vec::new());
     }
     let mut lines = Vec::new();
     for raw_line in raw.lines() {
-        let Some(line) = line_re.captures(raw_line.trim_end_matches('\r')) else {
+        let Some(line) = LINE_RE.captures(raw_line.trim_end_matches('\r')) else {
             continue;
         };
         let number = |s: &str| s.parse::<u64>().map_err(|_| "ParseError".to_owned());
@@ -333,7 +335,7 @@ fn parse_qrc(raw: &str) -> Result<Vec<Value>, String> {
         let mut consumed = 0;
         let mut previous_start = start;
         let mut prefix = String::new();
-        for word in word_re.captures_iter(body) {
+        for word in WORD_RE.captures_iter(body) {
             let tag = word.get(0).unwrap();
             let text = &body[consumed..tag.start()];
             consumed = tag.end();

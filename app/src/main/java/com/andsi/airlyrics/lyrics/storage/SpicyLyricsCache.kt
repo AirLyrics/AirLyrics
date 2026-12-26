@@ -24,7 +24,7 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
             .joinToString("") { "%02x".format(it) }
     }
     private fun file(key: String): File {
-        require(Regex("[0-9a-f]{64}").matches(key))
+        require(cacheKeyPattern.matches(key))
         return File(directory, "$key.json")
     }
     private fun document(key: String): JSONObject? {
@@ -193,11 +193,13 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
     internal fun keys(): List<String> = synchronized(lock) {
         directory.listFiles()?.asSequence()
             ?.map { it.name.removeSuffix(".bak").removeSuffix(".new") }
-            ?.filter { it.endsWith(".json") && Regex("[0-9a-f]{64}").matches(it.removeSuffix(".json")) }
+            ?.filter { it.endsWith(".json") && cacheKeyPattern.matches(it.removeSuffix(".json")) }
             ?.distinct()?.map { it.removeSuffix(".json") }?.toList().orEmpty()
     }
     fun list(): List<LyricsStorage.LocalLyricsItem> = synchronized(lock) { keys().mapNotNull(::item) }
-    fun prune() { list() }
+    fun prune() = synchronized(lock) {
+        keys().forEach { key -> runCatching { document(key) } }
+    }
     fun clear(): Boolean = synchronized(lock) {
         val hadFiles = directory.listFiles()?.isNotEmpty() == true
         val success = !directory.exists() || directory.deleteRecursively()
@@ -205,3 +207,5 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
         success
     }
 }
+
+private val cacheKeyPattern = Regex("[0-9a-f]{64}")

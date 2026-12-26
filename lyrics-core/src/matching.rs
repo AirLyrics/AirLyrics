@@ -391,15 +391,13 @@ pub(crate) fn is_confident_early_match(score: &MatchScore) -> bool {
 }
 
 pub(crate) fn normalize_usable_lrc(value: String) -> Option<String> {
-    let value = value.replace("\r\n", "\n").replace('\r', "\n");
-    let has_timed_lyric_body = lrc::parse_lrc_entries(&value)
-        .iter()
-        .any(|(_, text)| has_lyric_body(text));
-    if value.trim().is_empty() || !has_timed_lyric_body {
-        None
+    let value = if value.contains('\r') {
+        value.replace("\r\n", "\n").replace('\r', "\n")
     } else {
-        Some(value)
-    }
+        value
+    };
+    let usable = lrc::timed_lines(&value).any(|(_, text)| has_lyric_body(&text));
+    usable.then_some(value)
 }
 
 fn has_lyric_body(text: &str) -> bool {
@@ -511,7 +509,7 @@ pub(crate) fn text_similarity(left: &str, right: &str) -> f64 {
     char_score.max(token_score)
 }
 
-fn title_similarity(query_title: &str, candidate_title: &str) -> f64 {
+pub(crate) fn title_similarity(query_title: &str, candidate_title: &str) -> f64 {
     let query_titles = title_variants(query_title);
     let candidate_titles = title_variants(candidate_title);
     query_titles
@@ -583,16 +581,35 @@ pub(crate) fn version_difference_penalty(query_title: &str, candidate_title: &st
     (differences * VERSION_GROUP_PENALTY).min(MAX_VERSION_PENALTY)
 }
 
+fn version_markers() -> &'static [Vec<String>] {
+    static GROUPS: std::sync::OnceLock<Vec<Vec<String>>> = std::sync::OnceLock::new();
+    GROUPS.get_or_init(|| {
+        VERSION_MARKER_GROUPS
+            .iter()
+            .map(|group| {
+                group
+                    .iter()
+                    .map(|marker| {
+                        let marker = normalize_words(marker);
+                        if marker.is_ascii() {
+                            format!(" {marker} ")
+                        } else {
+                            marker
+                        }
+                    })
+                    .collect()
+            })
+            .collect()
+    })
+}
+
 fn version_groups(value: &str) -> u16 {
-    let normalized = normalize_words(value);
-    VERSION_MARKER_GROUPS
+    let padded = format!(" {} ", normalize_words(value));
+    version_markers()
         .iter()
         .enumerate()
         .fold(0_u16, |mask, (index, markers)| {
-            if markers
-                .iter()
-                .any(|marker| contains_marker(&normalized, marker))
-            {
+            if markers.iter().any(|marker| padded.contains(marker)) {
                 mask | (1 << index)
             } else {
                 mask
@@ -789,10 +806,10 @@ fn is_clear_version_modifier(value: &str) -> bool {
 }
 
 fn exact_version_marker(value: &str) -> bool {
-    VERSION_MARKER_GROUPS
+    version_markers()
         .iter()
-        .flat_map(|group| group.iter())
-        .any(|marker| normalize_words(marker) == value)
+        .flatten()
+        .any(|marker| marker.trim() == value)
 }
 
 fn is_outside_brackets(value: &str, byte_index: usize) -> bool {
@@ -825,15 +842,6 @@ fn push_unique_query(
             title: title.to_string(),
             artist: artist.map(ToString::to_string),
         });
-    }
-}
-
-fn contains_marker(normalized_value: &str, marker: &str) -> bool {
-    let marker = normalize_words(marker);
-    if !marker.is_ascii() {
-        normalized_value.contains(&marker)
-    } else {
-        format!(" {normalized_value} ").contains(&format!(" {marker} "))
     }
 }
 
@@ -971,6 +979,34 @@ mod tests {
             artist,
             album,
             duration_ms,
+        }
+    }
+
+    #[test]
+    fn lrc_validation_preserves_the_entire_normalized_input() {
+        for invalid in ["", "[x[00:01]]正文", "[00:01][ar:Artist]"] {
+            assert!(normalize_usable_lrc(invalid.into()).is_none());
+        }
+        for raw in ["[00:01]A\r[00:02]B\r\n", "[00:01]A\n[00:02]B\n"] {
+            assert_eq!(
+                normalize_usable_lrc(raw.into()).as_deref(),
+                Some("[00:01]A\n[00:02]B\n")
+            );
+        }
+    }
+
+    #[test]
+    fn version_markers_keep_word_boundaries_and_exact_modifier_matching() {
+        assert_eq!(version_groups("delivery"), 0);
+        assert_eq!(version_groups("live"), version_groups("現場版"));
+        assert_eq!(version_groups("original mix"), version_groups("remix"));
+        assert_ne!(version_groups("原曲現場版"), 0);
+        assert!(exact_version_marker("original mix"));
+        assert!(!exact_version_marker("an original mix"));
+        for (index, group) in VERSION_MARKER_GROUPS.iter().enumerate() {
+            for marker in *group {
+                assert_ne!(version_groups(marker) & (1 << index), 0, "{marker}");
+            }
         }
     }
 

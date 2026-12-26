@@ -6,23 +6,35 @@ pub(crate) fn parse_lrc_by_timestamp(lrc: &str) -> BTreeMap<u64, String> {
 
 pub(crate) fn parse_lrc_entries(lrc: &str) -> Vec<(u64, String)> {
     let mut entries = Vec::new();
-    for raw in lrc.lines() {
-        let times = extract_time_tags(raw);
-        if times.is_empty() {
-            continue;
-        }
-
-        let text = strip_time_tags(raw).trim().to_string();
-        if text.is_empty() {
-            continue;
-        }
-
-        for time in times {
-            entries.push((time, text.clone()));
+    for (times, text) in timed_lines(lrc) {
+        let mut times = times.into_iter();
+        if let Some(last) = times.next_back() {
+            entries.extend(times.map(|time| (time, text.clone())));
+            entries.push((last, text));
         }
     }
     entries.sort_by_key(|(time, _)| *time);
     entries
+}
+
+pub(crate) fn timed_lines(lrc: &str) -> impl Iterator<Item = (Vec<u64>, String)> + '_ {
+    lrc.lines().filter_map(|raw| {
+        let times = extract_time_tags(raw);
+        if times.is_empty() {
+            return None;
+        }
+        let text = strip_time_tags(raw);
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        let text = if trimmed.len() == text.len() {
+            text
+        } else {
+            trimmed.to_owned()
+        };
+        Some((times, text))
+    })
 }
 
 pub(crate) fn format_lrc_time(time_ms: u64) -> String {
@@ -109,6 +121,25 @@ fn parse_time_tag(value: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bilingual_merge_keeps_the_last_duplicate_and_each_shared_timestamp() {
+        let original = "[00:01]old\n[00:02][00:01]A\n[00:03]B";
+        let translated = "[00:01]old\n[00:01]甲\n[00:02]A";
+        assert_eq!(
+            crate::merge_lrc(Some(original), Some(translated)).as_deref(),
+            Some("[00:01.000]A / 甲\n[00:02.000]A\n[00:03.000]B\n")
+        );
+    }
+
+    #[test]
+    fn malformed_outer_tag_hides_the_inner_timestamp_but_not_its_text_neighbors() {
+        assert!(parse_lrc_entries("[x[00:01]]正文").is_empty());
+        assert_eq!(
+            parse_lrc_entries("[00:01][x[00:02]]正文\n[00:01]B"),
+            vec![(1000, "[x]正文".into()), (1000, "B".into())]
+        );
+    }
 
     #[test]
     fn parse_lrc_entries_supports_multiple_timestamps_and_sorts() {

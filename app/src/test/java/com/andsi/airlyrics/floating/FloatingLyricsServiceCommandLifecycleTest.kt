@@ -1,6 +1,13 @@
 package com.andsi.airlyrics.floating
 
 import com.andsi.airlyrics.testutil.seedPlainLyrics
+import android.os.Looper
+import com.andsi.airlyrics.R
+import com.andsi.airlyrics.core.model.LyricsAttribution
+import com.andsi.airlyrics.lyrics.LyricsAccess
+import com.andsi.airlyrics.lyrics.LyricsProviderResult
+import com.andsi.airlyrics.lyrics.UntimedLyrics
+import java.time.Duration
 import android.app.Application
 import android.app.Service
 import android.content.Context
@@ -390,6 +397,94 @@ class FloatingLyricsServiceCommandLifecycleTest {
         service.onDestroy()
         assertFalse(service.windowController.isVisible)
         assertNull(service.lyricsView)
+    }
+
+    @Test
+    fun pausedSyncRunsOnceAndWakesForDeliverySeekOffsetAndPlayback() {
+        MediaSourceStore.saveSelectedPackage(application, SOURCE_PACKAGE)
+        saveLocalPlainLyrics("[00:00.00]First\n[00:02.00]Second")
+        val service = Robolectric.buildService(QueuedLookupFloatingLyricsService::class.java)
+            .create().also { serviceController = it }.get()
+        send(service, FloatingServiceCommand.Show)
+        val view = requireNotNull(service.lyricsView)
+        val main = shadowOf(Looper.getMainLooper())
+        fun pending() = service.syncHandler.hasCallbacks(service.syncRunnable)
+        fun firstCallback() {
+            assertTrue(pending())
+            main.idleFor(Duration.ofMillis(service.lyricsSyncIntervalMs()))
+            assertFalse(pending())
+        }
+
+        assertTrue(service.applyCurrentMediaInfo(media()))
+        firstCallback()
+        service.callbackDispatcher.takeDelivery().invoke()
+        assertEquals("First", view.text.toString())
+        firstCallback()
+        assertTrue(service.applyCurrentMediaInfo(media(sequence = 2).copy(positionMs = 2200)))
+        assertEquals("Second", view.text.toString())
+        firstCallback()
+        assertTrue(service.syncHandler.hasCallbacks(service.currentMediaRefreshRunnable))
+        service.applyLyricsOffset(-1500)
+        assertEquals("First", view.text.toString())
+        firstCallback()
+        assertTrue(service.applyCurrentMediaInfo(media(sequence = 3, isPlaying = true)))
+        assertTrue(pending())
+        main.idleFor(Duration.ofMillis(service.lyricsSyncIntervalMs()))
+        assertTrue(pending())
+    }
+
+    @Test
+    fun restrictedDeliveryWhilePausedRechecksBothAccessBoundsAndCannotRestoreExpiredText() {
+        MediaSourceStore.saveSelectedPackage(application, SOURCE_PACKAGE)
+        val service = Robolectric.buildService(FloatingLyricsService::class.java)
+            .create().also { serviceController = it }.get()
+        assertTrue(service.windowController.show())
+        val main = shadowOf(Looper.getMainLooper())
+        fun pending() = service.syncHandler.hasCallbacks(service.syncRunnable)
+        fun advance() = main.idleFor(Duration.ofMillis(service.lyricsSyncIntervalMs()))
+        val song = media()
+        service.currentMedia = song
+        service.lastPlaybackLyricsKey = song.playbackLyricsKey()
+        val local = LyricsProviderResult("local", "Local", "[00:00.00]Local")
+        val now = System.currentTimeMillis()
+        val access = LyricsAccess(now - 60_000, now + 60_000, "test", LyricsAttribution("Provider"))
+        val restricted = local.copy(lineLrc = "[00:00.00]Restricted", access = access)
+        fun deliver(result: LyricsProviderResult) = service.applyLyricsResult(Result.success(result), song)
+        val expired = service.getString(R.string.ui_lyrics_expired)
+        fun displayed() = requireNotNull(service.lyricsView).text.toString()
+
+        deliver(local)
+        advance()
+        assertEquals("Local", displayed())
+        assertFalse(pending())
+        // Shift the validity window relative to wall time without moving the looper clock.
+        val beforeFetch = access.copy(fetchedAtMs = now + 30_000)
+        val afterExpiry = access.copy(expiresAtMs = now - 30_000)
+        for (invalid in listOf(beforeFetch, afterExpiry)) {
+            deliver(restricted)
+            assertTrue(pending())
+            advance()
+            assertTrue(displayed().startsWith("Restricted"))
+            assertTrue(pending())
+            service.renderer.setLyricsAccess(invalid)
+            // Run the queued tick before the separate expiry handler can fire.
+            service.syncHandler.removeCallbacks(service.syncRunnable)
+            service.syncRunnable.run()
+            assertEquals(expired, displayed())
+            assertFalse(pending())
+        }
+
+        deliver(restricted)
+        assertTrue(service.windowController.hide())
+        service.renderer.setLyricsAccess(beforeFetch)
+        assertTrue(service.applyCurrentMediaInfo(song.copy(snapshotSequence = 2)))
+        assertFalse(pending())
+        assertTrue(service.showLyrics(manual = true))
+        assertEquals(expired, displayed())
+        deliver(restricted.copy(lineLrc = "", untimedLyrics = UntimedLyrics("Private")))
+        assertFalse(pending())
+        assertTrue(displayed().contains(service.getString(R.string.ui_untimed_lyrics_unavailable)))
+        assertFalse(displayed().contains("Private"))
     }
 
     private fun send(

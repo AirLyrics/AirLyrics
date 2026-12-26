@@ -138,7 +138,7 @@ open class FloatingLyricsService : Service() {
             if (!shouldSyncLyrics()) return
 
             renderer.tick()
-            scheduleNextLyricsSync()
+            if (renderer.needsContinuousSync()) scheduleNextLyricsSync()
         }
     }
 

@@ -116,6 +116,15 @@ class WordByWordHighlightProgressTest {
         assertEquals(0.5f, active.activeFraction, 0.00001f)
     }
 
+    @Test
+    fun segmentEndingInsideSurrogatePairStaysWithinItsOwnRange() {
+        val progress = progressAt("A😀B", 750L, 0L, 1000L, listOf(WordByWordSegment("A\uD83D", 0, 1000)))
+        assertEquals(1, progress.completedEnd)
+        assertEquals(1, progress.activeStart)
+        assertEquals(2, progress.activeEnd)
+        assertEquals(0.5f, progress.activeFraction, 0.00001f)
+    }
+
     private fun progressAt(
         text: String,
         positionMs: Long,

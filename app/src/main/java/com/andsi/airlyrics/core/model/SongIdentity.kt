@@ -66,6 +66,7 @@ data class SongIdentity(
     }
 
     companion object {
+        private val whitespace = Regex("\\s+")
         private const val DURATION_TOLERANCE_MS = 5_000L
 
         fun storageKeyForDurationSeconds(title: String, artist: String, durationSeconds: Long): String {
@@ -93,7 +94,7 @@ data class SongIdentity(
         }
 
         private fun normalizeText(text: String, locale: Locale): String {
-            return text.trim().lowercase(locale).replace(Regex("\\s+"), " ")
+            return text.trim().lowercase(locale).replace(whitespace, " ")
         }
 
         private fun sha1(text: String): String {

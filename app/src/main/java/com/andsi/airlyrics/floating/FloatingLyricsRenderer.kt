@@ -136,6 +136,8 @@ internal class FloatingLyricsRenderer(
         view.updateSpicyPlayback(if (active) spicyClock else null, playbackClock.isPlaying)
     }
 
+    internal fun needsContinuousSync(): Boolean = playbackClock.isPlaying || access != null
+
     internal fun nextSyncDelayMs(maxDelayMs: Long): Long {
         if (!playbackClock.isPlaying) return maxDelayMs
         val position = getEstimatedPositionMs()
@@ -195,8 +197,9 @@ internal class FloatingLyricsRenderer(
     ): ParsedLyricsAvailability {
         if (expireIfNeeded()) return ParsedLyricsAvailability.EMPTY
         currentPlainLines = LrcParser.parseWithTranslation(lineLrc, translatedLrc)
-        currentWordByWordLines = wordByWordLines.filterNot { it.isBackground }
-        backgroundLines = wordByWordLines.filter { it.isBackground }
+        val (background, lead) = wordByWordLines.partition { it.isBackground }
+        currentWordByWordLines = lead
+        backgroundLines = background
         currentMessage = emptyText
         if (!hasRenderableLyrics()) {
             clearTimeline()
@@ -335,6 +338,7 @@ internal class FloatingLyricsRenderer(
 
     private fun renderAtCurrentPosition(): CharSequence {
         val primary = renderPrimaryAtCurrentPosition()
+        if (backgroundLines.isEmpty()) return primary
         if (!wordByWordLyricsEnabledProvider() || contentModeProvider() == LyricsContentDisplayMode.TRANSLATION_ONLY) return primary
         val position = getEstimatedPositionMs()
         val activeBackground = backgroundLines.filter { position in it.startMs until it.endMs }
@@ -402,7 +406,9 @@ internal class FloatingLyricsRenderer(
                     lineMode = lineModeProvider(),
                     noTranslationText = noTranslationTextProvider(),
                     durationMs = durationMsProvider(),
-                ), wordByWordHighlightColorProvider(), animated = usesSpicyLines(),
+                ),
+                wordByWordHighlightColorProvider(),
+                animated = usesSpicyLines(),
             )
         }
         return LineLyricsDisplayFormatter.format(
@@ -482,33 +488,32 @@ internal class FloatingLyricsRenderer(
         if (plainLine.isMetadata) return null
         if (currentWordByWordLines.isEmpty()) return null
 
-        fun List<WordByWordLine>.bestCompatible(maxDistanceMs: Long): WordByWordLine? {
-            return sortedBy { kotlin.math.abs(it.startMs - plainLine.timeMs) }
-                .firstOrNull { candidate ->
-                    kotlin.math.abs(candidate.startMs - plainLine.timeMs) <= maxDistanceMs &&
-                        isTextCompatible(plainLine.text, wordByWordOriginalText(candidate))
-                }
+        fun distance(line: WordByWordLine) = kotlin.math.abs(line.startMs - plainLine.timeMs)
+        fun inWindow(line: WordByWordLine) = positionMs in (line.startMs - 350L)..(line.endMs + 700L)
+        fun compatible(line: WordByWordLine) = isTextCompatible(plainLine.text, wordByWordOriginalText(line))
+
+        // Only the nearest timestamp gets the first attempt, even if another nearby text matches.
+        val nearest = currentWordByWordLines.minByOrNull { distance(it) } ?: return null
+        val nearestDistance = distance(nearest)
+        if (nearestDistance > 2_500L) return null
+        if ((nearestDistance <= 120L || inWindow(nearest)) && compatible(nearest)) return nearest
+
+        fun bestCompatible(maxDistanceMs: Long, aroundPosition: Boolean): WordByWordLine? {
+            var best: WordByWordLine? = null
+            var bestDistance = maxDistanceMs + 1
+            for (line in currentWordByWordLines) {
+                val delta = distance(line)
+                if (delta >= bestDistance) continue
+                if (aroundPosition && !inWindow(line)) continue
+                if (!compatible(line)) continue
+                best = line
+                bestDistance = delta
+            }
+            return best
         }
 
-        // Apple/other providers can normalize punctuation or split whitespace differently between
-        // the line LRC and the word-timed payload. When both payloads carry the same line start,
-        // the timestamp is the stronger identity than a long-text comparison. Keep a narrow
-        // timestamp fallback so long lines do not lose karaoke rendering while still avoiding a
-        // neighboring line accidentally matching.
-        currentWordByWordLines
-            .filter { kotlin.math.abs(it.startMs - plainLine.timeMs) <= 120L }
-            .minByOrNull { kotlin.math.abs(it.startMs - plainLine.timeMs) }
-            ?.takeIf { candidate ->
-                isTextCompatible(plainLine.text, wordByWordOriginalText(candidate))
-            }
-            ?.let { return it }
-
-        val aroundPosition = currentWordByWordLines
-            .filter { positionMs in (it.startMs - 350L)..(it.endMs + 700L) }
-            .bestCompatible(maxDistanceMs = 2_500L)
-        if (aroundPosition != null) return aroundPosition
-
-        return currentWordByWordLines.bestCompatible(maxDistanceMs = 1_500L)
+        return bestCompatible(2_500L, aroundPosition = true)
+            ?: bestCompatible(1_500L, aroundPosition = false)
     }
 
     private fun renderWordByWordOnlyAtIndex(index: Int, positionMs: Long): CharSequence {
@@ -558,13 +563,19 @@ internal class FloatingLyricsRenderer(
         if (text.isBlank() || wordByWordLine.isLineOnly) return text
 
         val sourceText = displaySegments.joinToString("") { it.text }.trim()
-        val segments = if (sourceText != text &&
-            sourceText.filterNot { it.isWhitespace() } == text.filterNot { it.isWhitespace() }) {
+        val segments = if (
+            sourceText != text &&
+            sourceText.filterNot { it.isWhitespace() } == text.filterNot { it.isWhitespace() }
+        ) {
             mapDisplaySegments(sourceText, text, displaySegments) ?: return text
-        } else if (sourceText != text && (ChineseText.toSimplified(sourceText) != sourceText ||
-                ChineseText.toSimplified(text) != text)) {
-            if (displaySegments === wordByWordLine.segments &&
-                sourceText != wordByWordOriginalText(wordByWordLine)) return text
+        } else if (
+            sourceText != text &&
+            (ChineseText.toSimplified(sourceText) != sourceText || ChineseText.toSimplified(text) != text)
+        ) {
+            if (
+                displaySegments === wordByWordLine.segments &&
+                sourceText != wordByWordOriginalText(wordByWordLine)
+            ) return text
             val mapped = if (displaySegments === wordByWordLine.translatedSegments) {
                 conversionSegments(text, displaySegments)
             } else {
@@ -642,7 +653,7 @@ internal class FloatingLyricsRenderer(
 
     private fun normalizeWordByWordMatchText(text: String): String {
         return ChineseText.toSimplified(text).lowercase()
-            .replace(Regex("""[^\p{L}\p{N}]"""), "")
+            .replace(nonWordCharacters, "")
             .trim()
     }
 
@@ -720,8 +731,10 @@ internal class FloatingLyricsRenderer(
             else updateSpicyPlayback()
             return
         }
-        if (!isWordByWordTick && sameLyrics &&
-            sameSpicyLineSpans(textViewProvider()?.text ?: "", text)) return
+        if (
+            !isWordByWordTick && sameLyrics &&
+            sameSpicyLineSpans(textViewProvider()?.text ?: "", text)
+        ) return
 
         if (sameLyrics && wordAnimationModeForView() != WordByWordAnimationMode.CLASSIC) {
             val view = textViewProvider()!!
@@ -872,3 +885,5 @@ internal class FloatingLyricsRenderer(
         }
     }
 }
+
+private val nonWordCharacters = Regex("""[^\p{L}\p{N}]""")

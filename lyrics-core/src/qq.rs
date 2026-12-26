@@ -38,14 +38,24 @@ pub(crate) fn resolve_alias(
     artist: &str,
     duration_ms: Option<u64>,
 ) -> Option<AliasEntry> {
+    resolve_alias_with(title, artist, duration_ms, fetch_candidates)
+}
+
+fn resolve_alias_with(
+    title: &str,
+    artist: &str,
+    duration_ms: Option<u64>,
+    fetch: impl FnOnce(&str) -> Option<Vec<QqCandidate>>,
+) -> Option<AliasEntry> {
     let title = title.trim();
     let artist = artist.trim();
     if title.is_empty() || artist.is_empty() || has_cjk(title) {
         return None;
     }
 
-    let candidates = fetch_candidates(title)?;
-    let picked = pick_candidate(duration_ms?, &candidates)?;
+    let duration_ms = duration_ms?;
+    let candidates = fetch(title)?;
+    let picked = pick_candidate(duration_ms, &candidates)?;
     // Duration alone cannot tell same-titled recordings by different acts apart, and a wrong
     // alias would be re-confirmed by the confidence pass (it scores against the alias itself).
     // Only register the mapping when the candidate's artist credibly matches the player's.
@@ -205,6 +215,32 @@ mod tests {
             artists: artists.to_owned(),
             duration_ms,
         }
+    }
+
+    #[test]
+    fn missing_duration_skips_the_request_but_zero_keeps_the_first_tie() {
+        let mut requests = Vec::new();
+        for duration in [None, Some(0)] {
+            let result = resolve_alias_with(" Song ", "Artist", duration, |title| {
+                requests.push(title.to_owned());
+                Some(vec![
+                    candidate("First", "Artist", 100),
+                    candidate("Second", "Artist", 100),
+                ])
+            });
+            assert_eq!(
+                result.map(|entry| entry.alias_title),
+                duration.map(|_| "First".to_owned())
+            );
+        }
+        assert_eq!(requests, ["Song"]);
+        assert!(resolve_alias_with("Song", "Artist", Some(100), |_| None).is_none());
+        assert!(
+            resolve_alias_with("Song", "Artist", Some(100), |_| Some(vec![candidate(
+                "Other", "Band", 100
+            )]))
+            .is_none()
+        );
     }
 
     #[test]

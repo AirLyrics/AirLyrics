@@ -792,6 +792,34 @@ class FloatingLyricsRendererTest {
 
     private data class DrawnDot(val x: Float, val y: Float, val radius: Float, val alpha: Int)
 
+    @Test
+    fun identicalWordsUseFirstEqualDistanceThenPreferThePlaybackWindowAfterAnIncompatibleNearest() {
+        val view = TextView(context)
+        val renderer = renderer(textView = view, wordByWordEnabled = true)
+        fun words(start: Long, text: String = "abcd") = WordByWordLine(
+            start, start + 1000, text, listOf(WordByWordSegment(text, start, start + 1000)),
+        )
+        fun completedAt(position: Long): Int {
+            playbackClock.update(position, false)
+            renderer.tick()
+            assertEquals("abcd", view.text.toString())
+            val text = view.text as Spanned
+            return text.getSpanEnd(text.highlightSpans().single { it.foregroundColor == Color.MAGENTA })
+        }
+
+        playbackClock.update(2400, false)
+        renderer.parseAndShow("[00:02.00]abcd", wordByWordLines = listOf(words(1900), words(2100)), emptyText = "")
+        assertEquals(2, completedAt(2400))
+        renderer.parseAndShow(
+            "[00:02.00]abcd",
+            wordByWordLines = listOf(words(2000, "xxxx"), words(2100), words(3000)),
+            emptyText = "",
+        )
+        assertEquals(3, completedAt(3900))
+        assertEquals(1, completedAt(2350))
+        assertEquals(4, completedAt(6000))
+    }
+
     private fun TextView.drawnDots(): List<DrawnDot> {
         measure(
             View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.AT_MOST),

@@ -6,6 +6,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use regex::Regex;
 use serde_json::{json, Value};
 use std::io::Read;
+use std::sync::LazyLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) const MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -47,6 +48,17 @@ pub(crate) async fn catalog(
     lookup: i64,
 ) -> Result<Value, String> {
     let client = client()?;
+    catalog_with(request, lookup, async |term, page| {
+        catalog_page(&client, &request.provider, term, page).await
+    })
+    .await
+}
+
+async fn catalog_with(
+    request: &crate::manual::Request,
+    lookup: i64,
+    mut load: impl AsyncFnMut(&str, u32) -> Result<(Vec<Track>, bool), String>,
+) -> Result<Value, String> {
     let query = &request.track;
     if query.title.trim().is_empty() {
         return parse_error();
@@ -62,7 +74,7 @@ pub(crate) async fn catalog(
         request.keyword.clone()
     };
     check_lookup_cancelled(lookup)?;
-    let (mut tracks, mut more) = catalog_page(&client, &request.provider, &term, page).await?;
+    let (mut tracks, mut more) = load(&term, page).await?;
     let mut keyword = term;
     let mut partial = None;
     if page == 1 && request.keyword.is_empty() && !tracks.iter().any(|t| related(query, t)) {
@@ -80,12 +92,13 @@ pub(crate) async fn catalog(
         }
         for term in terms.into_iter().take(2) {
             check_lookup_cancelled(lookup)?;
-            match catalog_page(&client, &request.provider, &term, 1).await {
+            match load(&term, 1).await {
                 Ok((extra, has_more)) => {
+                    let found = extra.iter().any(|t| related(query, t));
                     tracks.extend(extra);
                     more = has_more;
                     keyword = term;
-                    if tracks.iter().any(|t| related(query, t)) {
+                    if found {
                         break;
                     }
                 }
@@ -102,7 +115,7 @@ pub(crate) async fn catalog(
         .into_iter()
         .map(|mut track| {
             let score = crate::matching::score_metadata_alias(query.metadata(), track.metadata());
-            let related = related(query, &track);
+            let related = score.title_similarity >= crate::matching::MIN_TITLE_SIMILARITY;
             track.score = score.total;
             let uncertain = !related
                 || score.artist_similarity.is_some_and(|s| s < 0.65)
@@ -130,8 +143,8 @@ pub(crate) async fn catalog(
     )
 }
 fn related(query: &Track, track: &Track) -> bool {
-    crate::matching::score_metadata_alias(query.metadata(), track.metadata()).title_similarity
-        >= 0.55
+    crate::matching::title_similarity(&query.title, &track.title)
+        >= crate::matching::MIN_TITLE_SIMILARITY
 }
 async fn catalog_page(
     client: &reqwest::Client,
@@ -153,7 +166,7 @@ async fn catalog_page(
         let songs = value
             .pointer("/result/songs")
             .and_then(Value::as_array)
-            .cloned()
+            .map(Vec::as_slice)
             .unwrap_or_default();
         let more = value
             .pointer("/result/songCount")
@@ -414,8 +427,9 @@ pub(crate) async fn download(request: &crate::manual::Request) -> Result<Value, 
         .as_bool()
         .unwrap_or(false);
     if !raw.contains('<') {
-        let line_re = Regex::new(r"(?m)^\[(\d+),(\d+)\](.*)$").unwrap();
-        let lines: Vec<Value> = line_re
+        static LINE_RE: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"(?m)^\[(\d+),(\d+)\](.*)$").unwrap());
+        let lines: Vec<Value> = LINE_RE
             .captures_iter(&raw)
             .map(|c| json!({"startMs":c[1].parse::<u64>().unwrap_or(0),"text":&c[3]}))
             .collect();
@@ -499,18 +513,18 @@ fn netease_versions(r: &Value, track: &Track) -> Result<Value, String> {
         ));
     }
     if let Some(raw) = text("yrc") {
+        static YRC_HEADER: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"(?m)^\[\d+,\d+\]").unwrap());
         match parse_words(raw, false) {
             Ok(lines) if !lines.is_empty() => {
                 let translation = match text("ytlrc") {
-                    Some(s) if Regex::new(r"(?m)^\[\d+,\d+\]").unwrap().is_match(s) => {
-                        match parse_words(s, false) {
-                            Ok(lines) => Some(lrc(&lines)),
-                            Err(e) => {
-                                error = Some(e);
-                                None
-                            }
+                    Some(s) if YRC_HEADER.is_match(s) => match parse_words(s, false) {
+                        Ok(lines) => Some(lrc(&lines)),
+                        Err(e) => {
+                            error = Some(e);
+                            None
                         }
-                    }
+                    },
                     value => value.map(str::to_owned),
                 };
                 versions.push(version(
@@ -569,16 +583,14 @@ pub(crate) fn lrc(lines: &[Value]) -> String {
 /// YRC word times are absolute; KRC word times are relative to the line start.
 /// Reject malformed timed content instead of relabelling a line-only payload as word timed.
 fn parse_words(raw: &str, krc: bool) -> Result<Vec<Value>, String> {
-    let line_re = Regex::new(r"^\[(\d+),(\d+)\](.*)$").unwrap();
-    let word_re = Regex::new(if krc {
-        r"<(\d+),(\d+),\d+>"
-    } else {
-        r"\((\d+),(\d+),\d+\)"
-    })
-    .unwrap();
+    static LINE_RE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^\[(\d+),(\d+)\](.*)$").unwrap());
+    static KRC: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<(\d+),(\d+),\d+>").unwrap());
+    static YRC: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\((\d+),(\d+),\d+\)").unwrap());
+    let word_re = if krc { &KRC } else { &YRC };
     let mut lines = Vec::new();
     for line in raw.trim_start_matches('\u{feff}').lines() {
-        let Some(c) = line_re.captures(line) else {
+        let Some(c) = LINE_RE.captures(line) else {
             continue;
         };
         let number = |s: &str| s.parse::<u64>().map_err(|_| "ParseError".to_owned());
@@ -730,6 +742,42 @@ fn recording_markers(track: &Track) -> (bool, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn fallback_stops_on_a_related_duplicate_before_keeping_the_first_recording() {
+        let request: crate::manual::Request = serde_json::from_value(json!({
+            "provider":"qq","operation":"word_catalog",
+            "track":{"id":"1","title":"Song (Live)","artist":"Artist","album":"","duration_ms":200000}
+        })).unwrap();
+        let mut terms = Vec::new();
+        let result = catalog_with(&request, 0, async |term: &str, page| {
+            assert_eq!(page, 1);
+            terms.push(term.to_owned());
+            let mut track = request.track.clone();
+            if terms.len() == 1 {
+                track.title = "Unrelated".into();
+            }
+            Ok((vec![track], terms.len() == 2))
+        })
+        .await
+        .unwrap();
+        assert_eq!(terms.len(), 2);
+        assert_eq!(result["keyword"], terms[1]);
+        assert_eq!(result["has_more"], true);
+        assert_eq!(result["recordings"].as_array().unwrap().len(), 1);
+        let row = &result["recordings"][0];
+        assert_eq!(row["track"]["title"], "Unrelated");
+        assert_eq!(row["related"], false);
+        assert_eq!(row["requires_confirmation"], true);
+    }
+
+    #[test]
+    fn relative_then_absolute_word_times_keep_their_own_syntax() {
+        let krc = parse_words("[1000,500]<0,500,0>A", true).unwrap();
+        let yrc = parse_words("[1000,500](1000,500,0)A", false).unwrap();
+        assert_eq!(krc, yrc);
+        assert_eq!(krc[0]["tokens"][0]["startMs"], 1000);
+    }
+
     #[test]
     fn absolute_yrc_and_relative_krc_match() {
         let y = parse_words("[1000,1000](1000,400,0)你(1400,600,0)好", false).unwrap();

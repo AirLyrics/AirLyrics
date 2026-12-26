@@ -89,8 +89,7 @@ private fun progressWithinRange(
     progress: Float,
     completedBeforeRange: Int,
 ): WordByWordHighlightProgress {
-    val boundaries = codePointBoundaries(text, rangeStart, rangeEnd)
-    val characterCount = boundaries.lastIndex
+    val characterCount = text.codePointCount(rangeStart, rangeEnd)
     if (characterCount <= 0) {
         return WordByWordHighlightProgress(completedEnd = completedBeforeRange)
     }
@@ -98,7 +97,8 @@ private fun progressWithinRange(
     val continuousCharacterPosition = progress.coerceIn(0f, 1f) * characterCount
     val completedCharacters = floor(continuousCharacterPosition).toInt()
         .coerceIn(0, characterCount)
-    val completedEnd = maxOf(completedBeforeRange, boundaries[completedCharacters])
+    val activeStart = text.offsetByCodePoints(rangeStart, completedCharacters).coerceAtMost(rangeEnd)
+    val completedEnd = maxOf(completedBeforeRange, activeStart)
     if (completedCharacters == characterCount) {
         return WordByWordHighlightProgress(completedEnd = completedEnd)
     }
@@ -106,20 +106,10 @@ private fun progressWithinRange(
     val activeFraction = smoothStep(continuousCharacterPosition - completedCharacters)
     return WordByWordHighlightProgress(
         completedEnd = completedEnd,
-        activeStart = boundaries[completedCharacters],
-        activeEnd = boundaries[completedCharacters + 1],
+        activeStart = activeStart,
+        activeEnd = text.offsetByCodePoints(activeStart, 1).coerceAtMost(rangeEnd),
         activeFraction = activeFraction,
     )
-}
-
-private fun codePointBoundaries(text: String, start: Int, end: Int): IntArray {
-    val boundaries = mutableListOf(start)
-    var index = start
-    while (index < end) {
-        index = (index + Character.charCount(text.codePointAt(index))).coerceAtMost(end)
-        boundaries += index
-    }
-    return boundaries.toIntArray()
 }
 
 private fun smoothStep(value: Float): Float {
