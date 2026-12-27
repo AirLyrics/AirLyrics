@@ -101,6 +101,9 @@ internal object WordByWordLyricsJsonCodec {
         return array
     }
 
+    fun parseWordByWordLinesJson(rows: JSONArray): List<WordByWordLine> =
+        runCatching { parseWordByWordLinesArray(rows) }.getOrDefault(emptyList())
+
     private fun parseWordByWordLinesArray(array: JSONArray): List<WordByWordLine> {
         return buildList {
             for (lineIndex in 0 until array.length()) {

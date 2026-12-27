@@ -16,10 +16,34 @@ internal class LyricsHalo(private val view: TextView, paint: TextPaint, private 
         alpha = 255
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
     }
-    private val inkTop = paint.fontMetrics.top
-    private val inkBottom = paint.fontMetrics.bottom
+    private val inkTop: Float
+    private val inkBottom: Float
     private val fontSize = paint.textSize
     private val light = ColorUtils.blendARGB(highlight or (0xff shl 24), Color.WHITE, .65f) and 0x00ffffff
+
+    // A positive radius means shadowPaint still holds the last user shadow.
+    private var userRadius = 0f
+    private var userDx = 0f
+    private var userDy = 0f
+    private var userColor = 0
+
+    init {
+        val metrics = paint.fontMetrics
+        inkTop = metrics.top
+        inkBottom = metrics.bottom
+    }
+
+    private fun applyUserShadow(radius: Float, dx: Float, dy: Float, color: Int) {
+        if (
+            userRadius == radius && userColor == color &&
+            userDx.toRawBits() == dx.toRawBits() && userDy.toRawBits() == dy.toRawBits()
+        ) return
+        shadowPaint.setShadowLayer(radius, dx, dy, color)
+        userRadius = radius
+        userDx = dx
+        userDy = dy
+        userColor = color
+    }
 
     fun draw(
         canvas: Canvas, text: CharSequence, start: Int, end: Int, contextStart: Int, contextEnd: Int,
@@ -38,10 +62,11 @@ internal class LyricsHalo(private val view: TextView, paint: TextPaint, private 
             x + width + margin, baseline + inkBottom + margin, null,
         )
         if (userShadow) {
-            shadowPaint.setShadowLayer(view.shadowRadius, view.shadowDx, view.shadowDy, view.shadowColor)
+            applyUserShadow(view.shadowRadius, view.shadowDx, view.shadowDy, view.shadowColor)
             canvas.drawTextRun(text, start, end, contextStart, contextEnd, x, baseline, rtl, shadowPaint)
         }
         if (alpha > 0) {
+            userRadius = 0f
             shadowPaint.setShadowLayer(radius, 0f, 0f, light or (alpha shl 24))
             canvas.drawTextRun(text, start, end, contextStart, contextEnd, x, baseline, rtl, shadowPaint)
             shadowPaint.setShadowLayer(radius * .4f, 0f, 0f, light or ((alpha / 2) shl 24))

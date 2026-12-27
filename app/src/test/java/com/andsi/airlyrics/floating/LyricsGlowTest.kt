@@ -87,6 +87,42 @@ class LyricsGlowTest {
         assertTrue(shadow.any { Color.alpha(it) > 5 && Color.red(it) > Color.green(it) * 2 })
     }
 
+    @Test fun reusedHaloMatchesFreshPaintAfterGlowAndLiveShadowChanges() {
+        val view = view()
+        val paint = TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 32f }
+        val reused = LyricsHalo(view, paint, purple)
+        fun frame(strength: Float, includeShadow: Boolean = true): IntArray {
+            fun render(halo: LyricsHalo) = bitmap {
+                halo.draw(it, "Halo", 0, 4, 0, 4, 70f, 90f, false, paint.measureText("Halo"), strength, LyricsGlowStyle(), includeShadow)
+            }
+            val actual = render(reused)
+            assertArrayEquals(render(LyricsHalo(view, paint, purple)), actual)
+            return actual
+        }
+
+        view.setShadowLayer(5f, 4f, 4f, Color.RED)
+        val original = frame(0f)
+        assertTrue(sumAlphaOutsideGlyphBounds(original) > 0)
+        assertArrayEquals(original, frame(0f))
+        assertFalse(original.contentEquals(frame(1f)))
+        assertArrayEquals(original, frame(0f))
+        frame(.005f, includeShadow = false)
+        assertArrayEquals(original, frame(0f))
+        view.setShadowLayer(7f, 4f, 4f, Color.RED)
+        frame(0f)
+        view.setShadowLayer(7f, -4f, 4f, Color.RED)
+        frame(0f)
+        view.setShadowLayer(7f, -4f, -4f, Color.RED)
+        frame(0f)
+        view.setShadowLayer(7f, -4f, -4f, Color.BLUE)
+        assertFalse(original.contentEquals(frame(0f)))
+        view.setShadowLayer(7f, -4f, -4f, Color.TRANSPARENT)
+        assertTrue(frame(0f).all { it == 0 })
+        frame(1f)
+        view.setShadowLayer(5f, 4f, 4f, Color.RED)
+        assertArrayEquals(original, frame(0f))
+    }
+
     private fun view() = FloatingLyricsTextView(context).apply {
         layoutParams = android.view.ViewGroup.LayoutParams(280, 180)
         textSize = 24f
@@ -131,9 +167,11 @@ class LyricsGlowTest {
         )
         playbackClock.update(500, isPlaying = false)
         renderer.parseAndShow(
-            "[00:00.00]Hello", wordByWordLines = listOf(
+            "[00:00.00]Hello",
+            wordByWordLines = listOf(
                 WordByWordLine(0, 2000, "Hello", listOf(WordByWordSegment("Hello", 0, 2000))),
-            ), emptyText = "",
+            ),
+            emptyText = "",
         )
         val text = view.text as Spanned
         val colors = text.getSpans(0, text.length, ForegroundColorSpan::class.java)

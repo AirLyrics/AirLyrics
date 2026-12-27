@@ -25,7 +25,21 @@ object ChineseText {
         // does not fit in a single Char.
         val chars: Map<Char, String> = emptyMap(),
     ) {
-        val maxKey: Int = phrases.keys.maxOfOrNull { it.length } ?: 0
+        // UTF-16 lengths match substring offsets, including supplementary TSCharacters keys.
+        val lengthsByFirst = HashMap<Char, IntArray>()
+
+        init {
+            for (key in phrases.keys) {
+                val first = key.firstOrNull() ?: continue
+                val lengths = lengthsByFirst[first]
+                if (lengths == null) {
+                    lengthsByFirst[first] = intArrayOf(key.length)
+                } else if (key.length !in lengths) {
+                    lengthsByFirst[first] = lengths + key.length
+                }
+            }
+            lengthsByFirst.values.forEach { it.sortDescending() }
+        }
     }
 
     @Volatile
@@ -202,8 +216,10 @@ object ChineseText {
                 // Apple occasionally wraps a line with bidi marks (LRM/RLM/embedding controls).
                 // They are invisible but break character-by-character comparison.
                 if (Character.getType(character) == Character.FORMAT.toInt()) return@forEach
-                if (character.isWhitespace() ||
-                character in "\uFF0C\u3002\uFF01\uFF1F\u3001\uFF1B\uFF1A,.!?;:\u00B7\u2026\u2014\uFF08\uFF09()\u3010\u3011[]") return@forEach
+                if (
+                    character.isWhitespace() ||
+                    character in "\uFF0C\u3002\uFF01\uFF1F\u3001\uFF1B\uFF1A,.!?;:\u00B7\u2026\u2014\uFF08\uFF09()\u3010\u3011[]"
+                ) return@forEach
                 append(foldComparisonVariant(character))
             }
         }
@@ -222,48 +238,49 @@ object ChineseText {
     private fun convert(text: String, stage: Stage, boundaries: IntArray? = null): String {
         val builder = StringBuilder(text.length)
         fun appendMapped(start: Int, end: Int, replacement: String) {
+            if (boundaries == null) {
+                builder.append(replacement)
+                return
+            }
             val outputStart = builder.length
-            boundaries?.set(start, outputStart)
+            boundaries[start] = outputStart
             if (text.codePointCount(start, end) == replacement.codePointCount(0, replacement.length)) {
                 var source = start
                 var target = 0
                 while (source < end) {
                     source += Character.charCount(text.codePointAt(source))
                     target += Character.charCount(replacement.codePointAt(target))
-                    boundaries?.set(source, outputStart + target)
+                    boundaries[source] = outputStart + target
                 }
             }
             builder.append(replacement)
-            boundaries?.set(end, builder.length)
+            boundaries[end] = builder.length
         }
         boundaries?.set(0, 0)
         var index = 0
-        while (index < text.length) {
-            var matched = false
-            if (stage.maxKey > 1) {
-                val limit = minOf(stage.maxKey, text.length - index)
-                for (length in limit downTo 2) {
-                    val replacement = stage.phrases[text.substring(index, index + length)]
-                    if (replacement != null) {
-                        appendMapped(index, index + length, replacement)
-                        index += length
-                        matched = true
-                        break
-                    }
+        scan@ while (index < text.length) {
+            val character = text[index]
+            val lengths = stage.lengthsByFirst[character]
+            if (lengths != null) {
+                for (length in lengths) {
+                    if (length > text.length - index) continue
+                    val replacement = stage.phrases[text.substring(index, index + length)] ?: continue
+                    // Single-unit phrases take precedence over the plain character table.
+                    val width = if (length == 1) Character.charCount(text.codePointAt(index)) else length
+                    appendMapped(index, index + width, replacement)
+                    index += width
+                    continue@scan
                 }
             }
-            if (!matched) {
-                val character = text[index]
-                // Some entries are a single character with several candidate values; the first
-                // one is the documented default and must win over the plain character table.
-                val single = stage.phrases[character.toString()]
-                val width = Character.charCount(text.codePointAt(index))
-                appendMapped(
-                    index, index + width,
-                    single ?: stage.chars[character] ?: text.substring(index, index + width),
-                )
-                index += width
+            val end = index + Character.charCount(text.codePointAt(index))
+            val replacement = stage.chars[character]
+            if (replacement == null) {
+                builder.append(text, index, end)
+                boundaries?.set(end, builder.length)
+            } else {
+                appendMapped(index, end, replacement)
             }
+            index = end
         }
         return builder.toString()
     }

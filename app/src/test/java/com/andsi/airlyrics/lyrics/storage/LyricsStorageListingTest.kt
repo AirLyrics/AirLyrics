@@ -1,5 +1,10 @@
 package com.andsi.airlyrics.lyrics.storage
 
+import com.andsi.airlyrics.app.interaction.LyricsReadKind
+import com.andsi.airlyrics.app.interaction.LyricsReadSession
+import com.andsi.airlyrics.media.model.CurrentMediaInfo
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import com.andsi.airlyrics.testutil.seedLegacyWordLyrics
 import com.andsi.airlyrics.testutil.seedPlainLyrics
 import com.andsi.airlyrics.core.model.SongIdentity
@@ -176,4 +181,19 @@ class LyricsStorageListingTest : LyricsStorageTestBase() {
         assertTrue(item.sizeBytes > 0L)
     }
 
+    @Test
+    fun recentReadKeepsCurrentItemOutsideLimitAndUsesItsFileTimestamp() = runTest {
+        assertTrue(seedPlainLyrics(context, "Older", "Artist", 180_000, "[00:01.00]old"))
+        val oldFile = LyricsStoragePaths.fallbackManagedLyricsDir(context).resolve(LyricsStorage.listAllLyrics(context).single().name)
+        assertTrue(oldFile.setLastModified(1_000L))
+        assertTrue(seedPlainLyrics(context, "Newer", "Artist", 180_000, "[00:02.00]new"))
+        val all = LyricsStorage.listAllLyrics(context)
+        val media = CurrentMediaInfo("player", "Older", "Artist", "", 180_000L, false, 0L)
+        val session = LyricsReadSession(context, this, StandardTestDispatcher(testScheduler))
+        val snapshot = session.load(LyricsReadKind.RECENT, media, limit = 1).await().getOrThrow()
+        assertEquals(listOf(all.first()), snapshot.items)
+        assertEquals("Older", all.last().title)
+        assertEquals(all.last(), snapshot.current)
+        assertEquals(1_000L, snapshot.current?.modifiedTimeMillis)
+    }
 }

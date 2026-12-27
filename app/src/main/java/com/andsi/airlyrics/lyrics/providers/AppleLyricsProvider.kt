@@ -90,8 +90,16 @@ object AppleLyricsProvider : LyricsProvider {
         fallbackArtist: String,
         fallbackAlbum: String,
         fallbackDurationMs: Long,
+    ): LyricsProviderResult? =
+        parse(JSONObject(jsonText), fallbackTitle, fallbackArtist, fallbackAlbum, fallbackDurationMs)
+
+    internal fun parse(
+        json: JSONObject,
+        fallbackTitle: String,
+        fallbackArtist: String,
+        fallbackAlbum: String,
+        fallbackDurationMs: Long,
     ): LyricsProviderResult? {
-        val json = JSONObject(jsonText)
         val errorType = json.optString("error_type").takeIf { it.isNotBlank() }
         if (!json.optBoolean("ok", false)) {
             if (errorType == "NotFound") return null

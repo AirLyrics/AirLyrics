@@ -12,6 +12,7 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.text.Layout
 import android.text.Spanned
+import android.text.SpannedString
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
@@ -40,7 +41,10 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         val normalized = style.normalized()
         if (lyricsGlowStyle == normalized) return
         val previousInset = spicyInset()
-        if (lyricsGlowStyle.enabled != normalized.enabled) preparedLayout = null
+        if (lyricsGlowStyle.enabled != normalized.enabled) {
+            preparedLayout = null
+            playbackSpanText = null
+        }
         lyricsGlowStyle = normalized
         if (previousInset != spicyInset()) requestLayout()
         invalidate()
@@ -77,6 +81,8 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
 
     private val spicyDrawing = SpicyLyricsDrawing(this)
     private val spicyLineDrawing = SpicyLineDrawing(this)
+    // SpannedString freezes span membership. The animated and haloOnly flags are immutable too.
+    private var playbackSpanText: SpannedString? = null
     private var spicyLineActive = false
     private var spicyEffectsActive = false
     private var lineScaleInset = 0
@@ -100,16 +106,27 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         }
     }
 
+    override fun onTextChanged(text: CharSequence?, start: Int, lengthBefore: Int, lengthAfter: Int) {
+        playbackSpanText = null
+        super.onTextChanged(text, start, lengthBefore, lengthAfter)
+    }
+
     internal fun updateSpicyPlayback(position: (() -> Long)?, playing: Boolean) {
         val timedText = if (position != null) text as? Spanned else null
-        val lineSpans = timedText?.getSpans(0, timedText.length, SpicyLineSpan::class.java).orEmpty()
-        val lineActive = lineSpans.any { it.animated }
-        val effectsActive = lineSpans.isNotEmpty() || (timedText != null && (
-            lyricsGlowStyle.enabled || timedText.getSpans(0, timedText.length, SpicyLyricsSpan::class.java).any { !it.haloOnly }
-        ))
-        val layoutChanged = lineActive != spicyLineActive || effectsActive != spicyEffectsActive
-        spicyLineActive = lineActive
-        spicyEffectsActive = effectsActive
+        var layoutChanged = false
+        if (timedText == null || timedText !== playbackSpanText) {
+            val lineSpans = timedText?.getSpans(0, timedText.length, SpicyLineSpan::class.java)
+            val lineActive = lineSpans?.any { it.animated } == true
+            val effectsActive = timedText != null && (
+                !lineSpans.isNullOrEmpty() || lyricsGlowStyle.enabled ||
+                    timedText.getSpans(0, timedText.length, SpicyLyricsSpan::class.java).any { !it.haloOnly }
+                )
+            layoutChanged = lineActive != spicyLineActive || effectsActive != spicyEffectsActive
+            spicyLineActive = lineActive
+            spicyEffectsActive = effectsActive
+            playbackSpanText = timedText as? SpannedString
+        }
+        val effectsActive = spicyEffectsActive
         val requestedPosition = position?.invoke()
         val needsRedraw = layoutChanged || playing != spicyPlaying || requestedPosition != spicyRequestedPosition
         spicyRequestedPosition = requestedPosition
@@ -310,6 +327,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
     }
 
     private fun resetSpicyDrawing() {
+        playbackSpanText = null
         preparedLayout = null
         preparedText = null
         spicyDrawing.reset()

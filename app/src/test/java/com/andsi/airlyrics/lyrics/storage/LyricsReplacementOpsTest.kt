@@ -195,4 +195,31 @@ class LyricsReplacementOpsTest {
         assertTrue(seedPlainLyrics(context, "Song", "Artist", 180_000, "[00:01.00]old"))
         return LyricsStorage.listAllLyrics(context).single()
     }
+
+    @Test fun staleReplacementStillPrunesUnrelatedBrokenCacheEntries() {
+        val item = seed()
+        val broken = java.io.File(context.noBackupFilesDir, "spicy-lyrics/" + "a".repeat(64) + ".json")
+        broken.parentFile!!.mkdirs()
+        broken.writeText("{")
+        val revision = LyricsStorage.currentRevision()
+        assertEquals(LyricsReplacementOps.Result.STALE, LyricsStorage.replaceSavedLyrics(context, item.copy(sizeBytes = -1), plain))
+        assertFalse(broken.exists())
+        assertEquals(revision + 1, LyricsStorage.currentRevision())
+        assertEquals(item, LyricsStorage.listAllLyrics(context).single())
+    }
+
+    @Test fun duplicateKeyAcrossLocalAndCacheCannotBeReplaced() {
+        seed()
+        val cache = SpicyLyricsCache.forContext(context)
+        val key = SpicyLyricsCache.key("Other", "Artist", 180_000)
+        assertNotNull(cache.save(key, "Other", "Artist", "", 180_000, spicyFixture()))
+        val entry = LyricsIndexStore.read(context).single().copy(key = SpicyLyricsCache.PREFIX + key)
+        assertTrue(LyricsIndexStore.write(context, listOf(entry)))
+        val items = LyricsStorage.listAllLyrics(context)
+        assertEquals(listOf(entry.key, entry.key), items.map { it.indexKey })
+        val before = (LyricsIndexStore.captureRaw(context) as LyricsIndexStore.RawSnapshot.Present).bytes
+        items.forEach { assertEquals(LyricsReplacementOps.Result.STALE, LyricsStorage.replaceSavedLyrics(context, it, plain)) }
+        assertArrayEquals(before, (LyricsIndexStore.captureRaw(context) as LyricsIndexStore.RawSnapshot.Present).bytes)
+        assertEquals(items, LyricsStorage.listAllLyrics(context))
+    }
 }

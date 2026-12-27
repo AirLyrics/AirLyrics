@@ -92,7 +92,16 @@ internal class FloatingLyricsRenderer(
 
     private var currentPlainLines: List<LrcLine> = emptyList()
     private var backgroundLines: List<WordByWordLine> = emptyList()
+    private var canSearchLeadByTime = false
     private var currentWordByWordLines: List<WordByWordLine> = emptyList()
+        set(value) {
+            field = value
+            canSearchLeadByTime = value.isNotEmpty() && value.indices.all { index ->
+                val line = value[index]
+                line.startMs >= 0 && line.endMs >= line.startMs && line.endMs <= Long.MAX_VALUE - 700L &&
+                    (index == 0 || value[index - 1].startMs <= line.startMs)
+            }
+        }
     private var interludes: List<LyricsInterlude> = emptyList()
     private var displayedInterlude: LyricsInterlude? = null
     private var lyricsOffsetMs: Long = 0L
@@ -484,24 +493,57 @@ internal class FloatingLyricsRenderer(
         return indexes.filter { it in currentPlainLines.indices }
     }
 
+    private fun firstLeadAtOrAfter(timeMs: Long): Int {
+        var low = 0
+        var high = currentWordByWordLines.size
+        while (low < high) {
+            val mid = low + (high - low) / 2
+            if (currentWordByWordLines[mid].startMs < timeMs) low = mid + 1 else high = mid
+        }
+        return low
+    }
+
     private fun findWordByWordLineForPlainLine(plainLine: LrcLine, positionMs: Long): WordByWordLine? {
         if (plainLine.isMetadata) return null
         if (currentWordByWordLines.isEmpty()) return null
 
         fun distance(line: WordByWordLine) = kotlin.math.abs(line.startMs - plainLine.timeMs)
         fun inWindow(line: WordByWordLine) = positionMs in (line.startMs - 350L)..(line.endMs + 700L)
-        fun compatible(line: WordByWordLine) = isTextCompatible(plainLine.text, wordByWordOriginalText(line))
+        // Preserve input order and the original distance arithmetic for irregular timelines.
+        val lines = currentWordByWordLines
+        val bounded = canSearchLeadByTime && plainLine.timeMs in 0L..(Long.MAX_VALUE - 2_501L)
+        val first = if (bounded) firstLeadAtOrAfter(plainLine.timeMs - 2_500L) else 0
+        val end = if (bounded) firstLeadAtOrAfter(plainLine.timeMs + 2_501L) else lines.size
+        if (first >= end) return null
 
         // Only the nearest timestamp gets the first attempt, even if another nearby text matches.
-        val nearest = currentWordByWordLines.minByOrNull { distance(it) } ?: return null
-        val nearestDistance = distance(nearest)
+        var nearest = lines[first]
+        var nearestDistance = distance(nearest)
+        for (index in first + 1 until end) {
+            val line = lines[index]
+            val delta = distance(line)
+            if (delta < nearestDistance) {
+                nearest = line
+                nearestDistance = delta
+            }
+        }
         if (nearestDistance > 2_500L) return null
-        if ((nearestDistance <= 120L || inWindow(nearest)) && compatible(nearest)) return nearest
+
+        var normalizedPlain: String? = null
+        fun compatible(line: WordByWordLine): Boolean {
+            val plain = normalizedPlain ?: normalizeWordByWordMatchText(plainLine.text).also { normalizedPlain = it }
+            return isTextCompatible(plain, wordByWordOriginalText(line))
+        }
+
+        val triedNearest = nearestDistance <= 120L || inWindow(nearest)
+        if (triedNearest && compatible(nearest)) return nearest
 
         fun bestCompatible(maxDistanceMs: Long, aroundPosition: Boolean): WordByWordLine? {
             var best: WordByWordLine? = null
             var bestDistance = maxDistanceMs + 1
-            for (line in currentWordByWordLines) {
+            for (index in first until end) {
+                val line = lines[index]
+                if (triedNearest && line === nearest) continue
                 val delta = distance(line)
                 if (delta >= bestDistance) continue
                 if (aroundPosition && !inWindow(line)) continue
@@ -657,8 +699,7 @@ internal class FloatingLyricsRenderer(
             .trim()
     }
 
-    private fun isTextCompatible(lrcText: String, wordByWordText: String): Boolean {
-        val lrc = normalizeWordByWordMatchText(lrcText)
+    private fun isTextCompatible(lrc: String, wordByWordText: String): Boolean {
         val wordByWordLyrics = normalizeWordByWordMatchText(wordByWordText)
         if (lrc.isBlank() || wordByWordLyrics.isBlank()) return false
         if (lrc == wordByWordLyrics) return true

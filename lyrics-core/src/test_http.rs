@@ -15,6 +15,15 @@ pub(crate) struct Server {
 
 impl Server {
     pub(crate) fn new(responses: Vec<&'static str>) -> Self {
+        Self::serve(responses, |stream, response| {
+            stream.write_all(response.as_bytes()).expect("response");
+        })
+    }
+
+    fn serve(
+        responses: Vec<&'static str>,
+        mut respond: impl FnMut(&mut std::net::TcpStream, &str) + Send + 'static,
+    ) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("loopback listener");
         listener.set_nonblocking(true).unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -62,7 +71,7 @@ impl Server {
                     }
                 }
                 captured.lock().unwrap().push(request);
-                stream.write_all(response.as_bytes()).expect("response");
+                respond(&mut stream, response);
             }
         });
         Self {
@@ -112,4 +121,48 @@ pub(crate) fn client_builder() -> reqwest::ClientBuilder {
 
 pub(crate) fn client() -> reqwest::Client {
     client_builder().build().unwrap()
+}
+
+pub(crate) fn cancel_stalled<T>(
+    id: i64,
+    responses: Vec<&'static str>,
+    stalled_request: usize,
+    partial_body: bool,
+    run: impl FnOnce(&str) -> T,
+) -> T {
+    let (done, wait) = std::sync::mpsc::channel();
+    let (report, observed) = std::sync::mpsc::channel();
+    let mut count = 0;
+    let server = Server::serve(responses, move |stream, response| {
+        count += 1;
+        if count != stalled_request {
+            stream.write_all(response.as_bytes()).unwrap();
+            return;
+        }
+        let split = if partial_body {
+            response.find("\r\n\r\n").unwrap() + 5
+        } else {
+            0
+        };
+        stream.write_all(&response.as_bytes()[..split]).unwrap();
+        crate::cancel_lookup(id);
+        let exited = wait.recv_timeout(Duration::from_secs(1)).is_ok();
+        report.send(exited).unwrap();
+        if !exited {
+            let _ = stream.write_all(&response.as_bytes()[split..]);
+        }
+    });
+    let result = run(&server.url);
+    let _ = done.send(());
+    let exited = observed.recv_timeout(Duration::from_secs(2)).unwrap();
+    let requests = server.requests();
+    eprintln!(
+        "id={id} partial_body={partial_body} exited_before_release={exited} requests={requests:?}"
+    );
+    assert_eq!(requests.len(), stalled_request);
+    assert!(
+        exited,
+        "lookup still waited for the server after cancellation"
+    );
+    result
 }

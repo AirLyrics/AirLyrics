@@ -101,8 +101,8 @@ internal class ManualLyricsSearch(
                 return if (reason == LyricsUnavailableReason.SOURCE_EMPTY || reason == LyricsUnavailableReason.INSTRUMENTAL)
                     emptyLyrics(candidate) else ManualLyricsFetchResult.Unavailable(reason)
             }
-            val raw = response.toString()
             if (candidate.source == LyricsSearchSource.SPICY) {
+                val raw = response.toString()
                 val body = response.getJSONObject("response").getJSONObject("Body")
                 require(body.getString("id") == candidate.id) { "Candidate identity mismatch" }
                 val type = body.getString("Type")
@@ -118,7 +118,7 @@ internal class ManualLyricsSearch(
                 }
                 val fetchedAt = System.currentTimeMillis()
                 val key = SpicyLyricsCache.key(target.title, target.artist, target.durationMs)
-                val lyrics = SpicyLyricsParser.parse(raw, key, fetchedAt)?.copy(
+                val lyrics = SpicyLyricsParser.parse(response.previewJson(raw), key, fetchedAt)?.copy(
                     pendingSpicyLyrics = PendingSpicyLyrics(raw, "manual:${candidate.id}", fetchedAt),
                 )
                 val reason = lyrics?.manualUnavailableReason()
@@ -128,14 +128,14 @@ internal class ManualLyricsSearch(
             val t = candidate.song
             if (candidate.source == LyricsSearchSource.APPLE) {
                 require(response.getString("id") == candidate.id) { "Candidate identity mismatch" }
-                val lyrics = AppleLyricsProvider.parse(raw, t.title, t.artist, t.album, t.durationMs)
+                val lyrics = AppleLyricsProvider.parse(response.previewJson(), t.title, t.artist, t.album, t.durationMs)
                 val reason = lyrics?.manualUnavailableReason()
                 return if (lyrics != null && reason == null &&
                     (lyrics.lineLrc.isNotBlank() || !lyrics.translatedLrc.isNullOrBlank()))
                     ManualLyricsFetchResult.Available(lyrics)
                 else ManualLyricsFetchResult.Unavailable(reason ?: LyricsUnavailableReason.NO_USABLE_LINES)
             }
-            val parsed = NativeLyricsResultParser.parse(raw, candidate.source.key, t.title,t.artist,t.album,t.durationMs)
+            val parsed = NativeLyricsResultParser.parse(response.previewJson(), candidate.source.key, t.title,t.artist,t.album,t.durationMs)
             require(parsed.id == candidate.id) { "Candidate identity mismatch" }
             val lyrics = LyricsProviderResult(
                 candidate.source.key, candidate.source.key,
@@ -232,5 +232,24 @@ internal class ManualLyricsSearch(
                 LyricsLookupErrorType.fromNativeName(it.optString("error_type")),"Lyrics request failed",
             )
         }
+    }
+}
+
+private fun JSONObject.previewJson(serialized: String? = null): JSONObject =
+    if (canReusePreviewJson(this)) this else JSONObject(serialized ?: toString())
+
+// Android writes 1.0 as 1 and missing array elements as JSON null. Keep the old
+// round trip when string coercion could change an ID, a lyric or a token.
+internal fun canReusePreviewJson(value: Any?, depth: Int = 0): Boolean {
+    if (depth > 64) return false
+    return when (value) {
+        is JSONObject -> {
+            for (key in value.keys()) if (!canReusePreviewJson(value.opt(key), depth + 1)) return false
+            true
+        }
+        is org.json.JSONArray -> (0 until value.length()).all { canReusePreviewJson(value.opt(it), depth + 1) }
+        is String, is Boolean, is Int, is Long -> true
+        is Double -> value.isFinite() && value % 1.0 != 0.0
+        else -> value === JSONObject.NULL
     }
 }

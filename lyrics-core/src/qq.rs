@@ -14,6 +14,7 @@ use std::time::Duration;
 use reqwest::Client;
 
 use crate::aliases::AliasEntry;
+use crate::discovery::await_request;
 
 const SMARTBOX_URL: &str = "https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg";
 const SONG_DETAIL_URL: &str = "https://c.y.qq.com/v8/fcg-bin/fcg_play_single_song.fcg";
@@ -37,8 +38,11 @@ pub(crate) fn resolve_alias(
     title: &str,
     artist: &str,
     duration_ms: Option<u64>,
+    lookup_id: i64,
 ) -> Option<AliasEntry> {
-    resolve_alias_with(title, artist, duration_ms, fetch_candidates)
+    resolve_alias_with(title, artist, duration_ms, |term| {
+        fetch_candidates(term, lookup_id)
+    })
 }
 
 fn resolve_alias_with(
@@ -101,15 +105,17 @@ fn pick_candidate(duration_ms: u64, candidates: &[QqCandidate]) -> Option<&QqCan
         .map(|(_, candidate)| candidate)
 }
 
-fn fetch_candidates(title: &str) -> Option<Vec<QqCandidate>> {
+fn fetch_candidates(title: &str, lookup_id: i64) -> Option<Vec<QqCandidate>> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .ok()?;
-    runtime.block_on(fetch_candidates_async(title)).ok()
+    runtime
+        .block_on(fetch_candidates_async(title, lookup_id))
+        .ok()
 }
 
-async fn fetch_candidates_async(title: &str) -> Result<Vec<QqCandidate>, String> {
+async fn fetch_candidates_async(title: &str, lookup_id: i64) -> Result<Vec<QqCandidate>, String> {
     let client = Client::builder()
         .timeout(Duration::from_secs(6))
         .connect_timeout(Duration::from_secs(3))
@@ -117,8 +123,18 @@ async fn fetch_candidates_async(title: &str) -> Result<Vec<QqCandidate>, String>
         .build()
         .map_err(|error| error.to_string())?;
 
-    let response = client
-        .get(SMARTBOX_URL)
+    fetch_from(&client, title, lookup_id, SMARTBOX_URL, SONG_DETAIL_URL).await
+}
+
+async fn fetch_from(
+    client: &Client,
+    title: &str,
+    lookup_id: i64,
+    smartbox_url: &str,
+    detail_url: &str,
+) -> Result<Vec<QqCandidate>, String> {
+    let request = client
+        .get(smartbox_url)
         .query(&[
             ("key", title),
             ("format", "json"),
@@ -127,11 +143,12 @@ async fn fetch_candidates_async(title: &str) -> Result<Vec<QqCandidate>, String>
             ("outCharset", "utf-8"),
             ("platform", "yqq"),
         ])
-        .header("Referer", "https://y.qq.com/")
-        .send()
-        .await
-        .map_err(|error| error.to_string())?;
-    let body: serde_json::Value = response.json().await.map_err(|error| error.to_string())?;
+        .header("Referer", "https://y.qq.com/");
+    let body = await_request(lookup_id, async {
+        request.send().await?.json::<serde_json::Value>().await
+    })
+    .await?
+    .map_err(|error| error.to_string())?;
 
     let mids: Vec<String> = body
         .pointer("/data/song/itemlist")
@@ -148,16 +165,22 @@ async fn fetch_candidates_async(title: &str) -> Result<Vec<QqCandidate>, String>
 
     let mut candidates = Vec::new();
     for mid in mids {
-        if let Ok(Some(candidate)) = fetch_detail(&client, &mid).await {
+        if let Ok(Some(candidate)) =
+            await_request(lookup_id, fetch_detail(client, &mid, detail_url)).await?
+        {
             candidates.push(candidate);
         }
     }
     Ok(candidates)
 }
 
-async fn fetch_detail(client: &Client, mid: &str) -> Result<Option<QqCandidate>, String> {
+async fn fetch_detail(
+    client: &Client,
+    mid: &str,
+    detail_url: &str,
+) -> Result<Option<QqCandidate>, String> {
     let response = client
-        .get(SONG_DETAIL_URL)
+        .get(detail_url)
         .query(&[("songmid", mid), ("format", "json"), ("platform", "yqq")])
         .header("Referer", "https://y.qq.com/")
         .send()
@@ -208,6 +231,68 @@ pub(crate) fn has_cjk(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const SMART: &str = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"data\":{\"song\":{\"itemlist\":[{\"mid\":\"first\"},{\"mid\":\"second\"}]}}}";
+    const DETAIL: &str = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"data\":[{\"title\":\"Local\",\"interval\":180,\"singer\":[{\"name\":\"Artist\"}]}]}";
+
+    fn fetch_local(url: &str, id: i64) -> Result<Vec<QqCandidate>, String> {
+        let client = crate::test_http::client();
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(fetch_from(&client, "Song", id, url, url))
+    }
+
+    fn check_stall(id: i64, ordinal: usize, partial: bool) {
+        let _guard = crate::begin_lookup_cancellation(id).unwrap();
+        let result = crate::test_http::cancel_stalled(
+            id,
+            vec![SMART, DETAIL, DETAIL],
+            ordinal,
+            partial,
+            |url| fetch_local(url, id),
+        );
+        assert_eq!(result.unwrap_err(), "lookup canceled");
+    }
+
+    #[test]
+    fn smartbox_cancellation_interrupts_headers() {
+        check_stall(i64::MAX - 922, 1, false);
+    }
+
+    #[test]
+    fn smartbox_cancellation_interrupts_body() {
+        check_stall(i64::MAX - 923, 1, true);
+    }
+
+    #[test]
+    fn detail_cancellation_stops_before_second_candidate() {
+        check_stall(i64::MAX - 924, 2, true);
+    }
+
+    #[test]
+    fn detail_cancellation_interrupts_headers() {
+        check_stall(i64::MAX - 925, 2, false);
+    }
+
+    #[test]
+    fn detail_errors_still_allow_next_candidate_with_or_without_id() {
+        for id in [0, i64::MAX - 926] {
+            let _guard = crate::begin_lookup_cancellation(id).unwrap();
+            let server = crate::test_http::Server::new(vec![
+                SMART,
+                "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\ninvalid",
+                DETAIL,
+            ]);
+            assert_eq!(
+                fetch_local(&server.url, id).unwrap(),
+                [candidate("Local", "Artist", 180000)]
+            );
+            assert!(server.requests()[2].contains("songmid=second"));
+            server.finish();
+        }
+    }
 
     fn candidate(title: &str, artists: &str, duration_ms: u64) -> QqCandidate {
         QqCandidate {
@@ -266,7 +351,7 @@ mod tests {
     #[test]
     #[ignore]
     fn live_debug_candidates() {
-        let candidates = fetch_candidates("Shouldn't Be").expect("candidates");
+        let candidates = fetch_candidates("Shouldn't Be", 0).expect("candidates");
         println!("count = {}", candidates.len());
         for candidate in &candidates {
             println!("  {candidate:?}");
@@ -276,8 +361,8 @@ mod tests {
     #[test]
     #[ignore]
     fn live_smartbox_resolves_shouldnt_be() {
-        let alias =
-            resolve_alias("Shouldn't Be (feat. a-mei)", "Jay Chou", Some(291_407)).expect("alias");
+        let alias = resolve_alias("Shouldn't Be (feat. a-mei)", "Jay Chou", Some(291_407), 0)
+            .expect("alias");
         println!("alias = {alias:?}");
         assert!(
             alias.alias_title.contains('不'),

@@ -136,7 +136,7 @@ class LyricsSearchSessionTest {
         )
     }
     private class QueuedComputation:CoroutineDispatcher() {
-        private val tasks=ArrayDeque<Runnable>()
+        val tasks=ArrayDeque<Runnable>()
         override fun dispatch(context:CoroutineContext,block:Runnable) { tasks.addLast(block) }
         fun runQueued() { while(tasks.isNotEmpty()) tasks.removeFirst().run() }
     }
@@ -876,4 +876,90 @@ class LyricsSearchSessionTest {
         }
     }
 
+    @Test fun originalOrderSurvivesWithoutAnAlternativeAndTinyMergesStayIntact() = runTest {
+        withSession { session, access ->
+            val weak = candidate.copy(id = "weak", score = 1.0)
+            val exact = candidate.copy(id = "exact", song = song, score = 0.1)
+            access.searchResults[song.title] = listOf(exact, weak)
+            session.search()
+            runCurrent()
+            assertEquals(listOf(weak, exact), session.state.value.results.getValue(source).candidates)
+
+            val alternate = song.copy(title = "原曲")
+            access.internationalQuery = alternate
+            access.searchResults[alternate.title] = emptyList()
+            for (rows in listOf(emptyList(), listOf(exact))) {
+                access.searchResults[song.title] = rows
+                session.search()
+                runCurrent()
+                val result = session.state.value.results.getValue(source)
+                assertEquals(rows, result.candidates)
+                assertFalse(result.loading)
+            }
+        }
+    }
+
+    @Test fun bothArrivalOrdersPublishStableTiesAndKeepOriginalMetadataAtTheDurationBoundary() = runTest {
+        val alternate = song.copy(title = "原曲", artist = "歌手")
+        for (size in listOf(20, 50)) for (internationalFirst in listOf(false, true)) {
+            val io = QueuedComputation()
+            val access = FakeAccess()
+            fun row(id: String, metadata: SongIdentity) = LyricsCandidate(source, id, metadata, 0.5)
+            val outside = row("outside", song.copy(durationMs = 210001))
+            val unknown = row("unknown", song.copy(durationMs = 0))
+            val boundary = row("boundary", song.copy(title = " ORIGINAL ", durationMs = 190000))
+            val translated = row("translated", alternate.copy(artist = "其他、歌手", durationMs = 210000))
+            val ties = (1..(size - 4)).map { row("tie-$it", song.copy(title = "Other", artist = "Other")) }
+            val originalRows = listOf(outside, unknown, boundary) + ties
+            access.searchResults[song.title] = originalRows
+            access.searchResults[alternate.title] = listOf(translated, row("boundary", alternate))
+            access.internationalQuery = alternate
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val session = LyricsSearchSession(song, setOf(source), access, io)
+                session.search()
+                runCurrent()
+                if (internationalFirst) {
+                    io.tasks.removeLast().run()
+                    runCurrent()
+                    io.tasks.removeLast().run()
+                } else {
+                    io.tasks.removeFirst().run()
+                }
+                runCurrent()
+                val interim = session.state.value.results.getValue(source)
+                assertTrue(interim.loading)
+                assertEquals(
+                    if (internationalFirst) access.searchResults.getValue(alternate.title) else originalRows,
+                    interim.candidates,
+                )
+                io.runQueued()
+                runCurrent()
+                io.runQueued()
+                runCurrent()
+                val completed = session.state.value.results.getValue(source)
+                assertFalse(completed.loading)
+                assertEquals(listOf(boundary, translated, outside, unknown) + ties, completed.candidates)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+    }
+
+    @Test fun exactSpotifyRecordingStaysFirstAcrossInternationalDuplicates() = runTest {
+        val id = "5l94Up12BJSjhH7Mhr2ji4"
+        val spicy = LyricsSearchSource.SPICY
+        withSession(setOf(spicy), spotifyId = id) { session, access ->
+            val alternative = song.copy(title = "原曲")
+            access.internationalQuery = alternative
+            access.searchResults[song.title] = listOf(candidate.copy(id = "other", song = song))
+            access.searchResults[alternative.title] = listOf(candidate.copy(id = id, song = alternative))
+            session.search()
+            runCurrent()
+            val rows = session.state.value.results.getValue(spicy).candidates
+            assertEquals(listOf(id, "other"), rows.map { it.id })
+            assertTrue(rows.first().spotifyIdMatch)
+            assertEquals(song, rows.first().song)
+        }
+    }
 }

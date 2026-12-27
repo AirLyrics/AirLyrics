@@ -5,15 +5,19 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.text.Spannable
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.URLSpan
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.andsi.airlyrics.core.model.LyricsAttribution
+import com.andsi.airlyrics.core.model.LyricsGlowStyle
 import com.andsi.airlyrics.core.model.LyricsInterludeSettings
 import com.andsi.airlyrics.core.model.LyricsLineDisplayMode
+import com.andsi.airlyrics.core.model.WordByWordAnimationMode
 import com.andsi.airlyrics.lyrics.WordByWordLine
 import com.andsi.airlyrics.lyrics.WordByWordSegment
 import com.andsi.airlyrics.media.PlaybackClock
@@ -129,7 +133,10 @@ class FloatingLyricsTextViewTest {
             wordByWordHighlightColorProvider = { Color.RED },
         )
         val line = WordByWordLine(
-            1_000L, 3_000L, "Sing again", listOf(
+            1_000L,
+            3_000L,
+            "Sing again",
+            listOf(
                 WordByWordSegment("Sing", 1_000L, 2_000L),
                 WordByWordSegment("again", 2_000L, 3_000L),
             ),
@@ -349,6 +356,87 @@ class FloatingLyricsTextViewTest {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    @Test
+    fun mutablePlaybackSpansAndGlowAreRecheckedWithoutReplacingText() {
+        val view = FloatingLyricsTextView(context)
+        view.layoutParams = ViewGroup.LayoutParams(240, 96)
+        view.updateLyricsGlow(LyricsGlowStyle(enabled = false))
+        view.setText("Lyrics", TextView.BufferType.SPANNABLE)
+        val text = view.text as Spannable
+        val timing = SpicyTiming(0, 6, 1000L, 2000L, emphasized = false, motion = false)
+        val word = SpicyLyricsSpan(timing, Color.WHITE)
+        val halo = SpicyLyricsSpan(timing, Color.WHITE, WordByWordAnimationMode.CLASSIC)
+        val line = SpicyLineSpan(SpicyLineTiming(0, 0, 1000L, 2000L), Color.WHITE)
+
+        fun padding(): Int {
+            view.updateSpicyPlayback({ 1200L }, playing = false)
+            view.measure(exactly(240), exactly(96))
+            view.layout(0, 0, 240, 96)
+            assertSame(text, view.text)
+            return view.compoundPaddingLeft
+        }
+
+        val plain = padding()
+        text.setSpan(word, 0, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val active = padding()
+        assertTrue(active > plain)
+        text.setSpan(line, 0, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        assertTrue(padding() > active)
+        text.removeSpan(line)
+        assertEquals(active, padding())
+        text.removeSpan(word)
+        text.setSpan(halo, 0, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        assertEquals(plain, padding())
+        view.updateLyricsGlow(LyricsGlowStyle(enabled = true))
+        assertTrue(padding() > plain)
+        view.updateLyricsGlow(LyricsGlowStyle(enabled = false))
+        assertEquals(plain, padding())
+    }
+
+    @Test
+    fun sameTextReplacementsAndClockChangesUpdatePlaybackWithoutStaleEffects() {
+        val view = FloatingLyricsTextView(context)
+        view.layoutParams = ViewGroup.LayoutParams(240, 96)
+        view.updateLyricsGlow(LyricsGlowStyle(enabled = false))
+        val timing = SpicyTiming(0, 6, 1000L, 2000L, emphasized = false, motion = false)
+        fun replace(span: Any) {
+            view.text = SpannableString("Lyrics").apply {
+                setSpan(span, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            view.updateSpicyPlayback({ 0L }, playing = false)
+            view.measure(exactly(240), exactly(96))
+            view.layout(0, 0, 240, 96)
+        }
+
+        val plain = view.compoundPaddingLeft
+        replace(SpicyLyricsSpan(timing, Color.WHITE, WordByWordAnimationMode.CLASSIC))
+        assertEquals(plain, view.compoundPaddingLeft)
+        view.updateLyricsGlow(LyricsGlowStyle(enabled = true))
+        view.updateSpicyPlayback({ 0L }, playing = false)
+        assertTrue(view.compoundPaddingLeft > plain)
+        view.updateLyricsGlow(LyricsGlowStyle(enabled = false))
+        view.updateSpicyPlayback({ 0L }, playing = false)
+        assertEquals(plain, view.compoundPaddingLeft)
+        replace(SpicyLyricsSpan(timing, Color.WHITE))
+        assertTrue(view.compoundPaddingLeft > plain)
+        var samples = 0
+        view.updateSpicyPlayback(
+            {
+                samples++
+                0L
+            },
+            playing = false,
+        )
+        renderPixels(view)
+        assertEquals(2, samples)
+        view.updateSpicyPlayback(null, playing = false)
+        assertEquals(plain, view.compoundPaddingLeft)
+        view.updateSpicyPlayback({ 1600L }, playing = true)
+        assertTrue(view.compoundPaddingLeft > plain)
+        replace(SpicyLyricsSpan(timing, Color.WHITE, WordByWordAnimationMode.CLASSIC))
+        assertEquals(plain, view.compoundPaddingLeft)
     }
 
     private fun exactly(size: Int): Int {

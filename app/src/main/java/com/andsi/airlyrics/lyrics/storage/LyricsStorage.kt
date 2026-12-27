@@ -138,11 +138,11 @@ object LyricsStorage {
     )
 
     fun listRecentLyrics(context: Context, limit: Int = 8): List<LocalLyricsItem> = withStorageLock {
-        (LocalLyricsLister.listRecent(context, limit) + SpicyLyricsCache.forContext(context).list()).sortedByDescending { it.modifiedTimeMillis }.take(limit)
+        listAllLyrics(context).take(limit)
     }
 
     fun listAllLyrics(context: Context): List<LocalLyricsItem> = withStorageLock {
-        (LocalLyricsLister.listAll(context) + SpicyLyricsCache.forContext(context).list()).sortedByDescending { it.modifiedTimeMillis }
+        (LocalLyricsLister.listUnsorted(context) + SpicyLyricsCache.forContext(context).list()).sortedByDescending { it.modifiedTimeMillis }
     }
 
     internal fun localLyricsFileSize(context: Context, relativeFile: String): Long = withStorageLock {
@@ -429,4 +429,8 @@ object LyricsStorage {
         runCatching { scheduler?.schedule(job) }
     }
 
+    internal fun itemsForKey(context: Context, indexKey: String): List<LocalLyricsItem> = withStorageLock {
+        val local = LocalLyricsLister.listUnsorted(context).filter { it.indexKey == indexKey }
+        return@withStorageLock local + SpicyLyricsCache.forContext(context).list(indexKey)
+    }
 }

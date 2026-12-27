@@ -45,7 +45,9 @@ internal fun parseManualWordVersions(
                 track.getString("title"), track.getString("artist"),
                 track.getString("album"), track.getLong("duration_ms"),
             )
-            val lines = WordByWordLyricsJsonCodec.parseWordByWordLinesJson(item.getJSONArray("lines").toString())
+            val rows = item.getJSONArray("lines")
+            val lines = if (canReusePreviewJson(rows)) WordByWordLyricsJsonCodec.parseWordByWordLinesJson(rows)
+                else WordByWordLyricsJsonCodec.parseWordByWordLinesJson(rows.toString())
             require(
                 (item.optString("kind") == "line" || lines.isNotEmpty()) && lines.all { line ->
                     line.segments.isNotEmpty() && line.segments.all {

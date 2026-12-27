@@ -5,16 +5,13 @@ import androidx.documentfile.provider.DocumentFile
 import java.io.File
 
 internal object LocalLyricsLister {
-    fun listRecent(context: Context, limit: Int): List<LyricsStorage.LocalLyricsItem> {
-        return listAll(context).take(limit.coerceAtLeast(1))
-    }
-
-    fun listAll(context: Context): List<LyricsStorage.LocalLyricsItem> {
+    fun listUnsorted(context: Context): List<LyricsStorage.LocalLyricsItem> {
         val indexEntries = LyricsIndexStore.read(context)
         val indexedByFileName = indexEntries.associateBy { it.lyricsTextFile.substringAfterLast('/') }
         val treeUri = LyricsStoragePaths.getLyricsDirUri(context)
 
-        val items = if (treeUri != null) {
+        val items = mutableListOf<LyricsStorage.LocalLyricsItem>()
+        if (treeUri != null) {
             val root = DocumentFile.fromTreeUri(context, treeUri)
             val managedDir = root?.findFile(MANAGED_LYRICS_DIR)?.takeIf { it.isDirectory }
             val rootItems = root?.listFiles().orEmpty()
@@ -22,10 +19,10 @@ internal object LocalLyricsLister {
             val managedItems = managedDir?.listFiles().orEmpty()
                 .filter { it.isFile && LyricsFileNaming.isReadableLyricsFile(it.name) }
                 .filter { indexedByFileName.containsKey(it.name.orEmpty()) }
-            rootItems.map { file -> documentItem(context, file, entry = null) } +
-                managedItems.map { file ->
-                    documentItem(context, file, indexedByFileName[file.name.orEmpty()])
-                }
+            rootItems.mapTo(items) { file -> documentItem(context, file, entry = null) }
+            managedItems.mapTo(items) { file ->
+                documentItem(context, file, indexedByFileName[file.name.orEmpty()])
+            }
         } else {
             val root = LyricsStoragePaths.fallbackLyricsDir(context)
             val managedDir = File(root, MANAGED_LYRICS_DIR)
@@ -34,17 +31,17 @@ internal object LocalLyricsLister {
             val managedItems = managedDir.listFiles().orEmpty()
                 .filter { it.isFile && LyricsFileNaming.isReadableLyricsFile(it.name) }
                 .filter { indexedByFileName.containsKey(it.name) }
-            rootItems.map { file -> fileItem(file, entry = null) } +
-                managedItems.map { file -> fileItem(file, indexedByFileName[file.name]) }
+            rootItems.mapTo(items) { file -> fileItem(file, entry = null) }
+            managedItems.mapTo(items) { file -> fileItem(file, indexedByFileName[file.name]) }
         }
 
         val listedIndexKeys = items.mapTo(mutableSetOf()) { it.indexKey }
-        val indexedOnlyWordByWordItems = indexEntries
+        indexEntries
             .filter {
                 !it.isUntimed && it.wordByWordFile.isNotBlank() &&
                     it.key !in listedIndexKeys
             }
-            .map { entry ->
+            .mapTo(items) { entry ->
                 LyricsStorage.LocalLyricsItem(
                     name = entry.wordByWordFile.substringAfterLast('/'),
                     modifiedTimeMillis = entry.updatedAt,
@@ -61,9 +58,7 @@ internal object LocalLyricsLister {
                 )
             }
 
-        return (items + indexedOnlyWordByWordItems)
-            .distinctBy { item -> item.indexKey.ifBlank { "root:${item.name}" } }
-            .sortedByDescending { it.modifiedTimeMillis }
+        return items.distinctBy { item -> item.indexKey.ifBlank { "root:${item.name}" } }
     }
 
     private fun documentItem(

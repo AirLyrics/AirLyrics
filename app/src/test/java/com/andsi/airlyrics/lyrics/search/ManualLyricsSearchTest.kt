@@ -609,4 +609,83 @@ class ManualLyricsSearchTest: LyricsStorageTestBase() {
         }
     }
 
+    @Test fun numericNativeIdsUseTheSerializedValueAndRejectAnotherRecording() {
+        val payload = """{"ok":true,"id":1.0,"lrc":"[00:01.00]Line","translated_lrc":null}"""
+        val serializedId = JSONObject(JSONObject(payload).toString()).getString("id")
+        for (source in listOf(LyricsSearchSource.NETEASE, LyricsSearchSource.LRCLIB, LyricsSearchSource.MUSIXMATCH)) {
+            val selected = candidate.copy(source = source, id = serializedId)
+            val service = ManualLyricsSearch(context) { _, _ -> payload }
+            val found = service.fetchCandidateLyrics(selected, target, token()) as ManualLyricsFetchResult.Available
+            assertEquals("[00:01.00]Line", found.lyrics.lineLrc)
+            assertNull(found.lyrics.translatedLrc)
+            val wrong = if (serializedId == "1") "1.0" else "1"
+            val failure = runCatching {
+                service.fetchCandidateLyrics(selected.copy(id = wrong), target, token())
+            }.exceptionOrNull()
+            assertEquals(LyricsLookupErrorType.ParseError, (failure as LyricsLookupException).errorType)
+        }
+    }
+
+    @Test fun spicyPreviewKeepsCanonicalPendingBytesAndNumericText() {
+        val raw = spicyFixture("Line").replace("\"Hello world\"", "1.0")
+        val serialized = JSONObject(raw).toString()
+        val selected = candidate.copy(source = LyricsSearchSource.SPICY, id = "synthetic")
+        val service = ManualLyricsSearch(context) { _, _ -> raw }
+        val preview = service.fetchCandidateLyrics(selected, target, token()) as ManualLyricsFetchResult.Available
+        val pending = requireNotNull(preview.lyrics.pendingSpicyLyrics)
+        assertEquals(serialized, pending.raw)
+        assertEquals("manual:synthetic", pending.searchKey)
+        val expectedText = JSONObject(serialized).getJSONObject("response").getJSONObject("Body")
+            .getJSONArray("Content").getJSONObject(0).getString("Text")
+        assertEquals(expectedText, preview.lyrics.lineLrc.substringAfter(']').trim())
+        assertNull(ManualLyricsSelectionStore.read(context, target))
+    }
+
+    @Test fun wordRowsKeepSerializedTokenTextAndReportErrorsInProviderOrder() {
+        fun version(lines: String, kind: String = "word") = """
+            {"id":"123","provider":"netease","kind":"$kind","lrc":"[00:01.00]One",
+             "translated_lrc":null,"track":{"id":"123","title":"Alias","artist":"Artist",
+             "album":"Album","duration_ms":200000},"lines":$lines}
+        """.trimIndent()
+        fun parse(rows: String, partial: String = "null") = parseManualWordVersions(
+            JSONObject("""{"versions":[$rows],"partial_error":$partial}"""), ManualWordSource.NETEASE, candidate,
+        )
+        val lines = """[{"startMs":1000,"endMs":2000,"text":"One","tokens":[{"text":1.0,"startMs":1000,"endMs":2000}]}]"""
+        val valid = version(lines)
+        val invalid = version("[null,42,{}]")
+        val mixed = parse("$invalid,$valid", "\"NetworkError\"")
+        val lyrics = mixed.versions.single().lyrics
+        val canonical = WordByWordLyricsJsonCodec.parseWordByWordLinesJson(org.json.JSONArray(lines).toString())
+        assertEquals(canonical, lyrics.wordByWordLines)
+        assertTrue(lyrics.wordByWordLines.single().segments.isNotEmpty())
+        assertNull(lyrics.translatedLrc)
+        assertEquals(LyricsLookupErrorType.NetworkError, (mixed.partialError as LyricsLookupException).errorType)
+        assertEquals(LyricsLookupErrorType.ParseError, (parse("$valid,$invalid").partialError as LyricsLookupException).errorType)
+        val failure = runCatching { parse(invalid, "\"NetworkError\"") }.exceptionOrNull()
+        assertEquals(LyricsLookupErrorType.ParseError, (failure as LyricsLookupException).errorType)
+        assertTrue(parse(version("[null,42,{}]", "line")).versions.single().lyrics.wordByWordLines.isEmpty())
+        assertTrue(WordByWordLyricsJsonCodec.parseWordByWordLinesJson("[{").isEmpty())
+    }
+
+    @Test fun largeManualWordPreviewRetainsEverySegmentAndTranslation() {
+        val rows = (1..200).joinToString(",") { i ->
+            val start = i * 1000
+            val end = start + 900
+            """{"startMs":$start,"endMs":$end,"text":"Line $i","translatedText":"行$i",
+                "tokens":[{"text":"Line ","startMs":$start,"endMs":${start + 500}},
+                {"text":"$i","startMs":${start + 500},"endMs":$end}]}"""
+        }
+        val raw = """{"ok":true,"versions":[{"provider":"qq","id":"123","lrc":"[00:01.00]Line 1",
+            "track":{"id":"123","title":"Alias","artist":"Artist","album":"Album","duration_ms":200000},
+            "lines":[$rows]}]}"""
+        val recording = ManualWordRecording(ManualWordSource.QQ, "123", candidate.song)
+        val service = ManualLyricsSearch(context) { _, _ -> raw }
+        val details = service.loadWordRecordingDetails(recording, token())
+        assertNull(details.partialError)
+        val actual = details.versions.single().lyrics.wordByWordLines
+        assertEquals(200, actual.size)
+        assertEquals(WordByWordLyricsJsonCodec.parseWordByWordLinesJson("[$rows]"), actual)
+        assertEquals("Line ", actual.last().segments.first().text)
+        assertEquals("行200", actual.last().translatedText)
+    }
 }

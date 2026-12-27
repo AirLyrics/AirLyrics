@@ -10,8 +10,10 @@ import kotlin.math.roundToLong
 internal object SpicyLyricsParser {
     const val RETENTION_MS = 30L * 24 * 60 * 60 * 1000
 
-    fun parse(raw: String, cacheKey: String, fetchedAt: Long): LyricsProviderResult? {
-        val root = JSONObject(raw)
+    fun parse(raw: String, cacheKey: String, fetchedAt: Long): LyricsProviderResult? =
+        parse(JSONObject(raw), cacheKey, fetchedAt)
+
+    fun parse(root: JSONObject, cacheKey: String, fetchedAt: Long): LyricsProviderResult? {
         if (!root.optBoolean("ok")) {
             val type = LyricsLookupErrorType.fromNativeName(root.optString("error_type"))
             if (type == LyricsLookupErrorType.NotFound) return null

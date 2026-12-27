@@ -283,11 +283,58 @@ private class TranslationMatcher(
         }
     }
 
+    private fun hasSafeTimes(lines: List<LrcLine>, indexes: List<Int>): Boolean {
+        var previous = 0L
+        for (index in indexes) {
+            val time = lines[index].timeMs
+            if (time < previous || time > Long.MAX_VALUE - TRANSLATION_MATCH_TOLERANCE_MS) return false
+            previous = time
+        }
+        return true
+    }
+
+    // When every eligible edge belongs to a single increasing chain, taking them
+    // all is the only maximum matching. Any competing edge needs the full DP.
+    private fun uniqueMonotonicMatches(
+        originalIndexes: List<Int>,
+        translationIndexes: List<Int>,
+    ): List<TranslationMatch>? {
+        if (!hasSafeTimes(originalLines, originalIndexes) ||
+            !hasSafeTimes(translationLines, translationIndexes)
+        ) return null
+
+        val matches = mutableListOf<TranslationMatch>()
+        var position = 0
+        for (originalIndex in originalIndexes) {
+            val time = originalLines[originalIndex].timeMs
+            val earliest = time - TRANSLATION_MATCH_TOLERANCE_MS
+            val latest = time + TRANSLATION_MATCH_TOLERANCE_MS
+            while (position < translationIndexes.size &&
+                translationLines[translationIndexes[position]].timeMs < earliest
+            ) {
+                position++
+            }
+            if (position == translationIndexes.size) break
+            val translationIndex = translationIndexes[position]
+            if (translationLines[translationIndex].timeMs > latest) continue
+            if (position < translationIndexes.lastIndex &&
+                translationLines[translationIndexes[position + 1]].timeMs <= latest
+            ) return null
+
+            // Leave this translation in the window to detect a second eligible original.
+            if (matches.lastOrNull()?.translationIndex == translationIndex) return null
+            matches += TranslationMatch(originalIndex, translationIndex)
+        }
+        return matches
+    }
+
     private fun buildMonotonicMatches(
         originalIndexes: List<Int>,
         translationIndexes: List<Int>,
     ): List<TranslationMatch> {
         if (originalIndexes.isEmpty() || translationIndexes.isEmpty()) return emptyList()
+
+        uniqueMonotonicMatches(originalIndexes, translationIndexes)?.let { return it }
 
         val originalCount = originalIndexes.size
         val translationCount = translationIndexes.size

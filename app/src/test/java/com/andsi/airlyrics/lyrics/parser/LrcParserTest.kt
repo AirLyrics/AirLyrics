@@ -363,4 +363,58 @@ class LrcParserTest {
         assertNull(lines[1].translation)
     }
 
+    @Test
+    fun parseWithTranslation_equalEligibleCountsIgnoreMetadataBlanksAndDistance() {
+        val rows = LrcParser.parseWithTranslation(
+            "[ti:Song]\n[00:04]B\n[00:00]Composer: X\n[00:01]A\n[00:02]",
+            "[00:52]Y\n[00:51]X\n[ar:Other]",
+        )
+        assertEquals(
+            listOf(
+                LrcLine(0, "[ti:Song]", isMetadata = true),
+                LrcLine(0, "Composer: X"),
+                LrcLine(1000, "A", "X"),
+                LrcLine(2000, ""),
+                LrcLine(4000, "B", "Y"),
+            ),
+            rows,
+        )
+    }
+
+    @Test
+    fun parseWithTranslation_tiedMatchPrefersLaterOriginalButTiedAttachmentPrefersFirst() {
+        val boundary = LrcParser.parseWithTranslation("[00:01]A\n[00:02]B", "[00:01.500]X")
+        assertEquals(listOf(LrcLine(1000, "A"), LrcLine(2000, "B", "X")), boundary)
+        val outside = LrcParser.parseWithTranslation("[00:01]A\n[00:02.002]B", "[00:01.501]X")
+        assertEquals(listOf(LrcLine(1000, "A", "X"), LrcLine(2002, "B")), outside)
+        val same = LrcParser.parseWithTranslation("[00:01]A\n[00:01]B", "[00:01]X")
+        assertEquals(listOf(LrcLine(1000, "A"), LrcLine(1000, "B", "X")), same)
+    }
+
+    @Test
+    fun parseWithTranslation_keepsSecondChoiceEdgeNeededForMaximumMatchCount() {
+        val rows = LrcParser.parseWithTranslation(
+            "[00:05]C\n[00:01.400]B\n[00:01]A",
+            "[00:01.500]Y\n[00:01.300]X",
+        )
+        assertEquals(listOf(LrcLine(1000, "A", "X"), LrcLine(1400, "B", "Y"), LrcLine(5000, "C")), rows)
+    }
+
+    @Test
+    fun parseWithTranslation_attachesRemainingRowsByDistanceUsageAndSourceOrder() {
+        val rows = LrcParser.parseWithTranslation(
+            "[00:01]A\n[00:05]B",
+            "[00:07.001]Far\n[00:03]Middle\n[00:01]X\n[00:07]Last",
+        )
+        assertEquals(listOf(LrcLine(1000, "A", "X"), LrcLine(5000, "B", "Middle\nLast")), rows)
+    }
+
+    @Test
+    fun parseWithTranslation_sparsePairsAtBothTimestampLimitsKeepUnmatchedOriginal() {
+        val rows = LrcParser.parseWithTranslation(
+            "[99:59.999]B\n[00:00]A\n[30:00]Gap",
+            "[99:59.499]Y\n[00:00.500]X",
+        )
+        assertEquals(listOf(LrcLine(0, "A", "X"), LrcLine(1_800_000, "Gap"), LrcLine(5_999_999, "B", "Y")), rows)
+    }
 }

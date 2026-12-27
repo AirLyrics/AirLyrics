@@ -39,7 +39,7 @@ internal object LyricsReplacementOps {
     ): Result = LyricsStorage.withStorageLock {
         if (item.indexKey.isBlank() || item.title.isBlank()) return@withStorageLock Result.FAILED
         if (document.lineLrc.isBlank() && !(editing && document.isEmptyPlainEdit)) return@withStorageLock Result.FAILED
-        val current = LyricsStorage.listAllLyrics(context).singleOrNull { it.indexKey == item.indexKey }
+        val current = LyricsStorage.itemsForKey(context, item.indexKey).singleOrNull()
         if (current != item) return@withStorageLock Result.STALE
         val song = SongIdentity(item.title, item.artist, item.album, item.durationMs)
         val entries = indexIo.read(context)
@@ -53,7 +53,8 @@ internal object LyricsReplacementOps {
         val wordPath = existing?.wordByWordFile?.takeIf { it.isNotBlank() }
             ?: LyricsFileNaming.managedRelativePath(LyricsFileNaming.managedWordByWordFileName(song))
         // Never overwrite a path owned by another entry, including truncated-key collisions.
-        if (entries.any { it.key != key && (it.lyricsTextFile in setOf(plainPath, wordPath) || it.wordByWordFile in setOf(plainPath, wordPath)) }) {
+        fun ownsPath(path: String) = path == plainPath || path == wordPath
+        if (entries.any { it.key != key && (ownsPath(it.lyricsTextFile) || ownsPath(it.wordByWordFile)) }) {
             return@withStorageLock Result.FAILED
         }
         val indexSnapshot = indexIo.captureRaw(context)

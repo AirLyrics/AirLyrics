@@ -162,4 +162,26 @@ class AppleManualLyricsSearchTest : LyricsStorageTestBase() {
         }.exceptionOrNull()
         assertTrue(error is java.util.concurrent.CancellationException)
     }
+
+    @Test fun numericAppleIdentityIsCheckedBeforeCanonicalizingMetadataAndWords() {
+        val raw = """{"ok":true,"id":1.0,"title":1.0,"lrc":"[00:01.00]One","duration_ms":200000.0,
+            "word_by_word":[{"start_ms":1000,"end_ms":2000,"text":1.0,"translated_text":null,
+            "segments":[{"text":1.0,"start_ms":1000,"end_ms":2000}]}]}"""
+        val wire = JSONObject(raw)
+        val selected = candidate.copy(id = wire.getString("id"))
+        val service = ManualLyricsSearch(context) { _, _ -> raw }
+        val result = service.fetchCandidateLyrics(selected, target, token()) as ManualLyricsFetchResult.Available
+        val expected = JSONObject(wire.toString()).getString("title")
+        assertEquals(expected, result.lyrics.matchedTitle)
+        assertEquals(200000L, result.lyrics.matchedDurationMs)
+        val line = result.lyrics.wordByWordLines.single()
+        assertEquals(expected, line.text)
+        assertEquals(expected, line.segments.single().text)
+        assertEquals("", line.translatedText)
+        val wrong = if (selected.id == "1.0") "1" else "1.0"
+        val failure = runCatching {
+            service.fetchCandidateLyrics(selected.copy(id = wrong), target, token())
+        }.exceptionOrNull()
+        assertEquals(LyricsLookupErrorType.ParseError, (failure as LyricsLookupException).errorType)
+    }
 }

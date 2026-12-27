@@ -900,4 +900,57 @@ class FloatingLyricsRendererTest {
             ?.getSpans(0, length, ForegroundColorSpan::class.java)
             ?: emptyArray()
     }
+
+    @Test
+    fun candidateBoundsTiesAndFallbackSurviveSeekOffsetAndReplacement() {
+        val view = TextView(context)
+        val renderer = renderer(textView = view, wordByWordEnabled = true)
+        fun words(start: Long, duration: Long = 1000L, text: String = "abcd") = WordByWordLine(
+            start, start + duration, text, listOf(WordByWordSegment(text, start, start + duration)),
+        )
+        fun load(vararg lines: WordByWordLine) {
+            renderer.parseAndShow("[00:05.00]abcd", wordByWordLines = lines.toList(), emptyText = "")
+        }
+        fun completed(position: Long): Int {
+            playbackClock.update(position, false)
+            renderer.tick()
+            assertEquals("abcd", view.text.toString())
+            val span = view.text.highlightSpans().singleOrNull { it.foregroundColor == Color.MAGENTA }
+            return if (span == null) 0 else (view.text as Spanned).getSpanEnd(span)
+        }
+
+        playbackClock.update(5500, false)
+        load(words(2500, 4000))
+        assertEquals(3, completed(5500))
+        load(words(2499, 4000))
+        assertEquals(0, completed(5500))
+        load(words(7500))
+        assertEquals(2, completed(8000))
+        assertEquals(4, completed(9200))
+        assertEquals(0, completed(9201))
+        load(words(7501))
+        assertEquals(0, completed(8000))
+        load(words(6500))
+        assertEquals(4, completed(9500))
+        load(words(6501))
+        assertEquals(0, completed(9500))
+        load(words(4880), words(7000))
+        assertEquals(4, completed(7500))
+        load(words(4879), words(7000))
+        assertEquals(2, completed(7500))
+        assertEquals(4, completed(6649))
+        assertEquals(0, completed(6650))
+        renderer.setLyricsOffset(850)
+        assertEquals(2, completed(6650))
+        renderer.setLyricsOffset(0)
+        renderer.clear()
+        load(words(5000, text = "xxxx"), words(5000), words(5000, 2000))
+        assertEquals(2, completed(5500))
+        load(words(5100), words(4900), words(9000))
+        assertEquals(1, completed(5500))
+        load(words(Long.MIN_VALUE + 5000), words(5000), words(Long.MAX_VALUE - 1000))
+        assertEquals(4, completed(5500))
+        load(words(5000))
+        assertEquals(2, completed(5500))
+    }
 }

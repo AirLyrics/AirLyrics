@@ -188,4 +188,20 @@ class ChineseTextTest {
         assertFalse(ChineseText.containsTraditional("蓋著我"))
     }
 
+    @Test
+    fun bothStagesPreferLongestPhrasesAndPreserveOnlyMappableBoundaries() {
+        ChineseText.installTableForTest(
+            entries = mapOf('A' to 'x'),
+            variantPhrases = mapOf("ABC" to "乾", "AB" to "短"),
+            phrases = mapOf("乾隆" to "帝", "A" to "甲", "😀" to "笑", "😁" to "歡樂"),
+        )
+        val input = "ABC隆A😀😁😂"
+        val (output, boundaries) = ChineseText.simplifiedBoundaries(input)
+        assertEquals("帝甲笑歡樂😂", ChineseText.toSimplified(input))
+        assertEquals("帝甲笑歡樂😂", output)
+        assertEquals(listOf(0, -1, -1, -1, 1, 2, -1, 3, -1, 5, -1, 7), boundaries.toList())
+        assertEquals("短甲短甲", ChineseText.toSimplified("ABAABA"))
+        ChineseText.installTableForTest(emptyMap(), phrases = mapOf("AB" to "新"))
+        assertEquals("新C隆A😀😁😂", ChineseText.toSimplified(input))
+    }
 }

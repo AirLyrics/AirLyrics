@@ -231,7 +231,7 @@ internal class BatchLyricsSession(
                         val deleted = runCatching {
                             LyricsStorage.withStorageLock {
                                 check(snapshot.directory == LyricsStorage.getLyricsDirRawPath(context))
-                                val currentItem = LyricsStorage.listAllLyrics(context).find { it.indexKey == item.indexKey && it.name == item.name }
+                                val currentItem = LyricsStorage.itemsForKey(context, item.indexKey).filter { it.name == item.name }.maxByOrNull { it.modifiedTimeMillis }
                                 check(currentItem == item.toStorageItem())
                                 LyricsStorage.deleteLocalLyricsItem(context, currentItem)
                             }

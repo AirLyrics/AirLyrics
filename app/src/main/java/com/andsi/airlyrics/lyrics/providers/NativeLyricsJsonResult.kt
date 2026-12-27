@@ -36,8 +36,17 @@ internal object NativeLyricsResultParser {
         fallbackArtist: String,
         fallbackAlbum: String,
         fallbackDurationMs: Long,
+    ): NativeLyricsJsonResult =
+        parse(JSONObject(jsonText), defaultProviderId, fallbackTitle, fallbackArtist, fallbackAlbum, fallbackDurationMs)
+
+    fun parse(
+        json: JSONObject,
+        defaultProviderId: String,
+        fallbackTitle: String,
+        fallbackArtist: String,
+        fallbackAlbum: String,
+        fallbackDurationMs: Long,
     ): NativeLyricsJsonResult {
-        val json = JSONObject(jsonText)
         val nativeErrorTypeName = json.optStringOrDefault("error_type", "").ifBlank { null }
         val lrc = json.optStringOrDefault("lrc", "")
         val merged = json.optStringOrDefault("merged_lrc", "")

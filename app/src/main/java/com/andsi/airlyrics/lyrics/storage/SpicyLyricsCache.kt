@@ -196,7 +196,18 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
             ?.filter { it.endsWith(".json") && cacheKeyPattern.matches(it.removeSuffix(".json")) }
             ?.distinct()?.map { it.removeSuffix(".json") }?.toList().orEmpty()
     }
-    fun list(): List<LyricsStorage.LocalLyricsItem> = synchronized(lock) { keys().mapNotNull(::item) }
+    fun list(indexKey: String? = null): List<LyricsStorage.LocalLyricsItem> = synchronized(lock) {
+        val target = indexKey?.removePrefix(PREFIX)
+        keys().mapNotNull { key ->
+            if (indexKey == null || (indexKey.startsWith(PREFIX) && key == target)) {
+                item(key)
+            } else {
+                // Reading each envelope still repairs backups and removes expired or corrupt entries.
+                runCatching { document(key) }
+                null
+            }
+        }
+    }
     fun prune() = synchronized(lock) {
         keys().forEach { key -> runCatching { document(key) } }
     }

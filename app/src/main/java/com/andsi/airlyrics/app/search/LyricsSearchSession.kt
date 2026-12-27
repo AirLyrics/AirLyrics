@@ -342,25 +342,25 @@ internal class LyricsSearchSession(
     private fun rankMergedCandidates(candidates: List<LyricsCandidate>): List<LyricsCandidate> {
         val original=state.value.submittedQuery ?: return candidates
         val alternative=internationalQuery ?: return candidates
-        // Provider scores describe separate queries. Compare song evidence across both titles,
-        // then keep each query's existing order for candidates with equal evidence.
-        return candidates.withIndex().sortedWith(
-            compareBy<IndexedValue<LyricsCandidate>> {
-                minOf(matchTier(it.value.song,original),matchTier(it.value.song,alternative))
-            }.thenBy { it.index },
-        ).map { it.value }
+        if (candidates.size < 2) return candidates
+        val first = MatchQuery(original)
+        val second = MatchQuery(alternative)
+        // Stable sort keeps the provider order for ties between the two queries.
+        return candidates.map { candidate ->
+            val song = candidate.song
+            val title = SongIdentity.normalizeText(song.title)
+            val artists = song.artist.split(',', ';', '、', '，').map { SongIdentity.normalizeText(it) }
+            val tier = minOf(matchTier(song, title, artists, first), matchTier(song, title, artists, second))
+            candidate to tier
+        }.sortedBy { it.second }.map { it.first }
     }
-    private fun matchTier(candidate: SongIdentity, query: SongIdentity): Int {
-        val title=SongIdentity.normalizeText(candidate.title)
-        val expectedTitle=SongIdentity.normalizeText(query.title)
-        val exactTitle=expectedTitle.isNotEmpty() && title==expectedTitle
-        val relatedTitle=expectedTitle.isNotEmpty() && listOf(" ("," - "," [","（","【").any {
-            title.startsWith(expectedTitle+it)
-        }
-        val expectedArtist=SongIdentity.normalizeText(query.artist)
-        val artist=expectedArtist.isNotEmpty() && candidate.artist.split(',', ';', '、', '，').any {
-            SongIdentity.normalizeText(it)==expectedArtist
-        }
+
+    private fun matchTier(
+        candidate: SongIdentity, title: String, artists: List<String>, query: MatchQuery,
+    ): Int {
+        val exactTitle = query.title.isNotEmpty() && title == query.title
+        val relatedTitle = query.prefixes.any { title.startsWith(it) }
+        val artist = query.artist.isNotEmpty() && query.artist in artists
         val closeDuration=query.durationMs>0 && candidate.durationMs>0 &&
             abs(candidate.durationMs-query.durationMs)<=10_000
         return when {
@@ -692,4 +692,11 @@ internal class LyricsSearchSession(
     private fun cancel(key:String) { requests.remove(key)?.let { (token,job)-> token.cancel();job.cancel() } }
     private fun cancelAll() { requests.keys.toList().forEach(::cancel) }
     override fun onCleared() { cancelAll() }
+
+    private class MatchQuery(song: SongIdentity) {
+        val title = SongIdentity.normalizeText(song.title)
+        val artist = SongIdentity.normalizeText(song.artist)
+        val durationMs = song.durationMs
+        val prefixes = if (title.isEmpty()) emptyList() else listOf(" (", " - ", " [", "（", "【").map { title + it }
+    }
 }

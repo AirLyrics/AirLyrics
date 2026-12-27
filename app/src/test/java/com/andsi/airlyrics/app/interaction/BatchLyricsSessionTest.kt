@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.app.interaction
 
+import com.andsi.airlyrics.lyrics.storage.LyricsStoragePaths
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.testutil.seedPlainLyrics
 import android.content.Context
@@ -399,5 +400,23 @@ class BatchLyricsSessionTest {
         override fun held(uri: Uri, flags: Int) = uri in existing
         override fun take(uri: Uri, flags: Int): Boolean { if (uri in denied) return false; taken += uri; return true }
         override fun release(uri: Uri, flags: Int) { released += uri }
+    }
+
+    @Test fun confirmDeletionRechecksAnExternalChangeWithUnchangedIndexKeyAndName() {
+        val f = fixture()
+        val selected = items().single { it.title == "One" }
+        assertTrue(f.session.begin(listOf(selected), delete = true))
+        val directory = LyricsStoragePaths.fallbackManagedLyricsDir(context)
+        val file = directory.resolve(selected.name)
+        assertTrue(file.exists())
+        val changed = "[00:01.00]external edit"
+        file.writeText(changed)
+        f.session.confirm()
+        f.scope.testScheduler.runCurrent()
+        val result = requireNotNull(f.session.state.value)
+        assertEquals(0, result.completed)
+        assertEquals(listOf(BatchLyricsFailure(selected.displayTitle, BatchLyricsProblem.DELETE)), result.failures)
+        assertEquals(changed, file.readText())
+        assertTrue(changes.isEmpty())
     }
 }
