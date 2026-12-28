@@ -96,6 +96,8 @@ internal class FloatingLyricsRenderer(
     private var currentWordByWordLines: List<WordByWordLine> = emptyList()
         set(value) {
             field = value
+            classicTiming = null
+            spacedSegments = null
             canSearchLeadByTime = value.isNotEmpty() && value.indices.all { index ->
                 val line = value[index]
                 line.startMs >= 0 && line.endMs >= line.startMs && line.endMs <= Long.MAX_VALUE - 700L &&
@@ -121,6 +123,14 @@ internal class FloatingLyricsRenderer(
     private val wordAnimationTextCache = object : LinkedHashMap<WordAnimationCacheKey, CharSequence>(8, .75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<WordAnimationCacheKey, CharSequence>?) = size > 8
     }
+    private class ClassicTiming(
+        val line: WordByWordLine,
+        val text: String,
+        val segments: List<WordByWordSegment>,
+        val timings: List<SpicyTiming>,
+    )
+
+    private var classicTiming: ClassicTiming? = null
     private val spicyClock: () -> Long = { getEstimatedPositionMs() }
 
     private fun wordAnimationModeForView(): WordByWordAnimationMode =
@@ -137,11 +147,7 @@ internal class FloatingLyricsRenderer(
     fun updateSpicyPlayback() {
         val view = textViewProvider() as? FloatingLyricsTextView ?: return
         view.updateLyricsGlow(glowStyleProvider())
-        val text = view.text as? Spanned
-        val active = text != null && (
-            text.getSpans(0, text.length, SpicyLyricsSpan::class.java).isNotEmpty() ||
-                text.getSpans(0, text.length, SpicyLineSpan::class.java).isNotEmpty()
-            )
+        val active = view.hasSpicyPlaybackSpans()
         view.updateSpicyPlayback(if (active) spicyClock else null, playbackClock.isPlaying)
     }
 
@@ -205,18 +211,21 @@ internal class FloatingLyricsRenderer(
         emptyText: () -> String,
     ): ParsedLyricsAvailability {
         if (expireIfNeeded()) return ParsedLyricsAvailability.EMPTY
-        currentPlainLines = LrcParser.parseWithTranslation(lineLrc, translatedLrc)
-        val (background, lead) = wordByWordLines.partition { it.isBackground }
-        currentWordByWordLines = lead
-        backgroundLines = background
+        return showPrepared(prepareLyrics(lineLrc, translatedLrc, wordByWordLines), emptyText)
+    }
+
+    internal fun showPrepared(prepared: PreparedLyrics, emptyText: () -> String): ParsedLyricsAvailability {
         currentMessage = emptyText
-        if (!hasRenderableLyrics()) {
+        if (!prepared.renderable) {
             clearTimeline()
             setTextImmediately(emptyText())
             return ParsedLyricsAvailability.EMPTY
         }
 
-        rebuildInterludes()
+        currentPlainLines = prepared.plain
+        currentWordByWordLines = prepared.lead
+        backgroundLines = prepared.background
+        interludes = prepared.interludes
         if (!renderInterlude(force = true)) setTextImmediately(renderAtCurrentPosition())
         return ParsedLyricsAvailability.AVAILABLE
     }
@@ -244,27 +253,6 @@ internal class FloatingLyricsRenderer(
             renderAtCurrentPosition()
         }
         setTextImmediately(text, preserveTextAnimation)
-    }
-
-    private fun rebuildInterludes() {
-        val plainLines = currentPlainLines.mapIndexedNotNull { index, line ->
-            if (line.hasTimedLyricText()) InterludeLine(index, line.timeMs) else null
-        }
-        val wordOnly = currentPlainLines.isEmpty()
-        val timedLines = if (wordOnly) {
-            currentWordByWordLines.mapIndexedNotNull { index, line ->
-                if (line.startMs >= 0L && wordByWordOriginalText(line).isNotBlank()) {
-                    InterludeLine(index, line.startMs)
-                } else null
-            }
-        } else plainLines
-
-        val uniqueLines = timedLines.associateBy { it.timeMs }.values.sortedBy { it.timeMs }
-        interludes = uniqueLines.mapIndexedNotNull { index, nextLine ->
-            LyricsInterlude(uniqueLines.getOrNull(index - 1), nextLine, wordOnly).takeIf {
-                it.intervalMs >= LyricsInterludeSettings.MIN_INTERVAL_SECONDS * 1_000L
-            }
-        }
     }
 
     private fun interludeAtPosition(positionMs: Long): LyricsInterlude? {
@@ -337,31 +325,20 @@ internal class FloatingLyricsRenderer(
         }
     }
 
-    private fun hasRenderableLyrics(): Boolean {
-        val hasLyricsText = currentPlainLines.any { it.hasTimedLyricText() }
-        val hasWordByWordLyrics = currentWordByWordLines.any { line ->
-            line.text.isNotBlank() || line.segments.any { it.text.isNotBlank() }
-        }
-        return hasLyricsText || hasWordByWordLyrics
-    }
-
     private fun renderAtCurrentPosition(): CharSequence {
         val primary = renderPrimaryAtCurrentPosition()
         if (backgroundLines.isEmpty()) return primary
         if (!wordByWordLyricsEnabledProvider() || contentModeProvider() == LyricsContentDisplayMode.TRANSLATION_ONLY) return primary
         val position = getEstimatedPositionMs()
-        val activeBackground = backgroundLines.filter { position in it.startMs until it.endMs }
-        if (activeBackground.isEmpty()) return primary
-        return SpannableStringBuilder(primary).apply {
-            activeBackground.forEach { line ->
-                if (isNotEmpty()) append("\n")
-                append(wordByWordLineSpan(line, line.text, position))
-            }
+        var combined: SpannableStringBuilder? = null
+        for (line in backgroundLines) {
+            if (position < line.startMs || position >= line.endMs) continue
+            if (combined == null) combined = SpannableStringBuilder(primary)
+            if (combined.isNotEmpty()) combined.append("\n")
+            combined.append(wordByWordLineSpan(line, line.text, position))
         }
+        return combined ?: primary
     }
-
-    private fun LrcLine.hasTimedLyricText(): Boolean =
-        !isMetadata && (text.isNotBlank() || hasTranslation())
 
     private fun findCurrentPlainIndex(positionMs: Long): Int? {
         val index = LrcParser.findCurrentIndex(currentPlainLines, positionMs) ?: return null
@@ -532,7 +509,8 @@ internal class FloatingLyricsRenderer(
         var normalizedPlain: String? = null
         fun compatible(line: WordByWordLine): Boolean {
             val plain = normalizedPlain ?: normalizeWordByWordMatchText(plainLine.text).also { normalizedPlain = it }
-            return isTextCompatible(plain, wordByWordOriginalText(line))
+            val original = wordByWordOriginalText(line)
+            return if (original == plainLine.text) plain.isNotBlank() else isTextCompatible(plain, original)
         }
 
         val triedNearest = nearestDistance <= 120L || inWindow(nearest)
@@ -595,6 +573,45 @@ internal class FloatingLyricsRenderer(
         return indexes.filter { it in currentWordByWordLines.indices }
     }
 
+    private class SpacedSegments(
+        val text: String,
+        val source: List<WordByWordSegment>,
+        val mapped: List<WordByWordSegment>,
+    )
+
+    private var spacedSegments: SpacedSegments? = null
+
+    private fun displaySegmentsFor(
+        line: WordByWordLine,
+        text: String,
+        segments: List<WordByWordSegment>,
+    ): List<WordByWordSegment>? {
+        // Avoid joining exact tokens. Keep script conversions dependent on the current dictionary.
+        var cursor = 0
+        for (segment in segments) {
+            if (!text.startsWith(segment.text, cursor)) {
+                cursor = -1
+                break
+            }
+            cursor += segment.text.length
+        }
+        if (cursor == text.length) return segments
+        val cached = spacedSegments
+        if (cached != null && text == cached.text && cached.source == segments) return cached.mapped
+
+        val source = segments.joinToString("") { it.text }.trim()
+        if (source == text) return segments
+        if (source.filterNot { it.isWhitespace() } == text.filterNot { it.isWhitespace() }) {
+            val mapped = mapDisplaySegments(source, text, segments) ?: return null
+            spacedSegments = SpacedSegments(text, segments.toList(), mapped)
+            return mapped
+        }
+        if (ChineseText.toSimplified(source) == source && ChineseText.toSimplified(text) == text) return segments
+        if (segments === line.segments && source != wordByWordOriginalText(line)) return null
+        return if (segments === line.translatedSegments) conversionSegments(text, segments)
+        else mapDisplaySegments(source, text, segments)
+    }
+
     private fun wordByWordLineSpan(
         wordByWordLine: WordByWordLine,
         displayText: String,
@@ -604,29 +621,7 @@ internal class FloatingLyricsRenderer(
         val text = displayText.trim()
         if (text.isBlank() || wordByWordLine.isLineOnly) return text
 
-        val sourceText = displaySegments.joinToString("") { it.text }.trim()
-        val segments = if (
-            sourceText != text &&
-            sourceText.filterNot { it.isWhitespace() } == text.filterNot { it.isWhitespace() }
-        ) {
-            mapDisplaySegments(sourceText, text, displaySegments) ?: return text
-        } else if (
-            sourceText != text &&
-            (ChineseText.toSimplified(sourceText) != sourceText || ChineseText.toSimplified(text) != text)
-        ) {
-            if (
-                displaySegments === wordByWordLine.segments &&
-                sourceText != wordByWordOriginalText(wordByWordLine)
-            ) return text
-            val mapped = if (displaySegments === wordByWordLine.translatedSegments) {
-                conversionSegments(text, displaySegments)
-            } else {
-                mapDisplaySegments(sourceText, text, displaySegments)
-            }
-            mapped ?: return text
-        } else {
-            displaySegments
-        }
+        val segments = displaySegmentsFor(wordByWordLine, text, displaySegments) ?: return text
 
         val hideUnsungWords = hideUnsungWordsProvider()
         val mode = wordAnimationModeForView()
@@ -671,26 +666,24 @@ internal class FloatingLyricsRenderer(
             }
         }
         if ((hideUnsungWords || glowStyleProvider().enabled) && textViewProvider() is FloatingLyricsTextView) {
-            span.addWordAnimationSpans(
-                wordByWordLine,
-                text,
-                wordByWordHighlightColorProvider(),
-                WordByWordAnimationMode.CLASSIC,
-                hideUnsungWords,
-                segments,
-            )
+            val highlight = wordByWordHighlightColorProvider()
+            val timings = classicTimings(wordByWordLine, text, segments)
+            span.addWordAnimationSpans(timings, highlight, WordByWordAnimationMode.CLASSIC, hideUnsungWords)
         }
         return span
     }
 
-    private fun wordByWordOriginalText(wordByWordLine: WordByWordLine): String {
-        return wordByWordLine.text
-            .replace(" / ", "\n")
-            .replace("／", "\n")
-            .lines()
-            .firstOrNull { it.isNotBlank() }
-            ?.trim()
-            .orEmpty()
+    // Only timing data is static. Drawing state belongs to each fresh span.
+    private fun classicTimings(line: WordByWordLine, text: String, segments: List<WordByWordSegment>): List<SpicyTiming> {
+        val cached = classicTiming
+        if (cached != null && cached.line === line && cached.text == text && cached.segments == segments) {
+            return cached.timings
+        }
+        val timings = spicyTimings(line, text, segments, WordByWordAnimationMode.CLASSIC)
+        if (!line.isBackground && segments === line.segments) {
+            classicTiming = ClassicTiming(line, text, segments.toList(), timings)
+        }
+        return timings
     }
 
     private fun normalizeWordByWordMatchText(text: String): String {
@@ -928,3 +921,75 @@ internal class FloatingLyricsRenderer(
 }
 
 private val nonWordCharacters = Regex("""[^\p{L}\p{N}]""")
+
+internal class PreparedLyrics(
+    val plain: List<LrcLine>,
+    val lead: List<WordByWordLine>,
+    val background: List<WordByWordLine>,
+    val renderable: Boolean,
+    val interludes: List<LyricsInterlude>,
+)
+
+internal fun prepareLyrics(
+    lineLrc: String,
+    translatedLrc: String?,
+    wordByWordLines: List<WordByWordLine>,
+    checkCancelled: (() -> Unit)? = null,
+): PreparedLyrics {
+    val plain = LrcParser.parseWithTranslation(lineLrc, translatedLrc, checkCancelled)
+    val (background, lead) = wordByWordLines.partition {
+        checkCancelled?.invoke()
+        it.isBackground
+    }
+    val renderable = plain.any { it.hasTimedLyricText() } || lead.any { line ->
+        line.text.isNotBlank() || line.segments.any { it.text.isNotBlank() }
+    }
+    val interludes = if (renderable) buildInterludes(plain, lead, checkCancelled) else emptyList()
+    return PreparedLyrics(plain, lead, background, renderable, interludes)
+}
+
+private fun buildInterludes(
+    plain: List<LrcLine>,
+    lead: List<WordByWordLine>,
+    checkCancelled: (() -> Unit)?,
+): List<LyricsInterlude> {
+    val plainLines = plain.mapIndexedNotNull { index, line ->
+        checkCancelled?.invoke()
+        if (line.hasTimedLyricText()) InterludeLine(index, line.timeMs) else null
+    }
+    val wordOnly = plain.isEmpty()
+    val timedLines = if (wordOnly) {
+        lead.mapIndexedNotNull { index, line ->
+            checkCancelled?.invoke()
+            if (line.startMs >= 0L && wordByWordOriginalText(line).isNotBlank()) {
+                InterludeLine(index, line.startMs)
+            } else null
+        }
+    } else plainLines
+
+    val uniqueLines = timedLines.associateBy {
+        checkCancelled?.invoke()
+        it.timeMs
+    }.values.sortedBy { it.timeMs }
+    return uniqueLines.mapIndexedNotNull { index, nextLine ->
+        checkCancelled?.invoke()
+        LyricsInterlude(uniqueLines.getOrNull(index - 1), nextLine, wordOnly).takeIf {
+            it.intervalMs >= LyricsInterludeSettings.MIN_INTERVAL_SECONDS * 1_000L
+        }
+    }
+}
+
+private fun LrcLine.hasTimedLyricText(): Boolean =
+    !isMetadata && (text.isNotBlank() || hasTranslation())
+
+private fun wordByWordOriginalText(wordByWordLine: WordByWordLine): String {
+    val text = wordByWordLine.text
+    if ('\n' !in text && '\r' !in text && '／' !in text && " / " !in text) return text.trim()
+    return text
+        .replace(" / ", "\n")
+        .replace("／", "\n")
+        .lines()
+        .firstOrNull { it.isNotBlank() }
+        ?.trim()
+        .orEmpty()
+}

@@ -16,14 +16,23 @@ object LrcParser {
         return parsePlainLines(lineLrc)
     }
 
-    fun parseWithTranslation(lineLrc: String, translatedLrc: String?): List<LrcLine> {
-        val originalLines = parsePlainLines(lineLrc)
-        val translationLines = parsePlainLines(translatedLrc.orEmpty())
+    fun parseWithTranslation(lineLrc: String, translatedLrc: String?): List<LrcLine> =
+        parseWithTranslation(lineLrc, translatedLrc, null)
+
+    internal fun parseWithTranslation(
+        lineLrc: String,
+        translatedLrc: String?,
+        checkCancelled: (() -> Unit)?,
+    ): List<LrcLine> {
+        checkCancelled?.invoke()
+        val originalLines = parsePlainLines(lineLrc, checkCancelled = checkCancelled)
+        val translationLines = parsePlainLines(translatedLrc.orEmpty(), checkCancelled = checkCancelled)
+        checkCancelled?.invoke()
 
         if (translationLines.isEmpty()) return originalLines
         if (originalLines.isEmpty()) return translationLines.asTranslatedOnlyLines()
 
-        return TranslationMatcher(originalLines, translationLines).merge()
+        return TranslationMatcher(originalLines, translationLines, checkCancelled).merge()
     }
 
     /**
@@ -132,11 +141,13 @@ private const val METADATA_DISPLAY_TIME_MS = 0L
 private fun parsePlainLines(
     lineLrc: String,
     mergeSameTimestampTranslations: Boolean = false,
+    checkCancelled: (() -> Unit)? = null,
 ): List<LrcLine> {
     val timedLines = mutableListOf<LrcLine>()
     val metadataLines = mutableListOf<String>()
 
     lineLrc.lineSequence().forEach { rawLine ->
+        checkCancelled?.invoke()
         val timedSegments = parseTimedSegments(rawLine)
         if (timedSegments.isNotEmpty()) {
             timedLines += timedSegments
@@ -170,9 +181,11 @@ private fun List<LrcLine>.asTranslatedOnlyLines(): List<LrcLine> {
 private class TranslationMatcher(
     private val originalLines: List<LrcLine>,
     private val translationLines: List<LrcLine>,
+    private val checkCancelled: (() -> Unit)?,
 ) {
     fun merge(): List<LrcLine> {
         val matchedTranslations = Array(originalLines.size) {
+            checkCancelled?.invoke()
             mutableListOf<MatchedTranslation>()
         }
         val usedOriginalIndexes = BooleanArray(originalLines.size)
@@ -189,6 +202,7 @@ private class TranslationMatcher(
             // timestamp has the same provider-specific offset. Pair the complete tracks
             // before considering distance so matches can never cross.
             originalIndexes.zip(translationIndexes).forEach { (originalIndex, translationIndex) ->
+                checkCancelled?.invoke()
                 matchTranslation(
                     originalIndex = originalIndex,
                     translationIndex = translationIndex,
@@ -199,6 +213,7 @@ private class TranslationMatcher(
             }
         } else {
             buildMonotonicMatches(originalIndexes, translationIndexes).forEach { candidate ->
+                checkCancelled?.invoke()
                 matchTranslation(
                     originalIndex = candidate.originalIndex,
                     translationIndex = candidate.translationIndex,
@@ -218,6 +233,7 @@ private class TranslationMatcher(
         )
 
         return originalLines.mapIndexed { index, original ->
+            checkCancelled?.invoke()
             val translation = matchedTranslations[index]
                 .sortedBy(MatchedTranslation::translationIndex)
                 .joinToString("\n", transform = MatchedTranslation::text)
@@ -257,17 +273,33 @@ private class TranslationMatcher(
     ) {
         if (originalIndexes.isEmpty()) return
 
+        // Both eligible tracks keep the parser's nonnegative timestamp order.
+        // Earlier rows that are too far behind cannot match a later translation.
+        var first = 0
         translationIndexes.forEach { translationIndex ->
+            checkCancelled?.invoke()
             if (usedTranslationIndexes[translationIndex]) return@forEach
 
             val translationLine = translationLines[translationIndex]
-            val originalIndex = originalIndexes.minWithOrNull(
-                compareBy<Int> { index ->
-                    abs(originalLines[index].timeMs - translationLine.timeMs)
-                }.thenBy { index -> if (usedOriginalIndexes[index]) 1 else 0 },
-            ) ?: return@forEach
-            val distanceMs = abs(originalLines[originalIndex].timeMs - translationLine.timeMs)
-            if (distanceMs > UNMATCHED_TRANSLATION_ATTACH_TOLERANCE_MS) return@forEach
+            var originalIndex = -1
+            var bestDistance = Long.MAX_VALUE
+            for (position in first until originalIndexes.size) {
+                val index = originalIndexes[position]
+                val delta = originalLines[index].timeMs - translationLine.timeMs
+                if (delta < -UNMATCHED_TRANSLATION_ATTACH_TOLERANCE_MS) {
+                    first = position + 1
+                    continue
+                }
+                if (delta > UNMATCHED_TRANSLATION_ATTACH_TOLERANCE_MS) break
+                val distance = abs(delta)
+                if (originalIndex < 0 || distance < bestDistance ||
+                    (distance == bestDistance && usedOriginalIndexes[originalIndex] && !usedOriginalIndexes[index])
+                ) {
+                    originalIndex = index
+                    bestDistance = distance
+                }
+            }
+            if (originalIndex < 0) return@forEach
 
             val translation = translationLine
                 .translationText()
@@ -286,6 +318,7 @@ private class TranslationMatcher(
     private fun hasSafeTimes(lines: List<LrcLine>, indexes: List<Int>): Boolean {
         var previous = 0L
         for (index in indexes) {
+            checkCancelled?.invoke()
             val time = lines[index].timeMs
             if (time < previous || time > Long.MAX_VALUE - TRANSLATION_MATCH_TOLERANCE_MS) return false
             previous = time
@@ -306,6 +339,7 @@ private class TranslationMatcher(
         val matches = mutableListOf<TranslationMatch>()
         var position = 0
         for (originalIndex in originalIndexes) {
+            checkCancelled?.invoke()
             val time = originalLines[originalIndex].timeMs
             val earliest = time - TRANSLATION_MATCH_TOLERANCE_MS
             val latest = time + TRANSLATION_MATCH_TOLERANCE_MS
@@ -338,40 +372,44 @@ private class TranslationMatcher(
 
         val originalCount = originalIndexes.size
         val translationCount = translationIndexes.size
-        val decisions = Array(originalCount + 1) { ByteArray(translationCount + 1) }
+        val translationTimes = LongArray(translationCount) { position ->
+            checkCancelled?.invoke()
+            translationLines[translationIndexes[position]].timeMs
+        }
+        val decisions = Array(originalCount + 1) {
+            checkCancelled?.invoke()
+            ByteArray(translationCount + 1)
+        }
         var previousMatchCounts = IntArray(translationCount + 1)
         var previousTotalDistances = LongArray(translationCount + 1)
         var currentMatchCounts = IntArray(translationCount + 1)
         var currentTotalDistances = LongArray(translationCount + 1)
 
         for (originalPosition in 1..originalCount) {
-            currentMatchCounts[0] = 0
-            currentTotalDistances[0] = 0L
+            checkCancelled?.invoke()
+            val originalTime = originalLines[originalIndexes[originalPosition - 1]].timeMs
+            val row = decisions[originalPosition]
+            var leftMatches = 0
+            var leftDistance = 0L
             for (translationPosition in 1..translationCount) {
                 var bestMatches = previousMatchCounts[translationPosition]
                 var bestDistance = previousTotalDistances[translationPosition]
                 var bestDecision = ALIGNMENT_SKIP_ORIGINAL
 
-                val skipTranslationMatches = currentMatchCounts[translationPosition - 1]
-                val skipTranslationDistance = currentTotalDistances[translationPosition - 1]
                 if (
                     isBetterAlignment(
-                        candidateMatches = skipTranslationMatches,
-                        candidateDistance = skipTranslationDistance,
+                        candidateMatches = leftMatches,
+                        candidateDistance = leftDistance,
                         currentMatches = bestMatches,
                         currentDistance = bestDistance,
                     )
                 ) {
-                    bestMatches = skipTranslationMatches
-                    bestDistance = skipTranslationDistance
+                    bestMatches = leftMatches
+                    bestDistance = leftDistance
                     bestDecision = ALIGNMENT_SKIP_TRANSLATION
                 }
 
-                val originalIndex = originalIndexes[originalPosition - 1]
-                val translationIndex = translationIndexes[translationPosition - 1]
-                val distanceMs = abs(
-                    originalLines[originalIndex].timeMs - translationLines[translationIndex].timeMs,
-                )
+                val distanceMs = abs(originalTime - translationTimes[translationPosition - 1])
                 if (distanceMs <= TRANSLATION_MATCH_TOLERANCE_MS) {
                     val matchedCount = previousMatchCounts[translationPosition - 1] + 1
                     val matchedDistance =
@@ -390,9 +428,11 @@ private class TranslationMatcher(
                     }
                 }
 
+                leftMatches = bestMatches
+                leftDistance = bestDistance
                 currentMatchCounts[translationPosition] = bestMatches
                 currentTotalDistances[translationPosition] = bestDistance
-                decisions[originalPosition][translationPosition] = bestDecision
+                row[translationPosition] = bestDecision
             }
 
             val completedMatchCounts = currentMatchCounts
@@ -408,6 +448,7 @@ private class TranslationMatcher(
         var originalPosition = originalCount
         var translationPosition = translationCount
         while (originalPosition > 0 && translationPosition > 0) {
+            checkCancelled?.invoke()
             when (decisions[originalPosition][translationPosition]) {
                 ALIGNMENT_MATCH -> {
                     val originalIndex = originalIndexes[originalPosition - 1]

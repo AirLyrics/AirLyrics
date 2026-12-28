@@ -86,6 +86,9 @@ pub(crate) fn parse_time(value: &str) -> Option<u64> {
 }
 
 fn decode_entities(value: &str) -> String {
+    if !value.contains('&') {
+        return value.to_owned();
+    }
     value
         .replace("&lt;", "<")
         .replace("&gt;", ">")
@@ -118,7 +121,8 @@ pub(crate) fn parse_ttml(ttml: &str) -> ParsedTtml {
         let mut words = Vec::new();
         collect_timed_spans(body, &mut words);
 
-        let (start_ms, end_ms) = match time_regex().captures(attributes) {
+        let timing = time_regex().captures(attributes);
+        let (start_ms, end_ms) = match &timing {
             Some(capture) => (
                 capture.get(1).and_then(|m| parse_time(m.as_str())),
                 capture.get(2).and_then(|m| parse_time(m.as_str())),
@@ -138,12 +142,11 @@ pub(crate) fn parse_ttml(ttml: &str) -> ParsedTtml {
         let text = if body_text.is_empty() {
             words.iter().map(|w| w.text.as_str()).collect::<String>()
         } else {
-            body_text
+            body_text.clone()
         };
         if text.trim().is_empty() {
             continue;
         }
-        let timing = time_regex().captures(attributes);
         parsed.lines.push(Line {
             source_index,
             begin: timing
@@ -154,7 +157,7 @@ pub(crate) fn parse_ttml(ttml: &str) -> ParsedTtml {
                 .as_ref()
                 .and_then(|c| c.get(2))
                 .map(|m| m.as_str().to_owned()),
-            raw_text: strip_tags(body),
+            raw_text: body_text,
             key,
             start_ms: line_start,
             end_ms: line_end.max(line_start),
@@ -581,7 +584,7 @@ impl<'a> AppleClient<'a> {
         let songs = body
             .pointer("/results/songs/data")
             .and_then(Value::as_array)
-            .cloned()
+            .map(Vec::as_slice)
             .unwrap_or_default();
         let candidates: Vec<Candidate> = songs
             .iter()
@@ -640,23 +643,18 @@ impl<'a> AppleClient<'a> {
         {
             return Err("ParseError".into());
         }
-        let relationships = body
-            .pointer("/data/0/relationships")
-            .cloned()
-            .unwrap_or(Value::Null);
-        let ttml = ["syllable-lyrics", "lyrics"]
-            .iter()
-            .find_map(|key| {
-                relationships
-                    .pointer(&format!("/{key}/data/0/attributes"))
-                    .and_then(|attributes| {
-                        attributes
-                            .get("ttmlLocalizations")
-                            .or_else(|| attributes.get("ttml"))
-                    })
-                    .and_then(Value::as_str)
-            })
-            .map(str::to_string);
+        let ttml = [
+            "/data/0/relationships/syllable-lyrics/data/0/attributes",
+            "/data/0/relationships/lyrics/data/0/attributes",
+        ]
+        .into_iter()
+        .find_map(|path| {
+            let attributes = body.pointer(path)?;
+            attributes
+                .get("ttmlLocalizations")
+                .or_else(|| attributes.get("ttml"))
+                .and_then(Value::as_str)
+        });
 
         let Some(ttml) = ttml else {
             if manual
@@ -680,7 +678,7 @@ impl<'a> AppleClient<'a> {
             }));
         };
 
-        let mut result = native_result(&parse_ttml(&ttml));
+        let mut result = native_result(&parse_ttml(ttml));
         if manual && result["ok"] != true {
             return Ok(crate::manual::unavailable(
                 crate::manual::UnavailableReason::NoUsableLines,
@@ -1191,6 +1189,17 @@ mod tests {
 <p begin="26.744" end="31.200" itunes:key="L2"><span begin="26.744" end="31.200">這風褸我給你磨到有襟花</span></p>
 </div></body>
 <head><translations><translation type="subtitle" xml:lang="zh-Hans"><text for="L1">拦路雨偏似雪花</text><text for="L2">这风衣我给你磨到有襟花</text></translation></translations></head></tt>"#;
+
+    #[test]
+    fn native_trace_keeps_raw_timing_and_decodes_nested_entities() {
+        let (native, trace) =
+            parse_native(r#"<p begin="01.50" end="2">  光 &amp;lt; &amp; &#39; &gt; </p>"#);
+        assert_eq!(native["lrc"], "[00:01.50]光 < & ' >\n");
+        assert_eq!(trace[0]["rawText"], "光 < & ' >");
+        assert_eq!(trace[0]["echoText"], trace[0]["rawText"]);
+        assert_eq!(trace[0]["begin"], "01.50");
+        assert_eq!(trace[0]["end"], "2");
+    }
 
     #[test]
     fn parses_line_and_word_times() {

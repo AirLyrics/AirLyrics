@@ -234,7 +234,12 @@ fn title_variants(title: &str) -> Vec<String> {
             }
         }
     }
-    variants.extend(variants.clone().iter().map(|s| match_text(s)));
+    for index in 0..variants.len() {
+        let localized = match_text(&variants[index]);
+        if localized != variants[index] {
+            variants.push(localized);
+        }
+    }
     let mut seen = HashSet::new();
     variants
         .into_iter()
@@ -460,6 +465,9 @@ pub(crate) fn simplify_title(value: &str) -> String {
 
 pub(crate) fn text_similarity(left: &str, right: &str) -> f64 {
     let left_identity = normalize_identity(left);
+    if left == right {
+        return if left_identity.is_empty() { 0.0 } else { 1.0 };
+    }
     let right_identity = normalize_identity(right);
     if left_identity.is_empty() || right_identity.is_empty() {
         return 0.0;
@@ -511,7 +519,9 @@ pub(crate) fn text_similarity(left: &str, right: &str) -> f64 {
 
 pub(crate) fn title_similarity(query_title: &str, candidate_title: &str) -> f64 {
     let query_titles = title_variants(query_title);
-    let candidate_titles = title_variants(candidate_title);
+    let candidate_titles =
+        (query_title != candidate_title).then(|| title_variants(candidate_title));
+    let candidate_titles = candidate_titles.as_ref().unwrap_or(&query_titles);
     query_titles
         .iter()
         .flat_map(|left| {
@@ -524,6 +534,9 @@ pub(crate) fn title_similarity(query_title: &str, candidate_title: &str) -> f64 
 
 fn compare_artists(left: &str, right: &str) -> Option<f64> {
     let full = compare_optional_text(left, right)?;
+    if full == 1.0 {
+        return Some(full);
+    }
     let text_score = left
         .split([';', ',', '、', '，'])
         .flat_map(|left| {
@@ -532,6 +545,9 @@ fn compare_artists(left: &str, right: &str) -> Option<f64> {
                 .map(move |right| text_similarity(left, right))
         })
         .fold(full, f64::max);
+    if text_score == 1.0 {
+        return Some(text_score);
+    }
     // A catalogue-learned romanization of the same performer is a known identity, not a text
     // guess: "Jay Chou" and "周杰倫" are the same artist even though no character matches.
     // Compare through the same traditional→simplified normalization the scorer uses, so a
@@ -980,6 +996,15 @@ mod tests {
             album,
             duration_ms,
         }
+    }
+
+    #[test]
+    fn exact_matches_preserve_empty_fields_and_collaborator_scores() {
+        assert_eq!(title_similarity("  ", "  "), 0.0);
+        assert_eq!(title_similarity("光 (Live)", "光 (Live)"), 1.0);
+        assert_eq!(compare_artists("  ", "  "), None);
+        assert_eq!(compare_artists("Ａ、B", "A、B"), Some(1.0));
+        assert_eq!(compare_artists("Artist、Guest", "Guest"), Some(1.0));
     }
 
     #[test]

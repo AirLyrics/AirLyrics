@@ -417,4 +417,32 @@ class LrcParserTest {
         )
         assertEquals(listOf(LrcLine(0, "A", "X"), LrcLine(1_800_000, "Gap"), LrcLine(5_999_999, "B", "Y")), rows)
     }
+
+    @Test
+    fun cancellationDuringDualTrackParsingDoesNotPublishAPartialResultOrAffectRetry() {
+        val original = List(120) { "[00:02.000]line$it" }.joinToString("\n")
+        val other = List(119) { "[00:02.500]translation$it" }.joinToString("\n")
+        val expected = LrcParser.parseWithTranslation(original, other)
+        var checks = 0
+        val cause = java.util.concurrent.CancellationException()
+        val attempt = runCatching {
+            LrcParser.parseWithTranslation(original, other) {
+                if (++checks == 100) throw cause
+            }
+        }
+        assertEquals(cause, attempt.exceptionOrNull())
+        assertEquals(expected, LrcParser.parseWithTranslation(original, other) {})
+    }
+
+    @Test
+    fun unmatchedTranslationsKeepInclusiveWindowAndPreferUnusedEquidistantLine() {
+        val result = LrcParser.parseWithTranslation(
+            "[00:06.000]second\n[00:02.000]first",
+            "[00:08.001]discard\n[00:04.000]middle\n[00:00.000]beginning",
+        )
+        assertEquals(
+            listOf(LrcLine(2000L, "first", "beginning"), LrcLine(6000L, "second", "middle")),
+            result,
+        )
+    }
 }

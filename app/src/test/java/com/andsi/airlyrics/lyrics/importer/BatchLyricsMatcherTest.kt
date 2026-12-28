@@ -131,6 +131,25 @@ class BatchLyricsMatcherTest {
         )
     }
 
+    @Test fun identicalArtistAndTitleCountOnceAndFilenameAliasesAreNotTags() {
+        val same = target("same", "Echo", "Echo")
+        val literal = target("literal", "Echo - Echo", "Band")
+        val docs = listOf(
+            BatchLyricsMatcher.Document("Echo - Echo.lrc", artist = "Echo"),
+            BatchLyricsMatcher.Document("Echo - Echo.lrc"),
+            BatchLyricsMatcher.Document("ignored.lrc", title = "Echo - Echo"),
+        )
+
+        assertEquals(
+            listOf(
+                BatchLyricsMatcher.Match(same),
+                BatchLyricsMatcher.Match(problem = BatchLyricsMatcher.Problem.AMBIGUOUS),
+                BatchLyricsMatcher.Match(literal),
+            ),
+            BatchLyricsMatcher.match(docs, listOf(same, literal)),
+        )
+    }
+
     private fun target(key: String, title: String, artist: String, duration: Long = 180_000) =
         BatchLyricsMatcher.Target(key, SongIdentity(title, artist, durationMs = duration))
 }

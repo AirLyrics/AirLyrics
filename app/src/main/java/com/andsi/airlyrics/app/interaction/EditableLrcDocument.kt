@@ -7,18 +7,31 @@ import com.andsi.airlyrics.lyrics.EditableWordByWordDocument
 internal object LrcTextWithoutTimes {
     private val prefix = Regex("""(?m)^(?:[ \t]*\[\d+:\d{2}(?:[.:]\d{1,3})?])+""")
 
-    fun hide(source: String): String = prefix.replace(source, "")
+    fun hide(source: String): String {
+        val tags = prefix.toPattern().matcher(source)
+        if (!tags.find()) return source
+        return buildString(source.length) {
+            var from = 0
+            do {
+                append(source, from, tags.start())
+                from = tags.end()
+            } while (tags.find())
+            append(source, from, source.length)
+        }
+    }
 
     fun mapOffset(source: String, offset: Int, toCodes: Boolean): Int {
         var result = offset
-        for (tag in prefix.findAll(source)) {
-            val start = tag.range.first
+        val tags = prefix.toPattern().matcher(source)
+        while (tags.find()) {
+            val start = tags.start()
+            val length = tags.end() - start
             if (toCodes) {
                 if (start > result) break
-                result += tag.value.length
+                result += length
             } else {
                 if (start >= offset) break
-                result -= minOf(tag.value.length, offset - start)
+                result -= minOf(length, offset - start)
             }
         }
         return result
@@ -151,7 +164,9 @@ internal class EditableLrcDocument private constructor(
             return EditableLrcDocument(
                 document.lines.map { line ->
                     Row("", "", "[${EditableWordByWordDocument.formatTime(line.startMs)}]", line.text, line)
-                }.toMutableList(), "\n", document,
+                }.toMutableList(),
+                "\n",
+                document,
             )
         }
 

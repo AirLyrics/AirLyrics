@@ -50,14 +50,15 @@ fn extract_time_tags(line: &str) -> Vec<u64> {
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'[' {
-            if let Some(end_rel) = line[i..].find(']') {
-                let end = i + end_rel;
-                if let Some(time) = parse_time_tag(&line[i + 1..end]) {
-                    times.push(time);
-                }
-                i = end + 1;
-                continue;
+            let Some(end_rel) = line[i..].find(']') else {
+                break;
+            };
+            let end = i + end_rel;
+            if let Some(time) = parse_time_tag(&line[i + 1..end]) {
+                times.push(time);
             }
+            i = end + 1;
+            continue;
         }
         i += 1;
     }
@@ -70,12 +71,14 @@ fn strip_time_tags(line: &str) -> String {
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'[' {
-            if let Some(end_rel) = line[i..].find(']') {
-                let end = i + end_rel;
-                if parse_time_tag(&line[i + 1..end]).is_some() {
-                    i = end + 1;
-                    continue;
-                }
+            let Some(end_rel) = line[i..].find(']') else {
+                output.push_str(&line[i..]);
+                break;
+            };
+            let end = i + end_rel;
+            if parse_time_tag(&line[i + 1..end]).is_some() {
+                i = end + 1;
+                continue;
             }
         }
         if let Some(ch) = line[i..].chars().next() {
@@ -138,6 +141,16 @@ mod tests {
         assert_eq!(
             parse_lrc_entries("[00:01][x[00:02]]正文\n[00:01]B"),
             vec![(1000, "[x]正文".into()), (1000, "B".into())]
+        );
+    }
+
+    #[test]
+    fn unfinished_tags_remain_literal_after_a_valid_timestamp() {
+        let suffix = format!("歌词{}終", "[".repeat(4096));
+        assert!(parse_lrc_entries(&suffix).is_empty());
+        assert_eq!(
+            parse_lrc_entries(&format!("[00:01.123]{suffix}")),
+            vec![(1123, suffix)]
         );
     }
 

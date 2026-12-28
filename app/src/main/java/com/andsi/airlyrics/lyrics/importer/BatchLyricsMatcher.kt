@@ -9,40 +9,66 @@ internal object BatchLyricsMatcher {
     data class Match(val target: Target? = null, val problem: Problem? = null)
 
     fun match(documents: List<Document>, targets: List<Target>): List<Match> {
-        val eligible = targets.filter { it.song.title.isNotBlank() }.distinctBy { it.key }
-        var prepared: List<PreparedTarget>? = null
+        val eligible = linkedMapOf<String, Target>()
+        for (target in targets) {
+            if (target.song.title.isNotBlank()) eligible.getOrPut(target.key) { target }
+        }
+        if (documents.size == 1 && eligible.size == 1 && documents.single().targetKey.isBlank()) {
+            return listOf(Match(eligible.values.first()))
+        }
+        val names = NameIndex(documents, eligible.values)
         val matches = documents.map { document ->
-            val candidates = if (document.targetKey.isNotBlank()) eligible.filter { it.key == document.targetKey }
-            else if (documents.size == 1 && eligible.size == 1) eligible else {
-                val title = normalize(document.title)
-                val artist = normalize(document.artist)
-                val stem = if (title.isBlank()) normalize(document.name.substringBeforeLast('.')) else null
-                val names = prepared ?: eligible.map(::PreparedTarget).also { prepared = it }
-                names.mapNotNull { candidate ->
-                    if (candidate.matches(title, artist, stem)) candidate.target else null
-                }
-            }
-            when (candidates.size) {
-                0 -> Match(problem = Problem.NO_MATCH)
-                1 -> Match(target = candidates.single())
-                else -> Match(problem = Problem.AMBIGUOUS)
-            }
+            if (document.targetKey.isBlank()) names.match(document)
+            else eligible[document.targetKey]?.let { Match(it) } ?: Match(problem = Problem.NO_MATCH)
         }
         val duplicates = matches.mapNotNull { it.target?.key }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
         return matches.map { if (it.target?.key in duplicates) Match(problem = Problem.DUPLICATE) else it }
     }
 
-    private class PreparedTarget(val target: Target) {
-        private val title = normalize(target.song.title)
-        private val artist = normalize(target.song.artist)
-        private val artistFirst = if (artist.isBlank()) null else "$artist - $title"
-        private val titleFirst = if (artist.isBlank()) null else "$title - $artist"
+    private class NameIndex(documents: List<Document>, targets: Collection<Target>) {
+        private val byName = mutableMapOf<String, MutableList<PreparedTarget>>()
 
-        fun matches(tagTitle: String, tagArtist: String, stem: String?): Boolean {
-            if (tagArtist.isNotBlank() && tagArtist != artist) return false
-            if (stem == null) return tagTitle == title
-            return stem == title || stem == artistFirst || stem == titleFirst
+        init {
+            for (document in documents) {
+                if (document.targetKey.isBlank()) byName.getOrPut(document.nameForMatch(normalize(document.title))) { mutableListOf() }
+            }
+            if (byName.isNotEmpty()) index(targets)
         }
+
+        private fun index(targets: Collection<Target>) {
+            for (target in targets) {
+                val candidate = PreparedTarget(target)
+                val title = candidate.title
+                val artist = candidate.artist
+                byName[title]?.add(candidate)
+                if (artist.isBlank()) continue
+                val artistFirst = "$artist - $title"
+                val titleFirst = "$title - $artist"
+                byName[artistFirst]?.add(candidate)
+                if (titleFirst != artistFirst) byName[titleFirst]?.add(candidate)
+            }
+        }
+
+        private fun Document.nameForMatch(normalizedTitle: String) = normalizedTitle.ifBlank { normalize(name.substringBeforeLast('.')) }
+
+        fun match(document: Document): Match {
+            val title = normalize(document.title)
+            val artist = normalize(document.artist)
+            val name = document.nameForMatch(title)
+            var found: Target? = null
+            for (candidate in byName[name].orEmpty()) {
+                if (title.isNotBlank() && title != candidate.title) continue
+                if (artist.isNotBlank() && artist != candidate.artist) continue
+                if (found != null) return Match(problem = Problem.AMBIGUOUS)
+                found = candidate.target
+            }
+            return if (found == null) Match(problem = Problem.NO_MATCH) else Match(found)
+        }
+    }
+
+    private class PreparedTarget(val target: Target) {
+        val title = normalize(target.song.title)
+        val artist = normalize(target.song.artist)
     }
 
     private fun normalize(text: String) = SongIdentity.normalizeText(text)

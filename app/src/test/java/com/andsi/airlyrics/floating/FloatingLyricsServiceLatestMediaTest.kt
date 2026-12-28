@@ -1,5 +1,10 @@
 package com.andsi.airlyrics.floating
 
+import com.andsi.airlyrics.core.model.LyricsAttribution
+import com.andsi.airlyrics.core.model.LyricsSearchMode
+import com.andsi.airlyrics.lyrics.LyricsAccess
+import com.andsi.airlyrics.lyrics.LyricsSearchCoordinator
+import com.andsi.airlyrics.lyrics.LyricsSearchOrigin
 import com.andsi.airlyrics.testutil.seedLegacyWordLyrics
 import com.andsi.airlyrics.testutil.seedPlainLyrics
 import android.content.Context
@@ -765,6 +770,150 @@ class FloatingLyricsServiceLatestMediaTest {
         assertEquals("saved",service.lyricsView?.text.toString())
         assertEquals(0,service.callbackDispatcher.pendingDeliveryCount())
         assertNull(service.lastLookupMedia?.spotifyTrackId)
+    }
+
+    @Test
+    fun sameSongReloadRejectsQueuedLyricsAndReadsLatestPausedPositionAndOffset() {
+        val service = Robolectric.buildService(RecordingLookupFloatingLyricsService::class.java)
+            .create().also { serviceController = it }.get()
+        assertTrue(service.showLyrics(manual = true))
+        val first = media(OLD_TITLE, 1)
+        service.lookupResult = Result.success(LyricsProviderResult("test", "Test", "[00:00.00]discarded"))
+        assertTrue(service.applyCurrentMediaInfo(first))
+        service.callbackDispatcher.takeDelivery()()
+        service.reloadCurrentLyrics()
+        val old = service.callbackDispatcher.takeDelivery()
+        service.lookupResult = Result.success(LyricsProviderResult("test", "Test", "[00:01.00]early\n[00:03.00]latest"))
+        service.reloadCurrentLyrics()
+        val latest = service.callbackDispatcher.takeDelivery()
+        assertTrue(service.applyCurrentMediaInfo(first.copy(positionMs = 2800L, snapshotSequence = 2L)))
+        LyricsOffsetStore.adjustOffsetMs(context, first.toSongIdentity(), 500L, first.sourcePackage)
+        try {
+            val loading = service.lyricsView?.text.toString()
+            old()
+            assertEquals(loading, service.lyricsView?.text.toString())
+            latest()
+            assertEquals("latest", service.lyricsView?.text.toString())
+        } finally {
+            LyricsOffsetStore.adjustOffsetMs(context, first.toSongIdentity(), -500L, first.sourcePackage)
+        }
+    }
+
+    @Test
+    fun staleNetworkFailureCannotRetryAfterSuccessfulReload() {
+        val service = offlineLookup()
+        service.reloadCurrentLyrics()
+        service.takeLookupSettings()
+        val failure = service.callbackDispatcher.takeDelivery()
+        service.lookupResult = Result.success(LyricsProviderResult("test", "Test", "[00:00.00]ok"))
+        service.reloadCurrentLyrics()
+        service.takeLookupSettings()
+        service.callbackDispatcher.takeDelivery()()
+        failure()
+        reconnect(service)
+        service.assertNoNewLookup()
+        assertEquals("ok", service.lyricsView?.text.toString())
+    }
+
+    private fun recordingService(): RecordingLookupFloatingLyricsService {
+        LyricsSettingsStore.setAutoSearchOnlineEnabled(context, true)
+        return Robolectric.buildService(RecordingLookupFloatingLyricsService::class.java)
+            .create().also { serviceController = it }.get().also { assertTrue(it.showLyrics(manual = true)) }
+    }
+
+    @Test
+    fun unrestrictedWordsArePreparedBeforeDeliveryButExpiredWordsAreNeverRead() {
+        val service = recordingService()
+        val reads = mutableListOf<Thread>()
+        val words = object : AbstractList<WordByWordLine>() {
+            override val size = 1
+            override fun get(index: Int): WordByWordLine {
+                reads += Thread.currentThread()
+                return WordByWordLine(0, 3000, "first")
+            }
+        }
+        val lyrics = LyricsProviderResult("test", "Test", "[00:01.00]first", wordByWordLines = words)
+        service.lookupResult = Result.success(lyrics)
+        assertTrue(service.applyCurrentMediaInfo(media(OLD_TITLE, 1)))
+        val delivery = service.callbackDispatcher.takeDelivery()
+        assertTrue(reads.isNotEmpty() && reads.none { it === Thread.currentThread() })
+        delivery()
+        assertEquals("first", service.lyricsView?.text.toString())
+        reads.clear()
+        service.lookupResult = Result.success(lyrics.copy(access = LyricsAccess(0, 1, "key", LyricsAttribution("Test"))))
+        service.reloadCurrentLyrics()
+        service.callbackDispatcher.takeDelivery()()
+        assertTrue(reads.isEmpty())
+        assertEquals(context.getString(R.string.ui_lyrics_expired), service.lyricsView?.text.toString())
+    }
+
+    @Test
+    fun preparationFailureDoesNotScheduleNetworkRetry() {
+        val service = recordingService()
+        val broken = object : AbstractList<WordByWordLine>() {
+            override val size = 1
+            override fun get(index: Int): WordByWordLine = throw java.net.SocketException("preparation")
+        }
+        service.lookupResult = Result.success(LyricsProviderResult("test", "Test", "[00:00.00]bad", wordByWordLines = broken))
+        assertTrue(service.applyCurrentMediaInfo(media(OLD_TITLE, 1, isPlaying = true)))
+        service.takeLookupSettings()
+        service.callbackDispatcher.takeDelivery()()
+        reconnect(service)
+        service.assertNoNewLookup()
+        assertNull(service.activeLyricsLookupRequestKey)
+    }
+
+    @Test
+    fun manualSearchTakesOverBeforeQueuedAutomaticDelivery() {
+        val service = recordingService()
+        service.lookupResult = Result.success(LyricsProviderResult("test", "Test", "[00:00.00]stale"))
+        assertTrue(service.applyCurrentMediaInfo(media(OLD_TITLE, 1)))
+        val pending = service.callbackDispatcher.takeDelivery()
+        val song = song(OLD_TITLE)
+        LyricsSearchCoordinator.begin(
+            song, LyricsLookupCancellationToken("manual", 1), LyricsSearchOrigin.Manual, LyricsSearchMode.Original,
+        ).use {
+            service.showManualLyricsSearch(song)
+            val manual = service.lyricsView?.text.toString()
+            pending()
+            assertEquals(manual, service.lyricsView?.text.toString())
+            assertNull(service.activeLyricsLookupRequestKey)
+        }
+    }
+
+    @Test
+    fun reloadInterruptsWordPreparationBeforeReadingTheRest() {
+        val service = recordingService()
+        val started = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        val words = object : AbstractList<WordByWordLine>() {
+            override val size = 1000
+            override fun get(index: Int): WordByWordLine {
+                reads.incrementAndGet()
+                if (index == 0) {
+                    started.countDown()
+                    try {
+                        check(release.await(5, TimeUnit.SECONDS))
+                    } catch (_: InterruptedException) {
+                        // Simulate a provider collection that ignores the worker interrupt.
+                    }
+                }
+                return WordByWordLine(index.toLong(), index + 1L, "stale")
+            }
+        }
+        service.lookupResult = Result.success(LyricsProviderResult("test", "Test", "", wordByWordLines = words))
+        assertTrue(service.applyCurrentMediaInfo(media(OLD_TITLE, 1)))
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            service.lookupResult = Result.success(LyricsProviderResult("test", "Test", "[00:00.00]latest"))
+            service.reloadCurrentLyrics()
+        } finally {
+            release.countDown()
+        }
+        service.callbackDispatcher.takeDelivery()()
+        assertEquals("latest", service.lyricsView?.text.toString())
+        assertTrue(reads.get() in 1 until words.size)
     }
 
     private fun saveLocalPlainLyrics(title: String, lineLrc: String) {

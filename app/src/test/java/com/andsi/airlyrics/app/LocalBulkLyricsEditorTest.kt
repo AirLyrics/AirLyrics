@@ -1289,4 +1289,27 @@ class LocalBulkLyricsEditorTest : LyricsStorageTestBase() {
             assertTrue("$description, $bounds", (bounds.width() == view.width) && (bounds.height() == view.height))
         }
     }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h900dp-mdpi")
+    fun composingChineseInHiddenTextKeepsTimesAndMapsSelectionBackToCodes() {
+        val input = openFocusedTextEditor("[00:01.00]A\n[00:02.125]B")
+        val clock = views().single { it.contentDescription == activity.getString(R.string.ui_lyrics_hide_times) }
+        clock.performClick()
+        input.setSelection(2, 3)
+        val connection = requireNotNull(input.onCreateInputConnection(EditorInfo()))
+        assertTrue(connection.setComposingText("zhong", 1))
+        assertEquals(2, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(input.text))
+        assertEquals(7, android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(input.text))
+        assertTrue(connection.commitText("中", 1))
+        assertEquals("A\n中", input.text.toString())
+        assertEquals(3, input.selectionEnd)
+        assertEquals(-1, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(input.text))
+        input.setSelection(2, 3)
+        clock.performClick()
+        val coded = "[00:01.00]A\n[00:02.125]中"
+        assertEquals(coded, input.text.toString())
+        assertEquals(coded.lastIndex, input.selectionStart)
+        assertEquals(coded.length, input.selectionEnd)
+    }
 }

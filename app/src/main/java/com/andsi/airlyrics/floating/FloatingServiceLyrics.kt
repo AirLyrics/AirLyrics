@@ -151,6 +151,22 @@ internal fun FloatingLyricsService.clearLyricsState(message: () -> String) {
     resetLyricsAvailability()
 }
 
+private class PlaybackLyrics(val result: LyricsProviderResult, val prepared: PreparedLyrics?)
+
+private fun LyricsProviderResult.forPlayback(checkCancelled: () -> Unit): PlaybackLyrics {
+    // Restricted content must pass the renderer's access check before parsing.
+    if (isUntimed || access != null) return PlaybackLyrics(this, null)
+    val prepared = try {
+        prepareLyrics(lineLrc, translatedLrc, wordByWordLines, checkCancelled)
+    } catch (cancelled: java.util.concurrent.CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        // Only lookup errors can trigger a network retry.
+        throw IllegalStateException("Could not prepare playback lyrics", error)
+    }
+    return PlaybackLyrics(this, prepared)
+}
+
 internal fun FloatingLyricsService.loadLyricsForSong(
     media: CurrentMediaInfo,
     lookupRequestKey: LyricsLookupRequestKey,
@@ -177,11 +193,13 @@ internal fun FloatingLyricsService.loadLyricsForSong(
 
     lyricsLookupRunner.submit(
         requestKey = lookupRequestKey.value,
-        lookup = { token -> lookupLyricsForMedia(media, lookupSettings, token) },
+        lookup = { token ->
+            lookupLyricsForMedia(media, lookupSettings, token).map { it?.forPlayback(token::throwIfCancellationRequested) }
+        },
         callback = { completedLookupRequestKey, result ->
             if (activeLyricsLookupRequestKey == LyricsLookupRequestKey(completedLookupRequestKey)) {
                 activeLyricsLookupRequestKey = null
-                applyLyricsResult(result = result, media = media)
+                applyLyricsResult(result.map { it?.result }, media, result.getOrNull()?.prepared)
                 if (!isNetworkRetry && lookupSettings.autoSearchOnline &&
                     result.exceptionOrNull()?.isLyricsNetworkFailure() == true
                 ) {
@@ -204,6 +222,12 @@ private fun FloatingLyricsService.retryLyricsIfStillPlaying(key: PlaybackLyricsK
 internal fun FloatingLyricsService.applyLyricsResult(
     result: Result<LyricsProviderResult?>,
     media: CurrentMediaInfo,
+) = applyLyricsResult(result, media, null)
+
+private fun FloatingLyricsService.applyLyricsResult(
+    result: Result<LyricsProviderResult?>,
+    media: CurrentMediaInfo,
+    prepared: PreparedLyrics?,
 ) {
     val lyricsResult = result.getOrNull()
     if (lyricsResult?.isUntimed == true) {
@@ -216,12 +240,12 @@ internal fun FloatingLyricsService.applyLyricsResult(
 
     if (lineLrc != null) {
         renderer.setLyricsOffset(LyricsOffsetStore.getOffsetMs(this, media.toSongIdentity(), media.sourcePackage))
-        val availability = renderer.parseAndShow(
-            lineLrc = lineLrc,
-            translatedLrc = lyricsResult.translatedLrc,
-            wordByWordLines = lyricsResult.wordByWordLines,
-            emptyText = { getString(R.string.ui_parsed_lyrics_are_empty) + "\n" + media.displayText },
-        )
+        val emptyText = { getString(R.string.ui_parsed_lyrics_are_empty) + "\n" + media.displayText }
+        val availability = if (prepared != null) {
+            renderer.showPrepared(prepared, emptyText)
+        } else {
+            renderer.parseAndShow(lineLrc, lyricsResult.translatedLrc, lyricsResult.wordByWordLines, emptyText)
+        }
         if (availability == ParsedLyricsAvailability.AVAILABLE) {
             markLyricsAvailable(media.playbackLyricsKey())
         } else {

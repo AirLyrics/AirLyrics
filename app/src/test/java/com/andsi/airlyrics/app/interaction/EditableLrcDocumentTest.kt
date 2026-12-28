@@ -190,4 +190,23 @@ class EditableLrcDocumentTest {
         assertEquals("翻译", LrcParser.parse("[00:05.68]$content").single().translation)
         assertEquals(" Original / 翻译 ", EditableLrcDocument.normalizedLyric(" Original / 翻译 "))
     }
+
+    @Test
+    fun hiddenTimesPreserveMixedSeparatorsAndSelectionAcrossMultilineEdits() {
+        val source = "[00:01][00:02]甲😊\r\n  [00:03.125]beta\n[00:04:9]終"
+        val visible = "甲😊\r\nbeta\n終"
+        assertEquals(visible, LrcTextWithoutTimes.hide(source))
+        for (i in 0..visible.length) {
+            val raw = LrcTextWithoutTimes.mapOffset(source, i, toCodes = true)
+            assertEquals(i, LrcTextWithoutTimes.mapOffset(source, raw, toCodes = false))
+        }
+        assertEquals(0, LrcTextWithoutTimes.mapOffset(source, 9, toCodes = false))
+        assertEquals(source.indexOf("beta"), LrcTextWithoutTimes.mapOffset(source, 5, toCodes = true))
+        assertEquals(
+            "[00:01][00:02]混排\n  [00:03.125]替换\n[00:04:9]終",
+            LrcTextWithoutTimes.edit(source, "混排\n替换\n終", 0, 9),
+        )
+        assertEquals("[00:04:9]終", LrcTextWithoutTimes.edit(source, "終", 0, 10))
+        assertEquals(source, LrcTextWithoutTimes.edit(source, visible, 0, 0))
+    }
 }

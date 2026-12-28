@@ -63,6 +63,8 @@ class SpicyLyricsCacheTest {
         val updated = draft.copy(lines = listOf(WordByWordTextEditor.withSegments(line, segments)))
         assertTrue(cache.editWords(key, updated).saved)
         val edited = cache.read(key)!!
+        assertNull(cache.readForTrack(key, "another-recording"))
+        assertEquals(edited, cache.readForTrack(key, "synthetic"))
         assertEquals(original.access, edited.access)
         assertEquals(original.wordByWordLines.single().endMs, edited.wordByWordLines.single().endMs)
         assertEquals(original.wordByWordLines.single().segments.first(), edited.wordByWordLines.single().segments.first())

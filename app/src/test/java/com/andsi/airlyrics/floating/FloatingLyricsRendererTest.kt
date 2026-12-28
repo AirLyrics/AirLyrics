@@ -953,4 +953,92 @@ class FloatingLyricsRendererTest {
         load(words(5000))
         assertEquals(2, completed(5500))
     }
+
+    @Test
+    fun sameWordsRecheckTimingHighlightAndMutableSpanMembership() {
+        val view = FloatingLyricsTextView(context)
+        var color = Color.GREEN
+        val renderer = FloatingLyricsRenderer(
+            { view },
+            playbackClock,
+            wordByWordLyricsEnabledProvider = { true },
+            wordByWordAnimationModeProvider = { WordByWordAnimationMode.SPICY },
+            wordByWordHighlightColorProvider = { color },
+        )
+        playbackClock.update(1200L, false)
+        fun load(start: Long) {
+            val segments = listOf(WordByWordSegment("a", start, start + 300), WordByWordSegment("b", start + 300, start + 600))
+            renderer.parseAndShow(
+                "[00:01.00]a b",
+                wordByWordLines = listOf(WordByWordLine(1000, 2000, "a b", segments)),
+                emptyText = "",
+            )
+        }
+        fun spans() = (view.text as Spanned).getSpans(0, view.text.length, SpicyLyricsSpan::class.java)
+
+        load(1000)
+        renderer.tick()
+        assertEquals(1000L, spans().first().timing.startMs)
+        color = Color.RED
+        renderer.tick()
+        assertTrue(spans().all { it.highlight == color })
+        view.setText(view.text, TextView.BufferType.SPANNABLE)
+        val mutable = view.text as android.text.Spannable
+        spans().forEach(mutable::removeSpan)
+        renderer.updateSpicyPlayback()
+        val plain = view.compoundPaddingLeft
+        renderer.tick()
+        assertTrue(view.compoundPaddingLeft > plain)
+        assertEquals(2, spans().size)
+        renderer.clear()
+        load(1100)
+        renderer.tick()
+        assertEquals(1100L, spans().first().timing.startMs)
+    }
+
+    @Test
+    fun classicTimingsFollowSegmentEditsAndDoNotShareMutableDrawingState() {
+        val view = FloatingLyricsTextView(context)
+        val renderer = FloatingLyricsRenderer({ view }, playbackClock, wordByWordLyricsEnabledProvider = { true })
+        val segments = mutableListOf(WordByWordSegment("a", 1000, 1300), WordByWordSegment("b", 1300, 1600))
+        playbackClock.update(1150L, false)
+        renderer.parseAndShow(
+            "[00:01.00]ab",
+            wordByWordLines = listOf(WordByWordLine(1000, 1600, "ab", segments)),
+            emptyText = "",
+        )
+        fun first() = (view.text as Spanned).getSpans(0, 2, SpicyLyricsSpan::class.java).first()
+        val old = first()
+        old.hidden = true
+        renderer.refresh(preserveTextAnimation = true)
+        assertFalse(first().hidden)
+        assertEquals(old.timing, first().timing)
+        segments[0] = segments[0].copy(endMs = 1200)
+        renderer.tick()
+        assertEquals(1200L, first().timing.endMs)
+        assertEquals(1300L, old.timing.endMs)
+    }
+
+    @Test
+    fun duplicateStartUsesLastNeighborAndEmptyReloadClearsWordOnlyCountdown() {
+        val view = TextView(context)
+        val renderer = renderer(
+            textView = view,
+            lineMode = LyricsLineDisplayMode.PREVIOUS_CURRENT_NEXT,
+            wordByWordEnabled = true,
+        ) { LyricsInterludeSettings(enabled = true, minimumIntervalSeconds = 5) }
+        playbackClock.update(6_000L, false)
+        val lrc = "[00:01.00]first\n[00:08.00]other\n[00:08.00]last"
+        renderer.parseAndShow(lrc, emptyText = "empty")
+        assertEquals("first\n•••\nlast", view.text.toString())
+        fun word(start: Long, text: String) =
+            WordByWordLine(start, start + 500, text, listOf(WordByWordSegment(text, start, start + 500)))
+        val words = listOf(word(1000, "lead"), word(8000, "other"), word(8000, "end"))
+        renderer.parseAndShow("", wordByWordLines = words, emptyText = "empty")
+        assertEquals("lead\n•••\nend", view.text.toString())
+        assertEquals(ParsedLyricsAvailability.EMPTY, renderer.parseAndShow("", emptyText = "empty"))
+        renderer.tick()
+        renderer.refresh()
+        assertEquals("empty", view.text.toString())
+    }
 }

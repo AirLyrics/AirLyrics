@@ -83,6 +83,7 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
     private val spicyLineDrawing = SpicyLineDrawing(this)
     // SpannedString freezes span membership. The animated and haloOnly flags are immutable too.
     private var playbackSpanText: SpannedString? = null
+    private var activeSpanText: SpannedString? = null
     private var spicyLineActive = false
     private var spicyEffectsActive = false
     private var lineScaleInset = 0
@@ -94,21 +95,44 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
     private var spicyPlaying = false
     private var spicyRequestedPosition: Long? = null
     private val spicyVisibleRect = android.graphics.Rect()
+    private enum class PendingFrame { NONE, ANIMATION, OFFSCREEN }
+
     private val spicyFrame = object : Runnable {
+        private var pending = PendingFrame.NONE
+
+        fun schedule(active: Boolean) {
+            // A delayed visibility check must yield to an immediate playback update.
+            if (active && pending == PendingFrame.ANIMATION) return
+            if (pending != PendingFrame.NONE) removeCallbacks(this)
+            pending = if (active) PendingFrame.ANIMATION else PendingFrame.NONE
+            if (active) postOnAnimation(this)
+        }
+
         override fun run() {
+            pending = PendingFrame.NONE
             if (!previewEffectsVisible || spicyPosition == null || !spicyPlaying || !isShown || windowVisibility != VISIBLE || !isAttachedToWindow) return
             if (getLocalVisibleRect(spicyVisibleRect)) {
                 invalidate()
-                postOnAnimation(this)
-            } else {
-                postDelayed(this, 300L)
+                schedule(true)
+            } else if (postDelayed(this, 300L)) {
+                pending = PendingFrame.OFFSCREEN
             }
         }
     }
 
     override fun onTextChanged(text: CharSequence?, start: Int, lengthBefore: Int, lengthAfter: Int) {
         playbackSpanText = null
+        activeSpanText = null
         super.onTextChanged(text, start, lengthBefore, lengthAfter)
+    }
+
+    internal fun hasSpicyPlaybackSpans(): Boolean {
+        val current = text as? Spanned ?: return false
+        if (current === activeSpanText) return true
+        val active = current.getSpans(0, current.length, SpicyLyricsSpan::class.java).isNotEmpty() ||
+            current.getSpans(0, current.length, SpicyLineSpan::class.java).isNotEmpty()
+        if (active) activeSpanText = current as? SpannedString
+        return active
     }
 
     internal fun updateSpicyPlayback(position: (() -> Long)?, playing: Boolean) {
@@ -132,14 +156,11 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
         spicyRequestedPosition = requestedPosition
         spicyPosition = position
         spicyPlaying = playing
-        removeCallbacks(spicyFrame)
-        if (position == null) {
-            resetSpicyDrawing()
-        } else if (effectsActive && previewEffectsVisible && playing && isShown &&
-            windowVisibility == VISIBLE && isAttachedToWindow
-        ) {
-            postOnAnimation(spicyFrame)
-        }
+        spicyFrame.schedule(
+            position != null && effectsActive && previewEffectsVisible && playing && isShown &&
+                windowVisibility == VISIBLE && isAttachedToWindow,
+        )
+        if (position == null) resetSpicyDrawing()
         if (layoutChanged) requestLayout()
         if (needsRedraw) invalidate()
     }
@@ -335,7 +356,8 @@ internal class FloatingLyricsTextView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
-        removeCallbacks(spicyFrame)
+        activeSpanText = null
+        spicyFrame.schedule(false)
         resetSpicyDrawing()
         cancelLyricsTextAnimation()
         setLyricsTextAlpha(REST_ALPHA)

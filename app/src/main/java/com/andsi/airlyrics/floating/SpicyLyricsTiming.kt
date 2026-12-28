@@ -100,8 +100,15 @@ internal fun Spannable.addWordAnimationSpans(
     hideUnsungWords: Boolean,
     segments: List<WordByWordSegment> = line.segments,
     offset: Int = 0,
+): Boolean = addWordAnimationSpans(spicyTimings(line, displayText, segments, mode), highlight, mode, hideUnsungWords, offset)
+
+internal fun Spannable.addWordAnimationSpans(
+    timings: List<SpicyTiming>,
+    highlight: Int,
+    mode: WordByWordAnimationMode,
+    hideUnsungWords: Boolean,
+    offset: Int = 0,
 ): Boolean {
-    val timings = spicyTimings(line, displayText, segments, mode)
     for (timing in timings) {
         setSpan(
             SpicyLyricsSpan(timing, highlight, mode, hideUnsungWords),

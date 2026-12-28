@@ -40,8 +40,13 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
             null
         }
     }
-    private fun result(key: String, doc: JSONObject): LyricsProviderResult? {
-        val original = SpicyLyricsParser.parse(doc.getString("raw"), key, doc.getLong("fetchedAt")) ?: return null
+    private fun result(key: String, doc: JSONObject, spotifyId: String? = null): LyricsProviderResult? {
+        val raw = JSONObject(doc.getString("raw"))
+        if (spotifyId != null) {
+            val trackId = raw.getJSONObject("response").getJSONObject("Body").getString("id")
+            if (trackId != spotifyId) return null
+        }
+        val original = SpicyLyricsParser.parse(raw, key, doc.getLong("fetchedAt")) ?: return null
         if (doc.has("textEdit")) {
             val text = UntimedLyrics(doc.getString("textEdit"), original.untimedLyrics?.translatedText)
             return original.copy(untimedLyrics = text, lineLrc = "", translatedLrc = null, wordByWordLines = emptyList())
@@ -69,12 +74,7 @@ internal class SpicyLyricsCache(private val directory: File, private val clock: 
         runCatching { document(key)?.let { result(key, it) } }.getOrNull()
     }
     fun readForTrack(key: String, spotifyId: String): LyricsProviderResult? = synchronized(lock) {
-        runCatching {
-            document(key)?.takeIf {
-                JSONObject(it.getString("raw")).getJSONObject("response")
-                    .getJSONObject("Body").getString("id") == spotifyId
-            }?.let { result(key, it) }
-        }.getOrNull()
+        runCatching { document(key)?.let { result(key, it, spotifyId) } }.getOrNull()
     }
     fun readForSearch(key: String, searchKey: String): LyricsProviderResult? = synchronized(lock) {
         runCatching {

@@ -285,18 +285,10 @@ pub(crate) fn ensure_registered(
         album: "",
         duration_ms,
     };
-    let backend = ItunesBackend::new(lookup_id);
-    let runtime = match tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(_) => return,
+    let Ok(backend) = ItunesBackend::new(lookup_id) else {
+        return;
     };
-    let _ = runtime; // the blocking backend keeps its own request timeouts
-                     // The storefront catalogue is authoritative when it can pair the recording, but it keeps the
-                     // same English title for many CJK releases. QQ Music's public smart-box knows the Chinese
-                     // release title, which is what the NetEase / LRCLIB searches actually need.
+    // QQ can supply a localized release title when the catalogue keeps the English one.
     let discovered = discover_with_fallback(query, &backend, lookup_id, &key, || {
         crate::qq::resolve_alias(title, artist, duration_ms, lookup_id)
     });
@@ -363,26 +355,26 @@ pub(crate) async fn await_request<T>(
 struct ItunesBackend {
     lookup_id: i64,
     client: Client,
+    runtime: tokio::runtime::Runtime,
 }
 
 impl ItunesBackend {
-    fn new(lookup_id: i64) -> Self {
-        Self {
+    fn new(lookup_id: i64) -> std::io::Result<Self> {
+        Ok(Self {
             lookup_id,
             client: Client::builder()
                 .timeout(Duration::from_secs(5))
                 .connect_timeout(Duration::from_secs(3))
                 .build()
                 .unwrap_or_else(|_| Client::new()),
-        }
+            runtime: tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?,
+        })
     }
 
     fn blocking_json(&self, request: reqwest::RequestBuilder) -> Result<serde_json::Value, String> {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(|_| "runtime_error".to_owned())?;
-        runtime.block_on(await_request(self.lookup_id, async {
+        self.runtime.block_on(await_request(self.lookup_id, async {
             let response = request.send().await.map_err(|err| err.to_string())?;
             response
                 .error_for_status()
@@ -436,7 +428,10 @@ impl CatalogueBackend for ItunesBackend {
                 ("entity", "song".to_owned()),
                 ("limit", "10".to_owned()),
             ]))?;
-        let rows = value["results"].as_array().cloned().unwrap_or_default();
+        let rows = value["results"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
         let best = rows
             .iter()
             .filter(|row| row["kind"].as_str() == Some("song"))
@@ -645,13 +640,34 @@ mod tests {
         assert_eq!(next.unwrap_err(), "lookup canceled");
     }
 
+    #[test]
+    fn catalogue_continues_after_bad_json_and_stops_after_cancellation() {
+        let id = i64::MAX - 941;
+        let _guard = crate::begin_lookup_cancellation(id).unwrap();
+        let backend = ItunesBackend {
+            client: crate::test_http::client(),
+            ..ItunesBackend::new(id).unwrap()
+        };
+        let server = crate::test_http::Server::new(vec![
+            "HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: close\r\n\r\n{",
+            "HTTP/1.1 200 OK\r\nContent-Length: 7\r\nConnection: close\r\n\r\n{\"n\":2}",
+        ]);
+        let request = || backend.blocking_json(backend.client.get(&server.url));
+        assert!(request().is_err());
+        assert_eq!(request().unwrap()["n"], 2);
+        crate::cancel_lookup(id);
+        assert_eq!(request().unwrap_err(), "lookup canceled");
+        assert_eq!(server.requests().len(), 2);
+        server.finish();
+    }
+
     fn check_catalogue_stall(id: i64, partial: bool) {
         const JSON: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}";
 
         let _guard = crate::begin_lookup_cancellation(id).unwrap();
         let backend = ItunesBackend {
             client: crate::test_http::client(),
-            lookup_id: id,
+            ..ItunesBackend::new(id).unwrap()
         };
         let result = crate::test_http::cancel_stalled(id, vec![JSON], 1, partial, |url| {
             backend.blocking_json(backend.client.get(url))
@@ -980,7 +996,7 @@ mod tests {
     #[test]
     #[ignore = "hits the real iTunes catalogue"]
     fn live_discovery_finds_the_localized_release() {
-        let backend = ItunesBackend::new(0);
+        let backend = ItunesBackend::new(0).unwrap();
         let query = MatchMetadata {
             title: "The Big Sleep",
             artist: "Cyndi Wang",
