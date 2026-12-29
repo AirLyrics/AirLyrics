@@ -56,7 +56,7 @@ preview, save, and edit untimed results. The floating window requires timed lyri
 Use a fixed song list to compare lyric availability. NetEase pure-music markers count as track
 recognition. The historical lyric-coverage percentage counts timed lyrics and excludes those
 markers. Keep earlier runs and manually review newly matched recordings for correctness.
-[Benchmark guide](../scripts/lyrics_benchmark/README.md)
+The benchmark runner and its usage guide are maintained locally outside the tracked source tree.
 
 ## Explicit candidate search
 
