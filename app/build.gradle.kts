@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+import java.util.HexFormat
 import java.util.Properties
 
 plugins {
@@ -63,7 +65,7 @@ val buildX8664 = providers.gradleProperty("airlyrics.buildX86_64").orNull == "tr
 val appUpdateInstallerOverride = providers.gradleProperty("airlyrics.enableAppUpdateInstaller").orNull?.let { it == "true" }
 val appleLyricsAuditEnabled = providers.gradleProperty("airlyrics.enableAppleLyricsAudit").orNull == "true"
 fun appUpdateInstallerEnabled(buildType: String?) =
-    appUpdateInstallerOverride ?: (buildType == "release")
+    buildType != "benchmark" && (appUpdateInstallerOverride ?: (buildType == "release"))
 
 fun releaseSigningStoreFile(path: String) = file(path).takeIf { it.isAbsolute } ?: rootProject.file(path)
 
@@ -140,6 +142,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+        create("benchmark") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".benchmark"
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("boolean", "APP_UPDATE_INSTALLER_ENABLED", appUpdateInstallerEnabled("benchmark").toString())
         }
     }
     buildFeatures {
@@ -334,6 +342,12 @@ tasks.register<Exec>("buildRustLyrics") {
     // cargo-ndk runs `cargo metadata` from its working directory before passing
     // through cargo build arguments, so it must start inside the Rust crate.
     workingDir = lyricsCoreDir
+    val perlWrapper = rootProject.file("scripts/openssl-perl.sh")
+    val perl = providers.environmentVariable("OPENSSL_SRC_PERL")
+        .orElse(providers.environmentVariable("PERL"))
+        .orElse("perl")
+    inputs.file(perlWrapper)
+    inputs.property("opensslPerl", perl)
 
     doFirst {
         val manifest = lyricsCoreManifest.asFile
@@ -369,11 +383,38 @@ tasks.register<Exec>("buildRustLyrics") {
             File(System.getProperty("user.home"), ".rustup"),
             lyricsCoreDir,
         )
-        val cargoTargetDir = resolvedEnvironmentPath(
+        val cargoRoot = resolvedEnvironmentPath(
             environment["CARGO_TARGET_DIR"],
             layout.buildDirectory.dir("cargo-target").get().asFile,
             lyricsCoreDir,
         ).canonicalFile
+
+        // Cargo does not track the Configure wrapper. Keep its products out of the
+        // original target directory, even when an external target root is supplied.
+        val cargoTargetDir = if (File.separatorChar == '/') {
+            val interpreter = if ('/' in perl.get()) {
+                File(perl.get())
+            } else {
+                environment["PATH"].toString().split(File.pathSeparator)
+                    .map { File(it, perl.get()) }
+                    .firstOrNull { it.isFile && it.canExecute() }
+            }
+            require(interpreter != null && interpreter.isAbsolute && interpreter.canExecute()) {
+                "OpenSSL requires an executable Perl interpreter"
+            }
+            require(perlWrapper.canExecute() && interpreter.canonicalFile != perlWrapper.canonicalFile) {
+                "OpenSSL requires an executable wrapper and a separate Perl interpreter"
+            }
+            environment("AIRLYRICS_OPENSSL_PERL", interpreter.absolutePath)
+            environment("OPENSSL_SRC_PERL", perlWrapper.absolutePath)
+            val digest = MessageDigest.getInstance("SHA-256")
+            digest.update(perlWrapper.readBytes())
+            digest.update(interpreter.absolutePath.toByteArray())
+            val key = HexFormat.of().formatHex(digest.digest(interpreter.readBytes()))
+            cargoRoot.resolve("openssl-$key")
+        } else {
+            cargoRoot
+        }
 
         // rustc and the linker also create scratch files outside CARGO_TARGET_DIR by default.
         val rustTempDir = cargoTargetDir.resolve("tmp")
@@ -417,7 +458,8 @@ tasks.register<Exec>("buildRustLyrics") {
 
         environment(
             "CARGO_ENCODED_RUSTFLAGS",
-            (inheritedRustFlags + remapFlags).joinToString(rustFlagsSeparator.toString()),
+            (inheritedRustFlags + remapFlags + "-Clink-arg=-Wl,--pack-dyn-relocs=android")
+                .joinToString(rustFlagsSeparator.toString()),
         )
     }
 
@@ -436,7 +478,9 @@ tasks.register<Exec>("buildRustLyrics") {
             rustAbiArgs +
             listOf(
                 "-o", relativeJniOutputDir,
-                "build",
+                "rustc",
+                "--lib",
+                "--crate-type", "cdylib",
                 "--release",
                 "--locked",
             ),
@@ -453,13 +497,14 @@ tasks.named("preBuild") {
 val checkArchitecture = tasks.register<Exec>("checkArchitecture") {
     group = "verification"
     description = "Check source and compiled project dependencies against the architecture policy."
-    dependsOn("bundleDebugClassesToCompileJar")
+    val classTasks = listOf("bundleDebugClassesToCompileJar", "bundleBenchmarkClassesToCompileJar")
+    dependsOn(classTasks)
     workingDir = rootProject.projectDir
     environment("JAVA_HOME", System.getProperty("java.home"))
     doFirst {
         commandLine(
             listOf("python3", "-B", "scripts/architecture/check.py", "--self-test", "--classes") +
-                tasks.named("bundleDebugClassesToCompileJar").get().outputs.files.files.map { it.absolutePath },
+                classTasks.flatMap { tasks.named(it).get().outputs.files.files }.map { it.absolutePath },
         )
     }
 }

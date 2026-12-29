@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <instrumentation
+        android:name="com.andsi.airlyrics.benchmark.LyricsBenchmark"
+        android:targetPackage="${applicationId}" />
+</manifest>

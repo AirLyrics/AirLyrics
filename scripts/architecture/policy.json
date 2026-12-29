@@ -4,7 +4,8 @@
     "app/src/main/java",
     "app/src/main/kotlin",
     "app/src/debug/java",
-    "app/src/debug/kotlin"
+    "app/src/debug/kotlin",
+    "app/src/benchmark/java"
   ],
   "generated_symbols": [
     "R",
@@ -226,6 +227,28 @@
     },
     "apple": {
       "allows": []
+    },
+    "benchmark": {
+      "allows": [
+        {
+          "group": "core",
+          "symbols": [
+            "core.model.SongIdentity"
+          ],
+          "reason": "Build the fixed song identities for batch matching."
+        },
+        {
+          "group": "lyrics",
+          "symbols": [
+            "lyrics.importer.BatchLyricsMatcher",
+            "lyrics.parser.LrcLine",
+            "lyrics.parser.LrcParser",
+            "lyrics.providers.LyricsNativeCancellation",
+            "lyrics.providers.LyricsNativeLibrary"
+          ],
+          "reason": "Measure native loading, the first call, parsing and batch matching."
+        }
+      ]
     }
   },
   "protocol_owners": [

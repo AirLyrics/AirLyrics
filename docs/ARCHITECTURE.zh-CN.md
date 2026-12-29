@@ -51,6 +51,7 @@ ui           -> core.model, core.color, core.text, design, feedback.AirFeedback,
 floating     -> core, design, displayscope, feedback, i18n, i18n.lyrics, lyrics, media, settings
 app          -> core, design, displayscope, feedback, i18n, i18n.lyrics, lyrics, media, settings, floating, ui, apple
 apple        -> (none)
+benchmark    -> core.model.SongIdentity, lyrics.importer.BatchLyricsMatcher, lyrics.parser.LrcLine, lyrics.parser.LrcParser, lyrics.providers.LyricsNativeCancellation, lyrics.providers.LyricsNativeLibrary
 ```
 <!-- architecture-policy:end -->
 
