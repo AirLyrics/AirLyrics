@@ -125,7 +125,11 @@ internal class LyricsEditorSession(
         }
     }
 
-    fun open(item: LocalLyricsUiItem, target: LyricsStorage.LocalLyricsEditTarget) {
+    fun open(
+        item: LocalLyricsUiItem,
+        target: LyricsStorage.LocalLyricsEditTarget,
+        onSessionCreated: (String) -> Unit,
+    ) {
         if (current.value?.busy == true) return
         cancel()
         restored = true
@@ -133,6 +137,7 @@ internal class LyricsEditorSession(
         interactions.write("editor") {
             putString("id", id); putBundle("item", item.toEditorBundle()); putString("target", target.name)
         }
+        onSessionCreated(id)
         loading = scope.launch {
             val session = loadEditor(id, item, target)
             if (session == null) {

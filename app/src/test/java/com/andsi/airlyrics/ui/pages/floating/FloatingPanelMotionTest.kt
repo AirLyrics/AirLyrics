@@ -64,6 +64,8 @@ import java.time.Duration
 @Config(qualifiers = "en-rUS-w360dp-h640dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FloatingPanelMotionTest {
+    private val previousPaused = ShadowChoreographer.isPaused()
+    private val previousDelay = ShadowChoreographer.getFrameDelay()
     private val controller = Robolectric.buildActivity(MainActivity::class.java)
     private val activity get() = controller.get()
     private val host get() = activity.graph.uiHost
@@ -87,8 +89,12 @@ class FloatingPanelMotionTest {
     }
 
     @After fun cleanup() {
-        controller.close()
-        ShadowChoreographer.setPaused(false)
+        try {
+            controller.close()
+        } finally {
+            ShadowChoreographer.setFrameDelay(previousDelay)
+            ShadowChoreographer.setPaused(previousPaused)
+        }
     }
 
     private fun all(view: View): List<View> = listOf(view) +
@@ -175,7 +181,8 @@ class FloatingPanelMotionTest {
         tile.getLocalVisibleRect(tileVisible)
         assertFalse(
             "The panel should be opaque near $start. Visible tile is $tileVisible, " +
-            "panel opacity is ${bubble.alpha}, viewport is ${overlay.width} × ${overlay.height}", early.isEmpty,
+            "panel opacity is ${bubble.alpha}, viewport is ${overlay.width} × ${overlay.height}",
+            early.isEmpty,
         )
         assertTrue(early.width() >= start.width() - 3)
         assertTrue("The panel should still be expanding", early.width() < bubble.width - 8)
@@ -406,17 +413,20 @@ class FloatingPanelMotionTest {
 
         val back = activity.onBackPressedDispatcher
         back.dispatchOnBackStarted(BackEventCompat(0f, 160f, 0f, BackEventCompat.EDGE_LEFT))
-        val remaining = checkNotNull(
-            (1..19).asSequence().map { step ->
-                back.dispatchOnBackProgressed(BackEventCompat(56f, 160f, step / 20f, BackEventCompat.EDGE_LEFT))
-                visibleInk()
-            }.firstOrNull { it.isNotEmpty() && it.size < uncovered.size },
-        ) {
-            "The returning panel should partially cover the hint"
+        var partiallyCovered = false
+        for (step in 1..19) {
+            back.dispatchOnBackProgressed(BackEventCompat(56f, 160f, step / 20f, BackEventCompat.EDGE_LEFT))
+            val remaining = visibleInk()
+            assertTrue("The returning hint should not move", uncovered.containsAll(remaining))
+            if (remaining.isEmpty() || remaining.size == uncovered.size) continue
+            val surface = pixels(requireNotNull(scope.focusOverlay))
+            assertTrue(remaining.all { Color.alpha(surface[it]) < 255 })
+            if ((uncovered - remaining).any { Color.alpha(surface[it]) == 255 }) {
+                partiallyCovered = true
+                break
+            }
         }
-        val surface = pixels(requireNotNull(scope.focusOverlay))
-        assertTrue(remaining.all { it in uncovered && Color.alpha(surface[it]) < 255 })
-        assertTrue((uncovered - remaining).any { Color.alpha(surface[it]) == 255 })
+        assertTrue("The opaque panel should cover part of the hint before hiding it", partiallyCovered)
         pixels(page, "text-color-tip-partly-covered")
         back.dispatchOnBackProgressed(BackEventCompat(56f, 160f, 0.98f, BackEventCompat.EDGE_LEFT))
         assertTrue("The hint should be hidden under the returning panel", visibleInk().isEmpty())

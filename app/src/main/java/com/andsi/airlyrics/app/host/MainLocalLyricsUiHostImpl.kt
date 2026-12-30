@@ -52,9 +52,8 @@ private fun MainActivityUiHost.openLocalLyricsEditorForItem(
         else LyricsStorage.LocalLyricsEditTarget.PLAIN
     editorChangeCallback = onLyricsChanged
     observeEditorSession()
-    editorSession.open(item, target)
-    editorOrigin = interactions.read("editor")?.getString("id")?.let { id ->
-        LocalLyricsEditorOrigin(id, row, row.editorActivation)
+    editorSession.open(item, target) { id ->
+        editorOrigin = LocalLyricsEditorOrigin(id, row, row.editorActivation)
     }
 }
 
